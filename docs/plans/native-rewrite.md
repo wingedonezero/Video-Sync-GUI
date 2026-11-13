@@ -290,8 +290,12 @@ only the packaging differs.
 2. For the libtorch zip, PyTorch's `.ci/manywheel/build_libtorch.sh` then
    runs `strip --strip-debug` and `objcopy --add-gnu-debuglink` on
    `libtorch_cpu.so`. The zip's copy has the `.gnu_debuglink` section that
-   step adds; the wheel's does not. For ROCm wheels that strip step is off
-   (`BUILD_DEBUG_INFO=0` in `build_rocm.sh`).
+   step adds; the wheel's does not. The wheel script (`build_common.sh`) only
+   strips when `BUILD_DEBUG_INFO` is 1, and `build_rocm.sh` sets it to 0 with
+   the comment "TODO: libtorch_cpu.so is broken when building with Debug
+   info": PyTorch knows the step breaks this library and switched it off for
+   the ROCm wheel. The zip script strips unconditionally and never looks at
+   that setting, so the ROCm zip still gets the broken file.
 3. strip rewrites the file and drops the dead bytes. The middle appended
    segment then holds no section at all. The binutils in PyTorch's build
    image keeps that emptied segment in the program header table and gives it
