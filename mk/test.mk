@@ -21,7 +21,7 @@ UNIT_OBJS := $(patsubst $(ROOT)/tests/unit/%.cpp,$(BUILD)/unit/%.o,$(wildcard $(
 
 $(BUILD)/unit/%.o: $(ROOT)/tests/unit/%.cpp
 	@mkdir -p $(dir $@)
-	$(CXX) $(OUR_CXXFLAGS) -I$(ROOT)/tests/unit -MMD -MP -c $< -o $@
+	$(CXX) $(OUR_CXXFLAGS) -I$(ROOT)/tests/unit $(JSON_INC) -MMD -MP -c $< -o $@
 
 $(BUILD)/bin/vsg-unit: $(UNIT_OBJS) $(base_LIB)
 	@mkdir -p $(BUILD)/bin

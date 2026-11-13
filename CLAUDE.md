@@ -56,10 +56,12 @@ src/gui/     Qt front end          -+ both use only the engine's calls
 src/cli/     command line          -+ and events
 src/engine/  commands, events, the GPU worker's launcher (later: jobs,
              orchestrator, steps)
-src/media/   probing, external tools: the only module that includes FFmpeg
-src/mux/     the merge plan and mkvmerge's options for it
+src/media/   probing, the tool runner, mkvmerge -J: the only module that includes
+             FFmpeg
+src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch
-src/base/    log, errors, message numbers, settings, exact types, processes
+src/base/    log, errors, message numbers, settings, exact types, processes,
+             Python's text rules (pytext)
 libs/        every library, built from source (libs/README.md)
 mk/          the build rules
 tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference/
@@ -117,8 +119,15 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
    case. Then break the native rule on purpose once, to see the test fail.
 4. Record the piece under "Ported and matched" in the plan.
 
-Python's `round()` sends a half to the even neighbour, and `str.strip()`
-removes Unicode spaces: match what Python does, not what the names suggest.
+Python's `round()` sends a half to the even neighbour, `str.strip()` removes
+Unicode spaces, `splitlines()` breaks on more than "\n": match what Python
+does, not what the names suggest. `src/base/pytext.h` holds these rules,
+each checked against Python; use it instead of writing the rule again.
+
+When the Python app's behaviour looks wrong, port it as it is and record it
+under "Python behaviour kept as it is" in the plan; the maintainer decides.
+Tools are run with `media::run_tool`, never `run_process` directly, so every
+tool run is logged the same way.
 
 ### Libraries
 

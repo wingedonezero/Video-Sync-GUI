@@ -111,6 +111,7 @@ Result<ExitStatus> run_process(const std::vector<std::string> &argv, const Proce
     args.push_back(nullptr);
     Environment env(options.env);
     const pid_t parent = ::getpid();
+    const bool merge_stderr = options.merge_stderr;
 
     pid_t pid = ::fork();
     if (pid < 0) return fail(Msg::ProcessStartFailed, std::format("cannot start {}: {}", argv[0], std::strerror(errno)));
@@ -122,7 +123,7 @@ Result<ExitStatus> run_process(const std::vector<std::string> &argv, const Proce
         int devnull = ::open("/dev/null", O_RDONLY);
         if (devnull >= 0) ::dup2(devnull, STDIN_FILENO);
         ::dup2(out.write, STDOUT_FILENO);
-        ::dup2(err.write, STDERR_FILENO);
+        ::dup2(merge_stderr ? out.write : err.write, STDERR_FILENO);
         ::execvpe(args[0], args.data(), env.pointers.data());
         int code = errno;
         ssize_t ignored = ::write(exec_error.write, &code, sizeof(code));
@@ -159,7 +160,9 @@ Result<ExitStatus> run_process(const std::vector<std::string> &argv, const Proce
             if (!(fds[i].revents & (POLLIN | POLLHUP | POLLERR))) continue;
             Pipe &pipe = i == 0 ? out : err;
             ssize_t n = ::read(pipe.read, buffer, sizeof(buffer));
-            if (n > 0)
+            if (n > 0 && i == 0 && options.on_stdout_bytes)
+                options.on_stdout_bytes(std::string_view(buffer, static_cast<size_t>(n)));
+            else if (n > 0)
                 (i == 0 ? out_lines : err_lines).feed(buffer, static_cast<size_t>(n));
             else if (n == 0 || errno != EINTR)
                 pipe.close_read();

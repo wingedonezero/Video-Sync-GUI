@@ -38,6 +38,12 @@ struct ProcessOptions {
     // that called run_process().
     std::function<void(std::string_view)> on_stdout_line;
     std::function<void(std::string_view)> on_stderr_line;
+    // When set, standard output is handed over as the raw bytes read, in
+    // pieces of any size, and on_stdout_line is not used.
+    std::function<void(std::string_view)> on_stdout_bytes;
+    // The child's standard error goes into the same pipe as its standard
+    // output, so the two arrive in the order they were written.
+    bool merge_stderr = false;
     // Checked while the child runs; once true the child is stopped.
     const std::atomic<bool> *cancel = nullptr;
     // Between SIGTERM and SIGKILL.

@@ -2,8 +2,10 @@
 // arguments into one engine call and renders the engine's events, as text for
 // a person or with --json as one JSON record per event for tests and scripts.
 
+#include <cstdint>
 #include <cstdio>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,20 +23,30 @@ using nlohmann::json;
 const char *const kUsage = R"(usage: vsg [options] <command> [arguments]
 
 commands:
-  version              the program's version
-  settings             every setting and its value in effect
-  tools                the external programs the app runs: where, which version
-  probe <file>         a media file's container and streams
-  gpu-info             start the GPU worker and report what it finds
-  mux-options <plan>   mkvmerge's arguments for a merge plan (a JSON file)
+  version                    the program's version
+  settings                   every setting and its value in effect
+  tools                      the external programs the app runs: where, which version
+  probe <file>               a media file's container and streams (FFmpeg's libraries)
+  tracks <file>              a file's tracks and attachments as mkvmerge reports them,
+                             with each track's container delay
+  extract <file> <folder>    extract tracks into a folder (--role, --tracks)
+  attachments <file> <folder>
+                             extract the font attachments into a folder (--role)
+  mux-options <plan>         mkvmerge's arguments for a merge plan (a JSON file)
+  tool-run <program> [arguments]
+                             run a program through the tool runner, logged as the app logs tools
+  gpu-info                   start the GPU worker and report what it finds
 
 options:
-  --json               one JSON record per event instead of text
-  --config <file>      the settings file (default: vsg.toml next to the program)
-  --set group.key=value
-                       a setting for this run only; may be given more than once
-  -v, --verbose        detail lines too
-  -h, --help           this text
+  --json                     one JSON record per event instead of text
+  --config <file>            the settings file (default: vsg.toml next to the program)
+  --set group.key=value      a setting for this run only; may be given more than once
+  --role <name>              extract, attachments: the source the file is ("Source 1", the default)
+  --tracks <id,id,...>       extract: only these track ids (default: every track)
+  -v, --verbose              detail lines too
+  -h, --help                 this text
+
+Options come before the command; everything after tool-run's program is passed to it.
 )";
 
 json to_json(const vsg::EventLog &e) {
@@ -112,13 +124,62 @@ json to_json(const vsg::EventMuxOptions &e) {
             {"track_delays", std::move(delays)}};
 }
 
+json to_json(const vsg::EventTracks &e) {
+    json tracks = json::array();
+    for (const vsg::media::MkvTrack &t : e.info.tracks) {
+        auto maybe = [](const std::optional<int64_t> &v) { return v ? json(*v) : json(nullptr); };
+        tracks.push_back({{"id", t.id},
+                          {"type", t.type},
+                          {"codec", t.codec},
+                          {"codec_id", t.codec_id},
+                          {"language", t.language},
+                          {"track_name", t.track_name},
+                          {"default_track", t.default_track},
+                          {"forced_track", t.forced_track},
+                          {"audio_channels", maybe(t.audio_channels)},
+                          {"audio_sampling_frequency", maybe(t.audio_sampling_frequency)},
+                          {"audio_bits_per_sample", maybe(t.audio_bits_per_sample)},
+                          {"minimum_timestamp_ns", t.minimum_timestamp.value},
+                          {"container_delay_ms", t.container_delay.value}});
+    }
+    json attachments = json::array();
+    for (const vsg::media::MkvAttachment &a : e.info.attachments)
+        attachments.push_back(
+            {{"id", a.id}, {"file_name", a.file_name}, {"content_type", a.content_type}, {"size", a.size}});
+    return {{"event", "tracks"},
+            {"path", e.path},
+            {"file_name", e.info.file_name},
+            {"container_type", e.info.container_type},
+            {"tracks", std::move(tracks)},
+            {"attachments", std::move(attachments)}};
+}
+
+json to_json(const vsg::EventExtracted &e) {
+    json tracks = json::array();
+    for (const vsg::mux::ExtractedTrack &t : e.tracks)
+        tracks.push_back({{"id", t.id},     {"type", t.type},         {"lang", t.lang},    {"name", t.name},
+                          {"path", t.path}, {"codec_id", t.codec_id}, {"source", t.source}});
+    return {{"event", "extracted"}, {"tracks", std::move(tracks)}};
+}
+
+json to_json(const vsg::EventAttachments &e) { return {{"event", "attachments"}, {"files", e.files}}; }
+
+json to_json(const vsg::EventToolOutput &e) { return {{"event", "tool_output"}, {"output", e.output}}; }
+
 json to_json(const vsg::EventResult &e) {
     return {{"event", "result"}, {"command", e.command}, {"status", vsg::status_name(e.status)}};
 }
 
+// One record as one line of plain ASCII: every character outside ASCII is
+// written as a \u escape, so no line-ending character of any kind (U+0085,
+// U+2028, ...) can appear inside a record and split it for a reader. Bytes
+// that are not valid UTF-8 (a file name can hold any) become U+FFFD instead
+// of stopping the output.
+std::string one_line(const json &record) { return record.dump(-1, ' ', true, json::error_handler_t::replace); }
+
 void print_event(const Event &event, bool as_json) {
     if (as_json) {
-        std::cout << std::visit([](const auto &e) { return to_json(e); }, event).dump() << '\n' << std::flush;
+        std::cout << one_line(std::visit([](const auto &e) { return to_json(e); }, event)) << '\n' << std::flush;
         return;
     }
     std::string text = vsg::event_text(event);
@@ -134,13 +195,59 @@ int usage_error(const std::string &what) {
 
 } // namespace
 
+// What a command takes after its name.
+struct Command {
+    const char *name;
+    size_t min_args, max_args; // max of SIZE_MAX: any number
+    const char *usage;
+};
+
+const Command kCommands[] = {
+    {"version", 0, 0, "version takes no arguments"},
+    {"settings", 0, 0, "settings takes no arguments"},
+    {"tools", 0, 0, "tools takes no arguments"},
+    {"gpu-info", 0, 0, "gpu-info takes no arguments"},
+    {"probe", 1, 1, "probe takes one file"},
+    {"tracks", 1, 1, "tracks takes one file"},
+    {"mux-options", 1, 1, "mux-options takes one file"},
+    {"extract", 2, 2, "extract takes a file and a folder"},
+    {"attachments", 2, 2, "attachments takes a file and a folder"},
+    {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
+};
+
+// "1,2,5" as track ids; empty when it is not that.
+std::optional<std::vector<int64_t>> parse_ids(std::string_view text) {
+    std::vector<int64_t> ids;
+    while (true) {
+        const size_t comma = text.find(',');
+        const std::string_view part = text.substr(0, comma);
+        if (part.empty()) return std::nullopt;
+        int64_t value = 0;
+        for (char c : part) {
+            if (c < '0' || c > '9' || value > 100'000'000) return std::nullopt;
+            value = value * 10 + (c - '0');
+        }
+        ids.push_back(value);
+        if (comma == std::string_view::npos) return ids;
+        text.remove_prefix(comma + 1);
+    }
+}
+
 int main(int argc, char **argv) {
     vsg::EngineOptions options;
     bool as_json = false;
+    std::string role = "Source 1";
+    std::optional<std::vector<int64_t>> track_ids;
     std::vector<std::string> words;
 
     for (int i = 1; i < argc; i++) {
         std::string_view arg = argv[i];
+        // Everything after the command's name belongs to the command: a
+        // program run by tool-run gets its own options untouched.
+        if (!words.empty()) {
+            words.emplace_back(arg);
+            continue;
+        }
         auto value = [&](const char *name) -> const char * {
             if (i + 1 >= argc) {
                 std::cerr << "vsg: " << name << " needs a value\n";
@@ -163,6 +270,15 @@ int main(int argc, char **argv) {
             const char *v = value("--set");
             if (!v) return 2;
             options.sets.emplace_back(v);
+        } else if (arg == "--role") {
+            const char *v = value("--role");
+            if (!v) return 2;
+            role = v;
+        } else if (arg == "--tracks") {
+            const char *v = value("--tracks");
+            if (!v) return 2;
+            track_ids = parse_ids(v);
+            if (!track_ids) return usage_error("--tracks takes track ids separated by commas, like 1,3");
         } else if (arg.starts_with("-") && arg.size() > 1) {
             return usage_error("unknown option " + std::string(arg));
         } else {
@@ -171,21 +287,21 @@ int main(int argc, char **argv) {
     }
     if (words.empty()) return usage_error("no command given");
     const std::string &command = words[0];
+    const std::vector<std::string> args(words.begin() + 1, words.end());
+
+    const Command *known = nullptr;
+    for (const Command &c : kCommands)
+        if (command == c.name) known = &c;
+    if (!known) return usage_error("unknown command " + command);
+    if (args.size() < known->min_args || args.size() > known->max_args) return usage_error(known->usage);
 
     if (command == "version") {
         if (as_json)
-            std::cout << json{{"event", "version"}, {"version", VSG_VERSION}}.dump() << '\n';
+            std::cout << one_line(json{{"event", "version"}, {"version", VSG_VERSION}}) << '\n';
         else
             std::cout << "vsg " << VSG_VERSION << '\n';
         return 0;
     }
-
-    auto wants = [&](size_t count) { return words.size() == count + 1; };
-    const bool takes_file = command == "probe" || command == "mux-options";
-    const bool known = takes_file || command == "settings" || command == "tools" || command == "gpu-info";
-    if (!known) return usage_error("unknown command " + command);
-    if (takes_file ? !wants(1) : !wants(0))
-        return usage_error(takes_file ? command + " takes one file" : command + " takes no arguments");
 
     vsg::Engine engine([&](const Event &event) { print_event(event, as_json); });
     if (engine.init(options) != vsg::Status::Ok) return 1;
@@ -193,8 +309,12 @@ int main(int argc, char **argv) {
     vsg::Status status = vsg::Status::Failed;
     if (command == "settings") status = engine.settings();
     if (command == "tools") status = engine.tools();
-    if (command == "probe") status = engine.probe(words[1]);
     if (command == "gpu-info") status = engine.gpu_info();
-    if (command == "mux-options") status = engine.mux_options(words[1]);
+    if (command == "probe") status = engine.probe(args[0]);
+    if (command == "tracks") status = engine.tracks(args[0]);
+    if (command == "mux-options") status = engine.mux_options(args[0]);
+    if (command == "extract") status = engine.extract(args[0], args[1], role, track_ids);
+    if (command == "attachments") status = engine.attachments(args[0], args[1], role);
+    if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;
 }

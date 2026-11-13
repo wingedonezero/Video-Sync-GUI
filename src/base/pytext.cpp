@@ -1,0 +1,314 @@
+#include "base/pytext.h"
+
+#include <cmath>
+#include <cstdint>
+
+namespace vsg::py {
+
+namespace {
+
+// One character of UTF-8 text at position i: its code point and length.
+// A byte that is not part of valid UTF-8 counts as U+FFFD with length 1, so
+// callers always advance and never mistake it for a space or a line end.
+struct Decoded {
+    char32_t code;
+    size_t length;
+};
+
+Decoded decode_at(std::string_view text, size_t i) {
+    const auto b = static_cast<unsigned char>(text[i]);
+    const size_t length = b < 0x80 ? 1 : (b >> 5) == 0x6 ? 2 : (b >> 4) == 0xE ? 3 : (b >> 3) == 0x1E ? 4 : 0;
+    if (length == 0 || i + length > text.size()) return {0xFFFD, 1};
+    char32_t code = length == 1 ? b : b & (0xFFu >> (length + 1));
+    for (size_t k = 1; k < length; k++) {
+        const auto next = static_cast<unsigned char>(text[i + k]);
+        if ((next & 0xC0) != 0x80) return {0xFFFD, 1};
+        code = (code << 6) | (next & 0x3Fu);
+    }
+    return {code, length};
+}
+
+bool is_continuation(std::string_view bytes, size_t i, unsigned char low = 0x80, unsigned char high = 0xBF) {
+    if (i >= bytes.size()) return false;
+    const auto b = static_cast<unsigned char>(bytes[i]);
+    return b >= low && b <= high;
+}
+
+} // namespace
+
+int64_t round_half_even(double x) { return static_cast<int64_t>(std::nearbyint(x)); }
+
+bool is_space(char32_t c) {
+    return (c >= 0x09 && c <= 0x0D) || (c >= 0x1C && c <= 0x20) || c == 0x85 || c == 0xA0 || c == 0x1680 ||
+           (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000;
+}
+
+bool is_blank(std::string_view text) {
+    for (size_t i = 0; i < text.size();) {
+        const Decoded d = decode_at(text, i);
+        if (!is_space(d.code)) return false;
+        i += d.length;
+    }
+    return true;
+}
+
+std::string strip(std::string_view text) {
+    size_t begin = 0;
+    while (begin < text.size()) {
+        const Decoded d = decode_at(text, begin);
+        if (!is_space(d.code)) break;
+        begin += d.length;
+    }
+    size_t end = begin, i = begin;
+    while (i < text.size()) {
+        const Decoded d = decode_at(text, i);
+        i += d.length;
+        if (!is_space(d.code)) end = i;
+    }
+    return std::string(text.substr(begin, end - begin));
+}
+
+std::string rstrip(std::string_view text) {
+    size_t end = 0, i = 0;
+    while (i < text.size()) {
+        const Decoded d = decode_at(text, i);
+        i += d.length;
+        if (!is_space(d.code)) end = i;
+    }
+    return std::string(text.substr(0, end));
+}
+
+std::string rstrip_newlines(std::string_view text) {
+    while (!text.empty() && text.back() == '\n') text.remove_suffix(1);
+    return std::string(text);
+}
+
+std::vector<std::string> split(std::string_view text) {
+    std::vector<std::string> out;
+    size_t start = std::string_view::npos;
+    for (size_t i = 0; i < text.size();) {
+        const Decoded d = decode_at(text, i);
+        if (is_space(d.code)) {
+            if (start != std::string_view::npos) out.emplace_back(text.substr(start, i - start));
+            start = std::string_view::npos;
+        } else if (start == std::string_view::npos) {
+            start = i;
+        }
+        i += d.length;
+    }
+    if (start != std::string_view::npos) out.emplace_back(text.substr(start));
+    return out;
+}
+
+std::vector<std::string> splitlines_keepends(std::string_view text) {
+    std::vector<std::string> out;
+    size_t start = 0;
+    for (size_t i = 0; i < text.size();) {
+        const Decoded d = decode_at(text, i);
+        size_t end = i + d.length;
+        const bool boundary = d.code == '\n' || d.code == '\r' || d.code == 0x0B || d.code == 0x0C ||
+                              (d.code >= 0x1C && d.code <= 0x1E) || d.code == 0x85 || d.code == 0x2028 ||
+                              d.code == 0x2029;
+        if (boundary) {
+            if (d.code == '\r' && end < text.size() && text[end] == '\n') end++; // \r\n is one ending
+            out.emplace_back(text.substr(start, end - start));
+            start = end;
+        }
+        i = end;
+    }
+    if (start < text.size()) out.emplace_back(text.substr(start));
+    return out;
+}
+
+std::string decode_utf8_replace(std::string_view bytes) {
+    static const std::string_view replacement = "\xEF\xBF\xBD";
+    std::string out;
+    out.reserve(bytes.size());
+    for (size_t i = 0; i < bytes.size();) {
+        const auto b = static_cast<unsigned char>(bytes[i]);
+        if (b < 0x80) {
+            out += bytes[i++];
+            continue;
+        }
+        // How many bytes this sequence needs, and the range its second byte
+        // must be in (which rules out overlong forms, surrogates and code
+        // points past U+10FFFF).
+        size_t need = 0;
+        unsigned char low = 0x80, high = 0xBF;
+        if (b >= 0xC2 && b <= 0xDF) {
+            need = 2;
+        } else if (b >= 0xE0 && b <= 0xEF) {
+            need = 3;
+            if (b == 0xE0) low = 0xA0;
+            if (b == 0xED) high = 0x9F;
+        } else if (b >= 0xF0 && b <= 0xF4) {
+            need = 4;
+            if (b == 0xF0) low = 0x90;
+            if (b == 0xF4) high = 0x8F;
+        }
+        // The well-formed bytes this sequence starts with. A bad sequence is
+        // replaced as a whole up to, not including, the byte that broke it.
+        size_t good = 0;
+        if (need >= 2) {
+            good = 1;
+            if (is_continuation(bytes, i + 1, low, high)) {
+                good = 2;
+                while (good < need && is_continuation(bytes, i + good)) good++;
+            }
+        }
+        if (need >= 2 && good == need) {
+            out += bytes.substr(i, need);
+            i += need;
+        } else {
+            out += replacement;
+            i += good == 0 ? 1 : good;
+        }
+    }
+    return out;
+}
+
+std::string universal_newlines(std::string_view text) {
+    std::string out;
+    out.reserve(text.size());
+    for (size_t i = 0; i < text.size(); i++) {
+        if (text[i] == '\r') {
+            out += '\n';
+            if (i + 1 < text.size() && text[i + 1] == '\n') i++;
+        } else {
+            out += text[i];
+        }
+    }
+    return out;
+}
+
+std::optional<int64_t> to_int(std::string_view raw) {
+    // int() ignores whitespace around the number.
+    const std::string stripped = strip(raw);
+    std::string_view text = stripped;
+    size_t i = 0;
+    bool negative = false;
+    if (i < text.size() && (text[i] == '+' || text[i] == '-')) negative = text[i++] == '-';
+    if (i >= text.size()) return std::nullopt;
+    // Built up as a negative number: the most negative 64-bit value has no
+    // positive counterpart.
+    int64_t value = 0;
+    bool last_was_digit = false;
+    for (; i < text.size(); i++) {
+        const char c = text[i];
+        if (c == '_') {
+            // only between two digits
+            if (!last_was_digit || i + 1 >= text.size()) return std::nullopt;
+            last_was_digit = false;
+            continue;
+        }
+        if (c < '0' || c > '9') return std::nullopt;
+        if (__builtin_mul_overflow(value, 10, &value) || __builtin_sub_overflow(value, c - '0', &value))
+            return std::nullopt;
+        last_was_digit = true;
+    }
+    if (!last_was_digit) return std::nullopt;
+    if (negative) return value;
+    if (value == INT64_MIN) return std::nullopt;
+    return -value;
+}
+
+std::string shell_quote(std::string_view text) {
+    if (text.empty()) return "''";
+    bool safe = true;
+    for (char c : text) {
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
+                        c == '@' || c == '%' || c == '+' || c == '=' || c == ':' || c == ',' || c == '.' || c == '/' ||
+                        c == '-';
+        if (!ok) {
+            safe = false;
+            break;
+        }
+    }
+    if (safe) return std::string(text);
+    std::string out = "'";
+    for (char c : text) {
+        if (c == '\'')
+            out += "'\"'\"'";
+        else
+            out += c;
+    }
+    return out + "'";
+}
+
+std::string upper_ascii(std::string_view text) {
+    std::string out(text);
+    for (char &c : out)
+        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+    return out;
+}
+
+std::string lower_ascii(std::string_view text) {
+    std::string out(text);
+    for (char &c : out)
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    return out;
+}
+
+std::string capitalize_ascii(std::string_view text) {
+    std::string out = lower_ascii(text);
+    if (!out.empty() && out[0] >= 'a' && out[0] <= 'z') out[0] = static_cast<char>(out[0] - 'a' + 'A');
+    return out;
+}
+
+std::string path_name(std::string_view path) {
+    // The last part of the path as pathlib sees it: "." and "/" have no parts.
+    const std::string whole = path_str(path);
+    if (whole == "." || whole == "/" || whole == "//") return "";
+    const size_t slash = whole.rfind('/');
+    return slash == std::string::npos ? whole : whole.substr(slash + 1);
+}
+
+std::string path_stem(std::string_view path) {
+    const std::string name = path_name(path);
+    const size_t dot = name.rfind('.');
+    // A leading dot is part of the name, and a trailing dot is no suffix.
+    if (dot == std::string::npos || dot == 0 || dot == name.size() - 1) return name;
+    return name.substr(0, dot);
+}
+
+std::string path_str(std::string_view path) {
+    if (path.empty()) return ".";
+    const bool absolute = path.front() == '/';
+    // POSIX keeps exactly two leading slashes apart from one; pathlib does too.
+    const bool two = path.size() >= 2 && path[1] == '/' && (path.size() == 2 || path[2] != '/');
+    std::string out;
+    size_t i = 0;
+    while (i < path.size()) {
+        while (i < path.size() && path[i] == '/') i++;
+        size_t end = path.find('/', i);
+        if (end == std::string_view::npos) end = path.size();
+        std::string_view part = path.substr(i, end - i);
+        if (!part.empty() && part != ".") {
+            if (!out.empty()) out += '/';
+            out += part;
+        }
+        i = end;
+    }
+    if (absolute) return (two ? "//" : "/") + out;
+    return out.empty() ? "." : out;
+}
+
+std::string path_join(std::string_view dir, std::string_view name) {
+    if (!name.empty() && name.front() == '/') return path_str(name);
+    if (name.empty()) return path_str(dir);
+    // An empty folder is the current one: the name alone, not "/name".
+    if (dir.empty()) return path_str(name);
+    std::string joined(dir);
+    if (joined.back() != '/') joined += '/';
+    return path_str(joined + std::string(name));
+}
+
+std::string path_with_suffix(std::string_view path, std::string_view suffix) {
+    const std::string whole = path_str(path);
+    const size_t slash = whole.rfind('/');
+    const std::string dir = slash == std::string::npos ? "" : whole.substr(0, slash + 1);
+    const std::string name = slash == std::string::npos ? whole : whole.substr(slash + 1);
+    return dir + path_stem(name) + std::string(suffix);
+}
+
+} // namespace vsg::py

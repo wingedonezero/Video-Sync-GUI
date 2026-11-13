@@ -1,0 +1,84 @@
+// `vsg-unit pytext <cases.json>`: runs base/pytext.h on the cases of
+// tests/data/pytext.json and prints what each gave, one JSON value per line.
+// tests/test_pytext.py compares that with what Python itself gave.
+//
+// Texts travel as hex of their UTF-8 bytes, so nothing depends on how JSON
+// escapes them, and the decoder's input can be bytes that are not UTF-8.
+
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+#include <json.hpp>
+
+#include "base/pytext.h"
+
+namespace {
+
+using nlohmann::json;
+
+std::string unhex(const std::string &hex) {
+    std::string out;
+    for (size_t i = 0; i + 1 < hex.size(); i += 2) out += static_cast<char>(std::stoi(hex.substr(i, 2), nullptr, 16));
+    return out;
+}
+
+std::string hexed(const std::string &text) {
+    static const char digits[] = "0123456789abcdef";
+    std::string out;
+    for (unsigned char c : text) {
+        out += digits[c >> 4];
+        out += digits[c & 15];
+    }
+    return out;
+}
+
+json hexed_list(const std::vector<std::string> &items) {
+    json out = json::array();
+    for (const std::string &item : items) out.push_back(hexed(item));
+    return out;
+}
+
+json run(const json &c) {
+    namespace py = vsg::py;
+    const std::string op = c["op"];
+    if (op == "round_half_even") return py::round_half_even(std::stod(c["in"].get<std::string>()));
+    const std::string in = unhex(c["in"]);
+    const std::string arg = c.contains("arg") ? unhex(c["arg"]) : std::string();
+    if (op == "is_blank") return py::is_blank(in);
+    if (op == "strip") return hexed(py::strip(in));
+    if (op == "rstrip") return hexed(py::rstrip(in));
+    if (op == "rstrip_newlines") return hexed(py::rstrip_newlines(in));
+    if (op == "split") return hexed_list(py::split(in));
+    if (op == "splitlines_keepends") return hexed_list(py::splitlines_keepends(in));
+    if (op == "shell_quote") return hexed(py::shell_quote(in));
+    if (op == "universal_newlines") return hexed(py::universal_newlines(in));
+    if (op == "decode_utf8_replace") return hexed(py::decode_utf8_replace(in));
+    if (op == "to_int") {
+        const auto value = py::to_int(in);
+        return value ? json(*value) : json(nullptr);
+    }
+    if (op == "capitalize_ascii") return hexed(py::capitalize_ascii(in));
+    if (op == "upper_ascii") return hexed(py::upper_ascii(in));
+    if (op == "lower_ascii") return hexed(py::lower_ascii(in));
+    if (op == "path_str") return hexed(py::path_str(in));
+    if (op == "path_name") return hexed(py::path_name(in));
+    if (op == "path_stem") return hexed(py::path_stem(in));
+    if (op == "path_with_suffix") return hexed(py::path_with_suffix(in, arg));
+    if (op == "path_join") return hexed(py::path_join(in, arg));
+    return "unknown op " + op;
+}
+
+} // namespace
+
+int run_pytext_cases(const char *path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        std::fprintf(stderr, "cannot read %s\n", path);
+        return 2;
+    }
+    const json data = json::parse(std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
+    for (const json &c : data["cases"]) std::printf("%s\n", run(c).dump().c_str());
+    return 0;
+}

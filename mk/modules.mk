@@ -3,8 +3,9 @@
 # by the include paths given here and checked by tests/test_layers.py:
 #
 #   base    libc, the C++ library, tomlc17 (settings file), JSON
-#   media   base + FFmpeg (the only module here with FFmpeg's include path)
-#   mux     base, JSON (reads a plan file)
+#   media   base + FFmpeg (the only module here with FFmpeg's include path), JSON
+#           (mkvmerge -J)
+#   mux     base, media, JSON (reads a plan file; extraction runs tools)
 #   engine  base, media, mux: no library's include path but the JSON header
 #           (worker messages), so a step or the orchestrator cannot include
 #           FFmpeg, torch or any other library
@@ -20,7 +21,7 @@ $(BUILD)/base/tomlc17.o: $(LIBS)/tomlc17/tomlc17.c
 $(eval $(call our_module,base,-isystem $(LIBS)/tomlc17 $(JSON_INC),))
 
 # ---- media ----
-$(eval $(call our_module,media,-isystem $(FFMPEG)/include,$(BUILD)/ffmpeg/.installed))
+$(eval $(call our_module,media,-isystem $(FFMPEG)/include $(JSON_INC),$(BUILD)/ffmpeg/.installed))
 
 # ---- mux ----
 $(eval $(call our_module,mux,$(JSON_INC),))

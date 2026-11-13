@@ -24,8 +24,9 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 38 pytest tests: layer rules, settings file, commands (probe checked against ffprobe), unit checks (`vsg-unit`), a child dying with its parent, the GUI started headless, a crash leaving its record. `./build.sh test` runs 37 against the debug build; the crash test needs a release build (`make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`), where all 38 pass |
+| Tests | 563 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
+| 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run` |
 
 ### Not done, and known gaps in the skeleton
 
@@ -55,6 +56,10 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Piece | Python | Native | Cases | Result |
 |---|---|---|---|---|
 | mkvmerge options | `vsg_core/mux/options_builder.py` | `src/mux/options.cpp` | 344 plans: 44 written by hand (every delay rule, exact halves, blank and odd track names, missing file) and 300 random | tokens identical, options file byte-identical, per-track delay records identical; the 12 plans the Python app refuses are refused with the same message |
+| Python's text and number rules | `round`, `str.strip / split / splitlines`, `bytes.decode(errors="replace")`, `shlex.quote`, `int`, `pathlib` | `src/base/pytext.cpp` | 4,731 inputs | every answer identical (the first run found 33 that were not: `int()` with spaces around the number, and `pathlib` on an empty folder, `/` and `.`) |
+| Tool runner | `vsg_core/io/runner.py` (`CommandRunner.run`, text mode) | `src/media/run_tool.cpp` | 135 runs: 13 kinds of output (progress, carriage returns, odd line endings, bad bytes, 70,000-character lines, none) under 5 log settings, exit 0 and 3, plus stderr ordering, signals, quoting | log lines and returned text identical |
+| Track reading | `get_stream_info_with_delays` | `src/media/mkv_info.cpp` | 12 mkvmerge outputs, with every rounding case of the container delay for audio, video and subtitles | tracks, delays and log lines identical |
+| Extraction | `extract_tracks`, `extract_attachments` | `src/mux/extract.cpp` | 20 scenarios against stand-in tools: every codec's extension, chosen tracks, each kind of failure with its full report, A_MS/ACM through ffmpeg, font detection | returned records, log lines, the failure reports word for word, and the files written (names and sizes) identical |
 
 Things the comparison pinned down that are easy to get wrong:
 
@@ -69,12 +74,57 @@ Things the comparison pinned down that are easy to get wrong:
 - **A preserved video track is dropped** from the output, as the Python app
   does (its builder only re-inserts preserved audio and subtitles).
 
+Track reading and extraction are also checked against the real tools
+(`tests/test_tools_real.py`): a Matroska file made in the test with one audio
+track 250 ms late reads back with that track's container delay at 250 and the
+others at 0; every extracted file is byte-identical to what `mkvextract`
+writes when run directly; the font attachment comes out whole.
+
+### Python behaviour kept as it is, for the maintainer to decide
+
+The port reproduces these because the Python app does them. Each looks like
+a mistake or a doubtful choice. None is changed without a decision.
+
+1. **A_MS/ACM audio with chosen tracks picks the wrong stream.**
+   `extract_tracks` counts audio tracks only among the tracks being extracted,
+   then gives that count to ffmpeg as `-map 0:a:N`, which counts all the
+   file's audio tracks. With every track extracted the two agree. With
+   specific tracks chosen and an earlier audio track left out, ffmpeg is
+   pointed at a different audio stream. The reference shows it: in a file
+   whose audio tracks are ids 1 to 5, choosing ids 3 and 5 runs ffmpeg with
+   `0:a:0` and `0:a:1` (the streams of ids 1 and 2). It affects only A_MS/ACM
+   audio (old AVI-style tracks).
+2. **mkvmerge finishing with warnings counts as a failure.** Any non-zero
+   exit code is a failure in `CommandRunner.run`, and mkvmerge exits with 1
+   when it finished with warnings. For `mkvmerge -J` that means a file whose
+   identification warns cannot be read.
+3. **A failed attachment extraction is not noticed.** `extract_attachments`
+   ignores what mkvextract returned and hands back the paths either way.
+4. **A preserved video track is dropped from the mux** (see above).
+5. **A progress line that does not end in a number is dropped from the log**
+   without being counted as output, so it is also missing from the tail shown
+   on failure.
+6. **The failure report reads a track's id back out of its own text**, so a
+   track name containing "ID " changes the id shown in the suggested
+   `mkvextract` command (in the reference: a track named "Signs ID 9, Songs"
+   with id 2 gets `tracks 9:test_track_9.bin`).
+
+### Differences from the Python app, on purpose
+
+- **A tool that cannot be started**: the log line starts with the Python
+  app's "[!] Failed to execute command: " but our own words follow.
+- **`mkvmerge -J` output that is JSON but not an object** is reported as
+  unreadable. The Python app crashes on it.
+- **A run can be cancelled**, and a child process dies with the app.
+- **`vsg --json` writes plain ASCII**, every other character as a `\u`
+  escape, so no character inside a record can split it into two lines.
+
 ### Next
 
-The rest of step 3: the tool runner with the Python app's logging (command
-line, progress lines, output tails), reading a file's tracks with
-`mkvmerge -J` (with container delays) and track extraction with `mkvextract`,
-each compared against the Python app the same way.
+Step 3 is done except for one piece: the track list the selection dialog
+shows (`get_track_info_for_dialog`), which adds ffprobe's details (profile,
+bit rate, HDR, channel layout) to each track's description. Then step 4,
+`audio`: the edit plan, the FLAC finisher and the passthrough cuts.
 
 ## Why
 

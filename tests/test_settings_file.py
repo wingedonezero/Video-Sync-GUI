@@ -12,9 +12,15 @@ INVALID, REMOVED, ADDED, BAD_VALUE, UNKNOWN = 101, 102, 103, 104, 105
 # every setting the settings view shows, at its default
 DEFAULTS = {
     "log.level": "info",
+    "log.compact": "true",
+    "log.tail_lines": "0",
+    "log.error_tail": "20",
+    "log.progress_step": "20",
     "tools.mkvmerge": "",
     "tools.mkvextract": "",
     "tools.mkvpropedit": "",
+    "tools.ffmpeg": "",
+    "tools.ffprobe": "",
     "mux.apply_dialog_norm_gain": "false",
     "mux.disable_track_statistics_tags": "false",
     "mux.disable_header_compression": "true",

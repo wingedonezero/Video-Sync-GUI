@@ -27,10 +27,13 @@ enum class Msg : int {
     ProcessExitNonZero = 202,
     ToolNotFound = 203,
     ToolVersionUnreadable = 204,
+    ToolCancelled = 205,
 
     // 300: media
     MediaOpenFailed = 300,
     MediaNoStreamInfo = 301,
+    MkvInfoUnreadable = 302,
+    MkvInfoInvalid = 303,
 
     // 400: GPU worker
     GpuWorkerMissing = 400,
@@ -42,6 +45,10 @@ enum class Msg : int {
     MuxItemMissingPath = 500,
     MuxPlanUnreadable = 501,
     MuxPlanInvalid = 502,
+    ExtractNoStreamInfo = 510,
+    ExtractFailed = 511,
+    ExtractVerificationFailed = 512,
+    ExtractAcmFailed = 513,
 
     // 900: command line
     UsageError = 900,

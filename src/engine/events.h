@@ -14,7 +14,9 @@
 
 #include "base/log.h"
 #include "media/probe.h"
+#include "media/mkv_info.h"
 #include "media/tools.h"
+#include "mux/extract.h"
 #include "mux/options.h"
 
 namespace vsg {
@@ -69,6 +71,27 @@ struct EventMuxOptions {
     std::string options_file; // the tokens as mkvmerge's @options file
 };
 
+// What mkvmerge says is in a file.                           (JSON "tracks")
+struct EventTracks {
+    std::string path;
+    media::MkvInfo info;
+};
+
+// The tracks taken out of a file.                            (JSON "extracted")
+struct EventExtracted {
+    std::vector<mux::ExtractedTrack> tracks;
+};
+
+// The font attachments taken out of a file.                  (JSON "attachments")
+struct EventAttachments {
+    std::vector<std::string> files;
+};
+
+// Everything a tool printed (tool-run).                      (JSON "tool_output")
+struct EventToolOutput {
+    std::string output;
+};
+
 // A command ended.                                           (JSON "result")
 struct EventResult {
     std::string command;
@@ -76,7 +99,8 @@ struct EventResult {
 };
 
 using Event =
-    std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventResult>;
+    std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
+                 EventExtracted, EventAttachments, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

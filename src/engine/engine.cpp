@@ -13,7 +13,10 @@
 #include "base/process.h"
 #include "engine/gpu_worker.h"
 #include "media/probe.h"
+#include "media/mkv_info.h"
+#include "media/run_tool.h"
 #include "media/tools.h"
+#include "mux/extract.h"
 #include "mux/options.h"
 #include "mux/plan_json.h"
 
@@ -114,18 +117,18 @@ Status Engine::tools() {
     begin();
     struct Wanted {
         const char *name;
-        const char *setting; // nullptr: ours, shipped next to the app
+        const char *setting;
+        bool bundled; // ours, shipped next to the app
     };
-    static const Wanted wanted[] = {{"mkvmerge", "tools.mkvmerge"},
-                                    {"mkvextract", "tools.mkvextract"},
-                                    {"mkvpropedit", "tools.mkvpropedit"},
-                                    {"ffmpeg", nullptr},
-                                    {"ffprobe", nullptr}};
+    static const Wanted wanted[] = {{"mkvmerge", "tools.mkvmerge", false},
+                                    {"mkvextract", "tools.mkvextract", false},
+                                    {"mkvpropedit", "tools.mkvpropedit", false},
+                                    {"ffmpeg", "tools.ffmpeg", true},
+                                    {"ffprobe", "tools.ffprobe", true}};
     bool all = true;
     for (const Wanted &w : wanted) {
         if (cancel_.load()) break;
-        media::ToolInfo tool =
-            media::find_tool(w.name, w.setting ? settings_.get_text(w.setting) : std::string(), w.setting == nullptr);
+        media::ToolInfo tool = media::find_tool(w.name, settings_.get_text(w.setting), w.bundled);
         all = all && tool.found && !tool.version.empty();
         send(EventTool{std::move(tool)});
     }
@@ -170,6 +173,73 @@ Status Engine::mux_options(const std::string &plan_path) {
     event.options = std::move(*options);
     send(event);
     return finish("mux-options", Status::Ok);
+}
+
+media::ToolLogOptions Engine::tool_log_options() const {
+    media::ToolLogOptions options;
+    options.compact = settings_.get_bool("log.compact");
+    options.tail_lines = static_cast<int>(settings_.get_int("log.tail_lines"));
+    options.error_tail = static_cast<int>(settings_.get_int("log.error_tail"));
+    options.progress_step = static_cast<int>(settings_.get_int("log.progress_step"));
+    return options;
+}
+
+std::string Engine::tool_path(const std::string &name, bool bundled) const {
+    const std::string &configured = settings_.get_text("tools." + name);
+    if (!configured.empty()) return configured;
+    if (bundled) {
+        std::string beside = program_dir() + "/" + name;
+        std::error_code ec;
+        if (std::filesystem::exists(beside, ec)) return beside;
+    }
+    return name;
+}
+
+mux::ExtractTools Engine::extract_tools() const {
+    return {tool_path("mkvmerge", false), tool_path("mkvextract", false), tool_path("ffmpeg", true)};
+}
+
+Status Engine::tracks(const std::string &path) {
+    begin();
+    auto info = media::read_mkv_info(tool_path("mkvmerge", false), path, tool_log_options(), &cancel_);
+    if (!info) {
+        // a JSON problem was logged where it was found; anything else is said here
+        if (info.error().code != Msg::MkvInfoInvalid) log_error(info.error());
+        return finish("tracks", Status::Failed);
+    }
+    send(EventTracks{path, std::move(*info)});
+    return finish("tracks", Status::Ok);
+}
+
+Status Engine::extract(const std::string &path, const std::string &out_dir, const std::string &role,
+                       const std::optional<std::vector<int64_t>> &track_ids) {
+    begin();
+    auto extracted = mux::extract_tracks(path, out_dir, extract_tools(), role, track_ids, tool_log_options(), &cancel_);
+    if (!extracted) {
+        log_error(extracted.error());
+        return finish("extract", Status::Failed);
+    }
+    send(EventExtracted{std::move(*extracted)});
+    return finish("extract", Status::Ok);
+}
+
+Status Engine::attachments(const std::string &path, const std::string &out_dir, const std::string &role) {
+    begin();
+    auto files = mux::extract_attachments(path, out_dir, extract_tools(), role, tool_log_options(), &cancel_);
+    if (!files) {
+        log_error(files.error());
+        return finish("attachments", Status::Failed);
+    }
+    send(EventAttachments{std::move(*files)});
+    return finish("attachments", Status::Ok);
+}
+
+Status Engine::tool_run(const std::vector<std::string> &argv) {
+    begin();
+    auto output = media::run_tool(argv, tool_log_options(), &cancel_);
+    if (!output) return finish("tool-run", Status::Failed);
+    send(EventToolOutput{std::move(*output)});
+    return finish("tool-run", Status::Ok);
 }
 
 Status Engine::gpu_info() {

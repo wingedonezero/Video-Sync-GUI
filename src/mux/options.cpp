@@ -1,7 +1,8 @@
 #include "mux/options.h"
 
-#include <cmath>
 #include <format>
+
+#include "base/pytext.h"
 
 namespace vsg::mux {
 
@@ -9,45 +10,9 @@ namespace {
 
 // A measured delay to whole milliseconds the way the Python app does it:
 // Python's round(), which sends an exact half to the even neighbour (2.5 -> 2,
-// 3.5 -> 4, -1001.5 -> -1002). std::nearbyint does the same in the default
-// rounding mode. Not "half up": the two differ on exact halves, and the
-// output must match the Python app's.
-Ms round_like_python(double ms) { return Ms(static_cast<int64_t>(std::nearbyint(ms))); }
-
-// A fractional delay in a reason text, as Python prints round(x): the rounded whole number.
-int64_t rounded(double ms) { return round_like_python(ms).value; }
-
-// What Python's str.isspace() calls whitespace: the ASCII ones and the Unicode
-// spaces (a track name of only U+3000, the ideographic space, is blank too).
-bool python_whitespace(char32_t c) {
-    return (c >= 0x09 && c <= 0x0D) || (c >= 0x1C && c <= 0x20) || c == 0x85 || c == 0xA0 || c == 0x1680 ||
-           (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000;
-}
-
-// Python's `not text.strip()`: nothing is left once whitespace is removed.
-// text is UTF-8; a byte sequence that is not valid UTF-8 is not whitespace.
-bool blank(const std::string &text) {
-    for (size_t i = 0; i < text.size();) {
-        const auto b = static_cast<unsigned char>(text[i]);
-        const size_t length = b < 0x80 ? 1 : (b >> 5) == 0x6 ? 2 : (b >> 4) == 0xE ? 3 : (b >> 3) == 0x1E ? 4 : 0;
-        if (length == 0 || i + length > text.size()) return false;
-        char32_t code = length == 1 ? b : b & (0xFFu >> (length + 1));
-        for (size_t k = 1; k < length; k++) {
-            const auto next = static_cast<unsigned char>(text[i + k]);
-            if ((next & 0xC0) != 0x80) return false;
-            code = (code << 6) | (next & 0x3Fu);
-        }
-        if (!python_whitespace(code)) return false;
-        i += length;
-    }
-    return true;
-}
-
-std::string upper_ascii(std::string text) {
-    for (char &c : text)
-        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
-    return text;
-}
+// 3.5 -> 4, -1001.5 -> -1002). Not "half up": the two differ on exact halves,
+// and the output must match the Python app's.
+Ms round_like_python(double ms) { return Ms(py::round_half_even(ms)); }
 
 // The source whose delay applies to a track: its own, or for an external
 // subtitle the source it is synced to (which may be absent).
@@ -129,7 +94,7 @@ std::string delay_reason(const MergePlan &plan, const PlanItem &item, const std:
     if (track.source == "Source 1" && track.type == TrackType::Video)
         return "global_shift_only (video defines timeline)";
     if (track.source == "Source 1" && track.type == TrackType::Audio)
-        return std::format("container_delay({}ms) + global_shift({}ms)", rounded(item.container_delay_ms),
+        return std::format("container_delay({}ms) + global_shift({}ms)", py::round_half_even(item.container_delay_ms),
                            plan.delays.global_shift.value);
     if (subtitle && item.stepping_adjusted) return "stepping_adjusted=True (delay embedded in subtitle file)";
     if (subtitle && item.frame_adjusted) return "frame_adjusted=True (delay embedded in subtitle file)";
@@ -205,7 +170,7 @@ Result<MkvmergeOptions> build_mkvmerge_options(const MergePlan &plan, const MuxS
 
         if (!item.custom_name.empty())
             add({"--track-name", "0:" + item.custom_name});
-        else if (item.apply_track_name && !blank(track.name))
+        else if (item.apply_track_name && !py::is_blank(track.name))
             add({"--track-name", "0:" + track.name});
 
         add({"--sync", std::format("0:{:+d}", delay.value)});
@@ -216,7 +181,7 @@ Result<MkvmergeOptions> build_mkvmerge_options(const MergePlan &plan, const MuxS
         if (settings.apply_dialog_norm_gain && track.type == TrackType::Audio && !item.dialnorm_removed &&
             !item.keep_dialnorm) {
             // "EAC3" contains "AC3": the one test covers both codec ids.
-            if (upper_ascii(track.codec_id).find("AC3") != std::string::npos)
+            if (py::upper_ascii(track.codec_id).find("AC3") != std::string::npos)
                 add({"--remove-dialog-normalization-gain", "0"});
         }
 

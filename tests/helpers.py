@@ -25,7 +25,9 @@ class Run:
     def __init__(self, completed: subprocess.CompletedProcess) -> None:
         self.code = completed.returncode
         self.stderr = completed.stderr
-        self.events = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
+        # one record per line; split on the newline only (str.splitlines would also
+        # split on other line-ending characters)
+        self.events = [json.loads(line) for line in completed.stdout.split("\n") if line.strip()]
 
     def of(self, kind: str) -> list[dict]:
         return [e for e in self.events if e["event"] == kind]

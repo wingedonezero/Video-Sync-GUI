@@ -11,6 +11,8 @@
 #define VSG_ENGINE_ENGINE_H
 
 #include <atomic>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -45,6 +47,15 @@ class Engine {
     // mkvmerge's arguments for the merge plan in a JSON file (mux/plan_json.h),
     // with the mux settings in effect.
     Status mux_options(const std::string &plan_path);
+    // A file's tracks and attachments as mkvmerge reports them, with container delays.
+    Status tracks(const std::string &path);
+    // Extracts tracks (all, or the given ids) into out_dir, named for role ("Source 2").
+    Status extract(const std::string &path, const std::string &out_dir, const std::string &role,
+                   const std::optional<std::vector<int64_t>> &track_ids);
+    // Extracts the font attachments into out_dir.
+    Status attachments(const std::string &path, const std::string &out_dir, const std::string &role);
+    // Runs any program through the tool runner, with the log settings in effect.
+    Status tool_run(const std::vector<std::string> &argv);
 
     // Stops the running command as soon as it can; safe from any thread.
     void cancel();
@@ -60,6 +71,10 @@ class Engine {
     bool show_detail_ = false;
 
     void begin();
+    media::ToolLogOptions tool_log_options() const;
+    // Where a tool is: the setting, else ours next to the app (bundled), else its name for PATH.
+    std::string tool_path(const std::string &name, bool bundled) const;
+    mux::ExtractTools extract_tools() const;
     void send(const Event &event) const;
     Status finish(const std::string &command, Status status);
 };

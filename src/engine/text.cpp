@@ -74,6 +74,34 @@ std::string text_of(const EventMuxOptions &e) {
     return out;
 }
 
+std::string text_of(const EventTracks &e) {
+    std::string out = std::format("{}\n  container: {}", e.path, e.info.container_type);
+    for (const media::MkvTrack &t : e.info.tracks) {
+        out += std::format("\n  #{} {:<10} {} [{}]", t.id, t.type, t.codec_id.empty() ? t.codec : t.codec_id, t.language);
+        if (!t.track_name.empty()) out += std::format(" \"{}\"", t.track_name);
+        if (t.type == "audio" || t.type == "video") out += std::format(" delay {:+d} ms", t.container_delay.value);
+        if (t.default_track) out += " default";
+        if (t.forced_track) out += " forced";
+    }
+    for (const media::MkvAttachment &a : e.info.attachments)
+        out += std::format("\n  attachment {} {} ({}, {} bytes)", a.id, a.file_name, a.content_type, a.size);
+    return out;
+}
+
+std::string text_of(const EventExtracted &e) {
+    std::string out = std::format("extracted {} track(s):", e.tracks.size());
+    for (const mux::ExtractedTrack &t : e.tracks) out += std::format("\n  #{} {} -> {}", t.id, t.type, t.path);
+    return out;
+}
+
+std::string text_of(const EventAttachments &e) {
+    std::string out = std::format("{} font attachment(s):", e.files.size());
+    for (const std::string &f : e.files) out += "\n  " + f;
+    return out;
+}
+
+std::string text_of(const EventToolOutput &e) { return e.output; }
+
 std::string text_of(const EventResult &e) {
     return e.status == Status::Ok ? std::string() : std::format("{}: {}", e.command, status_name(e.status));
 }
