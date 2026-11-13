@@ -1,9 +1,12 @@
-// vsg-unit: checks on the base module's own code, which has no command of its
-// own to be tested through.
+// vsg-unit: checks on code that has no command of its own to be tested
+// through (the base module, the audio module's arithmetic).
 //
 //   vsg-unit [filter]             every check whose name contains filter
 //   vsg-unit pytext <cases.json>  runs base/pytext.h on reference cases
 //                                 (pytext_cases.cpp)
+//   vsg-unit audio <cases.json>   runs the audio module's sample arithmetic
+//                                 and edit plan on reference cases
+//                                 (audio_cases.cpp)
 //   vsg-unit hold-child <file>    starts a long-running child through the
 //                                 process runner, writing the child's pid to
 //                                 <file>, and waits: tests/test_process.py
@@ -35,9 +38,11 @@ void record_failure(const char *file, int line, const std::string &what) {
 } // namespace unit
 
 int run_pytext_cases(const char *path); // pytext_cases.cpp
+int run_audio_cases(const char *path);  // audio_cases.cpp
 
 int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "pytext") == 0) return run_pytext_cases(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "audio") == 0) return run_audio_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "hold-child") == 0) {
         std::string script = std::string("echo $$ > '") + argv[2] + "'; exec sleep 300";
         auto status = vsg::run_process({"/bin/sh", "-c", script}, {});

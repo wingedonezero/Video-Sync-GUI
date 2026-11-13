@@ -2,6 +2,7 @@
 // arguments into one engine call and renders the engine's events, as text for
 // a person or with --json as one JSON record per event for tests and scripts.
 
+#include <charconv>
 #include <cstdint>
 #include <cstdio>
 #include <iostream>
@@ -12,6 +13,7 @@
 
 #include <json.hpp>
 
+#include "base/pytext.h"
 #include "engine/engine.h"
 #include "engine/text.h"
 
@@ -35,6 +37,9 @@ commands:
   attachments <file> <folder>
                              extract the font attachments into a folder (--role)
   mux-options <plan>         mkvmerge's arguments for a merge plan (a JSON file)
+  audio-delay <ms> <rate> [<video end ns>]
+                             how a delay is put into audio of that sample rate, to
+                             the sample: silence added or samples cut, the edit plan
   tool-run <program> [arguments]
                              run a program through the tool runner, logged as the app logs tools
   gpu-info                   start the GPU worker and report what it finds
@@ -125,6 +130,20 @@ json to_json(const vsg::EventMuxOptions &e) {
             {"tokens", e.options.tokens},
             {"options_file", e.options_file},
             {"track_delays", std::move(delays)}};
+}
+
+json to_json(const vsg::EventAudioDelay &e) {
+    return {{"event", "audio_delay"},
+            {"delay_ms", e.delay_ms},
+            {"delay_ns", e.bake.delay.value},
+            {"rate", e.bake.rate},
+            {"samples", e.bake.samples.value},
+            {"silence_added", e.bake.silence_added().value},
+            {"trimmed_start", e.bake.trimmed_start().value},
+            {"residual_ns", e.bake.residual_ns()},
+            {"video_end_ns", e.video_end ? json(e.video_end->value) : json(nullptr)},
+            {"max_output_samples", e.max_output_samples ? json(e.max_output_samples->value) : json(nullptr)},
+            {"plan", e.plan}};
 }
 
 json to_json(const vsg::EventTracks &e) {
@@ -232,6 +251,7 @@ const Command kCommands[] = {
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
     {"attachments", 2, 2, "attachments takes a file and a folder"},
+    {"audio-delay", 2, 3, "audio-delay takes a delay in ms, a sample rate and, if wanted, the video's end in ns"},
     {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
 };
 
@@ -336,6 +356,17 @@ int main(int argc, char **argv) {
     if (command == "mux-options") status = engine.mux_options(args[0]);
     if (command == "extract") status = engine.extract(args[0], args[1], role, track_ids);
     if (command == "attachments") status = engine.attachments(args[0], args[1], role);
+    if (command == "audio-delay") {
+        // The delay as Python's float() reads it; the others whole numbers.
+        double delay_ms = 0;
+        const char *end = args[0].data() + args[0].size();
+        const auto read = std::from_chars(args[0].data(), end, delay_ms);
+        const auto rate = vsg::py::to_int(args[1]);
+        const auto video_end = args.size() > 2 ? vsg::py::to_int(args[2]) : std::optional<int64_t>();
+        if (read.ec != std::errc() || read.ptr != end || !rate || (args.size() > 2 && !video_end))
+            return usage_error(known->usage);
+        status = engine.audio_delay(delay_ms, *rate, video_end ? std::optional(vsg::Ns(*video_end)) : std::nullopt);
+    }
     if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;
 }

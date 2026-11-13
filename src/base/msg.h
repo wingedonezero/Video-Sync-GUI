@@ -50,6 +50,10 @@ enum class Msg : int {
     ExtractVerificationFailed = 512,
     ExtractAcmFailed = 513,
 
+    // 600: audio
+    AudioPlanInvalid = 600,
+    AudioValueInvalid = 601,
+
     // 900: command line
     UsageError = 900,
 };

@@ -5,6 +5,8 @@
 // Texts travel as hex of their UTF-8 bytes, so nothing depends on how JSON
 // escapes them, and the decoder's input can be bytes that are not UTF-8.
 
+#include <bit>
+#include <cstdint>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -40,6 +42,14 @@ json hexed_list(const std::vector<std::string> &items) {
     return out;
 }
 
+// A whole number in decimal, up to 128 bits.
+__int128 wide(const std::string &text) {
+    __int128 value = 0;
+    for (char c : text)
+        if (c != '-') value = value * 10 + (c - '0');
+    return text.starts_with('-') ? -value : value;
+}
+
 json run(const json &c) {
     namespace py = vsg::py;
     const std::string op = c["op"];
@@ -67,6 +77,13 @@ json run(const json &c) {
     if (op == "path_stem") return hexed(py::path_stem(in));
     if (op == "path_with_suffix") return hexed(py::path_with_suffix(in, arg));
     if (op == "path_join") return hexed(py::path_join(in, arg));
+    if (op == "int_true_divide") {
+        // both numbers in decimal; the answer as the hex of the double's 8 bytes
+        const double value = py::int_true_divide(wide(in), static_cast<int64_t>(wide(arg)));
+        char text[17];
+        std::snprintf(text, sizeof text, "%016llx", static_cast<unsigned long long>(std::bit_cast<uint64_t>(value)));
+        return std::string(text);
+    }
     return "unknown op " + op;
 }
 

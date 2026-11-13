@@ -25,6 +25,7 @@ import random
 import re
 import shlex
 import shutil
+import struct
 import sys
 from pathlib import Path
 
@@ -154,6 +155,27 @@ def pytext_cases() -> list[dict]:
                           "out": hexed(str(pp.with_suffix(".wav")))})
         for n in names:
             cases.append({"op": "path_join", "in": hexed(p), "arg": hexed(n), "out": hexed(str(pp / n))})
+
+    # int / int: one rounding of the exact quotient. The numbers are written
+    # in decimal, the float as the hex of its 8 bytes. Halves between two
+    # floats (2**53 + 1 over 1, and over powers of two), quotients just above
+    # and below them, and numerators past 64 bits (samples times 10**9).
+    div = random.Random(53)
+    pairs = [(0, 1), (0, -7), (1, 1), (-1, 1), (1, 3), (-1, 3), (2, 3), (1, 10), (10**9, 48000), (-(10**9), 44100),
+             (2**53 + 1, 1), (2**53 + 3, 1), (2**54 + 2, 1), (2**54 + 6, 1), (2**53 + 1, 2), (2**53 + 1, 4),
+             (2**60 + 2**7, 2**10), (2**60 + 3 * 2**7, 2**10), ((2**53 + 1) * 3, 3), ((2**53 + 1) * 3 + 1, 3),
+             ((2**53 + 1) * 3 - 1, 3), ((2**53 + 3) * 48000, 48000), ((2**53 + 3) * 48000 - 1, 48000),
+             (2**126, 1), (2**126 + 2**73, 1), (2**126 + 2**73 + 1, 1), (-(2**126), 2**63 - 1), (1, 2**63 - 1),
+             (1, -(2**63)), (2**63 - 1, 2**63 - 1), (3, 2**62), (10**27, 7)]
+    for _ in range(300):
+        samples = div.randint(-(2**63) + 1, 2**63 - 1) >> div.randint(0, 62)
+        pairs.append((samples * 10**9, div.choice([8000, 44100, 48000, 96000, 192000, div.randint(1, 10**9)])))
+    for _ in range(200):
+        pairs.append((div.randint(-(2**126), 2**126) >> div.randint(0, 120),
+                      div.choice([1, -1]) * (div.randint(1, 2**63 - 1) >> div.randint(0, 62) or 1)))
+    for a, b in pairs:
+        cases.append({"op": "int_true_divide", "in": hexed(str(a)), "arg": hexed(str(b)),
+                      "out": struct.pack(">d", a / b).hex()})
     return cases
 
 

@@ -56,6 +56,10 @@ class Engine {
                    const std::optional<std::vector<int64_t>> &track_ids);
     // Extracts the font attachments into out_dir.
     Status attachments(const std::string &path, const std::string &out_dir, const std::string &role);
+    // How a delay (ms, as the analysis reports it) is put into audio of this
+    // sample rate: samples of silence or cut, what is left over, the edit
+    // plan; capped at the video's end when one is given.
+    Status audio_delay(double delay_ms, int64_t rate, std::optional<Ns> video_end);
     // Runs any program through the tool runner, with the log settings in effect.
     Status tool_run(const std::vector<std::string> &argv);
 

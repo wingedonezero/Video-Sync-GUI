@@ -15,4 +15,4 @@ format:
 lint:
 	clang-tidy --quiet $(wildcard $(ROOT)/src/base/*.cpp) -- $(TIDY_BASE) -isystem $(LIBS)/tomlc17
 	clang-tidy --quiet $(wildcard $(ROOT)/src/media/*.cpp) -- $(TIDY_BASE) -isystem $(FFMPEG)/include
-	clang-tidy --quiet $(wildcard $(ROOT)/src/mux/*.cpp $(ROOT)/src/engine/*.cpp $(ROOT)/src/cli/*.cpp) -- $(TIDY_BASE)
+	clang-tidy --quiet $(wildcard $(ROOT)/src/audio/*.cpp $(ROOT)/src/mux/*.cpp $(ROOT)/src/engine/*.cpp $(ROOT)/src/cli/*.cpp) -- $(TIDY_BASE)

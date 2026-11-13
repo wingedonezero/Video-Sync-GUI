@@ -26,8 +26,9 @@ SRC = ROOT / "src"
 MAY_INCLUDE = {
     "base": set(),
     "media": {"base"},
+    "audio": {"base", "media"},
     "mux": {"base", "media"},
-    "engine": {"base", "media", "mux"},
+    "engine": {"base", "media", "mux", "audio"},
     "cli": {"engine", "base"},
     "gui": {"engine", "base"},
     "gpu": {"base"},

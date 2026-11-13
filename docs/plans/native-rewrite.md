@@ -24,9 +24,10 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 707 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 717 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
+| 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
 
 ### Not done, and known gaps in the skeleton
 
@@ -56,11 +57,12 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Piece | Python | Native | Cases | Result |
 |---|---|---|---|---|
 | mkvmerge options | `vsg_core/mux/options_builder.py` | `src/mux/options.cpp` | 344 plans: 44 written by hand (every delay rule, exact halves, blank and odd track names, missing file) and 300 random | tokens identical, options file byte-identical, per-track delay records identical; the 12 plans the Python app refuses are refused with the same message |
-| Python's text and number rules | `round`, `str.strip / split / splitlines`, `bytes.decode(errors="replace")`, `shlex.quote`, `int`, `pathlib` | `src/base/pytext.cpp` | 4,731 inputs | every answer identical (the first run found 33 that were not: `int()` with spaces around the number, and `pathlib` on an empty folder, `/` and `.`) |
+| Python's text and number rules | `round`, `str.strip / split / splitlines`, `bytes.decode(errors="replace")`, `shlex.quote`, `int`, `pathlib`, `int / int` | `src/base/pytext.cpp` | 5,263 inputs | every answer identical (the first run found 33 that were not: `int()` with spaces around the number, and `pathlib` on an empty folder, `/` and `.`) |
 | Tool runner | `vsg_core/io/runner.py` (`CommandRunner.run`, text mode) | `src/media/run_tool.cpp` | 135 runs: 13 kinds of output (progress, carriage returns, odd line endings, bad bytes, 70,000-character lines, none) under 5 log settings, exit 0 and 3, plus stderr ordering, signals, quoting | log lines and returned text identical |
 | Track reading | `get_stream_info_with_delays` | `src/media/mkv_info.cpp` | 12 mkvmerge outputs, with every rounding case of the container delay for audio, video and subtitles | tracks, delays and log lines identical |
 | Extraction | `extract_tracks`, `extract_attachments` | `src/mux/extract.cpp` | 20 scenarios against stand-in tools: every codec's extension, chosen tracks, each kind of failure with its full report, A_MS/ACM through ffmpeg, font detection | returned records, log lines, the failure reports word for word, and the files written (names and sizes) identical |
 | Track list for the selection dialog | `get_track_info_for_dialog`, `_build_track_description` | `src/media/track_list.cpp` | 135 cases, 691 descriptions: every codec name, each video and audio detail with its odd values, PCM formats, ffprobe and mkvmerge failing, 120 random files | records, descriptions and log lines identical |
+| Sample arithmetic and edit plan | `audio_processing/samples.py`, `types.py`, the tag text of `finisher.py` | `src/audio/samples.cpp`, `edit_plan.cpp` | 9,029 cases: 489 delays in ms (exact halves of a nanosecond, both signs), 1,692 times at 26 sample rates (one nanosecond either side of every exact half sample, times past 64 bits when multiplied), 510 plans of which 222 are refused (each reason reached from many places), 3,293 output lengths, 474 sets of tags, 30 runs of the command | every number, plan text, tag and refusal message identical; the leftover of a delay identical to the last bit of the float |
 
 Things the comparison pinned down that are easy to get wrong:
 
@@ -72,6 +74,18 @@ Things the comparison pinned down that are easy to get wrong:
   comparison (tried on purpose).
 - **The options file's escaping is Python's `json.dumps(..., ensure_ascii=False)`**:
   items joined by ", ", non-ASCII written as it is.
+- **Two different roundings meet in a delay.** Milliseconds to nanoseconds is
+  Python's `round()` (a half to the even neighbour); nanoseconds to samples
+  sends a half away from zero. Sending the half sample down fails 473 cases
+  (tried on purpose).
+- **`int / int` in Python is one rounding of the exact quotient.** The
+  leftover of a delay is `samples * 10**9 / rate - delay_ns`; past about 3
+  minutes at 48 kHz the product no longer fits a float, and dividing two
+  floats gives a different last bit (35 cases, tried on purpose).
+  `py::int_true_divide` does the division exactly; `0 / -7` is `-0.0`.
+- **A silence may follow a take that runs to the end; a take may not.** The
+  plan's checks run in the Python app's order, so a plan with two faults is
+  refused for the same one.
 - **A preserved video track is dropped** from the output, as the Python app
   does (its builder only re-inserts preserved audio and subtitles).
 
@@ -159,10 +173,21 @@ a mistake or a doubtful choice. None is changed without a decision.
 
 ### Next
 
-Step 3 is done. Step 4 is `audio`: the edit plan, the FLAC finisher and the
-passthrough cuts (`python/vsg_core/audio_processing/`, about 2,500 lines,
+Step 4 is `audio` (`python/vsg_core/audio_processing/`, about 2,500 lines,
 with the Python app's own tests in `python/tests/test_audio_processing*.py`
-and `test_passthrough_cuts.py` as a second reference).
+and `test_passthrough_cuts.py` as a second reference). Its pieces, in order:
+
+| | Piece | Python | State |
+|---|---|---|---|
+| 4a | Sample arithmetic, edit plan, tags | `samples.py`, `types.py`, tags of `finisher.py` | done |
+| 4b | Packet rules: how mkvmerge frames each codec | `frames.py` | next |
+| 4c | Dialogue normalisation | `dialnorm.py` | |
+| 4d | Ogg Opus | `ogg_opus.py` | |
+| 4e | Passthrough cuts: plan, cut, verify | `passthrough.py` | |
+| 4f | FLAC finisher: encode, scan, verify | `encoder.py`, `verify.py`, `finisher.py` | |
+
+The step that calls them (`audio_processing_step.py`) comes with the
+engine's steps.
 
 ## Why
 

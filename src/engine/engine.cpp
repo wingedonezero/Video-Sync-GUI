@@ -175,6 +175,35 @@ Status Engine::mux_options(const std::string &plan_path) {
     return finish("mux-options", Status::Ok);
 }
 
+Status Engine::audio_delay(double delay_ms, int64_t rate, std::optional<Ns> video_end) {
+    begin();
+    // 9e12 ms is the most whole nanoseconds can hold (about 285 years).
+    if (!(delay_ms > -9e12 && delay_ms < 9e12) || rate <= 0 || rate > 1'000'000'000) {
+        log_msg(Msg::AudioValueInvalid, LogLevel::Error, "not a delay and a sample rate: {} ms at {} Hz", delay_ms, rate);
+        return finish("audio-delay", Status::Failed);
+    }
+    EventAudioDelay event;
+    event.delay_ms = delay_ms;
+    event.bake = audio::bake_delay(audio::ms_to_ns(delay_ms), rate);
+    event.video_end = video_end;
+    if (video_end) {
+        auto cap = audio::end_cap_samples(*video_end, rate);
+        if (!cap) {
+            log_error(cap.error());
+            return finish("audio-delay", Status::Failed);
+        }
+        event.max_output_samples = *cap;
+    }
+    auto plan = audio::plan_for_delay(event.bake, event.max_output_samples);
+    if (!plan) {
+        log_error(plan.error());
+        return finish("audio-delay", Status::Failed);
+    }
+    event.plan = plan->to_string();
+    send(event);
+    return finish("audio-delay", Status::Ok);
+}
+
 media::ToolLogOptions Engine::tool_log_options() const {
     media::ToolLogOptions options;
     options.compact = settings_.get_bool("log.compact");

@@ -38,6 +38,50 @@ bool is_continuation(std::string_view bytes, size_t i, unsigned char low = 0x80,
 
 int64_t round_half_even(double x) { return static_cast<int64_t>(std::nearbyint(x)); }
 
+double int_true_divide(__int128 a, int64_t b) {
+    const bool negative = (a < 0) != (b < 0);
+    unsigned __int128 ua = a < 0 ? -static_cast<unsigned __int128>(a) : static_cast<unsigned __int128>(a);
+    const unsigned __int128 ub = b < 0 ? -static_cast<unsigned __int128>(b) : static_cast<unsigned __int128>(b);
+    if (ua == 0) return negative ? -0.0 : 0.0; // 0 / -7 is -0.0 in Python
+
+    // The quotient's first 55 significant bits (53 for the double, 2 to
+    // round with), and whether anything non-zero lies below them.
+    unsigned __int128 mantissa = ua / ub, rest = ua % ub;
+    int exponent = 0;
+    auto bits = [](unsigned __int128 v) {
+        int n = 0;
+        while (v) n++, v >>= 1;
+        return n;
+    };
+    bool sticky;
+    if (const int have = bits(mantissa); have >= 55) {
+        const int drop = have - 55;
+        sticky = rest != 0 || (drop > 0 && (mantissa & ((static_cast<unsigned __int128>(1) << drop) - 1)) != 0);
+        mantissa >>= drop;
+        exponent = drop;
+    } else {
+        // Long division for the bits after the point (rest < ub < 2^64, so doubling it fits).
+        while (bits(mantissa) < 55) {
+            rest <<= 1;
+            mantissa <<= 1;
+            if (rest >= ub) {
+                rest -= ub;
+                mantissa |= 1;
+            }
+            exponent--;
+        }
+        sticky = rest != 0;
+    }
+    const unsigned low = static_cast<unsigned>(mantissa & 3);
+    mantissa >>= 2;
+    exponent += 2;
+    // low is the two bits below the double's last: 3 is above a half, 2 is a
+    // half (up when anything follows, else to the even one), 0 and 1 below.
+    if (low == 3 || (low == 2 && (sticky || (mantissa & 1)))) mantissa++;
+    const double value = std::ldexp(static_cast<double>(static_cast<uint64_t>(mantissa)), exponent);
+    return negative ? -value : value;
+}
+
 bool is_space(char32_t c) {
     return (c >= 0x09 && c <= 0x0D) || (c >= 0x1C && c <= 0x20) || c == 0x85 || c == 0xA0 || c == 0x1680 ||
            (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000;

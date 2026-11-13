@@ -5,6 +5,8 @@
 #   base    libc, the C++ library, tomlc17 (settings file), JSON
 #   media   base + FFmpeg (the only module here with FFmpeg's include path), JSON
 #           (mkvmerge -J)
+#   audio   base, media: the edit plan, exact sample arithmetic, cuts, the FLAC
+#           finisher
 #   mux     base, media, JSON (reads a plan file; extraction runs tools)
 #   engine  base, media, mux: no library's include path but the JSON header
 #           (worker messages), so a step or the orchestrator cannot include
@@ -23,6 +25,9 @@ $(eval $(call our_module,base,-isystem $(LIBS)/tomlc17 $(JSON_INC),))
 # ---- media ----
 $(eval $(call our_module,media,-isystem $(FFMPEG)/include $(JSON_INC),$(BUILD)/ffmpeg/.installed))
 
+# ---- audio ----
+$(eval $(call our_module,audio,,))
+
 # ---- mux ----
 $(eval $(call our_module,mux,$(JSON_INC),))
 
@@ -32,7 +37,7 @@ $(eval $(call our_module,engine,$(JSON_INC),))
 # ---- cli: the vsg program ----
 $(eval $(call our_module,cli,$(JSON_INC),))
 
-OUR_LIBS   := $(engine_LIB) $(mux_LIB) $(media_LIB) $(base_LIB)
+OUR_LIBS   := $(engine_LIB) $(mux_LIB) $(audio_LIB) $(media_LIB) $(base_LIB)
 # -rdynamic keeps our function names in the program, so the crash handler's
 # call stack (src/base/crash.cpp) names them even in a stripped release build.
 FFMPEG_LINK = $$($(FFMPEG_PC) pkg-config --static --libs libavformat libavcodec libswresample libavutil)

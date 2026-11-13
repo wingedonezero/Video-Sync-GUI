@@ -106,6 +106,23 @@ std::string text_of(const EventAttachments &e) {
     return out;
 }
 
+std::string text_of(const EventAudioDelay &e) {
+    const audio::DelayBake &b = e.bake;
+    std::string out = std::format("delay {:.6f} ms = {} ns at {} Hz\n  ", e.delay_ms, b.delay.value, b.rate);
+    if (b.samples.value > 0)
+        out += std::format("{} samples of silence added at the start", b.samples.value);
+    else if (b.samples.value < 0)
+        out += std::format("{} samples cut from the start", -b.samples.value);
+    else
+        out += "nothing added or cut";
+    out += std::format(" (the audio lands {:+.3f} ns from the delay)", b.residual_ns());
+    if (e.max_output_samples)
+        out += std::format("\n  output capped at {} samples (video end {} ns)", e.max_output_samples->value,
+                           e.video_end->value);
+    out += "\n  plan: " + e.plan;
+    return out;
+}
+
 std::string text_of(const EventToolOutput &e) { return e.output; }
 
 std::string text_of(const EventResult &e) {

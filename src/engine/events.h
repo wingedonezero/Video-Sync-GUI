@@ -12,6 +12,7 @@
 #include <variant>
 #include <vector>
 
+#include "audio/samples.h"
 #include "base/log.h"
 #include "media/probe.h"
 #include "media/mkv_info.h"
@@ -93,6 +94,15 @@ struct EventAttachments {
     std::vector<std::string> files;
 };
 
+// How a delay is put into an audio track, to the sample.      (JSON "audio_delay")
+struct EventAudioDelay {
+    double delay_ms = 0;
+    audio::DelayBake bake;
+    std::optional<Ns> video_end;               // given: the output is capped there
+    std::optional<Samples> max_output_samples; // the cap in samples
+    std::string plan;                          // the edit plan in its short form
+};
+
 // Everything a tool printed (tool-run).                      (JSON "tool_output")
 struct EventToolOutput {
     std::string output;
@@ -106,7 +116,7 @@ struct EventResult {
 
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
-                 EventTrackList, EventExtracted, EventAttachments, EventToolOutput, EventResult>;
+                 EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;
