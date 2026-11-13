@@ -64,6 +64,8 @@ class Engine {
     // writes it) of a codec family ("ac3", "truehd", "dts", "aac", "mpa"):
     // how many, their length, and anything that keeps the file from being cut.
     Status audio_frames(const std::string &family, const std::string &path);
+    // An Ogg Opus file: its packets, pre-skip, end position and length.
+    Status audio_opus(const std::string &path);
     // Runs any program through the tool runner, with the log settings in effect.
     Status tool_run(const std::vector<std::string> &argv);
 

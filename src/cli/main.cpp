@@ -43,6 +43,7 @@ commands:
   audio-frames <family> <file>
                              the packets mkvmerge will make of a raw audio file (family:
                              ac3, truehd, dts, aac, mpa), and what keeps it from being cut
+  audio-opus <file>          an Ogg Opus file: packets, pre-skip, where it ends, length
   tool-run <program> [arguments]
                              run a program through the tool runner, logged as the app logs tools
   gpu-info                   start the GPU worker and report what it finds
@@ -157,6 +158,16 @@ json to_json(const vsg::EventAudioFrames &e) {
             {"file_size", e.file_size}, {"problems", e.problems}};
 }
 
+json to_json(const vsg::EventAudioOpus &e) {
+    return {{"event", "audio_opus"},
+            {"path", e.path},
+            {"serial", e.serial},
+            {"packets", e.packets},
+            {"pre_skip", e.pre_skip ? json(e.pre_skip->value) : json(nullptr)},
+            {"final_granule", e.final_granule.value},
+            {"samples", e.samples ? json(e.samples->value) : json(nullptr)}};
+}
+
 json to_json(const vsg::EventTracks &e) {
     json tracks = json::array();
     for (const vsg::media::MkvTrack &t : e.info.tracks) {
@@ -264,6 +275,7 @@ const Command kCommands[] = {
     {"attachments", 2, 2, "attachments takes a file and a folder"},
     {"audio-delay", 2, 3, "audio-delay takes a delay in ms, a sample rate and, if wanted, the video's end in ns"},
     {"audio-frames", 2, 2, "audio-frames takes a codec family (ac3, truehd, dts, aac, mpa) and a file"},
+    {"audio-opus", 1, 1, "audio-opus takes one file"},
     {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
 };
 
@@ -380,6 +392,7 @@ int main(int argc, char **argv) {
         status = engine.audio_delay(delay_ms, *rate, video_end ? std::optional(vsg::Ns(*video_end)) : std::nullopt);
     }
     if (command == "audio-frames") status = engine.audio_frames(args[0], args[1]);
+    if (command == "audio-opus") status = engine.audio_opus(args[0]);
     if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;
 }

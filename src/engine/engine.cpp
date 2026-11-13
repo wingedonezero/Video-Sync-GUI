@@ -232,6 +232,32 @@ Status Engine::audio_frames(const std::string &family_name, const std::string &p
     return finish("audio-frames", Status::Ok);
 }
 
+Status Engine::audio_opus(const std::string &path) {
+    begin();
+    const auto stream = audio::read_ogg_opus(path);
+    if (!stream) {
+        log_error(stream.error());
+        return finish("audio-opus", Status::Failed);
+    }
+    EventAudioOpus event;
+    event.path = path;
+    event.serial = stream->serial;
+    event.packets = static_cast<int64_t>(stream->packets.size());
+    event.pre_skip = stream->pre_skip();
+    event.final_granule = stream->final_granule();
+    event.samples = Samples(0);
+    for (const audio::OpusPacket &packet : stream->packets) {
+        const auto samples = audio::opus_packet_samples(packet);
+        if (!samples) {
+            event.samples.reset();
+            break;
+        }
+        *event.samples += *samples;
+    }
+    send(event);
+    return finish("audio-opus", Status::Ok);
+}
+
 media::ToolLogOptions Engine::tool_log_options() const {
     media::ToolLogOptions options;
     options.compact = settings_.get_bool("log.compact");

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "audio/frames.h"
+#include "audio/ogg_opus.h"
 #include "audio/samples.h"
 #include "base/log.h"
 #include "media/probe.h"
@@ -117,6 +118,16 @@ struct EventAudioFrames {
     std::vector<std::string> problems; // any: the file is not cut
 };
 
+// An Ogg Opus file's one stream.                              (JSON "audio_opus")
+struct EventAudioOpus {
+    std::string path;
+    uint32_t serial = 0;
+    int64_t packets = 0;
+    std::optional<Samples> pre_skip; // empty: the head packet is too short to say
+    Samples final_granule{0};        // where playback stops, counted from the first decoded sample
+    std::optional<Samples> samples;  // what the packets decode to; empty when a packet is too short to say
+};
+
 // Everything a tool printed (tool-run).                      (JSON "tool_output")
 struct EventToolOutput {
     std::string output;
@@ -130,7 +141,7 @@ struct EventResult {
 
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
-                 EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames,
+                 EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
                  EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.

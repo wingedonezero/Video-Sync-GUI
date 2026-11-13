@@ -59,8 +59,8 @@ src/engine/  commands, events, the GPU worker's launcher (later: jobs,
 src/media/   probing, the tool runner, mkvmerge -J: the only module that includes
              FFmpeg
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
-             for raw audio, dialogue normalisation removal (later: cuts,
-             the FLAC finisher)
+             for raw audio, dialogue normalisation removal, Ogg Opus
+             (later: cuts, the FLAC finisher)
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch
 src/base/    log, errors, message numbers, settings, exact types, processes,

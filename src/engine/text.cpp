@@ -132,6 +132,19 @@ std::string text_of(const EventAudioFrames &e) {
     return out;
 }
 
+std::string text_of(const EventAudioOpus &e) {
+    std::string out = std::format("{}: Opus, stream {:#x}\n  {} packets", e.path, e.serial, e.packets);
+    if (e.samples) out += std::format(", {} samples decoded", e.samples->value);
+    if (e.pre_skip) {
+        const int64_t audible = e.final_granule.value - e.pre_skip->value;
+        out += std::format("\n  pre-skip {}, ends at {}: {} samples heard = {:.3f} s", e.pre_skip->value,
+                           e.final_granule.value, audible, static_cast<double>(audible) / 48000.0);
+    } else {
+        out += std::format("\n  no pre-skip (the head packet is too short), ends at {}", e.final_granule.value);
+    }
+    return out;
+}
+
 std::string text_of(const EventToolOutput &e) { return e.output; }
 
 std::string text_of(const EventResult &e) {

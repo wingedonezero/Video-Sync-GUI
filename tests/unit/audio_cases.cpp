@@ -26,6 +26,7 @@
 #include "audio/dialnorm.h"
 #include "audio/edit_plan.h"
 #include "audio/frames.h"
+#include "audio/ogg_opus.h"
 #include "audio/samples.h"
 #include "base/file_map.h"
 
@@ -119,8 +120,55 @@ json dialnorm_of(const std::vector<uint8_t> &frame) {
     return json::array({std::move(crc), std::move(positions), std::move(remove)});
 }
 
+std::string hex_of(std::span<const uint8_t> data) {
+    static const char digits[] = "0123456789abcdef";
+    std::string out;
+    for (uint8_t b : data) {
+        out += digits[b >> 4];
+        out += digits[b & 15];
+    }
+    return out;
+}
+
+// An Ogg Opus case (tests/data/audio_ogg_opus.json): a file read, or read and
+// written again with some of its packets.
+json ogg_opus_of(const json &c, const json &streams) {
+    const std::vector<uint8_t> data = stream_of(c, streams);
+    const auto stream = parse_ogg_opus(data);
+    if (!stream) return refusal(stream.error());
+    if (c["op"] == "read") {
+        json packets = json::array(), granules = json::array();
+        for (const OpusPacket &p : stream->packets) packets.push_back(hex_of(p));
+        for (Samples g : stream->granules) granules.push_back(g.value);
+        const auto pre_skip = stream->pre_skip();
+        return json::array({hex_of(stream->head), hex_of(stream->tags), stream->serial, std::move(packets),
+                            std::move(granules), pre_skip ? json(pre_skip->value) : json(nullptr),
+                            stream->final_granule().value});
+    }
+    // packets from..to, as far as there are any (as a Python slice)
+    const auto count = static_cast<ptrdiff_t>(stream->packets.size());
+    const ptrdiff_t from = std::min(c["from"].get<ptrdiff_t>(), count), to = std::min(c["to"].get<ptrdiff_t>(), count);
+    std::vector<OpusPacket> packets(stream->packets.begin() + from, stream->packets.begin() + std::max(from, to));
+    for (const json &extra : c["extra"]) {
+        // [first byte, length]: that byte, then filler
+        OpusPacket packet(extra[1].get<size_t>(), 0x55);
+        if (!packet.empty()) packet[0] = extra[0].get<uint8_t>();
+        packets.push_back(std::move(packet));
+    }
+    const auto written = build_ogg_opus(*stream, packets, Samples(c["pre_skip"].get<int64_t>()), Samples(c["end"].get<int64_t>()));
+    if (!written) return refusal(written.error());
+    if (written->size() <= 3000) return hex_of(*written);
+    return json::array({written->size(), ogg_crc(*written)});
+}
+
 json run(const json &c, const json &streams) {
     const std::string op = c["op"];
+    if (op == "ogg_crc") return ogg_crc(unhex(c["data"]));
+    if (op == "packet_samples") {
+        const auto samples = opus_packet_samples(unhex(c["data"]));
+        return samples ? json(samples->value) : refusal(samples.error());
+    }
+    if (op == "read" || op == "write") return ogg_opus_of(c, streams);
     if (op == "crc16") return crc16(unhex(c["frame"]));
     if (op == "frame") return dialnorm_of(unhex(c["frame"]));
     if (op == "frames") return listed(parse_frames(*family_from_name(c["family"].get<std::string>()), stream_of(c, streams)));
@@ -237,6 +285,37 @@ int dialnorm_file(const char *path) {
     std::fwrite(data.data() + pos, 1, data.size() - pos, stdout);
     const json counts = {{"frames", frames}, {"changed", changed}, {"crcs_right", crcs_right}, {"crcrsv_set", crcrsv_set}};
     std::fprintf(stderr, "%s\n", counts.dump().c_str());
+    return 0;
+}
+
+// `vsg-unit opus-file <file>`: a real Ogg Opus file read and written again
+// (every packet, its own pre-skip and final granule), for comparing with the
+// Python app. One JSON line (what was read, or the refusal), then the file as
+// written.
+int opus_file(const char *path) {
+    const auto stream = read_ogg_opus(path);
+    if (!stream) {
+        std::printf("%s\n", json{{"error", stream.error().text}}.dump(-1, ' ', true).c_str());
+        return 0;
+    }
+    json granules = json::array();
+    int64_t samples = 0;
+    bool countable = true;
+    for (Samples g : stream->granules) granules.push_back(g.value);
+    for (const OpusPacket &p : stream->packets) {
+        const auto n = opus_packet_samples(p);
+        countable = countable && n;
+        if (n) samples += n->value;
+    }
+    const auto pre_skip = stream->pre_skip();
+    json head = {{"serial", stream->serial}, {"packets", stream->packets.size()}, {"granules", std::move(granules)},
+                 {"pre_skip", pre_skip ? json(pre_skip->value) : json(nullptr)},
+                 {"final_granule", stream->final_granule().value}, {"samples", countable ? json(samples) : json(nullptr)}};
+    const auto written = pre_skip ? build_ogg_opus(*stream, stream->packets, *pre_skip, stream->final_granule())
+                                  : Result<std::vector<uint8_t>>(std::vector<uint8_t>());
+    head["written"] = written ? json(written->size()) : json(written.error().text);
+    std::printf("%s\n", head.dump(-1, ' ', true).c_str());
+    if (written) std::fwrite(written->data(), 1, written->size(), stdout);
     return 0;
 }
 

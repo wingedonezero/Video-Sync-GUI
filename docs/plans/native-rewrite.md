@@ -24,12 +24,13 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 723 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 726 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 | 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
 | 4b. mkvmerge's packet rules (`src/audio/frames`) | `parse_frames` / `parse_frame_file` for AC-3 and E-AC-3, TrueHD and MLP, DTS (core, HD, coreless XLL and Express), AAC (ADTS), MPEG audio; `ac3_header`; `MappedFile` in `src/base`; `vsg audio-frames <family> <file>`. **Same as the Python app on 50,683 crafted cases and on 350 real files** |
 | 4c. Dialogue normalisation removal (`src/audio/dialnorm`) | `crc16`, `ac3_crc1`, `ac3_crc2`, `checksums_ok`, `dialnorm_positions`, `remove_dialnorm_frame`. **Same as the Python app on 1,251 crafted cases and on 1,555,234 real frames.** No command of its own: the edit is part of the passthrough cut (4e) |
+| 4d. Ogg Opus (`src/audio/ogg_opus`) | `parse_ogg_opus` / `read_ogg_opus`, `build_ogg_opus` / `write_ogg_opus` (one packet per page, pre-skip and end granule set), `opus_packet_samples`, `ogg_crc`; `vsg audio-opus <file>`. **Same as the Python app on 8,293 crafted cases and on 65 real files** |
 
 ### Not done, and known gaps in the skeleton
 
@@ -67,6 +68,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Sample arithmetic and edit plan | `audio_processing/samples.py`, `types.py`, the tag text of `finisher.py` | `src/audio/samples.cpp`, `edit_plan.cpp` | 9,029 cases: 489 delays in ms (exact halves of a nanosecond, both signs), 1,692 times at 26 sample rates (one nanosecond either side of every exact half sample, times past 64 bits when multiplied), 510 plans of which 222 are refused (each reason reached from many places), 3,293 output lengths, 474 sets of tags, 30 runs of the command | every number, plan text, tag and refusal message identical; the leftover of a delay identical to the last bit of the float |
 | mkvmerge's packet rules | `audio_processing/frames.py` | `src/audio/frames.cpp` | 50,683 cases from 611 crafted streams: each stream whole, through the other families' parsers, cut short (16 of them at every length) and with bytes overwritten at random; 164 header bytes put through all 256 values (every sample rate, frame size, frame type, substream, block count and sync word of each codec); the AC-3 header alone at 689 places | rate, every unit's position, size, samples and entry flag, and every problem word for word identical |
 | Dialogue normalisation removal | `audio_processing/dialnorm.py` | `src/audio/dialnorm.cpp` | 1,251 cases: 88 CRCs of plain bytes; 1,163 frames, each for its CRCs, where dialnorm sits and which bytes the edit changes: every channel mode with each optional header field present and absent, every level, every bsid, every frame length from 8 to 69 bytes, wrong stored CRCs, frames cut short, bytes overwritten at random, and 8 frames whose new CRC2 would read as a sync word | CRCs, positions and every changed byte identical; refusals word for word |
+| Ogg Opus | `audio_processing/ogg_opus.py` | `src/audio/ogg_opus.cpp` | 8,293 cases from 30 crafted files: 6,180 reads (each file whole, cut at every length, bytes overwritten at random; packets sharing pages, packets running over pages, chained streams, missing headers, odd granules), 268 writes (ranges of packets, pre-skips in and out of range, packets of 254 to 70,000 bytes), every first byte of an Opus packet with seven tails, 52 checksums | streams, written files, sample counts and refusals identical |
 
 Things the comparison pinned down that are easy to get wrong:
 
@@ -104,6 +106,11 @@ Things the comparison pinned down that are easy to get wrong:
   bytes in the last 3/8. Leaving that case out fails 8 cases, editing only
   one of dual mono's two levels 115, CRC1 over half the frame 1,487 (all
   tried on purpose).
+- **A packet whose length is a whole number of 255s ends with a 0 in the
+  page's segment table**, and only the last packet ending on a page carries
+  the page's granule; the others get -1. Leaving the 0 out fails 26 cases,
+  giving every packet the granule 989, counting a two-frame Opus packet as
+  one frame 915 (all tried on purpose).
 - **A preserved video track is dropped** from the output, as the Python app
   does (its builder only re-inserts preserved audio and subtitles).
 
@@ -117,6 +124,10 @@ every rate, unit and problem identical, in 44 seconds for both.
 file with both (the Python side through the app's many-frames-at-once numpy
 path): 105 files, 3.10 GB, 1,555,234 frames of which 590,029 changed, the
 output byte-identical (SHA-256); the sync-word case came up 7 times.
+`compare_opus_real.py` reads and writes again every `.opus` / `.ogg` file:
+65 files, 30 of them Opus (43.3 MB, 135,400 packets) read the same and
+written byte-identical, 35 refused by both with the same message (28 not
+Opus, 3 chained, 4 not Ogg).
 
 Track reading and extraction are also checked against the real tools
 (`tests/test_tools_real.py`): a Matroska file made in the test with one audio
@@ -143,6 +154,29 @@ a mistake or a doubtful choice. None is changed without a decision.
    track name containing "ID " changes the id shown in the suggested
    `mkvextract` command (in the reference: a track named "Signs ID 9, Songs"
    with id 2 gets `tracks 9:test_track_9.bin`).
+
+6. **One complaint from ffprobe costs a file all its details.** A tool's
+   error output is read together with its normal output
+   (`stderr=subprocess.STDOUT`). When ffprobe prints anything on its error
+   output (seen on a real file: an attached picture that is not a valid
+   JPEG), the text is no longer JSON, "[WARN] Failed to parse ffprobe JSON
+   output." is logged, and every track of that file is listed without
+   resolution, frame rate, bit rate or profile. Nothing wrong is shown, only
+   less. The Python app gives the same lines for that file.
+7. **HEVC levels are shown wrong in the track list.** The level is printed
+   from its first two digits, which is right for H.264 (41 is "4.1") and
+   wrong for HEVC, whose level 5.1 is the number 153 and is shown as "L1.5".
+   A level ffprobe reports as unknown (-99) is shown as "L-.9".
+8. **An Ogg file's page checksums are never checked.** The Opus reader
+   takes each page's bytes as they are; it also ignores the page sequence
+   numbers and the continuation flag. A damaged page is cut and written like
+   a sound one.
+9. **An Ogg file that ends inside a page's data is read without complaint.**
+   The packets on the cut-off page come out short or empty, as Python's
+   slices give them. (The cut that follows then stops on an empty packet;
+   natively that is the error "an Opus packet is empty".) Only a file that
+   ends inside a packet running on to a next page is refused ("stream ends
+   inside a packet").
 
 ### Fixed here: the Python app is wrong
 
@@ -177,19 +211,6 @@ a mistake or a doubtful choice. None is changed without a decision.
   and the line the native app must log instead; everything else in those
   cases must still match.
 
-6. **One complaint from ffprobe costs a file all its details.** A tool's
-   error output is read together with its normal output
-   (`stderr=subprocess.STDOUT`). When ffprobe prints anything on its error
-   output (seen on a real file: an attached picture that is not a valid
-   JPEG), the text is no longer JSON, "[WARN] Failed to parse ffprobe JSON
-   output." is logged, and every track of that file is listed without
-   resolution, frame rate, bit rate or profile. Nothing wrong is shown, only
-   less. The Python app gives the same lines for that file.
-7. **HEVC levels are shown wrong in the track list.** The level is printed
-   from its first two digits, which is right for H.264 (41 is "4.1") and
-   wrong for HEVC, whose level 5.1 is the number 153 and is shown as "L1.5".
-   A level ffprobe reports as unknown (-99) is shown as "L-.9".
-
 ### Differences from the Python app, on purpose
 
 - **A tool that cannot be started**: the log line starts with the Python
@@ -212,6 +233,16 @@ a mistake or a doubtful choice. None is changed without a decision.
   once with numpy because CRCs byte by byte are slow there; its test
   requires both paths to give the same bytes, and the reference generator
   checks it again. Natively the plain loop does a film in a second.
+- **Ogg Opus: an error where the Python app stops with an exception of
+  another kind.** A file that ends inside a page header ("Ogg page cut
+  short at byte N"; Python: struct.error or IndexError), an empty Opus
+  packet or one that ends before its frame count ("an Opus packet is
+  empty"; IndexError), a packet of 65,025 bytes or more, which does not fit
+  one page ("a packet of N bytes does not fit one Ogg page"; ValueError:
+  the Python app never spreads a packet over pages, and a large OpusTags
+  with cover art would hit this), and a head packet under 12 bytes when
+  writing ("OpusHead of N bytes has no pre-skip"; struct.error). 1,818 of
+  the crafted cases; none of the real files.
 - **A run can be cancelled**, and a child process dies with the app.
 - **`vsg --json` writes plain ASCII**, every other character as a `\u`
   escape, so no character inside a record can split it into two lines.
@@ -227,8 +258,8 @@ and `test_passthrough_cuts.py` as a second reference). Its pieces, in order:
 | 4a | Sample arithmetic, edit plan, tags | `samples.py`, `types.py`, tags of `finisher.py` | done |
 | 4b | Packet rules: how mkvmerge frames each codec | `frames.py` | done |
 | 4c | Dialogue normalisation | `dialnorm.py` | done |
-| 4d | Ogg Opus | `ogg_opus.py` | next |
-| 4e | Passthrough cuts: plan, cut, verify | `passthrough.py` | |
+| 4d | Ogg Opus | `ogg_opus.py` | done |
+| 4e | Passthrough cuts: plan, cut, verify | `passthrough.py` | next |
 | 4f | FLAC finisher: encode, scan, verify | `encoder.py`, `verify.py`, `finisher.py` | |
 
 The step that calls them (`audio_processing_step.py`) comes with the
