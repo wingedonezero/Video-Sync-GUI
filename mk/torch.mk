@@ -4,44 +4,59 @@
 # the same copy (the download is 6 GB). We build against it: its headers are
 # included by src/gpu only, and vsg-gpu loads its libraries from there.
 #
-#   TORCH_DIR   where this version is: $(TORCH_ROOT)/$(TORCH_VERSION), holding
-#               include/ and lib/. local.mk may point it elsewhere (a pip
-#               wheel's torch/ folder has the same layout).
-#   make torch  downloads and unpacks the pinned version into TORCH_DIR.
+#   TORCH_DIR   where the build finds it: $(TORCH_ROOT)/$(TORCH_VERSION),
+#               holding include/ and lib/. local.mk may point it elsewhere.
+#   make torch  downloads and unpacks the pinned version into that place.
 #               TORCH_ROOT must exist and be writable first:
 #                   sudo mkdir -p /opt/libtorch && sudo chown "$USER": /opt/libtorch
+#
+# The package is PyTorch's own pip wheel, not its "libtorch" zip. A wheel is
+# a zip file: only its torch/include, torch/lib and torch/share folders are
+# unpacked, and no Python is involved. Why not the libtorch zip: in
+# libtorch-shared-with-deps-2.12.1+rocm7.2.zip, libtorch_cpu.so carries an
+# empty load segment whose file offset is not page-aligned, and glibc 2.41
+# (Debian 13) refuses to load it ("ELF load command address/offset not
+# page-aligned"). The wheel's copy of the same version loads, has a checksum
+# PyTorch publishes, and is what the Python reference itself runs on.
 #
 # The version stays the one the Python reference runs until the port matches
 # it (docs/plans/native-rewrite.md); a new version unpacks next to the old.
 
 TORCH_VERSION := 2.12.1+rocm7.2
 TORCH_ROOT    ?= /opt/libtorch
-TORCH_DIR     ?= $(TORCH_ROOT)/$(TORCH_VERSION)
-TORCH_URL     := https://download.pytorch.org/libtorch/rocm7.2/libtorch-shared-with-deps-2.12.1%2Brocm7.2.zip
-TORCH_ZIP     := $(TORCH_ROOT)/download/libtorch-$(TORCH_VERSION).zip
-# sha256 of the zip. Empty until the first download: `make torch` prints the
-# value it computed, to be pinned here.
-TORCH_SHA256  :=
+# Where `make torch` puts it: always the pinned place, whatever TORCH_DIR says
+# (a local.mk override must not make the download think it is already done).
+TORCH_HOME    := $(TORCH_ROOT)/$(TORCH_VERSION)
+TORCH_DIR     ?= $(TORCH_HOME)
+# The wheel for any one Python version will do: the folders taken from it do
+# not depend on it. The sha256 is the one PyTorch's index publishes for this
+# file (https://download.pytorch.org/whl/rocm7.2/torch/).
+TORCH_URL     := https://download.pytorch.org/whl/rocm7.2/torch-2.12.1%2Brocm7.2-cp313-cp313-manylinux_2_28_x86_64.whl
+TORCH_SHA256  := 2f427b68ca07991c7a323326eaeb12cf9843f657363c8e1a33ebf4c6008c99f6
+TORCH_FILE    := $(TORCH_ROOT)/download/torch-$(TORCH_VERSION).whl
 
 TORCH_FOUND := $(wildcard $(TORCH_DIR)/lib/libtorch.so)
 
 .PHONY: torch
 torch:
-	@if [ -e "$(TORCH_DIR)/lib/libtorch.so" ]; then \
-	    echo "torch $(TORCH_VERSION) is already at $(TORCH_DIR)"; exit 0; fi; \
+	@if [ -e "$(TORCH_HOME)/lib/libtorch.so" ]; then \
+	    echo "torch $(TORCH_VERSION) is already at $(TORCH_HOME)"; exit 0; fi; \
 	if [ ! -d "$(TORCH_ROOT)" ] || [ ! -w "$(TORCH_ROOT)" ]; then \
 	    echo "$(TORCH_ROOT) does not exist or is not writable. Create it once:"; \
 	    echo "    sudo mkdir -p $(TORCH_ROOT) && sudo chown \"\$$USER\": $(TORCH_ROOT)"; exit 1; fi; \
 	set -e; mkdir -p "$(TORCH_ROOT)/download"; \
-	echo "downloading torch $(TORCH_VERSION) (about 6 GB) to $(TORCH_ZIP)"; \
-	curl -L --fail -C - -o "$(TORCH_ZIP)" "$(TORCH_URL)"; \
-	sum=$$(sha256sum "$(TORCH_ZIP)" | cut -d' ' -f1); \
-	if [ -n "$(TORCH_SHA256)" ]; then \
-	    [ "$$sum" = "$(TORCH_SHA256)" ] || { echo "sha256 mismatch: got $$sum, pinned $(TORCH_SHA256)"; exit 1; }; \
-	else \
-	    echo "sha256 $$sum (not pinned yet: put it in TORCH_SHA256, mk/torch.mk)"; fi; \
+	echo "downloading torch $(TORCH_VERSION) (about 6 GB) to $(TORCH_FILE)"; \
+	curl -L --fail -C - -o "$(TORCH_FILE)" "$(TORCH_URL)"; \
+	sum=$$(sha256sum "$(TORCH_FILE)" | cut -d' ' -f1); \
+	[ "$$sum" = "$(TORCH_SHA256)" ] || { echo "sha256 mismatch: got $$sum, pinned $(TORCH_SHA256)"; exit 1; }; \
 	mkdir "$(TORCH_ROOT)/unpack-$(TORCH_VERSION)"; \
-	unzip -q "$(TORCH_ZIP)" -d "$(TORCH_ROOT)/unpack-$(TORCH_VERSION)"; \
-	mv "$(TORCH_ROOT)/unpack-$(TORCH_VERSION)/libtorch" "$(TORCH_DIR)"; \
+	unzip -q "$(TORCH_FILE)" 'torch/include/*' 'torch/lib/*' 'torch/share/*' -d "$(TORCH_ROOT)/unpack-$(TORCH_VERSION)"; \
+	mv "$(TORCH_ROOT)/unpack-$(TORCH_VERSION)/torch" "$(TORCH_HOME)"; \
 	rmdir "$(TORCH_ROOT)/unpack-$(TORCH_VERSION)"; \
-	echo "torch $(TORCH_VERSION) is at $(TORCH_DIR); the zip stays in $(TORCH_ROOT)/download"
+	for lib in libtorch.so libtorch_cpu.so libtorch_hip.so libc10.so libc10_hip.so; do \
+	    ldd "$(TORCH_HOME)/lib/$$lib" >/dev/null 2>&1 || { \
+	        echo "$(TORCH_HOME)/lib/$$lib cannot be loaded on this system: this torch package is not usable here"; exit 1; }; \
+	done; \
+	echo "torch $(TORCH_VERSION) is at $(TORCH_HOME); the download stays in $(TORCH_ROOT)/download"; \
+	if [ "$(TORCH_DIR)" != "$(TORCH_HOME)" ]; then \
+	    echo "note: the build still uses TORCH_DIR=$(TORCH_DIR) (set in local.mk): remove that line to use this one"; fi

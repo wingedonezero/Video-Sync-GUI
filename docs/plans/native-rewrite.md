@@ -28,12 +28,11 @@ Started 2026-11-13.
 
 ### Not done, and known gaps in the skeleton
 
-- **torch is not in `/opt/libtorch` yet.** This machine builds against the copy
-  in the Tests venv through `local.mk` (not committed). To finish:
-  `sudo mkdir -p /opt/libtorch && sudo chown "$USER": /opt/libtorch`, then
-  `./build.sh torch`, then pin the printed sha256 in `mk/torch.mk` and delete
-  the `TORCH_DIR` line from `local.mk`. `./build.sh torch` itself has not been
-  run.
+- **`./build.sh torch` has not been run end to end with the wheel.** torch
+  2.12.1+rocm7.2 is in `/opt/libtorch/2.12.1+rocm7.2/` on this machine, but
+  it got there by copying the wheel's `include`, `lib` and `share` folders
+  from the Tests venv (all 24,095 files checked against the wheel's own
+  record of checksums), not by the recipe's download and unpack.
 - **clang-format and clang-tidy are not installed here**, so
   `./build.sh format` and `./build.sh lint` and the two config files are
   untested. Debian: `sudo apt install clang-format clang-tidy`.
@@ -77,7 +76,7 @@ the C++ torch package carries the same GPU libraries.
 | Scope | Port everything; no feature is dropped |
 | Python app | Frozen until the rewrite is complete; moved into its own folder in this repo and kept as the reference |
 | Libraries | Source in `libs/`, built by the build script, pinned. Check the newest version of each when it is added |
-| torch | Not built by us. One shared folder outside the repo (so worktrees do not re-download 6 GB), found by the build script, built against. Stays on **2.12.1+rocm7.2** until everything matches the Python reference |
+| torch | Not built by us. One shared folder outside the repo (so worktrees do not re-download 6 GB), found by the build script, built against. Stays on **2.12.1+rocm7.2** until everything matches the Python reference. The package is PyTorch's pip wheel with only `torch/include`, `torch/lib`, `torch/share` unpacked (no Python involved); the "libtorch" zip of this version does not load on this system (see "torch package" below) |
 | mkvmerge / mkvextract / mkvpropedit | The globally installed MKVToolNix-Mod, run as programs |
 | Settings | A TOML file written by the program, as in Disc-Remuxer: every setting with its help, new settings added at their default, dead ones removed (both logged), written as a new file then swapped in, previous file kept as `.bak`. One-time import of `settings.json` with a report of what did not carry over |
 | OpenCV | Built in `libs/` (core and image-processing modules only) |
@@ -266,7 +265,30 @@ No tolerance is added to make a comparison pass. A mismatch is reported.
 | GCC-PHAT core (rfft, conj, band mask, PHAT, irfft) | output file byte-identical to Python | same |
 | SSCD mixup descriptors | byte-identical to Python | same |
 | Silero VAD file | loads in C++ | same |
-| Official C++ ROCm package exists | `download.pytorch.org/libtorch/rocm7.2/libtorch-shared-with-deps-2.12.1%2Brocm7.2.zip`, 6.08 GB; not yet downloaded (tests used the pip wheel's copy of the same libraries) | |
+| The official C++ zip (`libtorch-shared-with-deps-2.12.1+rocm7.2.zip`, sha256 `d8118791fbfbac516091c51101216068add80dfe4973122ee8a0f378b72b8ff1`) | **not usable here**: see "torch package" below | |
+| The same GCC-PHAT check built against `/opt/libtorch/2.12.1+rocm7.2/` (the wheel's libraries) | output file byte-identical to Python's | `~/Desktop/Makemkv/Tests/Scratch/libtorch_probe/` |
+
+## torch package: the wheel, not the libtorch zip
+
+Found 2026-11-13 when `vsg-gpu` was first linked against the unpacked zip.
+
+- **What fails:** `libtorch_cpu.so` in the official
+  `libtorch-shared-with-deps-2.12.1+rocm7.2.zip` has an empty load segment
+  (file size 0, memory size 0) whose file offset `0x14d47b08` is not aligned
+  with its address `0x1539c000`. glibc 2.41 (Debian 13) refuses the file:
+  "ELF load command address/offset not page-aligned". The unpacked file's
+  CRC matches the zip's own record, so the file is as PyTorch shipped it,
+  not damaged in the download.
+- **Checked:** of the 45 libraries in the zip's `lib/`, that one is the only
+  one with a misaligned load segment. The pip wheel's `lib/` has none.
+- **Decision:** the pinned package is the wheel
+  (`torch-2.12.1+rocm7.2-cp313-cp313-manylinux_2_28_x86_64.whl`, sha256
+  `2f427b68ca07991c7a323326eaeb12cf9843f657363c8e1a33ebf4c6008c99f6` as
+  published in PyTorch's index). It is the build every proof in this file ran
+  on and the one the Python reference uses. `mk/torch.mk` unpacks three
+  folders from it and checks afterwards that the main libraries load.
+- **Not tried:** the newer libtorch zips (2.13, 2.14), and repairing the one
+  program header in the 2.12.1 zip's library.
 
 ## Open items
 

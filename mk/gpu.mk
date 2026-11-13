@@ -16,11 +16,15 @@ GPU_CXXFLAGS := -std=c++23 -fPIC $(OUR_OPT) $(OUR_WARN) -I$(ROOT)/src $(JSON_INC
 GPU_LINK := -L$(TORCH_DIR)/lib -Wl,-rpath,$(TORCH_DIR)/lib \
             -Wl,--no-as-needed -ltorch -ltorch_cpu -ltorch_hip -lc10 -lc10_hip -Wl,--as-needed -lpthread
 
-$(BUILD)/gpu/%.o: $(ROOT)/src/gpu/%.cpp
+# Which torch it was built against is part of its arguments: pointing
+# TORCH_DIR elsewhere, or a new TORCH_VERSION, rebuilds the worker.
+$(call args_stamp,$(BUILD)/gpu/args,$(TORCH_DIR) $(TORCH_VERSION) $(OUR_OPT))
+
+$(BUILD)/gpu/%.o: $(ROOT)/src/gpu/%.cpp $(BUILD)/gpu/args
 	@mkdir -p $(dir $@)
 	$(CXX) $(GPU_CXXFLAGS) -MMD -MP -c $< -o $@
 
-$(BUILD)/bin/vsg-gpu: $(GPU_OBJS)
+$(BUILD)/bin/vsg-gpu: $(GPU_OBJS) $(BUILD)/gpu/args
 	@mkdir -p $(BUILD)/bin
 	$(CXX) -o $@ $(GPU_OBJS) $(GPU_LINK)
 ifeq ($(MODE),release)
