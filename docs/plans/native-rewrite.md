@@ -272,23 +272,55 @@ No tolerance is added to make a comparison pass. A mismatch is reported.
 
 Found 2026-11-13 when `vsg-gpu` was first linked against the unpacked zip.
 
-- **What fails:** `libtorch_cpu.so` in the official
-  `libtorch-shared-with-deps-2.12.1+rocm7.2.zip` has an empty load segment
-  (file size 0, memory size 0) whose file offset `0x14d47b08` is not aligned
-  with its address `0x1539c000`. glibc 2.41 (Debian 13) refuses the file:
-  "ELF load command address/offset not page-aligned". The unpacked file's
-  CRC matches the zip's own record, so the file is as PyTorch shipped it,
-  not damaged in the download.
-- **Checked:** of the 45 libraries in the zip's `lib/`, that one is the only
-  one with a misaligned load segment. The pip wheel's `lib/` has none.
-- **Decision:** the pinned package is the wheel
-  (`torch-2.12.1+rocm7.2-cp313-cp313-manylinux_2_28_x86_64.whl`, sha256
-  `2f427b68ca07991c7a323326eaeb12cf9843f657363c8e1a33ebf4c6008c99f6` as
-  published in PyTorch's index). It is the build every proof in this file ran
-  on and the one the Python reference uses. `mk/torch.mk` unpacks three
-  folders from it and checks afterwards that the main libraries load.
-- **Not tried:** the newer libtorch zips (2.13, 2.14), and repairing the one
-  program header in the 2.12.1 zip's library.
+**What fails.** `libtorch_cpu.so` in the official
+`libtorch-shared-with-deps-2.12.1+rocm7.2.zip` is refused by the loader:
+"ELF load command address/offset not page-aligned". One of its load segments
+is empty (file size 0, memory size 0) and its file offset `0x14d47b08` does
+not match its address `0x1539c000` modulo the page size. The loader checks
+every load segment, empty or not. The unpacked file's CRC matches the zip's
+own record, so the file is as PyTorch shipped it.
+
+**Why it is like that.** The zip's library and the wheel's library are the
+same compiled file (same build ID `b95a9036...`, same `.dynstr`, same RPATH);
+only the packaging differs.
+
+1. Both copies were first modified by patchelf, which appended three load
+   segments (each run that grows the string table adds one and leaves the
+   older copy behind as dead bytes).
+2. For the libtorch zip, PyTorch's `.ci/manywheel/build_libtorch.sh` then
+   runs `strip --strip-debug` and `objcopy --add-gnu-debuglink` on
+   `libtorch_cpu.so`. The zip's copy has the `.gnu_debuglink` section that
+   step adds; the wheel's does not. For ROCm wheels that strip step is off
+   (`BUILD_DEBUG_INFO=0` in `build_rocm.sh`).
+3. strip rewrites the file and drops the dead bytes. The middle appended
+   segment then holds no section at all. The binutils in PyTorch's build
+   image keeps that emptied segment in the program header table and gives it
+   whatever file offset it had reached, which is not page-congruent with the
+   segment's address.
+
+**Reproduced.** Running those same three commands on the wheel's good copy
+with this machine's binutils 2.44 gives a file of exactly the zip's size
+(446,243,584 bytes) that differs from the zip's in 18,022 bytes, none of
+them loaded: the program header count and table (2.44 drops the emptied
+segment: 12 headers against the zip's 13), the 4-byte debug-link CRC, and
+one byte in each of about 18,000 entries of the unloaded symbol table. So
+the loaded contents of the two packages are identical, and the defect is
+that one leftover program header.
+
+**A repair exists.** `objcopy <zip's libtorch_cpu.so> <out>` with binutils
+2.44 rewrites the table without the emptied segment, and the result loads.
+
+**Decision.** The pinned package is the wheel
+(`torch-2.12.1+rocm7.2-cp313-cp313-manylinux_2_28_x86_64.whl`, sha256
+`2f427b68ca07991c7a323326eaeb12cf9843f657363c8e1a33ebf4c6008c99f6` as
+published in PyTorch's index): the same library, undamaged, with a published
+checksum, and no binary of ours modified after download. `mk/torch.mk`
+unpacks three folders from it and test-loads the main libraries afterwards.
+
+**Not checked:** which binutils version PyTorch's build image has; whether
+the 2.13 and 2.14 libtorch zips have the same defect (to be checked before
+any version bump); whether other libraries would break the same way (of the
+45 in this zip's `lib/`, only this one does). Not reported upstream.
 
 ## Open items
 

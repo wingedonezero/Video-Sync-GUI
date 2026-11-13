@@ -12,12 +12,17 @@
 #
 # The package is PyTorch's own pip wheel, not its "libtorch" zip. A wheel is
 # a zip file: only its torch/include, torch/lib and torch/share folders are
-# unpacked, and no Python is involved. Why not the libtorch zip: in
-# libtorch-shared-with-deps-2.12.1+rocm7.2.zip, libtorch_cpu.so carries an
-# empty load segment whose file offset is not page-aligned, and glibc 2.41
-# (Debian 13) refuses to load it ("ELF load command address/offset not
-# page-aligned"). The wheel's copy of the same version loads, has a checksum
-# PyTorch publishes, and is what the Python reference itself runs on.
+# unpacked, and no Python is involved. Both packages hold the same compiled
+# library (same build ID; every loaded byte is equal), but the zip's copy of
+# libtorch_cpu.so cannot be loaded: PyTorch's libtorch packaging runs
+# `strip --strip-debug` and `objcopy --add-gnu-debuglink` on it after patchelf
+# has already rearranged it, and the binutils of their build image leaves one
+# emptied load segment behind with a file offset that does not match its
+# address. The loader checks every load segment, empty or not, and refuses
+# the file ("ELF load command address/offset not page-aligned"). The wheel is
+# packaged without that strip step for ROCm, so its copy is intact; it also
+# has a checksum PyTorch publishes. Details and the reproduction:
+# docs/plans/native-rewrite.md, "torch package".
 #
 # The version stays the one the Python reference runs until the port matches
 # it (docs/plans/native-rewrite.md); a new version unpacks next to the old.
