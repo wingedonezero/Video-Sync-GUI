@@ -58,12 +58,12 @@ src/engine/  commands, events, the GPU worker's launcher (later: jobs,
              orchestrator, steps)
 src/media/   probing, the tool runner, mkvmerge -J: the only module that includes
              FFmpeg
-src/audio/   the edit plan and exact sample arithmetic (later: cuts, the FLAC
-             finisher)
+src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
+             for raw audio (later: cuts, the FLAC finisher)
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch
 src/base/    log, errors, message numbers, settings, exact types, processes,
-             Python's text rules (pytext)
+             file mapping, Python's text rules (pytext)
 libs/        every library, built from source (libs/README.md)
 mk/          the build rules
 tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference/

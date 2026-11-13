@@ -40,6 +40,9 @@ commands:
   audio-delay <ms> <rate> [<video end ns>]
                              how a delay is put into audio of that sample rate, to
                              the sample: silence added or samples cut, the edit plan
+  audio-frames <family> <file>
+                             the packets mkvmerge will make of a raw audio file (family:
+                             ac3, truehd, dts, aac, mpa), and what keeps it from being cut
   tool-run <program> [arguments]
                              run a program through the tool runner, logged as the app logs tools
   gpu-info                   start the GPU worker and report what it finds
@@ -144,6 +147,14 @@ json to_json(const vsg::EventAudioDelay &e) {
             {"video_end_ns", e.video_end ? json(e.video_end->value) : json(nullptr)},
             {"max_output_samples", e.max_output_samples ? json(e.max_output_samples->value) : json(nullptr)},
             {"plan", e.plan}};
+}
+
+json to_json(const vsg::EventAudioFrames &e) {
+    return {{"event", "audio_frames"}, {"path", e.path},
+            {"family", e.family},      {"rate", e.rate},
+            {"units", e.units},        {"entry_units", e.entry_units},
+            {"samples", e.samples.value}, {"end", e.end},
+            {"file_size", e.file_size}, {"problems", e.problems}};
 }
 
 json to_json(const vsg::EventTracks &e) {
@@ -252,6 +263,7 @@ const Command kCommands[] = {
     {"extract", 2, 2, "extract takes a file and a folder"},
     {"attachments", 2, 2, "attachments takes a file and a folder"},
     {"audio-delay", 2, 3, "audio-delay takes a delay in ms, a sample rate and, if wanted, the video's end in ns"},
+    {"audio-frames", 2, 2, "audio-frames takes a codec family (ac3, truehd, dts, aac, mpa) and a file"},
     {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
 };
 
@@ -367,6 +379,7 @@ int main(int argc, char **argv) {
             return usage_error(known->usage);
         status = engine.audio_delay(delay_ms, *rate, video_end ? std::optional(vsg::Ns(*video_end)) : std::nullopt);
     }
+    if (command == "audio-frames") status = engine.audio_frames(args[0], args[1]);
     if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;
 }

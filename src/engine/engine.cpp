@@ -204,6 +204,34 @@ Status Engine::audio_delay(double delay_ms, int64_t rate, std::optional<Ns> vide
     return finish("audio-delay", Status::Ok);
 }
 
+Status Engine::audio_frames(const std::string &family_name, const std::string &path) {
+    begin();
+    const auto family = audio::family_from_name(family_name);
+    if (!family) {
+        log_msg(Msg::AudioFamilyUnknown, LogLevel::Error, "no such codec family: {} (ac3, truehd, dts, aac, mpa)", family_name);
+        return finish("audio-frames", Status::Failed);
+    }
+    auto map = audio::parse_frame_file(*family, path);
+    if (!map) {
+        log_error(map.error());
+        return finish("audio-frames", Status::Failed);
+    }
+    EventAudioFrames event;
+    event.path = path;
+    event.family = family_name;
+    event.rate = map->rate;
+    event.units = static_cast<int64_t>(map->units());
+    for (size_t i = 0; i < map->units(); i++) {
+        event.entry_units += map->entry[i];
+        event.samples += map->samples[i];
+    }
+    event.end = map->end();
+    event.file_size = map->file_size;
+    event.problems = std::move(map->problems);
+    send(event);
+    return finish("audio-frames", Status::Ok);
+}
+
 media::ToolLogOptions Engine::tool_log_options() const {
     media::ToolLogOptions options;
     options.compact = settings_.get_bool("log.compact");

@@ -12,6 +12,7 @@
 #include <variant>
 #include <vector>
 
+#include "audio/frames.h"
 #include "audio/samples.h"
 #include "base/log.h"
 #include "media/probe.h"
@@ -103,6 +104,19 @@ struct EventAudioDelay {
     std::string plan;                          // the edit plan in its short form
 };
 
+// The packets mkvmerge will make of a raw audio file.         (JSON "audio_frames")
+struct EventAudioFrames {
+    std::string path;
+    std::string family;
+    int64_t rate = 0;
+    int64_t units = 0;
+    int64_t entry_units = 0; // units a decoder can start on
+    Samples samples{0};      // all units together
+    int64_t end = 0;         // the byte one past the last unit
+    int64_t file_size = 0;
+    std::vector<std::string> problems; // any: the file is not cut
+};
+
 // Everything a tool printed (tool-run).                      (JSON "tool_output")
 struct EventToolOutput {
     std::string output;
@@ -116,7 +130,8 @@ struct EventResult {
 
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
-                 EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventToolOutput, EventResult>;
+                 EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames,
+                 EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

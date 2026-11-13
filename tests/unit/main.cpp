@@ -7,6 +7,8 @@
 //   vsg-unit audio <cases.json>   runs the audio module's sample arithmetic
 //                                 and edit plan on reference cases
 //                                 (audio_cases.cpp)
+//   vsg-unit frames-file <family> <file>
+//                                 a real file's packet map, as bytes
 //   vsg-unit hold-child <file>    starts a long-running child through the
 //                                 process runner, writing the child's pid to
 //                                 <file>, and waits: tests/test_process.py
@@ -39,10 +41,12 @@ void record_failure(const char *file, int line, const std::string &what) {
 
 int run_pytext_cases(const char *path); // pytext_cases.cpp
 int run_audio_cases(const char *path);  // audio_cases.cpp
+int dump_frame_file(const char *family, const char *path); // audio_cases.cpp
 
 int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "pytext") == 0) return run_pytext_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "audio") == 0) return run_audio_cases(argv[2]);
+    if (argc == 4 && std::strcmp(argv[1], "frames-file") == 0) return dump_frame_file(argv[2], argv[3]);
     if (argc == 3 && std::strcmp(argv[1], "hold-child") == 0) {
         std::string script = std::string("echo $$ > '") + argv[2] + "'; exec sleep 300";
         auto status = vsg::run_process({"/bin/sh", "-c", script}, {});

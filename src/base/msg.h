@@ -21,6 +21,9 @@ enum class Msg : int {
     SettingsFileWriteFailed = 106,
     SettingsFileWritten = 107,
 
+    // 120: files
+    FileUnreadable = 120,
+
     // 200: processes and external tools
     ProcessStartFailed = 200,
     ProcessKilledBySignal = 201,
@@ -53,6 +56,7 @@ enum class Msg : int {
     // 600: audio
     AudioPlanInvalid = 600,
     AudioValueInvalid = 601,
+    AudioFamilyUnknown = 602,
 
     // 900: command line
     UsageError = 900,

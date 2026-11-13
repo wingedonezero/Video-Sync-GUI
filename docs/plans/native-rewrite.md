@@ -24,10 +24,11 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 717 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 721 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 | 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
+| 4b. mkvmerge's packet rules (`src/audio/frames`) | `parse_frames` / `parse_frame_file` for AC-3 and E-AC-3, TrueHD and MLP, DTS (core, HD, coreless XLL and Express), AAC (ADTS), MPEG audio; `ac3_header`; `MappedFile` in `src/base`; `vsg audio-frames <family> <file>`. **Same as the Python app on 50,683 crafted cases and on 350 real files** |
 
 ### Not done, and known gaps in the skeleton
 
@@ -63,6 +64,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Extraction | `extract_tracks`, `extract_attachments` | `src/mux/extract.cpp` | 20 scenarios against stand-in tools: every codec's extension, chosen tracks, each kind of failure with its full report, A_MS/ACM through ffmpeg, font detection | returned records, log lines, the failure reports word for word, and the files written (names and sizes) identical |
 | Track list for the selection dialog | `get_track_info_for_dialog`, `_build_track_description` | `src/media/track_list.cpp` | 135 cases, 691 descriptions: every codec name, each video and audio detail with its odd values, PCM formats, ffprobe and mkvmerge failing, 120 random files | records, descriptions and log lines identical |
 | Sample arithmetic and edit plan | `audio_processing/samples.py`, `types.py`, the tag text of `finisher.py` | `src/audio/samples.cpp`, `edit_plan.cpp` | 9,029 cases: 489 delays in ms (exact halves of a nanosecond, both signs), 1,692 times at 26 sample rates (one nanosecond either side of every exact half sample, times past 64 bits when multiplied), 510 plans of which 222 are refused (each reason reached from many places), 3,293 output lengths, 474 sets of tags, 30 runs of the command | every number, plan text, tag and refusal message identical; the leftover of a delay identical to the last bit of the float |
+| mkvmerge's packet rules | `audio_processing/frames.py` | `src/audio/frames.cpp` | 50,683 cases from 611 crafted streams: each stream whole, through the other families' parsers, cut short (16 of them at every length) and with bytes overwritten at random; 164 header bytes put through all 256 values (every sample rate, frame size, frame type, substream, block count and sync word of each codec); the AC-3 header alone at 689 places | rate, every unit's position, size, samples and entry flag, and every problem word for word identical |
 
 Things the comparison pinned down that are easy to get wrong:
 
@@ -86,8 +88,22 @@ Things the comparison pinned down that are easy to get wrong:
 - **A silence may follow a take that runs to the end; a take may not.** The
   plan's checks run in the Python app's order, so a plan with two faults is
   refused for the same one.
+- **A problem that ends a parse drops the unit being built; a cut-off last
+  frame keeps it.** An E-AC-3 unit (an independent frame and its dependent
+  frames) is only added when the next independent frame or the end is
+  reached, so garbage after a dependent frame loses the whole unit, as in
+  the Python app. Making every frame its own unit fails 899 cases, keeping a
+  DTS termination frame at full length 288, taking MPEG audio's samples per
+  frame from each header (not the first) 78 (all tried on purpose).
 - **A preserved video track is dropped** from the output, as the Python app
   does (its builder only re-inserts preserved audio and subtitles).
+
+The packet rules are also compared on real files, outside the test suite
+(they are the maintainer's media): `Tests/native_port/audio_frames/compare_real.py`
+runs both parsers on every raw stream under `~/Desktop/Makemkv/Tests`. On
+2026-11-13: 350 files, 14.45 GB, 25,924,539 units (105 AC-3 / E-AC-3, 87
+TrueHD / MLP, 93 DTS, 44 AAC, 21 MPEG audio; two full films among them),
+every rate, unit and problem identical, in 44 seconds for both.
 
 Track reading and extraction are also checked against the real tools
 (`tests/test_tools_real.py`): a Matroska file made in the test with one audio
@@ -167,6 +183,13 @@ a mistake or a doubtful choice. None is changed without a decision.
   app's "[!] Failed to execute command: " but our own words follow.
 - **`mkvmerge -J` output that is JSON but not an object** is reported as
   unreadable. The Python app crashes on it.
+- **A raw audio file that ends inside a header** is reported as cut short.
+  The Python app stops with an IndexError in two places: a TrueHD or MLP
+  access unit of 8 bytes that is all major sync at the very end (ours:
+  "major sync cut short at byte N"), and a DTS core frame followed by an
+  extension header the file ends inside (ours: "truncated last packet at
+  byte N", the units before it kept, as for any cut-off last packet). 52 of
+  the crafted cases; none of the 350 real files.
 - **A run can be cancelled**, and a child process dies with the app.
 - **`vsg --json` writes plain ASCII**, every other character as a `\u`
   escape, so no character inside a record can split it into two lines.
@@ -180,8 +203,8 @@ and `test_passthrough_cuts.py` as a second reference). Its pieces, in order:
 | | Piece | Python | State |
 |---|---|---|---|
 | 4a | Sample arithmetic, edit plan, tags | `samples.py`, `types.py`, tags of `finisher.py` | done |
-| 4b | Packet rules: how mkvmerge frames each codec | `frames.py` | next |
-| 4c | Dialogue normalisation | `dialnorm.py` | |
+| 4b | Packet rules: how mkvmerge frames each codec | `frames.py` | done |
+| 4c | Dialogue normalisation | `dialnorm.py` | next |
 | 4d | Ogg Opus | `ogg_opus.py` | |
 | 4e | Passthrough cuts: plan, cut, verify | `passthrough.py` | |
 | 4f | FLAC finisher: encode, scan, verify | `encoder.py`, `verify.py`, `finisher.py` | |

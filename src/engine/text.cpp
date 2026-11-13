@@ -123,6 +123,15 @@ std::string text_of(const EventAudioDelay &e) {
     return out;
 }
 
+std::string text_of(const EventAudioFrames &e) {
+    std::string out = std::format("{}: {}, {} Hz\n  {} units ({} a decoder can start on), {} samples", e.path, e.family,
+                                  e.rate, e.units, e.entry_units, e.samples.value);
+    if (e.rate > 0) out += std::format(" = {:.3f} s", static_cast<double>(e.samples.value) / static_cast<double>(e.rate));
+    out += std::format("\n  bytes 0 to {} of {}", e.end, e.file_size);
+    for (const std::string &problem : e.problems) out += "\n  problem: " + problem;
+    return out;
+}
+
 std::string text_of(const EventToolOutput &e) { return e.output; }
 
 std::string text_of(const EventResult &e) {

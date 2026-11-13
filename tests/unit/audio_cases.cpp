@@ -6,17 +6,25 @@
 //
 // A float travels as the 16 hex digits of its 8 bytes. A refusal is printed
 // as {"error": text, "msg": number}.
+//
+// The same for the packet parsers (src/audio/frames.h) on the cases of
+// tests/data/audio_frames.json (tests/test_audio_frames.py): a case names a
+// stream of the file, bytes to overwrite and a length to cut to; a sweep puts
+// one byte through all 256 values and prints 256 lines.
 
+#include <algorithm>
 #include <bit>
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <vector>
 
 #include <json.hpp>
 
 #include "audio/edit_plan.h"
+#include "audio/frames.h"
 #include "audio/samples.h"
 
 namespace {
@@ -51,8 +59,35 @@ Result<EditPlan> plan_of(const json &c) {
     return EditPlan::make(std::move(ops), cap);
 }
 
-json run(const json &c) {
+// A case's data: the named stream with the case's bytes overwritten, then cut.
+std::vector<uint8_t> stream_of(const json &c, const json &streams) {
+    const std::string hex = streams[c["stream"].get<std::string>()];
+    std::vector<uint8_t> data;
+    for (size_t i = 0; i + 1 < hex.size(); i += 2)
+        data.push_back(static_cast<uint8_t>(std::stoi(hex.substr(i, 2), nullptr, 16)));
+    for (const json &change : c["patch"])
+        if (const size_t offset = change[0]; offset < data.size()) data[offset] = change[1].get<uint8_t>();
+    if (c.contains("cut") && !c["cut"].is_null()) data.resize(std::min(data.size(), c["cut"].get<size_t>()));
+    return data;
+}
+
+// [rate, file size, end, positions, sizes, samples, entry flags as text, problems]
+json listed(const FrameMap &map) {
+    json samples = json::array();
+    for (Samples s : map.samples) samples.push_back(s.value);
+    std::string entry;
+    for (uint8_t e : map.entry) entry += e ? '1' : '0';
+    return json::array({map.rate, map.file_size, map.end(), map.pos, map.size, std::move(samples), entry, map.problems});
+}
+
+json run(const json &c, const json &streams) {
     const std::string op = c["op"];
+    if (op == "frames") return listed(parse_frames(*family_from_name(c["family"].get<std::string>()), stream_of(c, streams)));
+    if (op == "ac3_header") {
+        const auto h = ac3_header(stream_of(c, streams), c["pos"].get<size_t>());
+        if (!h) return nullptr;
+        return json::array({h->size, h->samples, h->rate, h->frame_type, h->substream_id, h->is_eac3});
+    }
     if (op == "ms_to_ns") return ms_to_ns(from_bits(c["ms"])).value;
     if (op == "format") {
         SourceFormat fmt;
@@ -102,6 +137,31 @@ json run(const json &c) {
 
 } // namespace
 
+// `vsg-unit frames-file <family> <file>`: the packet map of a real file, for
+// comparing with the Python app's on files too large for a reference case.
+// One JSON line (rate, file size, units, problems), then the map as bytes:
+// every position, every size, every sample count (8 bytes each, as the
+// machine stores them), every entry flag (1 byte each).
+int dump_frame_file(const char *family_name_text, const char *path) {
+    const auto family = family_from_name(family_name_text);
+    if (!family) {
+        std::fprintf(stderr, "no such family: %s\n", family_name_text);
+        return 2;
+    }
+    const auto map = parse_frame_file(*family, path);
+    if (!map) {
+        std::fprintf(stderr, "%s\n", map.error().text.c_str());
+        return 1;
+    }
+    const json head = {{"rate", map->rate}, {"file_size", map->file_size}, {"units", map->units()}, {"problems", map->problems}};
+    std::printf("%s\n", head.dump(-1, ' ', true).c_str());
+    std::fwrite(map->pos.data(), sizeof(int64_t), map->pos.size(), stdout);
+    std::fwrite(map->size.data(), sizeof(int64_t), map->size.size(), stdout);
+    std::fwrite(map->samples.data(), sizeof(Samples), map->samples.size(), stdout);
+    std::fwrite(map->entry.data(), 1, map->entry.size(), stdout);
+    return 0;
+}
+
 int run_audio_cases(const char *path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) {
@@ -110,6 +170,20 @@ int run_audio_cases(const char *path) {
     }
     const json data = json::parse(std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
     // ASCII only, so a line of output is a line whatever the text in it.
-    for (const json &c : data["cases"]) std::printf("%s\n", run(c).dump(-1, ' ', true).c_str());
+    const json streams = data.contains("streams") ? data["streams"] : json::object();
+    for (const json &c : data["cases"]) {
+        if (c["op"] == "sweep") {
+            // one byte through all its values
+            const FrameFamily family = *family_from_name(c["family"].get<std::string>());
+            std::vector<uint8_t> bytes = stream_of(c, streams);
+            const size_t offset = c["offset"];
+            for (int value = 0; value < 256; value++) {
+                if (offset < bytes.size()) bytes[offset] = static_cast<uint8_t>(value);
+                std::printf("%s\n", listed(parse_frames(family, bytes)).dump(-1, ' ', true).c_str());
+            }
+            continue;
+        }
+        std::printf("%s\n", run(c, streams).dump(-1, ' ', true).c_str());
+    }
     return 0;
 }

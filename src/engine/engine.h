@@ -60,6 +60,10 @@ class Engine {
     // sample rate: samples of silence or cut, what is left over, the edit
     // plan; capped at the video's end when one is given.
     Status audio_delay(double delay_ms, int64_t rate, std::optional<Ns> video_end);
+    // The packets mkvmerge will make of a raw audio file (as mkvextract
+    // writes it) of a codec family ("ac3", "truehd", "dts", "aac", "mpa"):
+    // how many, their length, and anything that keeps the file from being cut.
+    Status audio_frames(const std::string &family, const std::string &path);
     // Runs any program through the tool runner, with the log settings in effect.
     Status tool_run(const std::vector<std::string> &argv);
 
