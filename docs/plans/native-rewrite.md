@@ -349,16 +349,47 @@ C++ OCR model, on the same 40 subtitles, against the Python 2.12.1 reference:
 | 2.12.1 (wheel's libraries), same tuning choices | every stage byte-identical, 40 of 40 token-identical |
 | 2.14.1 (C++ zip) | resize, pixel values and vision embedding byte-identical; from the vision encoder on the numbers differ (about 1% at the projector, 0.2% at the first logits); 39 of 40 token-identical, all 40 texts identical, one box coordinate off by 1 of 1000 |
 
+**What changed between the versions: one function, torch's fused attention.**
+Each operation the model uses was run alone on the same real input under
+both versions (`~/Desktop/Makemkv/Tests/native_port/torch_package/op_probe.cpp`):
+
+| Operation (float16 and float32) | 2.12.1 against 2.14.1 |
+|---|---|
+| layer norm, linear, GELU, softmax, matmul | byte-identical |
+| attention written out from matmul, softmax, matmul | byte-identical |
+| `scaled_dot_product_attention` (the fused function) | differs in the last bit (float16: 75 of 2,036,736 values in one call) |
+
+The fused function runs on AMD's attention kernel library, which torch
+bundles: AOTriton 0.11.2 in 2.12.1, 0.13.0 in 2.14.1. The vision encoder
+calls it 27 times in a row, so the last-bit differences grow to the 1% seen
+at the projector.
+
+Proof that nothing else is involved: with the model's attention computed from
+the basic operations instead (`PADDLE_ATTENTION_BY_HAND` in `paddle_vl.cpp`),
+torch 2.12.1 and 2.14.1 give byte-identical projector output, byte-identical
+logits and the same tokens on 40 of 40 subtitles. That form costs speed
+(0.38 s per subtitle against 0.34 s) and is an option for the OCR module if
+results that do not depend on the torch version are wanted.
+
+**Why a box moves by 1 and the text does not.** The model runs in 16-bit
+floats, where a score near 16 can only change in steps of 0.0156. Where the
+box differed (subtitle 4, the token for one edge), the model scored
+`LOC_615` and `LOC_616` exactly the same, 16.4688: a dead tie that any
+last-bit change upstream decides. Neighbouring position tokens are often
+that close: of the 927 token choices in the 40 subtitles, 52 had the first
+and second choice within 0.05. Text tokens are not close (the median gap is
+6.2), so the text stays put. This is the same effect as the kernel
+auto-tuning finding in the PaddleOCR-VL section.
+
 So a difference between the port and the Python app can now come from the
-torch version. The 2.12.1 tuning choices file is not used by 2.14.1 (the run
-with it gave the same result as the run without). To compare exactly again,
-the Python reference in the Tests venv (not the app) would have to run torch
-2.14.1 too; not done, and not decided.
+torch version. To compare exactly again, either the Python reference in the
+Tests venv (not the app) runs torch 2.14.1 too, or attention is computed from
+basic operations on both sides. Neither is done or decided.
 
 **Not checked:** which binutils version PyTorch's build image had for 2.12.1;
-the 2.12.0 and older zips; what changed in torch between 2.12.1 and 2.14.1
-that moves the vision encoder's numbers; correlation beyond the GCC-PHAT core
-(which was byte-identical on 2.14.1). The zip defect is not reported upstream.
+the 2.12.0 and older zips; what changed inside AOTriton between 0.11.2 and
+0.13.0; correlation beyond the GCC-PHAT core (which was byte-identical on
+2.14.1, and uses no attention). The zip defect is not reported upstream.
 
 ## Open items
 
