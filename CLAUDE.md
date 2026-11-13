@@ -39,11 +39,12 @@ only program that links torch.
 - **Build:** `./build.sh` (debug → `dist/debug/`), `./build.sh release`.
 - **Tests:** `./build.sh test` (debug build, then pytest over `tests/`);
   arguments go to pytest: `./build.sh test -k settings`.
-- **torch:** `./build.sh torch` downloads the pinned torch (PyTorch's pip
-  wheel, three folders of it, no Python) into `/opt/libtorch/<version>/`; see
-  `mk/torch.mk` for why not the "libtorch" zip. `local.mk` (not committed) may
-  set `TORCH_DIR` to another copy. Without torch everything but `vsg-gpu`
-  builds.
+- **torch:** `./build.sh torch` downloads the pinned torch (PyTorch's C++
+  package, the libtorch ROCm zip; version in `mk/torch.mk`) into
+  `/opt/libtorch/<version>/`. `local.mk` (not committed) may set `TORCH_DIR`
+  to another copy. Without torch everything but `vsg-gpu` builds. The Python
+  app runs an older torch than the native app: see "torch package" in
+  `docs/plans/native-rewrite.md` before comparing GPU results between them.
 - **Format / lint:** `./build.sh format` (clang-format), `./build.sh lint`
   (clang-tidy).
 - **Run:** `dist/debug/vsg --help`, `dist/debug/vsg-gui`.

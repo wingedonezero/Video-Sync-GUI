@@ -28,11 +28,9 @@ Started 2026-11-13.
 
 ### Not done, and known gaps in the skeleton
 
-- **`./build.sh torch` has not been run end to end with the wheel.** torch
-  2.12.1+rocm7.2 is in `/opt/libtorch/2.12.1+rocm7.2/` on this machine, but
-  it got there by copying the wheel's `include`, `lib` and `share` folders
-  from the Tests venv (all 24,095 files checked against the wheel's own
-  record of checksums), not by the recipe's download and unpack.
+- **torch 2.14.1 is installed** at `/opt/libtorch/2.14.1+rocm7.2/` by
+  `./build.sh torch` (checksum check, unpack, load test all ran; the zip was
+  already on disk, so only the download itself was skipped).
 - **clang-format and clang-tidy are not installed here**, so
   `./build.sh format` and `./build.sh lint` and the two config files are
   untested. Debian: `sudo apt install clang-format clang-tidy`.
@@ -76,7 +74,7 @@ the C++ torch package carries the same GPU libraries.
 | Scope | Port everything; no feature is dropped |
 | Python app | Frozen until the rewrite is complete; moved into its own folder in this repo and kept as the reference |
 | Libraries | Source in `libs/`, built by the build script, pinned. Check the newest version of each when it is added |
-| torch | Not built by us. One shared folder outside the repo (so worktrees do not re-download 6 GB), found by the build script, built against. Stays on **2.12.1+rocm7.2** until everything matches the Python reference. The package is PyTorch's pip wheel with only `torch/include`, `torch/lib`, `torch/share` unpacked (no Python involved); the "libtorch" zip of this version does not load on this system (see "torch package" below) |
+| torch | Not built by us. PyTorch's prebuilt C++ package (the libtorch ROCm zip), version **2.14.1+rocm7.2** (decided 2026-11-13), unpacked once into `/opt/libtorch/<version>/` so worktrees do not re-download 6 GB, found by the build script, built against. The Python app runs 2.12.1, whose zip is unusable: see "torch package" |
 | mkvmerge / mkvextract / mkvpropedit | The globally installed MKVToolNix-Mod, run as programs |
 | Settings | A TOML file written by the program, as in Disc-Remuxer: every setting with its help, new settings added at their default, dead ones removed (both logged), written as a new file then swapped in, previous file kept as `.bak`. One-time import of `settings.json` with a report of what did not carry over |
 | OpenCV | Built in `libs/` (core and image-processing modules only) |
@@ -314,12 +312,13 @@ that one leftover program header.
 **A repair exists.** `objcopy <zip's libtorch_cpu.so> <out>` with binutils
 2.44 rewrites the table without the emptied segment, and the result loads.
 
-**Decision.** The pinned package is the wheel
+**For 2.12.1 the way round it was the wheel**
 (`torch-2.12.1+rocm7.2-cp313-cp313-manylinux_2_28_x86_64.whl`, sha256
 `2f427b68ca07991c7a323326eaeb12cf9843f657363c8e1a33ebf4c6008c99f6` as
-published in PyTorch's index): the same library, undamaged, with a published
-checksum, and no binary of ours modified after download. `mk/torch.mk`
-unpacks three folders from it and test-loads the main libraries afterwards.
+published in PyTorch's index): the same library, undamaged. `vsg-gpu` was
+built and tested against its `include`, `lib` and `share` folders (still at
+`/opt/libtorch/2.12.1+rocm7.2/` on this machine) before the version moved;
+see the decision below.
 
 **Only 2.12.1 has it; the newer zips are fine** (downloaded and checked
 2026-11-13):
@@ -337,16 +336,29 @@ was unpacked whole: none of its 52 libraries has a misaligned segment, the
 GCC-PHAT test program builds against it and runs on the GPU, and its output
 is byte-identical to Python 2.12.1's.
 
-**What follows.** The official C++ zip is the right package from 2.13 on.
-The wheel is pinned only because the version is held at 2.12.1 to match the
-Python reference, and 2.12.1's zip is the broken one. When the version is
-raised, `mk/torch.mk` goes back to the libtorch zip (the checksums above are
-ready to pin).
+**Decision (2026-11-13): torch 2.14.1 from the official C++ zip.** The
+maintainer chose to move off 2.12.1 now rather than hold the version until the
+port matches. `mk/torch.mk` pins the 2.14.1 zip; `vsg-gpu` builds against it
+and the tests pass (37 debug, 38 release).
+
+**What that costs: the port no longer runs the Python app's torch.** The same
+C++ OCR model, on the same 40 subtitles, against the Python 2.12.1 reference:
+
+| torch under the C++ model | Result against Python on 2.12.1 |
+|---|---|
+| 2.12.1 (wheel's libraries), same tuning choices | every stage byte-identical, 40 of 40 token-identical |
+| 2.14.1 (C++ zip) | resize, pixel values and vision embedding byte-identical; from the vision encoder on the numbers differ (about 1% at the projector, 0.2% at the first logits); 39 of 40 token-identical, all 40 texts identical, one box coordinate off by 1 of 1000 |
+
+So a difference between the port and the Python app can now come from the
+torch version. The 2.12.1 tuning choices file is not used by 2.14.1 (the run
+with it gave the same result as the run without). To compare exactly again,
+the Python reference in the Tests venv (not the app) would have to run torch
+2.14.1 too; not done, and not decided.
 
 **Not checked:** which binutils version PyTorch's build image had for 2.12.1;
-the 2.12.0 and older zips; whether the OCR model's results are the same on
-2.14.1 as on 2.12.1 (only the GCC-PHAT check was run there). Not reported
-upstream.
+the 2.12.0 and older zips; what changed in torch between 2.12.1 and 2.14.1
+that moves the vision encoder's numbers; correlation beyond the GCC-PHAT core
+(which was byte-identical on 2.14.1). The zip defect is not reported upstream.
 
 ## Open items
 
