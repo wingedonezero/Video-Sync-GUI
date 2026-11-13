@@ -21,7 +21,9 @@
 # address. The loader checks every load segment, empty or not, and refuses
 # the file ("ELF load command address/offset not page-aligned"). The wheel is
 # packaged without that strip step for ROCm, so its copy is intact; it also
-# has a checksum PyTorch publishes. Details and the reproduction:
+# has a checksum PyTorch publishes. Only 2.12.1's zip has this: the 2.13.0,
+# 2.14.0 and 2.14.1 zips load, so when TORCH_VERSION is raised this goes back
+# to the libtorch zip. Details, the reproduction and the newer zips' checksums:
 # docs/plans/native-rewrite.md, "torch package".
 #
 # The version stays the one the Python reference runs until the port matches

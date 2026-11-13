@@ -321,10 +321,32 @@ published in PyTorch's index): the same library, undamaged, with a published
 checksum, and no binary of ours modified after download. `mk/torch.mk`
 unpacks three folders from it and test-loads the main libraries afterwards.
 
-**Not checked:** which binutils version PyTorch's build image has; whether
-the 2.13 and 2.14 libtorch zips have the same defect (to be checked before
-any version bump); whether other libraries would break the same way (of the
-45 in this zip's `lib/`, only this one does). Not reported upstream.
+**Only 2.12.1 has it; the newer zips are fine** (downloaded and checked
+2026-11-13):
+
+| libtorch ROCm zip | `libtorch_cpu.so` | Loader | zip sha256 |
+|---|---|---|---|
+| 2.12.1 | 13 program headers, one empty misaligned load segment | refuses | `d8118791fbfbac516091c51101216068add80dfe4973122ee8a0f378b72b8ff1` |
+| 2.13.0 | 12 program headers, none empty, none misaligned | accepts | `a7b5fb5f6c089934e79f29b40db2ee10794e57180bb90d5fe2108d30679103f4` |
+| 2.14.0 | 12 program headers, none empty, none misaligned | accepts | `c36bdbf101dd7f5a84a5381c16efeb991add7a46a74b8c66af75e5788ae35724` |
+| 2.14.1 | 12 program headers, none empty, none misaligned | accepts | `cde5cde36fd08548d143096c07385a3a5961de46d795aaeeb9a9d9d56a78a944` |
+
+All three newer copies still carry the strip step's marker, so the step still
+runs; their build no longer leaves the emptied segment behind. The 2.14.1 zip
+was unpacked whole: none of its 52 libraries has a misaligned segment, the
+GCC-PHAT test program builds against it and runs on the GPU, and its output
+is byte-identical to Python 2.12.1's.
+
+**What follows.** The official C++ zip is the right package from 2.13 on.
+The wheel is pinned only because the version is held at 2.12.1 to match the
+Python reference, and 2.12.1's zip is the broken one. When the version is
+raised, `mk/torch.mk` goes back to the libtorch zip (the checksums above are
+ready to pin).
+
+**Not checked:** which binutils version PyTorch's build image had for 2.12.1;
+the 2.12.0 and older zips; whether the OCR model's results are the same on
+2.14.1 as on 2.12.1 (only the GCC-PHAT check was run there). Not reported
+upstream.
 
 ## Open items
 
