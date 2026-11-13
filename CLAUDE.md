@@ -57,11 +57,13 @@ src/cli/     command line          -+ and events
 src/engine/  commands, events, the GPU worker's launcher (later: jobs,
              orchestrator, steps)
 src/media/   probing, external tools: the only module that includes FFmpeg
+src/mux/     the merge plan and mkvmerge's options for it
 src/gpu/     vsg-gpu: the only sources that include torch
 src/base/    log, errors, message numbers, settings, exact types, processes
 libs/        every library, built from source (libs/README.md)
 mk/          the build rules
-tests/       pytest (drives vsg --json) and tests/unit/ (vsg-unit)
+tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference/
+             (scripts that run the Python app) and tests/data/ (their output)
 ```
 
 ### Rules (enforced: the build's include paths and `tests/test_layers.py`)
@@ -70,7 +72,8 @@ tests/       pytest (drives vsg --json) and tests/unit/ (vsg-unit)
   `MAY_INCLUDE` in `tests/test_layers.py` (the test fails until it is).
 - **A module below the engine cannot see the engine.** Plain inputs in, a
   result out; this is what lets the command line run each piece alone.
-- **The engine (and every step in it) gets no library include path.** A step
+- **The engine (and every step in it) gets no library's include path** (the
+  JSON header excepted, for worker messages). A step
   only decides which module calls to make and in what order. If code could be
   run by the command line without a job, it belongs in a module.
 - **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg only in `src/media`.**
@@ -101,6 +104,21 @@ tests/       pytest (drives vsg --json) and tests/unit/ (vsg-unit)
 - **Comments say why**, in plain words; headers open with what the file is for.
 - **Tests never write to the system temp folder** (it may be a RAM disk):
   pytest's temp files go to `build/pytest-tmp`.
+
+### Porting a piece of the Python app
+
+1. Read the Python code and port it into a module, keeping its rules (a
+   comment says which Python file it is a port of).
+2. Write `tests/reference/gen_<piece>.py`: it runs the Python app on inputs
+   that cover every rule and every edge (exact halves, empty, odd text), plus
+   seeded random ones, and writes inputs and Python's outputs to
+   `tests/data/<piece>.json`. Commit that file.
+3. Write the test that requires the native output to equal Python's for every
+   case. Then break the native rule on purpose once, to see the test fail.
+4. Record the piece under "Ported and matched" in the plan.
+
+Python's `round()` sends a half to the even neighbour, and `str.strip()`
+removes Unicode spaces: match what Python does, not what the names suggest.
 
 ### Libraries
 

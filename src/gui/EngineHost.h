@@ -30,6 +30,7 @@ class EngineHost : public QObject {
     void runTools();
     void runProbe(const QString &path);
     void runGpuInfo();
+    void runMuxOptions(const QString &planPath);
     void storeSetting(const QString &name, const QString &value);
 
   Q_SIGNALS:

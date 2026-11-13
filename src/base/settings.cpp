@@ -29,6 +29,14 @@ const std::vector<SettingDef> &table() {
          "Path of the mkvextract program. Empty: the one found on PATH.", false},
         {"tools", "mkvpropedit", SettingKind::Text, "", 0, 0, {},
          "Path of the mkvpropedit program. Empty: the one found on PATH.", false},
+        {"mux", "apply_dialog_norm_gain", SettingKind::Bool, "false", 0, 0, {},
+         "Have mkvmerge remove the dialog normalization gain of AC-3 and E-AC-3 tracks\n"
+         "(not applied to a track the app already handled, or to E-AC-3 Atmos).",
+         false},
+        {"mux", "disable_track_statistics_tags", SettingKind::Bool, "false", 0, 0, {},
+         "Do not let mkvmerge write track statistics tags.", false},
+        {"mux", "disable_header_compression", SettingKind::Bool, "true", 0, 0, {},
+         "Turn off mkvmerge's header compression for every track (players handle it badly).", false},
         {"gpu", "device", SettingKind::Int, "0", 0, 15, {},
          "The GPU the worker uses (it becomes HIP_VISIBLE_DEVICES unless that is already set).\n"
          "On a machine with a discrete card and an integrated one, 0 is the discrete card.",

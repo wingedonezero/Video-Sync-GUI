@@ -42,6 +42,9 @@ class Engine {
     Status tools();                        // the external programs: found, version
     Status probe(const std::string &path); // a media file's streams
     Status gpu_info();                     // starts the GPU worker and reports what it finds
+    // mkvmerge's arguments for the merge plan in a JSON file (mux/plan_json.h),
+    // with the mux settings in effect.
+    Status mux_options(const std::string &plan_path);
 
     // Stops the running command as soon as it can; safe from any thread.
     void cancel();

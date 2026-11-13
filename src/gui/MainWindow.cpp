@@ -59,6 +59,16 @@ MainWindow::MainWindow(vsg::EngineOptions options, bool smokeTest) : smokeTest_(
         QMetaObject::invokeMethod(host_, [this, path] { host_->runProbe(path); }, Qt::QueuedConnection);
     });
 
+    QAction *muxOptions = bar->addAction(tr("Mux options..."));
+    muxOptions->setEnabled(false);
+    commands_.append(muxOptions);
+    connect(muxOptions, &QAction::triggered, this, [this] {
+        QString path = QFileDialog::getOpenFileName(this, tr("Merge plan"), QString(), tr("Merge plan (*.json)"));
+        if (path.isEmpty()) return;
+        setRunning(true, tr("Mux options"));
+        QMetaObject::invokeMethod(host_, [this, path] { host_->runMuxOptions(path); }, Qt::QueuedConnection);
+    });
+
     bar->addSeparator();
     cancel_ = bar->addAction(tr("Cancel"));
     cancel_->setEnabled(false);

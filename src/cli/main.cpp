@@ -26,6 +26,7 @@ commands:
   tools                the external programs the app runs: where, which version
   probe <file>         a media file's container and streams
   gpu-info             start the GPU worker and report what it finds
+  mux-options <plan>   mkvmerge's arguments for a merge plan (a JSON file)
 
 options:
   --json               one JSON record per event instead of text
@@ -88,6 +89,27 @@ json to_json(const vsg::EventGpu &e) {
             {"device_count", e.device_count},
             {"visible_devices", e.visible_devices},
             {"self_check_error", e.self_check_error}};
+}
+
+json to_json(const vsg::EventMuxOptions &e) {
+    json delays = json::array();
+    for (const vsg::mux::TrackDelay &d : e.options.track_delays) {
+        json j = {{"index", d.index},
+                  {"source", d.source},
+                  {"type", vsg::mux::track_type_name(d.type)},
+                  {"track_id", d.track_id},
+                  {"delay_ms", d.delay.value},
+                  {"reason", d.reason},
+                  {"stepping_adjusted", d.stepping_adjusted},
+                  {"frame_adjusted", d.frame_adjusted}};
+        j["raw_delay_available_ms"] = d.raw_delay_available_ms ? json(*d.raw_delay_available_ms) : json(nullptr);
+        j["sync_key"] = d.sync_key ? json(*d.sync_key) : json(nullptr);
+        delays.push_back(std::move(j));
+    }
+    return {{"event", "mux_options"},
+            {"tokens", e.options.tokens},
+            {"options_file", e.options_file},
+            {"track_delays", std::move(delays)}};
 }
 
 json to_json(const vsg::EventResult &e) {
@@ -159,10 +181,11 @@ int main(int argc, char **argv) {
     }
 
     auto wants = [&](size_t count) { return words.size() == count + 1; };
-    const bool known = command == "settings" || command == "tools" || command == "probe" || command == "gpu-info";
+    const bool takes_file = command == "probe" || command == "mux-options";
+    const bool known = takes_file || command == "settings" || command == "tools" || command == "gpu-info";
     if (!known) return usage_error("unknown command " + command);
-    if (command == "probe" ? !wants(1) : !wants(0))
-        return usage_error(command == "probe" ? "probe takes one file" : command + " takes no arguments");
+    if (takes_file ? !wants(1) : !wants(0))
+        return usage_error(takes_file ? command + " takes one file" : command + " takes no arguments");
 
     vsg::Engine engine([&](const Event &event) { print_event(event, as_json); });
     if (engine.init(options) != vsg::Status::Ok) return 1;
@@ -172,5 +195,6 @@ int main(int argc, char **argv) {
     if (command == "tools") status = engine.tools();
     if (command == "probe") status = engine.probe(words[1]);
     if (command == "gpu-info") status = engine.gpu_info();
+    if (command == "mux-options") status = engine.mux_options(words[1]);
     return status == vsg::Status::Ok ? 0 : 1;
 }

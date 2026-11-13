@@ -1,8 +1,8 @@
 # Native rewrite (C++ / Qt 6)
 
-Status: **skeleton built** (2026-11-13). The Python app is in `python/`; the
+Status: **skeleton built, porting started** (2026-11-13). The Python app is in `python/`; the
 native tree builds `vsg`, `vsg-gui`, `vsg-gpu`, `ffmpeg` and `ffprobe` and has
-its first tests. No feature of the Python app is ported yet. This file is the
+its first tests. The first ported piece is the mkvmerge options builder. This file is the
 single page every session starts from; update it when a decision changes or a
 piece is proven. See "Where it stands" for what exists and what is next.
 
@@ -25,6 +25,7 @@ Started 2026-11-13.
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
 | Tests | 38 pytest tests: layer rules, settings file, commands (probe checked against ffprobe), unit checks (`vsg-unit`), a child dying with its parent, the GUI started headless, a crash leaving its record. `./build.sh test` runs 37 against the debug build; the crash test needs a release build (`make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`), where all 38 pass |
+| 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 
 ### Not done, and known gaps in the skeleton
 
@@ -43,11 +44,37 @@ Started 2026-11-13.
   one-step "test the release build" yet.
 - **No orchestrator or step yet**: they arrive with the first real step.
 
+### Ported and matched
+
+How a ported piece is checked: a script under `tests/reference/` runs the
+frozen Python app on a set of inputs and writes the inputs and the Python
+app's outputs to `tests/data/`. That file is committed. The test then feeds
+each input to the native code and requires the same output. The tests need
+neither Python's app nor its environment; only regenerating a reference does.
+
+| Piece | Python | Native | Cases | Result |
+|---|---|---|---|---|
+| mkvmerge options | `vsg_core/mux/options_builder.py` | `src/mux/options.cpp` | 344 plans: 44 written by hand (every delay rule, exact halves, blank and odd track names, missing file) and 300 random | tokens identical, options file byte-identical, per-track delay records identical; the 12 plans the Python app refuses are refused with the same message |
+
+Things the comparison pinned down that are easy to get wrong:
+
+- **Rounding is Python's `round()`**: an exact half goes to the even
+  neighbour (2.5 gives 2, -1001.5 gives -1002). Ordinary rounding fails the
+  comparison (tried on purpose).
+- **A blank track name is Python's idea of blank**: Unicode spaces count, so
+  a name of only U+3000 is not applied. An ASCII-only check fails the
+  comparison (tried on purpose).
+- **The options file's escaping is Python's `json.dumps(..., ensure_ascii=False)`**:
+  items joined by ", ", non-ASCII written as it is.
+- **A preserved video track is dropped** from the output, as the Python app
+  does (its builder only re-inserts preserved audio and subtitles).
+
 ### Next
 
-Step 3 of "Order of work": `media` and `mux` (stream probing as the Python app
-needs it, the tool runner with logging, mkvmerge option files), compared
-against the Python app's output.
+The rest of step 3: the tool runner with the Python app's logging (command
+line, progress lines, output tails), reading a file's tracks with
+`mkvmerge -J` (with container delays) and track extraction with `mkvextract`,
+each compared against the Python app the same way.
 
 ## Why
 

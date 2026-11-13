@@ -1,6 +1,10 @@
 #include "engine/engine.h"
 
+#include <cerrno>
+#include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 
 #include <json.hpp>
 
@@ -10,6 +14,8 @@
 #include "engine/gpu_worker.h"
 #include "media/probe.h"
 #include "media/tools.h"
+#include "mux/options.h"
+#include "mux/plan_json.h"
 
 namespace vsg {
 
@@ -135,6 +141,35 @@ Status Engine::probe(const std::string &path) {
     }
     send(EventFile{std::move(*file)});
     return finish("probe", Status::Ok);
+}
+
+Status Engine::mux_options(const std::string &plan_path) {
+    begin();
+    std::ifstream file(plan_path, std::ios::binary);
+    if (!file) {
+        log_msg(Msg::MuxPlanUnreadable, LogLevel::Error, "cannot read {}: {}", plan_path, std::strerror(errno));
+        return finish("mux-options", Status::Failed);
+    }
+    const std::string text{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    auto plan = mux::read_plan_json(text);
+    if (!plan) {
+        log_error(plan.error());
+        return finish("mux-options", Status::Failed);
+    }
+    mux::MuxSettings mux_settings;
+    mux_settings.apply_dialog_norm_gain = settings_.get_bool("mux.apply_dialog_norm_gain");
+    mux_settings.disable_track_statistics_tags = settings_.get_bool("mux.disable_track_statistics_tags");
+    mux_settings.disable_header_compression = settings_.get_bool("mux.disable_header_compression");
+    auto options = mux::build_mkvmerge_options(*plan, mux_settings);
+    if (!options) {
+        log_error(options.error());
+        return finish("mux-options", Status::Failed);
+    }
+    EventMuxOptions event;
+    event.options_file = mux::options_file_text(options->tokens);
+    event.options = std::move(*options);
+    send(event);
+    return finish("mux-options", Status::Ok);
 }
 
 Status Engine::gpu_info() {

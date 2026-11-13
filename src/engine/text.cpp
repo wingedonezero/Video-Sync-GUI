@@ -64,6 +64,16 @@ std::string text_of(const EventGpu &e) {
                        e.visible_devices.empty() ? "unset" : e.visible_devices, e.self_check_error);
 }
 
+std::string text_of(const EventMuxOptions &e) {
+    std::string out = "track delays:";
+    for (const mux::TrackDelay &d : e.options.track_delays)
+        out += std::format("\n  #{} {} {} (id {}): {:+d} ms  <- {}", d.index, d.source, mux::track_type_name(d.type),
+                           d.track_id, d.delay.value, d.reason);
+    out += "\nmkvmerge options:";
+    for (const std::string &token : e.options.tokens) out += "\n  " + token;
+    return out;
+}
+
 std::string text_of(const EventResult &e) {
     return e.status == Status::Ok ? std::string() : std::format("{}: {}", e.command, status_name(e.status));
 }

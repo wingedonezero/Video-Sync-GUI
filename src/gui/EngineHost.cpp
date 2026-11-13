@@ -29,6 +29,8 @@ void EngineHost::runProbe(const QString &path) { engine_->probe(path.toStdString
 
 void EngineHost::runGpuInfo() { engine_->gpu_info(); }
 
+void EngineHost::runMuxOptions(const QString &planPath) { engine_->mux_options(planPath.toStdString()); }
+
 void EngineHost::storeSetting(const QString &name, const QString &value) {
     engine_->store_setting(name.toStdString(), value.toStdString());
 }

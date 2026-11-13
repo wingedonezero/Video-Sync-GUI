@@ -38,6 +38,11 @@ enum class Msg : int {
     GpuWorkerBadMessage = 402,
     GpuWorkerFailed = 403,
 
+    // 500: mux
+    MuxItemMissingPath = 500,
+    MuxPlanUnreadable = 501,
+    MuxPlanInvalid = 502,
+
     // 900: command line
     UsageError = 900,
 };

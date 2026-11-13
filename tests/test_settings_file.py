@@ -9,6 +9,19 @@ from helpers import vsg
 INVALID, REMOVED, ADDED, BAD_VALUE, UNKNOWN = 101, 102, 103, 104, 105
 
 
+# every setting the settings view shows, at its default
+DEFAULTS = {
+    "log.level": "info",
+    "tools.mkvmerge": "",
+    "tools.mkvextract": "",
+    "tools.mkvpropedit": "",
+    "mux.apply_dialog_norm_gain": "false",
+    "mux.disable_track_statistics_tags": "false",
+    "mux.disable_header_compression": "true",
+    "gpu.device": "0",
+}
+
+
 def values(run) -> dict[str, str]:
     return {e["name"]: e["value"] for e in run.of("setting")}
 
@@ -17,16 +30,12 @@ def test_first_run_writes_every_setting_with_its_help(config):
     assert not config.exists()
     run = vsg(config, "settings")
     assert run.code == 0 and run.status == "ok"
-    assert values(run) == {
-        "log.level": "info",
-        "tools.mkvmerge": "",
-        "tools.mkvextract": "",
-        "tools.mkvpropedit": "",
-        "gpu.device": "0",
-    }
+    assert values(run) == DEFAULTS
     # the file is valid TOML, holds the kept values too, and explains itself
     data = tomllib.loads(config.read_text())
     assert data["gpu"]["device"] == 0 and data["log"]["level"] == "info"
+    assert data["mux"] == {"apply_dialog_norm_gain": False, "disable_track_statistics_tags": False,
+                           "disable_header_compression": True}
     assert data["gui"] == {"window_width": 1100, "window_height": 700}
     text = config.read_text()
     assert "# choices: info detail" in text and "# range: 0 to 15" in text and '# default: "info"' in text
@@ -89,9 +98,7 @@ def test_a_value_that_is_not_valid_is_reported_and_the_default_used(config):
     assert "gpu.device: 99 is outside 0 to 15" in bad
     assert "log.level: 'loud' is not one of its choices" in bad
     assert "tools.mkvmerge must be text" in bad
-    assert values(run) == {
-        "log.level": "info", "tools.mkvmerge": "", "tools.mkvextract": "", "tools.mkvpropedit": "", "gpu.device": "0",
-    }
+    assert values(run) == DEFAULTS
     assert config.with_suffix(".toml.bak").read_text() == original  # what was written is not lost
 
 

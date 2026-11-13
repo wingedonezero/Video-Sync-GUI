@@ -15,6 +15,7 @@
 #include "base/log.h"
 #include "media/probe.h"
 #include "media/tools.h"
+#include "mux/options.h"
 
 namespace vsg {
 
@@ -61,6 +62,13 @@ struct EventGpu {
     double self_check_error = 0; // largest error of a transform there and back on the GPU
 };
 
+// mkvmerge's arguments for a merge plan, and why each track   (JSON "mux_options")
+// got its delay.
+struct EventMuxOptions {
+    mux::MkvmergeOptions options;
+    std::string options_file; // the tokens as mkvmerge's @options file
+};
+
 // A command ended.                                           (JSON "result")
 struct EventResult {
     std::string command;
@@ -68,7 +76,7 @@ struct EventResult {
 };
 
 using Event =
-    std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventResult>;
+    std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;
