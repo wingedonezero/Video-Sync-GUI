@@ -8,6 +8,8 @@ repos:
     hooks:
       # Run ruff linter
       - id: ruff
+        files: ^python/
         args: [--fix, --exit-non-zero-on-fix]
       # Run ruff formatter
       - id: ruff-format
+        files: ^python/

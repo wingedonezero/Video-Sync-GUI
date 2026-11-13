@@ -24,8 +24,8 @@ __pycache__/
 .Python
 PHANTOM_SIGNS_TRACK_PLAN.md
 
-# Downloaded model weights (managed by setup_gui.py)
-/models/
+# Downloaded model weights (managed by python/setup_gui.py)
+/python/models/
 
 # Self-contained Python environment
 Dependencies/

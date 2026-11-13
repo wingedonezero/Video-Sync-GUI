@@ -15,12 +15,25 @@ VideoDiff tool), the user explicitly picks which tracks go into the output, then
 Two packages: `vsg_core/` (backend engine) and `vsg_qt/` (PySide6 GUI).
 Entry point: `main.py` → `vsg_qt.main_window.MainWindow`.
 
-## Commands
+## Two trees in this repo
+
+The app is being rewritten in C++ / Qt 6. **Read `docs/plans/native-rewrite.md`
+first**: it holds the decisions, the layout, the dependency map and what has
+been proven.
+
+- **`python/`** — the Python app described in most of this file. It is
+  **frozen** until the rewrite is complete: no feature work, no fixes. It stays
+  as the reference the native code is compared against. Its docs are in
+  `python/docs/`. Paths in the Python sections below are relative to `python/`.
+- **Repo root** (`src/`, `libs/`, `mk/`, `build.sh`) — the native app.
+
+## Commands (Python app)
 
 - **Set up the environment (first run):** `python3 setup_gui.py` — a standalone
   GUI (run with *system* Python) that builds the `.venv`, installs dependencies,
   and fetches optional GPU / OCR / audio-separator packages and model weights.
   Skip this if `CLAUDE.local.md` says this machine is already set up.
+- **All Python commands run from `python/`** (`cd python` first).
 - **Run the app:** `./run.sh` (sets ROCm env vars, activates `.venv`, launches),
   or from inside the venv: `python main.py`.
 - **Tests:** `pytest tests/` (single file: `pytest tests/test_pgs_timing.py`).
@@ -33,7 +46,7 @@ Entry point: `main.py` → `vsg_qt.main_window.MainWindow`.
 Per the gradual-migration policy below, run format/lint on the **files you
 touched**, not the whole repo.
 
-## Architecture
+## Architecture (Python app, paths relative to `python/`)
 
 ### Job flow
 
@@ -126,7 +139,7 @@ subprocess.
 > auto-read if present. Check it for this machine's specifics.
 
 - **Use the project `.venv`** (`run.sh` activates it). User config lives in
-  `settings.json` at the repo root and is **gitignored** — it is per-user state,
+  `settings.json` in `python/` and is **gitignored** — it is per-user state,
   not committed.
 - **GPU is AMD/ROCm on a dual-GPU box.** All GPU work MUST pin to device 0:
   `main.py` sets `HIP_VISIBLE_DEVICES=0` (via `setdefault`, so explicit overrides
@@ -191,7 +204,7 @@ else's fault (a bad rip, a flaky tool) but turn out to be ours:
 - **For a discrete grid (frames, samples, ticks), compute it exactly** with
   integer arithmetic; don't approximate a quantized value with floats.
 
-## Code style — "Rust-like Python" (Python 3.11+)
+## Code style (Python app) — "Rust-like Python" (Python 3.11+)
 
 Explicit, typed, structured. Prioritize correctness, clarity, and
 maintainability over cleverness. Tooling is enforced — **Ruff format**
@@ -253,6 +266,8 @@ All `AppSettings` fields must be JSON-native: `str` / `int` / `float` / `bool` /
 
 ## Reference
 
-- **`docs/README.md`** — exhaustive technical docs (analysis math, mkvmerge
+- **`docs/plans/native-rewrite.md`** — the native rewrite: decisions, layout,
+  dependency map, proof status.
+- **`python/docs/README.md`** — exhaustive technical docs (analysis math, mkvmerge
   tokenization, pipeline phases, UI guardrails). Trust the code over its
   directory-tree section, which predates the current package split.

@@ -1,0 +1,332 @@
+# Native rewrite (C++ / Qt 6)
+
+Status: **planning**. No native code is written yet. This file is the single
+page every session starts from; update it when a decision changes or a piece
+is proven.
+
+Started 2026-11-13.
+
+## Why
+
+- The Python environment is 18 GB and painful to keep working (pinned
+  PySide6, PyAV built from source, VapourSynth bindings tied to the system
+  core). Updates stopped happening because of it.
+- One build folder with debug and release builds, as in Disc-Remuxer
+  (`~/Desktop/Programs/Disc-Remuxer`), is easier to run and to test.
+- The GUI and a command line should both drive one engine directly, so any
+  piece (OCR one track, analyse one pair, cut one audio file) can be run and
+  tested alone.
+
+The size does not shrink much: 14 GB of the 18 GB is torch's ROCm build, and
+the C++ torch package carries the same GPU libraries.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Language | C++ for the engine and the GUI |
+| GUI | Qt 6 Widgets, the host's Qt |
+| GPU | torch C++ (libtorch) on ROCm. No llama.cpp, no ONNX for now |
+| Python at run time | None. Python stays only as the reference to test against |
+| Scope | Port everything; no feature is dropped |
+| Python app | Frozen until the rewrite is complete; moved into its own folder in this repo and kept as the reference |
+| Libraries | Source in `libs/`, built by the build script, pinned. Check the newest version of each when it is added |
+| torch | Not built by us. One shared folder outside the repo (so worktrees do not re-download 6 GB), found by the build script, built against. Stays on **2.12.1+rocm7.2** until everything matches the Python reference |
+| mkvmerge / mkvextract / mkvpropedit | The globally installed MKVToolNix-Mod, run as programs |
+| Settings | A TOML file written by the program, as in Disc-Remuxer: every setting with its help, new settings added at their default, dead ones removed (both logged), written as a new file then swapped in, previous file kept as `.bak`. One-time import of `settings.json` with a report of what did not carry over |
+| OpenCV | Built in `libs/` (core and image-processing modules only) |
+| VapourSynth | Kept, newer version (R73 installed, R82 upstream on 2026-11-01), plugins built in |
+| Spell check | Open: hunspell alone, or enchant + hunspell (see open items) |
+| Repo layout | Python app in `python/`; native tree at the root: `src/`, `libs/`, `mk/`, `build.sh` |
+| Program names | `vsg` (command line), `vsg-gui` |
+| Build system | As Disc-Remuxer: `build.sh`, a top `Makefile`, `mk/*.mk`, each library built by its own build system (adds `meson` and `ninja` to the tools needed) |
+| C++ version | C++23 for our code; confirm torch's headers compile under it in the skeleton step, else only `gpu` drops to C++20 |
+| torch location | `/opt/libtorch/<version>/`, created once with sudo and owned by the user |
+| Libraries, order | Two batches. With the skeleton: settings reader, JSON, zlib, the FFmpeg fork, the torch hook-up. Later, as the first module needing each starts: OpenCV, VapourSynth and plugins, libass and its font libraries, hunspell, PCRE2, ffms2 |
+| FFmpeg source | The fork as in Disc-Remuxer's `libs/ffmpeg`, built with libass and the subtitle filter |
+| Tests | pytest drives `vsg --json` and compares with the Python app; a direct bridge only if the command line proves too coarse |
+| Platform | Linux only |
+| GPU workers | One worker per task (one subtitle track's OCR, one job's correlation): started when needed, loads its model once, exits when the task ends. Not kept alive across a batch |
+| Commits | The move of the Python app is the first commit on the branch; the skeleton follows |
+
+## Layout
+
+```
+src/gui/        Qt front end            -+ both use only the engine's
+src/cli/        command line            -+ calls and events
+src/engine/     jobs, queue, orchestrator, steps, events, workers
+src/audit/      final audit and reports
+src/ocr/        image-subtitle parsers, OCR pipeline, fix-ups
+src/subtitles/  subtitle data, read/write, operations, sync modes
+src/analysis/   correlation, delay selection, stepping, drift
+src/audio/      edit plan, FLAC finisher, passthrough cuts
+src/mux/        mkvmerge options, extraction, chapters, attachments
+src/media/      probing, frame tables, running external tools
+src/gpu/        the only module that includes torch
+src/base/       log, errors, settings, exact time and frame types
+libs/           every library, built from source
+```
+
+### Rules (enforced by the build and a layers test)
+
+1. **Dependencies point down only.**
+2. **A module cannot see the job.** Modules below `engine` do not get the
+   engine's headers: plain inputs in, a result out. This is what lets the
+   command line call each one alone.
+3. **A step cannot see the libraries.** Steps get no FFmpeg, torch or other
+   library header. A step only decides which module calls to make for each
+   source and track, and in what order.
+4. **torch only in `gpu`, Qt only in `gui`.**
+5. **Front ends use only the engine's interface**: typed calls and typed
+   events. The command line renders events as text, or as JSON records with
+   `--json`.
+6. **Every step is also a command** (`vsg analyze`, `vsg ocr`, `vsg audio-cut`,
+   `vsg mux`, `vsg audit`, ...).
+7. **Distinct types** for milliseconds, nanoseconds, frames, samples and exact
+   fractions, so they cannot be mixed by accident.
+
+### Three levels, one job each
+
+| Level | Its only job |
+|---|---|
+| Main orchestrator | The order of the steps; stopping on a fatal failure |
+| Step | For its stage: which module calls, for which source and track, in what order |
+| Module | The work itself, knowing nothing about jobs or steps |
+
+Test for where code belongs: could the command line run it without a job? If
+yes, it is module code.
+
+### What changes from the Python design
+
+| Python today | Native |
+|---|---|
+| Log is plain text; "fatal"/"warning" are prefixes in the string | Typed events: log line (level, number, source), progress, step start/finish, job result, audit issue |
+| One shared context of about 55 fields, readable and writable by every step | A fixed job description in, one typed result per step |
+| Orchestrator repeats the same try/fail block per step | A table of steps, each marked fatal or not, run by one loop |
+| Steps hold the logic (analysis 1,182 lines, audio processing 1,006) | Thin steps; logic in modules |
+| GUI imports about 23 core modules directly | GUI and command line see only the engine |
+| Helpers started six different ways, only one is ever stopped explicitly | One worker mechanism (below) |
+
+### Workers
+
+GPU work and anything that may crash runs in a child process: the app's own
+binary started with a command. Typed messages both ways; cancel asks, waits,
+then kills; a worker dies when the app dies (parent-death signal); a crash is
+reported with its exit code or signal and the worker's last lines; the process
+ending frees GPU memory and ends the ROCm idle spin.
+
+A worker lives for one task and then exits (decided 2026-11-13). Reloading per
+task is cheap: the C++ test read the OCR weights in 0.2 s against about 0.3 s
+of work per subtitle. Steps in a job run one after another, so two models are
+never in GPU memory together. Revisit only if a model proves slow to load.
+
+### Error log
+
+One log funnel as in Disc-Remuxer: levels, numbered messages, library lines
+tagged with their source, a per-job log and a debug log. Added here: an
+app-wide log file that survives between jobs, a crash handler that writes a
+backtrace, errors returned as values so none is swallowed.
+
+### Checks
+
+clang-format (formatting), clang-tidy (lint), warnings as errors
+(`-Wall -Wextra -Wconversion -Werror`), address and undefined-behaviour
+sanitizers in the debug build.
+
+## Dependency map
+
+### Already C or C++: use the real library
+
+| Python package | Used for | Native |
+|---|---|---|
+| PySide6 | GUI (QtCore, QtGui, QtWidgets only) | Qt 6, host's |
+| torch | correlation, VAD, frame matching, OCR | torch C++, shared folder |
+| VapourSynth | `ffms2.Source`, `resize.Bicubic`; the Tests harness also uses `vivtc` (VFM, VDecimate), `bwdif`, `std.*` | VapourSynth core + plugins in `libs/` |
+| PyAV | subtitle editor preview | the FFmpeg fork's libraries |
+| opencv-python | colour convert, threshold, median blur, contours, drawing, one resize | OpenCV in `libs/` |
+| lxml | chapter XML | a small XML library |
+| pyenchant | OCR spell check | hunspell (see open items) |
+| fontTools, `fc-query` | font names, glyph widths, font info | FreeType, fontconfig |
+| regex, and `re` in 24 files | OCR fix-up rules, parsing | PCRE2 |
+
+### Python-only: ported, with Python as the reference
+
+| Package | What is used | Notes |
+|---|---|---|
+| numpy | arrays; median, percentile, histogram, polyfit, corrcoef and other basics | small helpers |
+| scipy | `butter`, `firwin`, `lfilter`, `correlate`, `resample_poly`, WAV read/write | `resample_poly` feeds the VAD and source separation: match carefully |
+| scikit-learn | DBSCAN in two files, one-dimensional | small |
+| Pillow | open, convert, resize | the resize feeds the OCR model: must match exactly |
+| imagehash, scikit-image | four image hashes, SSIM | |
+| torchaudio | two spectrogram transforms | on top of torch |
+| pydantic | settings validation | part of the settings loader |
+
+### Models
+
+| Model | Today | Native |
+|---|---|---|
+| Correlation methods | our own torch code | direct port. GCC-PHAT core proven byte-identical |
+| SSCD (mixup, large) | TorchScript file | loads as is. Mixup proven byte-identical |
+| Silero VAD | TorchScript file | loads as is (load proven, audio not yet run) |
+| ISC | model code from `timm` | export once to a file, or written by us |
+| PaddleOCR-VL 1.5 | model code from `transformers` | written by us on torch C++. Proven identical on 736 VobSub subtitles (see status) |
+| htdemucs, other separation models | model code from `audio-separator` | written by us, htdemucs first |
+
+### Easy to miss
+
+- **libass**: the subtitle editor preview draws through FFmpeg's `subtitles`
+  filter. libass needs FreeType, HarfBuzz, FriBidi, fontconfig.
+- **Programs besides the main four**: `mkvpropedit`, `mediainfo` (looked up),
+  `fc-query`, `videodiff`, `xdg-open`.
+- **Exact fractions**: seven files use Python's `Fraction` for frame maths.
+- **Downloads**: Silero model, romaji dictionary, model weights over HTTPS.
+  Running `curl` is lighter than linking a download and a TLS library.
+- **Text encodings, zip, gzip**: free in Python, need a library or our code.
+- **Hunspell dictionaries** are a system dependency today
+  (`/usr/share/hunspell`); put them in the repo.
+- **The Tests harness** imports `vsg_core` about 90 times. It needs a bridge
+  to the new engine (Disc-Remuxer's tests use cffi) before the Python goes.
+- **Seeded random numbers** in `analysis/videodiff.py`: the same picks need
+  numpy's generator reproduced.
+
+### Mismatches in today's dependency list
+
+`webrtcvad` is declared but never imported. `scikit-image` and `torchaudio`
+are imported but not declared. The `ffms2` Python package is declared, but
+ffms2 is only reached through VapourSynth.
+
+## Matching the Python app
+
+The Python app is the reference. Each ported piece is run against it on real
+files and the outputs compared:
+
+- **Whole-number values** (frames, samples, milliseconds, cut points,
+  mkvmerge option files): must be identical.
+- **Same library underneath** (torch): byte-identical is the target and has
+  held so far.
+- **Numbers that feed a decision** (correlation peak, cluster of a delay):
+  the decision must be identical; a last-decimal difference in an
+  intermediate value is reported, not hidden.
+- **Numbers that feed a model** (image resize into OCR, resampling into the
+  VAD): exact, not close.
+
+No tolerance is added to make a comparison pass. A mismatch is reported.
+
+## Proven so far
+
+| What | Result | Where |
+|---|---|---|
+| C++ linked against torch 2.12.1+rocm7.2 libraries, no Python in the process, on the RX 7900 GRE | works | `~/Desktop/Makemkv/Tests/Scratch/libtorch_probe/` |
+| GCC-PHAT core (rfft, conj, band mask, PHAT, irfft) | output file byte-identical to Python | same |
+| SSCD mixup descriptors | byte-identical to Python | same |
+| Silero VAD file | loads in C++ | same |
+| Official C++ ROCm package exists | `download.pytorch.org/libtorch/rocm7.2/libtorch-shared-with-deps-2.12.1%2Brocm7.2.zip`, 6.08 GB; not yet downloaded (tests used the pip wheel's copy of the same libraries) | |
+
+## Open items
+
+1. PaddleOCR-VL in C++: proven for the native engine on DVD-size frames (see
+   status below). Left: PGS frame sizes, the 2x engine, the tokenizer's encode
+   side, and the decision on GEMM auto-tuning.
+2. Source separation: htdemucs first; the other model families one at a time.
+   The MDX models are ONNX files.
+3. ISC: export to a file or write the model.
+4. VapourSynth: confirm its current build can leave out the Python parts.
+5. Pillow's 8-bit resize: confirm it is whole-number maths (expected) so the
+   port can be exact.
+6. Spell check: hunspell alone gives the same answers on this machine (every
+   language the app asks for resolves to hunspell); enchant + hunspell keeps
+   the exact current behaviour. Not yet chosen.
+7. GEMM auto-tuning (see the PaddleOCR-VL findings): proposed on, with the
+   choices file in a fixed folder next to the program, and a pinned file with
+   tuning off for tests. Untuned was about 20% slower. Decide when `gpu` is
+   built.
+8. `CLAUDE.md` needs a C++ section (style, checks, layer rules), with the
+   Python rules scoped to `python/`. Part of the skeleton step.
+
+## Order of work
+
+Steps 1 and 2 are agreed; the order after that is proposed.
+
+1. Move the Python app and docs into `python/` (one commit).
+2. Build skeleton: `build.sh`, `libs/` with the first libraries, `base`
+   (log, errors, settings, exact types), the engine's events, an empty GUI
+   and command line, the layers test, the test bridge.
+3. `media` and `mux`: probing, tool runner, mkvmerge options. Compare option
+   files with Python's.
+4. `audio`: edit plan, FLAC finisher, passthrough cuts. Compare output files.
+5. `analysis` with the `gpu` correlation kernels. Compare delays.
+6. `subtitles`, then `ocr`.
+7. `audit`, reports.
+8. GUI dialogs alongside the modules they drive.
+
+## PaddleOCR-VL in C++: status
+
+**Proven on 2026-11-13 for the `paddleocr-vl-native` engine on DVD-size
+frames.** The model was written directly on torch's C++ API (about 650 lines,
+one file) and compared with the app's own Python backend.
+
+| Check | Result |
+|---|---|
+| Lupin / Fuma track 6, all 736 VobSub subtitles: generated token ids | 736 of 736 identical |
+| Decoded text (with position tokens) | 736 of 736 identical |
+| Stage by stage on the first subtitle: resized image, pixel values, vision embedding, vision encoder output, projector, first logits | every stage byte-identical |
+| Speed | C++ 0.29 s per subtitle, Python 0.31 s |
+
+What the C++ covers: image resize (torch's own bicubic antialias on 8-bit),
+normalise, patches, the vision encoder, the projector, the language model with
+its key/value cache, greedy decoding, decoding ids to text, and reading the
+`.safetensors` file directly (bfloat16 to float16 on the CPU, as the app does).
+
+What it does not cover yet:
+
+- **The VobSub parser.** Frames came from the Python parser.
+- **The tokenizer's encode side.** The fixed prompt ids were taken from Python;
+  only id-to-text is done in C++. The tokenizer is BPE (`tokenizer.json`).
+- **The 2x engine** (`paddleocr-vl-2x`: Pillow LANCZOS upscale first).
+- **Other frame sizes.** All 736 frames were 720x480 (grid 34x52). PGS frames
+  take the downscale branch of the resize and a different grid.
+
+### Findings that affect the design
+
+1. **The app turns on torch's GEMM auto-tuning, and it changes results.**
+   `vlm_backends/__init__.py` sets `PYTORCH_TUNABLEOP_ENABLED=1`. Torch then
+   times several matrix-multiply kernels per shape, keeps the fastest, and
+   writes the choices to `tunableop_results0.csv` **in the current directory**.
+   A different kernel can differ in the last bit. Without the same choices the
+   C++ run matched Python on 108 of 120 subtitles; the other 12 had the same
+   text and box positions off by 1 to 3 units (out of 1000). With the same
+   setting and the same choices file it matched on all 736.
+   - Two tuning sessions on the same day picked different kernels for some
+     shapes, so the Python app's own output is not guaranteed identical between
+     machines or after the file is re-tuned.
+   - The native app has to decide this on purpose: tuning off, or tuning on
+     with the choices file in a fixed place. The settings are read by torch's
+     C++ library, so they work the same without Python
+     (`PYTORCH_TUNABLEOP_ENABLED`, `PYTORCH_TUNABLEOP_TUNING`,
+     `PYTORCH_TUNABLEOP_FILENAME`).
+2. **Setup that lives in an import is easy to lose.** The setting above, the
+   allocator setting (`PYTORCH_HIP_ALLOC_CONF`) and the GPU pin are set as a
+   side effect of importing the OCR backends. In the native app these belong
+   in one place in `gpu`, applied before torch is first used.
+3. **The image resize is torch, not Pillow**, for this engine: transformers'
+   image processor uses torchvision, which calls torch's bicubic antialias
+   kernel on 8-bit data. The same call from C++ gave identical bytes. Pillow's
+   resize is only needed for the 2x engine's upscale.
+4. **The GPU memory cap from C++** needs the ROCm HIP headers
+   (`/opt/rocm/include`, from the system `hip-dev` package) at build time, and
+   the GPU must be used once before the cap is set. Everything else built
+   against torch's own headers alone.
+
+Files (outside the repo): `~/Desktop/Makemkv/Tests/native_port/paddle_vl/`
+(`paddle_vl.cpp`, `ref_dump.py`, the tuning choices file) and results in
+`~/Desktop/Makemkv/Tests/Scratch/paddle_cpp/`.
+
+Run it again on a small set with:
+
+```
+cd ~/Desktop/Makemkv/Tests/native_port/paddle_vl
+python ref_dump.py <repo> <models dir> <idx file> <out dir> 40
+PYTORCH_TUNABLEOP_ENABLED=1 PYTORCH_TUNABLEOP_TUNING=0 \
+  PYTORCH_TUNABLEOP_FILENAME=$PWD/tunableop_results.csv \
+  ../../Scratch/paddle_cpp/paddle_vl <model.safetensors> <out dir> <cpp out dir> 40
+```
