@@ -258,6 +258,34 @@ Status Engine::audio_opus(const std::string &path) {
     return finish("audio-opus", Status::Ok);
 }
 
+Status Engine::audio_cut(const std::string &kind_text, double delay_ms, const std::string &src, const std::string &dst,
+                         std::optional<Ns> video_end, bool remove_dialnorm) {
+    begin();
+    auto kind = audio::kind_from_name(kind_text);
+    if (!kind) kind = audio::passthrough_kind(kind_text);
+    if (!kind) {
+        log_msg(Msg::AudioFamilyUnknown, LogLevel::Error,
+                "no such kind of audio cut: {} (ac3, truehd, dts, aac, mpa, pcm, opus, or a codec id like A_EAC3)", kind_text);
+        return finish("audio-cut", Status::Failed);
+    }
+    if (!(delay_ms > -9e12 && delay_ms < 9e12)) {
+        log_msg(Msg::AudioValueInvalid, LogLevel::Error, "not a delay: {} ms", delay_ms);
+        return finish("audio-cut", Status::Failed);
+    }
+    EventAudioCut event;
+    event.source = src;
+    event.delay = audio::ms_to_ns(delay_ms);
+    event.video_end = video_end;
+    auto cut = audio::cut_passthrough(*kind, src, event.delay, video_end, dst, remove_dialnorm);
+    if (!cut) {
+        log_error(cut.error());
+        return finish("audio-cut", Status::Failed);
+    }
+    event.cut = std::move(*cut);
+    send(event);
+    return finish("audio-cut", Status::Ok);
+}
+
 media::ToolLogOptions Engine::tool_log_options() const {
     media::ToolLogOptions options;
     options.compact = settings_.get_bool("log.compact");

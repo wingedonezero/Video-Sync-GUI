@@ -27,6 +27,7 @@
 #include "audio/edit_plan.h"
 #include "audio/frames.h"
 #include "audio/ogg_opus.h"
+#include "audio/passthrough.h"
 #include "audio/samples.h"
 #include "base/file_map.h"
 
@@ -161,8 +162,114 @@ json ogg_opus_of(const json &c, const json &streams) {
     return json::array({written->size(), ogg_crc(*written)});
 }
 
+// ---- the passthrough cuts (tests/data/audio_passthrough.json) ----
+
+std::string work_dir; // where cut cases write their files (the third argument)
+
+json opt(const std::optional<Ns> &value) { return value ? json(value->value) : json(nullptr); }
+
+std::optional<Ns> opt_ns(const json &value) { return value.is_null() ? std::nullopt : std::optional(Ns(value.get<int64_t>())); }
+
+void write_bytes(const std::string &path, std::span<const uint8_t> data) {
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    file.write(reinterpret_cast<const char *>(data.data()), static_cast<std::streamsize>(data.size()));
+}
+
+std::vector<uint8_t> read_bytes(const std::string &path) {
+    std::ifstream file(path, std::ios::binary);
+    return std::vector<uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+}
+
+json passthrough_of(const json &c, const json &files) {
+    const std::string op = c["op"];
+    if (op == "kind") {
+        const auto kind = passthrough_kind(c["codec"].get<std::string>());
+        return kind ? json(kind_name(*kind)) : json(nullptr);
+    }
+    if (op == "plan_frames") {
+        FrameMap map;
+        map.rate = c["rate"];
+        const std::string entry = c["entry"];
+        for (size_t i = 0; i < entry.size(); i++) {
+            map.pos.push_back(static_cast<int64_t>(i));
+            map.size.push_back(1);
+            map.samples.emplace_back(c["samples"][i].get<int64_t>());
+            map.entry.push_back(entry[i] == '1');
+        }
+        const auto plan = plan_frames(map, Ns(c["delay"].get<int64_t>()), opt_ns(c["end"]));
+        if (!plan) return refusal(plan.error());
+        return json::array({plan->first, plan->last, plan->sync.value, plan->first_kept.value, opt(plan->end_overrun)});
+    }
+    if (op == "plan_samples") {
+        const auto plan = plan_samples(c["total"], c["rate"], Ns(c["delay"].get<int64_t>()), opt_ns(c["end"]));
+        if (!plan) return refusal(plan.error());
+        return json::array({plan->first, plan->keep, plan->sync.value, plan->first_kept.value, opt(plan->end_overrun)});
+    }
+    if (op == "wav_layout") {
+        // The file is this start and then zeros up to its size; only the
+        // first 65536 bytes are ever looked at.
+        std::vector<uint8_t> head = unhex(c["head"]);
+        const int64_t file_size = c["file_size"];
+        head.resize(static_cast<size_t>(std::min<int64_t>(file_size, 65536)), 0);
+        const auto layout = parse_wav_layout(head, file_size);
+        if (!layout) return refusal(layout.error());
+        return json::array({hex_of(layout->fmt_chunk), layout->data_offset, layout->data_bytes, layout->block_align, layout->rate});
+    }
+    if (op == "wav_header") {
+        WavLayout layout;
+        layout.fmt_chunk = unhex(c["fmt"]);
+        return hex_of(wav_header(layout, c["data_bytes"].get<int64_t>()));
+    }
+
+    const std::vector<uint8_t> data = unhex(files[c["file"].get<std::string>()]);
+    const std::string src = work_dir + "/src.bin", dst = work_dir + "/dst.bin";
+    write_bytes(src, data);
+    std::remove(dst.c_str());
+    const PassthroughKind kind = *kind_from_name(c["kind"].get<std::string>());
+    const Ns delay(c["delay"].get<int64_t>());
+    const bool dialnorm = c["dialnorm"];
+    if (op == "cut") {
+        const auto cut = cut_passthrough(kind, src, delay, opt_ns(c["end"]), dst, dialnorm);
+        if (!cut) return refusal(cut.error());
+        json written = nullptr;
+        if (cut->output) {
+            const std::vector<uint8_t> bytes = read_bytes(*cut->output);
+            written = json::array({bytes.size(), ogg_crc(bytes)});
+        }
+        return json::array({kind_name(cut->kind), cut->rate, cut->sync.value, cut->units_total, cut->dropped_start,
+                            cut->dropped_end, cut->first_kept.value, opt(cut->end_overrun), cut->longest_unit.value,
+                            cut->dialnorm_frames, unit_name(cut->kind), std::move(written)});
+    }
+    // "verify": the kept units written as the cut writes them, then spoiled as
+    // the case says, then checked.
+    const FrameMap map = parse_frames(*frame_family(kind), data);
+    const auto plan = plan_frames(map, delay, opt_ns(c["end"]));
+    if (!plan) return refusal(plan.error());
+    const auto start = static_cast<ptrdiff_t>(map.pos[plan->first]);
+    const auto end = static_cast<ptrdiff_t>(map.pos[plan->last] + map.size[plan->last]);
+    std::vector<uint8_t> written(data.begin() + start, data.begin() + end);
+    if (dialnorm) {
+        size_t pos = 0;
+        while (const auto header = ac3_header(written, pos)) {
+            const size_t size = static_cast<size_t>(header->size);
+            if (pos + size > written.size()) break;
+            (void)remove_dialnorm_frame(std::span(written).subspan(pos, size));
+            pos += size;
+        }
+    }
+    for (const json &change : c["patch"])
+        if (const size_t offset = change[0]; offset < written.size()) written[offset] = change[1].get<uint8_t>();
+    if (!c["cut_to"].is_null()) written.resize(std::min(written.size(), c["cut_to"].get<size_t>()));
+    write_bytes(dst, written);
+    const auto checked = verify_frames(src, dst, map, *plan, dialnorm);
+    return checked ? json(nullptr) : refusal(checked.error());
+}
+
 json run(const json &c, const json &streams) {
     const std::string op = c["op"];
+    if (op == "kind" || op == "plan_frames" || op == "plan_samples" || op == "wav_layout" || op == "wav_header" ||
+        op == "cut" || op == "verify")
+        return passthrough_of(c, streams);
     if (op == "ogg_crc") return ogg_crc(unhex(c["data"]));
     if (op == "packet_samples") {
         const auto samples = opus_packet_samples(unhex(c["data"]));
@@ -319,7 +426,8 @@ int opus_file(const char *path) {
     return 0;
 }
 
-int run_audio_cases(const char *path) {
+int run_audio_cases(const char *path, const char *work) {
+    work_dir = work ? work : "";
     std::ifstream file(path, std::ios::binary);
     if (!file) {
         std::fprintf(stderr, "cannot read %s\n", path);
@@ -327,7 +435,7 @@ int run_audio_cases(const char *path) {
     }
     const json data = json::parse(std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
     // ASCII only, so a line of output is a line whatever the text in it.
-    const json streams = data.contains("streams") ? data["streams"] : json::object();
+    const json streams = data.contains("streams") ? data["streams"] : data.contains("files") ? data["files"] : json::object();
     for (const json &c : data["cases"]) {
         if (c["op"] == "sweep") {
             // one byte through all its values

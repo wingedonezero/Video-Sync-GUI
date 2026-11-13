@@ -66,6 +66,13 @@ class Engine {
     Status audio_frames(const std::string &family, const std::string &path);
     // An Ogg Opus file: its packets, pre-skip, end position and length.
     Status audio_opus(const std::string &path);
+    // Cuts an extracted audio track that keeps its codec, for a delay (ms, as
+    // the analysis reports it) and, if given, the video's end: whole units of
+    // a byte codec, samples of a WAV or Opus file. kind is a kind's name
+    // ("ac3", "truehd", "dts", "aac", "mpa", "pcm", "opus") or a Matroska
+    // codec id ("A_EAC3"). dst is written only when something is cut.
+    Status audio_cut(const std::string &kind, double delay_ms, const std::string &src, const std::string &dst,
+                     std::optional<Ns> video_end, bool remove_dialnorm);
     // Runs any program through the tool runner, with the log settings in effect.
     Status tool_run(const std::vector<std::string> &argv);
 

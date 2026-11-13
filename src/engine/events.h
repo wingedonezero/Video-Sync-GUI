@@ -14,6 +14,7 @@
 
 #include "audio/frames.h"
 #include "audio/ogg_opus.h"
+#include "audio/passthrough.h"
 #include "audio/samples.h"
 #include "base/log.h"
 #include "media/probe.h"
@@ -128,6 +129,14 @@ struct EventAudioOpus {
     std::optional<Samples> samples;  // what the packets decode to; empty when a packet is too short to say
 };
 
+// What cutting a track that keeps its codec did.              (JSON "audio_cut")
+struct EventAudioCut {
+    std::string source;
+    Ns delay{0};
+    std::optional<Ns> video_end;
+    audio::PassthroughCut cut;
+};
+
 // Everything a tool printed (tool-run).                      (JSON "tool_output")
 struct EventToolOutput {
     std::string output;
@@ -142,7 +151,7 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
-                 EventToolOutput, EventResult>;
+                 EventAudioCut,                 EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

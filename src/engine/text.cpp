@@ -145,6 +145,21 @@ std::string text_of(const EventAudioOpus &e) {
     return out;
 }
 
+std::string text_of(const EventAudioCut &e) {
+    const audio::PassthroughCut &c = e.cut;
+    const char *unit = audio::unit_name(c.kind);
+    auto ms = [](Ns ns) { return static_cast<double>(ns.value) / 1e6; };
+    std::string out = std::format("{}: {}, {} Hz, delay {:.6f} ms", e.source, audio::kind_name(c.kind), c.rate, ms(e.delay));
+    if (e.video_end) out += std::format(", video ends at {:.6f} ms", ms(*e.video_end));
+    out += std::format("\n  {} {} of {} kept ({} dropped at the start, {} at the end)",
+                       c.units_total - c.dropped_start - c.dropped_end, unit, c.units_total, c.dropped_start, c.dropped_end);
+    out += std::format("\n  mkvmerge gets --sync {} ms; the first kept one lands at {:.6f} ms", c.sync.value, ms(c.first_kept));
+    if (c.end_overrun) out += std::format("\n  the last kept one runs {:.6f} ms past the video end", ms(*c.end_overrun));
+    if (c.dialnorm_frames) out += std::format("\n  dialogue normalisation removed from {} frames", c.dialnorm_frames);
+    out += c.output ? "\n  written: " + *c.output : std::string("\n  nothing to cut: the file is muxed as it is");
+    return out;
+}
+
 std::string text_of(const EventToolOutput &e) { return e.output; }
 
 std::string text_of(const EventResult &e) {

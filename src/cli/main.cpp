@@ -44,6 +44,11 @@ commands:
                              the packets mkvmerge will make of a raw audio file (family:
                              ac3, truehd, dts, aac, mpa), and what keeps it from being cut
   audio-opus <file>          an Ogg Opus file: packets, pre-skip, where it ends, length
+  audio-cut <kind> <ms> <file> <out> [<video end ns>]
+                             cut an extracted track that keeps its codec, for a delay and
+                             a video end: whole frames, or samples of WAV and Opus. kind:
+                             ac3, truehd, dts, aac, mpa, pcm, opus, or a codec id (A_EAC3).
+                             <out> is written only when something is cut (--remove-dialnorm)
   tool-run <program> [arguments]
                              run a program through the tool runner, logged as the app logs tools
   gpu-info                   start the GPU worker and report what it finds
@@ -55,6 +60,7 @@ options:
   --role <name>              track-list, extract, attachments: the source the file is
                              ("Source 1", the default)
   --tracks <id,id,...>       extract: only these track ids (default: every track)
+  --remove-dialnorm          audio-cut: also set AC-3 / E-AC-3 dialogue normalisation to none
   -v, --verbose              detail lines too
   -h, --help                 this text
 
@@ -168,6 +174,26 @@ json to_json(const vsg::EventAudioOpus &e) {
             {"samples", e.samples ? json(e.samples->value) : json(nullptr)}};
 }
 
+json to_json(const vsg::EventAudioCut &e) {
+    const vsg::audio::PassthroughCut &c = e.cut;
+    return {{"event", "audio_cut"},
+            {"source", e.source},
+            {"delay_ns", e.delay.value},
+            {"video_end_ns", e.video_end ? json(e.video_end->value) : json(nullptr)},
+            {"kind", vsg::audio::kind_name(c.kind)},
+            {"unit", vsg::audio::unit_name(c.kind)},
+            {"rate", c.rate},
+            {"sync_ms", c.sync.value},
+            {"output", c.output ? json(*c.output) : json(nullptr)},
+            {"units_total", c.units_total},
+            {"dropped_start", c.dropped_start},
+            {"dropped_end", c.dropped_end},
+            {"first_kept_ns", c.first_kept.value},
+            {"end_overrun_ns", c.end_overrun ? json(c.end_overrun->value) : json(nullptr)},
+            {"longest_unit_ns", c.longest_unit.value},
+            {"dialnorm_frames", c.dialnorm_frames}};
+}
+
 json to_json(const vsg::EventTracks &e) {
     json tracks = json::array();
     for (const vsg::media::MkvTrack &t : e.info.tracks) {
@@ -276,6 +302,7 @@ const Command kCommands[] = {
     {"audio-delay", 2, 3, "audio-delay takes a delay in ms, a sample rate and, if wanted, the video's end in ns"},
     {"audio-frames", 2, 2, "audio-frames takes a codec family (ac3, truehd, dts, aac, mpa) and a file"},
     {"audio-opus", 1, 1, "audio-opus takes one file"},
+    {"audio-cut", 4, 5, "audio-cut takes a kind, a delay in ms, the file, the file to write and, if wanted, the video's end in ns"},
     {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
 };
 
@@ -301,6 +328,7 @@ int main(int argc, char **argv) {
     vsg::EngineOptions options;
     bool as_json = false;
     std::string role = "Source 1";
+    bool remove_dialnorm = false;
     std::optional<std::vector<int64_t>> track_ids;
     std::vector<std::string> words;
 
@@ -334,6 +362,8 @@ int main(int argc, char **argv) {
             const char *v = value("--set");
             if (!v) return 2;
             options.sets.emplace_back(v);
+        } else if (arg == "--remove-dialnorm") {
+            remove_dialnorm = true;
         } else if (arg == "--role") {
             const char *v = value("--role");
             if (!v) return 2;
@@ -393,6 +423,15 @@ int main(int argc, char **argv) {
     }
     if (command == "audio-frames") status = engine.audio_frames(args[0], args[1]);
     if (command == "audio-opus") status = engine.audio_opus(args[0]);
+    if (command == "audio-cut") {
+        double delay_ms = 0;
+        const char *end = args[1].data() + args[1].size();
+        const auto read = std::from_chars(args[1].data(), end, delay_ms);
+        const auto video_end = args.size() > 4 ? vsg::py::to_int(args[4]) : std::optional<int64_t>();
+        if (read.ec != std::errc() || read.ptr != end || (args.size() > 4 && !video_end)) return usage_error(known->usage);
+        status = engine.audio_cut(args[0], delay_ms, args[2], args[3],
+                                  video_end ? std::optional(vsg::Ns(*video_end)) : std::nullopt, remove_dialnorm);
+    }
     if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;
 }

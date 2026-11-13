@@ -24,13 +24,14 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 726 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 730 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 | 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
 | 4b. mkvmerge's packet rules (`src/audio/frames`) | `parse_frames` / `parse_frame_file` for AC-3 and E-AC-3, TrueHD and MLP, DTS (core, HD, coreless XLL and Express), AAC (ADTS), MPEG audio; `ac3_header`; `MappedFile` in `src/base`; `vsg audio-frames <family> <file>`. **Same as the Python app on 50,683 crafted cases and on 350 real files** |
 | 4c. Dialogue normalisation removal (`src/audio/dialnorm`) | `crc16`, `ac3_crc1`, `ac3_crc2`, `checksums_ok`, `dialnorm_positions`, `remove_dialnorm_frame`. **Same as the Python app on 1,251 crafted cases and on 1,555,234 real frames.** No command of its own: the edit is part of the passthrough cut (4e) |
 | 4d. Ogg Opus (`src/audio/ogg_opus`) | `parse_ogg_opus` / `read_ogg_opus`, `build_ogg_opus` / `write_ogg_opus` (one packet per page, pre-skip and end granule set), `opus_packet_samples`, `ogg_crc`; `vsg audio-opus <file>`. **Same as the Python app on 8,293 crafted cases and on 65 real files** |
+| 4e. Passthrough cuts (`src/audio/passthrough`) | `cut_passthrough` for AC-3 / E-AC-3, TrueHD / MLP, DTS, AAC, MPEG audio (whole units, the first an entry unit), WAV (samples; RIFF and RF64) and Opus (samples, through pre-skip and end granule); `plan_frames`, `plan_samples`, `parse_wav_layout`, `wav_header`, `verify_frames`, `passthrough_kind`; the dialogue normalisation edit while cutting; every written file read again and checked; `vsg audio-cut <kind> <ms> <file> <out> [<video end ns>]` (`--remove-dialnorm`). **Same as the Python app on 7,280 crafted cases and on 282 cuts of 72 real files** |
 
 ### Not done, and known gaps in the skeleton
 
@@ -69,6 +70,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | mkvmerge's packet rules | `audio_processing/frames.py` | `src/audio/frames.cpp` | 50,683 cases from 611 crafted streams: each stream whole, through the other families' parsers, cut short (16 of them at every length) and with bytes overwritten at random; 164 header bytes put through all 256 values (every sample rate, frame size, frame type, substream, block count and sync word of each codec); the AC-3 header alone at 689 places | rate, every unit's position, size, samples and entry flag, and every problem word for word identical |
 | Dialogue normalisation removal | `audio_processing/dialnorm.py` | `src/audio/dialnorm.cpp` | 1,251 cases: 88 CRCs of plain bytes; 1,163 frames, each for its CRCs, where dialnorm sits and which bytes the edit changes: every channel mode with each optional header field present and absent, every level, every bsid, every frame length from 8 to 69 bytes, wrong stored CRCs, frames cut short, bytes overwritten at random, and 8 frames whose new CRC2 would read as a sync word | CRCs, positions and every changed byte identical; refusals word for word |
 | Ogg Opus | `audio_processing/ogg_opus.py` | `src/audio/ogg_opus.cpp` | 8,293 cases from 30 crafted files: 6,180 reads (each file whole, cut at every length, bytes overwritten at random; packets sharing pages, packets running over pages, chained streams, missing headers, odd granules), 268 writes (ranges of packets, pre-skips in and out of range, packets of 254 to 70,000 bytes), every first byte of an Opus packet with seven tails, 52 checksums | streams, written files, sample counts and refusals identical |
+| Passthrough cuts | `audio_processing/passthrough.py` | `src/audio/passthrough.cpp` | 7,280 cases: 1,505 plans over made-up packet maps and 1,476 over sample counts (delays and video ends on and one nanosecond either side of unit boundaries, half milliseconds, tracks long enough to pass 64 bits); 1,144 WAV headers read (cut short, bytes overwritten, RF64 sizes past 4 GB) and 48 written; 2,404 whole cuts of 44 crafted files (every kind, files written and files left alone, refused files); 671 checks of a written file spoiled afterwards; 32 codec ids | plans, layouts, headers, everything a cut reports, the written file (length and checksum) and every refusal word for word identical |
 
 Things the comparison pinned down that are easy to get wrong:
 
@@ -111,6 +113,13 @@ Things the comparison pinned down that are easy to get wrong:
   the page's granule; the others get -1. Leaving the 0 out fails 26 cases,
   giving every packet the granule 989, counting a two-frame Opus packet as
   one frame 915 (all tried on purpose).
+- **The cut rules, each broken once to see the comparison fail:** the first
+  kept unit must be one a decoder can start on (372 cases fail without it);
+  what is left of the delay is rounded to a whole millisecond once, a half
+  going up (35); a unit that starts exactly at the video end is dropped
+  (225); an Opus cut keeps 80 ms of packets before the first sample heard
+  and hides them with the pre-skip (181); after the dialogue normalisation
+  edit every frame's checksums are checked (27).
 - **A preserved video track is dropped** from the output, as the Python app
   does (its builder only re-inserts preserved audio and subtitles).
 
@@ -128,6 +137,13 @@ output byte-identical (SHA-256); the sync-word case came up 7 times.
 65 files, 30 of them Opus (43.3 MB, 135,400 packets) read the same and
 written byte-identical, 35 refused by both with the same message (28 not
 Opus, 3 chained, 4 not Ogg).
+`compare_cut_real.py` cuts real files with `vsg audio-cut` and with the
+Python app for four delay / video end settings (one with the dialogue
+normalisation edit): 72 files of every kind, two whole films among them
+(TrueHD 2.4 GB, DTS-HD MA 1.7 GB), 282 cuts, 4.54 GB written by each side.
+160 cut and written byte-identical (SHA-256), 26 with nothing to cut for
+both, 96 refused by both with the same message; every reported number the
+same.
 
 Track reading and extraction are also checked against the real tools
 (`tests/test_tools_real.py`): a Matroska file made in the test with one audio
@@ -177,6 +193,11 @@ a mistake or a doubtful choice. None is changed without a decision.
    natively that is the error "an Opus packet is empty".) Only a file that
    ends inside a packet running on to a next page is refused ("stream ends
    inside a packet").
+
+10. **A WAV file whose data chunk starts after its first 65536 bytes is not
+    cut.** Only that much of the file is looked at for the fmt and data
+    chunks; a file with a large chunk before its samples is refused ("WAV
+    fmt/data chunk not found") and left to mkvmerge.
 
 ### Fixed here: the Python app is wrong
 
@@ -243,6 +264,15 @@ a mistake or a doubtful choice. None is changed without a decision.
   with cover art would hit this), and a head packet under 12 bytes when
   writing ("OpusHead of N bytes has no pre-skip"; struct.error). 1,818 of
   the crafted cases; none of the real files.
+- **Passthrough cuts: a refusal where the Python app stops with an
+  exception of another kind.** An Opus file with an empty packet or a head
+  under 12 bytes; a WAV whose ds64 chunk is cut short ("WAV ds64 chunk is
+  cut short"), whose fmt chunk is under 16 bytes ("WAV fmt chunk of N bytes
+  is too short") or whose block align is 0 ("unusual PCM packing", where
+  the Python app divides by zero). 108 of the crafted cases; none of the
+  real files.
+- **The check of a cut file compares the bytes themselves**, not SHA-256
+  sums of them as the Python app does: the same answer, one pass less.
 - **A run can be cancelled**, and a child process dies with the app.
 - **`vsg --json` writes plain ASCII**, every other character as a `\u`
   escape, so no character inside a record can split it into two lines.
@@ -259,8 +289,8 @@ and `test_passthrough_cuts.py` as a second reference). Its pieces, in order:
 | 4b | Packet rules: how mkvmerge frames each codec | `frames.py` | done |
 | 4c | Dialogue normalisation | `dialnorm.py` | done |
 | 4d | Ogg Opus | `ogg_opus.py` | done |
-| 4e | Passthrough cuts: plan, cut, verify | `passthrough.py` | next |
-| 4f | FLAC finisher: encode, scan, verify | `encoder.py`, `verify.py`, `finisher.py` | |
+| 4e | Passthrough cuts: plan, cut, verify | `passthrough.py` | done |
+| 4f | FLAC finisher: encode, scan, verify | `encoder.py`, `verify.py`, `finisher.py` | next |
 
 The step that calls them (`audio_processing_step.py`) comes with the
 engine's steps.

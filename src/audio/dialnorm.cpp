@@ -73,11 +73,6 @@ class BitReader {
 
 bool fits(std::span<const uint8_t> data, size_t bit, size_t n) { return bit + n <= data.size() * 8; }
 
-unsigned get_bits(std::span<const uint8_t> data, size_t bit, int n) {
-    BitReader r(data, bit);
-    return r.get(n);
-}
-
 void put_bits(std::span<uint8_t> data, size_t bit, int n, unsigned value) {
     for (int i = 0; i < n; i++) {
         const size_t p = bit + static_cast<size_t>(i);
@@ -99,6 +94,11 @@ void put_be16(std::span<uint8_t> data, size_t at, uint16_t value) {
 }
 
 } // namespace
+
+unsigned get_bits(std::span<const uint8_t> data, size_t bit, int n) {
+    BitReader r(data, bit);
+    return r.get(n);
+}
 
 uint16_t crc16(std::span<const uint8_t> data) {
     uint16_t c = 0;

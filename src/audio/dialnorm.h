@@ -54,6 +54,9 @@ struct DialnormPositions {
 // the header fields read on the way.
 Result<DialnormPositions> dialnorm_positions(std::span<const uint8_t> frame);
 
+// n bits from bit position bit, the highest first; bits past the end read as 0.
+unsigned get_bits(std::span<const uint8_t> data, size_t bit, int n);
+
 // Edits one frame in place; true when it changed (false: every level was
 // already 31, nothing is touched). AudioFrameInvalid as above.
 Result<bool> remove_dialnorm_frame(std::span<uint8_t> frame);
