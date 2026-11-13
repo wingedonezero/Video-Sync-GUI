@@ -57,6 +57,7 @@ enum class Msg : int {
     AudioPlanInvalid = 600,
     AudioValueInvalid = 601,
     AudioFamilyUnknown = 602,
+    AudioFrameInvalid = 603,
 
     // 900: command line
     UsageError = 900,

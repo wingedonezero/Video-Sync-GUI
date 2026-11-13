@@ -23,9 +23,11 @@
 
 #include <json.hpp>
 
+#include "audio/dialnorm.h"
 #include "audio/edit_plan.h"
 #include "audio/frames.h"
 #include "audio/samples.h"
+#include "base/file_map.h"
 
 namespace {
 
@@ -80,8 +82,47 @@ json listed(const FrameMap &map) {
     return json::array({map.rate, map.file_size, map.end(), map.pos, map.size, std::move(samples), entry, map.problems});
 }
 
+std::vector<uint8_t> unhex(const std::string &hex) {
+    std::vector<uint8_t> data;
+    for (size_t i = 0; i + 1 < hex.size(); i += 2)
+        data.push_back(static_cast<uint8_t>(std::stoi(hex.substr(i, 2), nullptr, 16)));
+    return data;
+}
+
+// One AC-3 / E-AC-3 frame through the dialogue normalisation code
+// (tests/data/audio_dialnorm.json): [crc, positions, remove], each as the
+// reference file writes it.
+json dialnorm_of(const std::vector<uint8_t> &frame) {
+    json crc = json::array({nullptr, ac3_crc2(frame), nullptr, checksums_ok(frame, true)});
+    if (frame.size() >= 4) {
+        crc[0] = ac3_crc1(frame);
+        crc[2] = checksums_ok(frame, false);
+    }
+    json positions;
+    if (const auto found = dialnorm_positions(frame)) {
+        json bits = json::array();
+        for (int i = 0; i < found->count; i++) bits.push_back(found->bit[i]);
+        positions = json::array({found->is_eac3, std::move(bits)});
+    } else {
+        positions = refusal(found.error());
+    }
+    json remove;
+    std::vector<uint8_t> edited = frame;
+    if (const auto changed = remove_dialnorm_frame(edited)) {
+        json differ = json::array();
+        for (size_t i = 0; i < frame.size(); i++)
+            if (frame[i] != edited[i]) differ.push_back(json::array({i, edited[i]}));
+        remove = json::array({*changed, std::move(differ)});
+    } else {
+        remove = refusal(changed.error());
+    }
+    return json::array({std::move(crc), std::move(positions), std::move(remove)});
+}
+
 json run(const json &c, const json &streams) {
     const std::string op = c["op"];
+    if (op == "crc16") return crc16(unhex(c["frame"]));
+    if (op == "frame") return dialnorm_of(unhex(c["frame"]));
     if (op == "frames") return listed(parse_frames(*family_from_name(c["family"].get<std::string>()), stream_of(c, streams)));
     if (op == "ac3_header") {
         const auto h = ac3_header(stream_of(c, streams), c["pos"].get<size_t>());
@@ -159,6 +200,43 @@ int dump_frame_file(const char *family_name_text, const char *path) {
     std::fwrite(map->size.data(), sizeof(int64_t), map->size.size(), stdout);
     std::fwrite(map->samples.data(), sizeof(Samples), map->samples.size(), stdout);
     std::fwrite(map->entry.data(), 1, map->entry.size(), stdout);
+    return 0;
+}
+
+// `vsg-unit dialnorm-file <file>`: a real AC-3 / E-AC-3 file with dialogue
+// normalisation removed from every frame, written to stdout, for comparing
+// with the Python app's edit. Frames are walked from the start for as long as
+// a whole frame with a valid header follows; what is left is written as it
+// is. Counts go to stderr as one JSON line.
+int dialnorm_file(const char *path) {
+    const auto file = MappedFile::open(path);
+    if (!file) {
+        std::fprintf(stderr, "%s\n", file.error().text.c_str());
+        return 1;
+    }
+    const std::span<const uint8_t> data = file->bytes();
+    size_t pos = 0;
+    int64_t frames = 0, changed = 0, crcs_right = 0, crcrsv_set = 0;
+    std::vector<uint8_t> frame;
+    while (const auto header = ac3_header(data, pos)) {
+        const size_t size = static_cast<size_t>(header->size);
+        if (pos + size > data.size()) break;
+        frame.assign(data.begin() + static_cast<ptrdiff_t>(pos), data.begin() + static_cast<ptrdiff_t>(pos + size));
+        frames++;
+        if (size >= 16) { // shorter is no real frame; left as it is (in the Python comparison too)
+            crcs_right += checksums_ok(frame, header->is_eac3);
+            const bool was_set = frame[size - 3] & 1;
+            if (const auto edited = remove_dialnorm_frame(frame); edited && *edited) {
+                changed++;
+                crcrsv_set += !was_set && (frame[size - 3] & 1);
+            }
+        }
+        std::fwrite(frame.data(), 1, frame.size(), stdout);
+        pos += size;
+    }
+    std::fwrite(data.data() + pos, 1, data.size() - pos, stdout);
+    const json counts = {{"frames", frames}, {"changed", changed}, {"crcs_right", crcs_right}, {"crcrsv_set", crcrsv_set}};
+    std::fprintf(stderr, "%s\n", counts.dump().c_str());
     return 0;
 }
 
