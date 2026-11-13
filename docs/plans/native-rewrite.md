@@ -1,10 +1,56 @@
 # Native rewrite (C++ / Qt 6)
 
-Status: **planning**. No native code is written yet. This file is the single
-page every session starts from; update it when a decision changes or a piece
-is proven.
+Status: **skeleton built** (2026-11-13). The Python app is in `python/`; the
+native tree builds `vsg`, `vsg-gui`, `vsg-gpu`, `ffmpeg` and `ffprobe` and has
+its first tests. No feature of the Python app is ported yet. This file is the
+single page every session starts from; update it when a decision changes or a
+piece is proven. See "Where it stands" for what exists and what is next.
 
 Started 2026-11-13.
+
+## Where it stands
+
+### Done
+
+| Step | What exists |
+|---|---|
+| 1. Python moved | `python/` holds the whole Python app and its docs; its 368 tests pass from there |
+| 2. Skeleton | `build.sh`, `Makefile`, `mk/*.mk`; debug (sanitizers) and release builds into `dist/<mode>/` |
+| Libraries, first batch | `libs/`: FFmpeg fork (`n9.0.2-9-gcfc00ad114d`), zlib 1.4, tomlc17 R261109, nlohmann/json 3.12.0; see `libs/README.md` |
+| torch hook-up | `mk/torch.mk`, `mk/gpu.mk`: `vsg-gpu` builds against torch when `TORCH_DIR` holds it; everything else builds without |
+| `src/base` | log (sink, app log, job logs), errors as values, message numbers, settings file (TOML, self-updating, `.bak`), exact types, process runner, crash handler, worker message format |
+| `src/media` | `probe_file` (FFmpeg libraries), `find_tool` |
+| `src/engine` | typed events, `Engine` with `settings`, `tools`, `probe`, `gpu_info`; the GPU worker launcher |
+| `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
+| `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
+| `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
+| Tests | 38 pytest tests: layer rules, settings file, commands (probe checked against ffprobe), unit checks (`vsg-unit`), a child dying with its parent, the GUI started headless, a crash leaving its record. `./build.sh test` runs 37 against the debug build; the crash test needs a release build (`make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`), where all 38 pass |
+
+### Not done, and known gaps in the skeleton
+
+- **torch is not in `/opt/libtorch` yet.** This machine builds against the copy
+  in the Tests venv through `local.mk` (not committed). To finish:
+  `sudo mkdir -p /opt/libtorch && sudo chown "$USER": /opt/libtorch`, then
+  `./build.sh torch`, then pin the printed sha256 in `mk/torch.mk` and delete
+  the `TORCH_DIR` line from `local.mk`. `./build.sh torch` itself has not been
+  run.
+- **clang-format and clang-tidy are not installed here**, so
+  `./build.sh format` and `./build.sh lint` and the two config files are
+  untested. Debian: `sudo apt install clang-format clang-tidy`.
+- **FFmpeg is built without libass** (second library batch).
+- **No GPU memory cap** in `vsg-gpu` yet (needs the HIP headers; see the
+  PaddleOCR-VL findings).
+- **The crash handler is only active in release builds** (the debug build
+  keeps the sanitizer's own report), so `./build.sh test` does not exercise
+  it; its test runs only against a release build. `./build.sh` has no
+  one-step "test the release build" yet.
+- **No orchestrator or step yet**: they arrive with the first real step.
+
+### Next
+
+Step 3 of "Order of work": `media` and `mux` (stream probing as the Python app
+needs it, the tool runner with logging, mkvmerge option files), compared
+against the Python app's output.
 
 ## Why
 

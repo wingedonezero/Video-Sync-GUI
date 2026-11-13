@@ -1,0 +1,66 @@
+// The engine: everything the app can do, as typed calls that report through
+// typed events (events.h). The command line and the GUI are both written
+// against this file and nothing below it, so what one can do or show, the
+// other can too.
+//
+// A call runs in the thread that makes it and returns when the work is done;
+// every event it produces is delivered from that thread before it returns.
+// cancel() may be called from any thread.
+
+#ifndef VSG_ENGINE_ENGINE_H
+#define VSG_ENGINE_ENGINE_H
+
+#include <atomic>
+#include <string>
+#include <vector>
+
+#include "base/settings.h"
+#include "engine/events.h"
+
+namespace vsg {
+
+struct EngineOptions {
+    std::string config_path;       // empty: vsg.toml next to the program
+    std::vector<std::string> sets; // "group.key=value", for this run only
+    bool verbose = false;          // detail lines too, whatever log.level says
+};
+
+class Engine {
+  public:
+    // Events go to sink from here on; log lines of the whole program too.
+    explicit Engine(EventSink sink);
+    ~Engine();
+    Engine(const Engine &) = delete;
+    Engine &operator=(const Engine &) = delete;
+
+    // Reads the settings file (bringing it up to date), applies sets and
+    // opens the app log. Must succeed before any command.
+    Status init(const EngineOptions &options);
+
+    // Commands. Each ends with an EventResult.
+    Status settings();                     // every setting in effect
+    Status tools();                        // the external programs: found, version
+    Status probe(const std::string &path); // a media file's streams
+    Status gpu_info();                     // starts the GPU worker and reports what it finds
+
+    // Stops the running command as soon as it can; safe from any thread.
+    void cancel();
+
+    // A front end's own kept values (window size).
+    const Settings &config() const { return settings_; }
+    Status store_setting(const std::string &name, const std::string &value);
+
+  private:
+    EventSink sink_;
+    Settings settings_;
+    std::atomic<bool> cancel_{false};
+    bool show_detail_ = false;
+
+    void begin();
+    void send(const Event &event) const;
+    Status finish(const std::string &command, Status status);
+};
+
+} // namespace vsg
+
+#endif

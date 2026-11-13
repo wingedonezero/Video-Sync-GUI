@@ -25,7 +25,87 @@ been proven.
   **frozen** until the rewrite is complete: no feature work, no fixes. It stays
   as the reference the native code is compared against. Its docs are in
   `python/docs/`. Paths in the Python sections below are relative to `python/`.
-- **Repo root** (`src/`, `libs/`, `mk/`, `build.sh`) — the native app.
+- **Repo root** (`src/`, `libs/`, `mk/`, `build.sh`, `tests/`) — the native app.
+
+## Native app (C++23, Qt 6)
+
+One engine, two front ends: `vsg` (command line) and `vsg-gui` (Qt 6 Widgets)
+are both written against `src/engine/engine.h` and nothing below it. GPU work
+runs in `vsg-gpu`, a worker program the engine starts for one task; it is the
+only program that links torch.
+
+### Commands
+
+- **Build:** `./build.sh` (debug → `dist/debug/`), `./build.sh release`.
+- **Tests:** `./build.sh test` (debug build, then pytest over `tests/`);
+  arguments go to pytest: `./build.sh test -k settings`.
+- **torch:** `./build.sh torch` downloads the pinned torch into
+  `/opt/libtorch/<version>/` (see `mk/torch.mk`). `local.mk` (not committed)
+  may set `TORCH_DIR` to another copy. Without torch everything but `vsg-gpu`
+  builds.
+- **Format / lint:** `./build.sh format` (clang-format), `./build.sh lint`
+  (clang-tidy).
+- **Run:** `dist/debug/vsg --help`, `dist/debug/vsg-gui`.
+
+### Layout (dependencies point down only)
+
+```
+src/gui/     Qt front end          -+ both use only the engine's calls
+src/cli/     command line          -+ and events
+src/engine/  commands, events, the GPU worker's launcher (later: jobs,
+             orchestrator, steps)
+src/media/   probing, external tools: the only module that includes FFmpeg
+src/gpu/     vsg-gpu: the only sources that include torch
+src/base/    log, errors, message numbers, settings, exact types, processes
+libs/        every library, built from source (libs/README.md)
+mk/          the build rules
+tests/       pytest (drives vsg --json) and tests/unit/ (vsg-unit)
+```
+
+### Rules (enforced: the build's include paths and `tests/test_layers.py`)
+
+- **A module includes only modules below it.** A new module must be added to
+  `MAY_INCLUDE` in `tests/test_layers.py` (the test fails until it is).
+- **A module below the engine cannot see the engine.** Plain inputs in, a
+  result out; this is what lets the command line run each piece alone.
+- **The engine (and every step in it) gets no library include path.** A step
+  only decides which module calls to make and in what order. If code could be
+  run by the command line without a job, it belongs in a module.
+- **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg only in `src/media`.**
+- **Front ends never reach past the engine.** New behaviour is an engine call
+  plus events; both front ends then get it.
+- **`src/gpu` uses only header-only files of `src/base`** (it is built apart,
+  without sanitizers, and links none of the other programs' object code).
+
+### Code style
+
+- **Errors are values:** a function that can fail returns `Result<T>`
+  (`src/base/error.h`) with a message number from `src/base/msg.h`. Exceptions
+  are for programming errors, not for a missing file or a failed tool.
+- **Every warning and error has a message number** (`Msg`), never reused.
+  Tests check the number, not the wording.
+- **Exact types** (`src/base/types.h`): `Ms`, `Ns`, `Frames`, `Samples`,
+  `Rational`. No floating point for anything on a discrete grid; no bare
+  `int64_t` for a time or a count in an interface.
+- **Events are typed structs** (`src/engine/events.h`); text and JSON are
+  renderings (`src/engine/text.cpp`, `src/cli/main.cpp`). A new event needs
+  both.
+- **Processes go through `run_process`** (`src/base/process.h`): children die
+  with the app, cancel is honoured, how a child ended is always reported.
+- **Warnings are errors** (`-Wall -Wextra -Wconversion -Wshadow -Werror`);
+  the debug build runs with the address and undefined-behaviour sanitizers.
+- **The GUI is built with `QT_NO_KEYWORDS`:** write `Q_EMIT`, `Q_SIGNALS`,
+  `Q_SLOTS`, so Qt's macros cannot rewrite names in our own headers.
+- **Comments say why**, in plain words; headers open with what the file is for.
+- **Tests never write to the system temp folder** (it may be a RAM disk):
+  pytest's temp files go to `build/pytest-tmp`.
+
+### Libraries
+
+Sources in `libs/`, pinned, built by `./build.sh`; record every addition in
+`libs/README.md` (release, source, checksum, how it was verified). Qt is the
+host's. torch is a pinned prebuilt package outside the repo. MKVToolNix is the
+installed MKVToolNix-Mod.
 
 ## Commands (Python app)
 

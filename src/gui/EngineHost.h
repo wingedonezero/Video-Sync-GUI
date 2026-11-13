@@ -1,0 +1,46 @@
+// The engine inside the GUI. It lives in its own thread, so a command never
+// blocks the window: the GUI asks through the slots here, and every event the
+// engine produces comes back as the struct itself through eventReady(),
+// delivered in the GUI's thread.
+
+#ifndef VSG_GUI_ENGINEHOST_H
+#define VSG_GUI_ENGINEHOST_H
+
+#include <memory>
+
+#include <QObject>
+#include <QString>
+
+#include "engine/engine.h"
+
+Q_DECLARE_METATYPE(vsg::Event)
+
+class EngineHost : public QObject {
+    Q_OBJECT
+
+  public:
+    explicit EngineHost(vsg::EngineOptions options);
+
+    // Safe from the GUI's thread while a command runs.
+    void cancel();
+
+  public Q_SLOTS:
+    void start(); // reads the settings; ready() when the engine can take commands
+    void runSettings();
+    void runTools();
+    void runProbe(const QString &path);
+    void runGpuInfo();
+    void storeSetting(const QString &name, const QString &value);
+
+  Q_SIGNALS:
+    void eventReady(const vsg::Event &event);
+    // The engine is up; the kept window size, to restore.
+    void ready(int windowWidth, int windowHeight);
+    void failedToStart();
+
+  private:
+    vsg::EngineOptions options_;
+    std::unique_ptr<vsg::Engine> engine_;
+};
+
+#endif

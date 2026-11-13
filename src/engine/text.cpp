@@ -1,0 +1,86 @@
+#include "engine/text.h"
+
+#include <format>
+
+namespace vsg {
+
+namespace {
+
+// Nanoseconds as h:mm:ss.mmm (whole-number arithmetic; the rest is cut off).
+std::string clock_text(Ns duration) {
+    int64_t ms = duration.value / 1'000'000;
+    return std::format("{}:{:02}:{:02}.{:03}", ms / 3'600'000, ms / 60'000 % 60, ms / 1000 % 60, ms % 1000);
+}
+
+std::string text_of(const EventLog &e) {
+    const LogLine &l = e.line;
+    std::string out;
+    if (l.heading) out += "=== ";
+    if (l.level == LogLevel::Error) out += "ERROR: ";
+    if (l.level == LogLevel::Warning) out += "WARNING: ";
+    if (!l.source.empty()) out += "[" + l.source + "] ";
+    out += l.text;
+    if (l.code != Msg::None) out += std::format(" (#{})", number(l.code));
+    if (l.heading) out += " ===";
+    return out;
+}
+
+std::string text_of(const EventProgress &) { return {}; }
+
+std::string text_of(const EventSetting &e) {
+    return std::format("{} = {}{}", e.name, e.value.empty() ? "\"\"" : e.value, e.changed ? "   (changed)" : "");
+}
+
+std::string text_of(const EventTool &e) {
+    const media::ToolInfo &t = e.tool;
+    if (!t.found) return std::format("{:<12} not found", t.name);
+    return std::format("{:<12} {}{}\n{:<12} {}", t.name, t.path, t.bundled ? "   (ours)" : "", "",
+                       t.version.empty() ? "version not read" : t.version);
+}
+
+std::string text_of(const EventFile &e) {
+    const media::FileInfo &f = e.file;
+    std::string out = std::format("{}\n  container: {}", f.path, f.format);
+    if (f.duration) out += std::format(", duration {}", clock_text(*f.duration));
+    for (const media::StreamInfo &s : f.streams) {
+        out += std::format("\n  #{} {:<10} {}", s.index, media::kind_name(s.kind), s.codec);
+        if (s.kind == media::StreamKind::Video) {
+            out += std::format(" {}x{}", s.width, s.height);
+            if (s.frame_rate.num() != 0) out += std::format(" {} fps", s.frame_rate.to_string());
+        }
+        if (s.kind == media::StreamKind::Audio) out += std::format(" {} ch {} Hz", s.channels, s.sample_rate);
+        if (!s.language.empty()) out += std::format(" [{}]", s.language);
+        if (!s.title.empty()) out += std::format(" \"{}\"", s.title);
+        if (s.is_default) out += " default";
+        if (s.forced) out += " forced";
+    }
+    return out;
+}
+
+std::string text_of(const EventGpu &e) {
+    return std::format("torch {}\n  GPU available: {}\n  devices: {} (HIP_VISIBLE_DEVICES={})\n"
+                       "  self check (a transform there and back on the GPU): largest error {:.3g}",
+                       e.torch_version, e.available ? "yes" : "no", e.device_count,
+                       e.visible_devices.empty() ? "unset" : e.visible_devices, e.self_check_error);
+}
+
+std::string text_of(const EventResult &e) {
+    return e.status == Status::Ok ? std::string() : std::format("{}: {}", e.command, status_name(e.status));
+}
+
+} // namespace
+
+std::string_view status_name(Status status) {
+    switch (status) {
+    case Status::Ok: return "ok";
+    case Status::Failed: return "failed";
+    case Status::Cancelled: return "cancelled";
+    }
+    return "failed";
+}
+
+std::string event_text(const Event &event) {
+    return std::visit([](const auto &e) { return text_of(e); }, event);
+}
+
+} // namespace vsg

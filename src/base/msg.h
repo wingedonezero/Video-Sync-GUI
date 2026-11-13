@@ -1,0 +1,49 @@
+// Message numbers. Every warning and error the program reports carries one,
+// so a line in a log can be searched for and a test can check for the exact
+// message instead of matching text. Numbers are grouped by module in
+// hundreds and are never reused; add new ones at the end of a group.
+
+#ifndef VSG_BASE_MSG_H
+#define VSG_BASE_MSG_H
+
+namespace vsg {
+
+enum class Msg : int {
+    None = 0,
+
+    // 100: settings
+    SettingsFileUnreadable = 100,
+    SettingsFileInvalid = 101,
+    SettingRemoved = 102,
+    SettingAdded = 103,
+    SettingBadValue = 104,
+    SettingUnknown = 105,
+    SettingsFileWriteFailed = 106,
+    SettingsFileWritten = 107,
+
+    // 200: processes and external tools
+    ProcessStartFailed = 200,
+    ProcessKilledBySignal = 201,
+    ProcessExitNonZero = 202,
+    ToolNotFound = 203,
+    ToolVersionUnreadable = 204,
+
+    // 300: media
+    MediaOpenFailed = 300,
+    MediaNoStreamInfo = 301,
+
+    // 400: GPU worker
+    GpuWorkerMissing = 400,
+    GpuWorkerCrashed = 401,
+    GpuWorkerBadMessage = 402,
+    GpuWorkerFailed = 403,
+
+    // 900: command line
+    UsageError = 900,
+};
+
+constexpr int number(Msg m) { return static_cast<int>(m); }
+
+} // namespace vsg
+
+#endif

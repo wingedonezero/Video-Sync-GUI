@@ -1,0 +1,59 @@
+"""What the tests share: where the built programs are, and running vsg with
+--json so a test reads the engine's events as records."""
+
+import json
+import os
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MODE = os.environ.get("VSG_MODE", "debug")
+DIST = ROOT / "dist" / MODE
+BIN = ROOT / "build" / MODE / "bin"
+
+VSG = DIST / "vsg"
+VSG_GUI = DIST / "vsg-gui"
+VSG_GPU = DIST / "vsg-gpu"
+VSG_UNIT = BIN / "vsg-unit"
+FFMPEG = DIST / "ffmpeg"
+FFPROBE = DIST / "ffprobe"
+
+
+class Run:
+    """One run of vsg --json: its exit code, its event records, its stderr."""
+
+    def __init__(self, completed: subprocess.CompletedProcess) -> None:
+        self.code = completed.returncode
+        self.stderr = completed.stderr
+        self.events = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
+
+    def of(self, kind: str) -> list[dict]:
+        return [e for e in self.events if e["event"] == kind]
+
+    def one(self, kind: str) -> dict:
+        found = self.of(kind)
+        assert len(found) == 1, f"expected one {kind} event, got {len(found)}: {self.events}"
+        return found[0]
+
+    def log(self, code: int) -> list[dict]:
+        """The log lines carrying one message number."""
+        return [e for e in self.of("log") if e["code"] == code]
+
+    @property
+    def status(self) -> str:
+        return self.one("result")["status"]
+
+
+def vsg(config: Path, *args: str, env: dict[str, str] | None = None) -> Run:
+    """vsg --json --config <config> <args>."""
+    full_env = dict(os.environ)
+    if env:
+        full_env.update(env)
+    completed = subprocess.run(
+        [str(VSG), "--json", "--config", str(config), *args],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=full_env,
+    )
+    return Run(completed)

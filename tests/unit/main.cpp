@@ -1,0 +1,54 @@
+// vsg-unit: checks on the base module's own code, which has no command of its
+// own to be tested through.
+//
+//   vsg-unit [filter]             every check whose name contains filter
+//   vsg-unit hold-child <file>    starts a long-running child through the
+//                                 process runner, writing the child's pid to
+//                                 <file>, and waits: tests/test_process.py
+//                                 kills this program and expects the child gone
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include "base/process.h"
+#include "check.h"
+
+namespace unit {
+
+namespace {
+int failures_in_current = 0;
+}
+
+std::vector<Test> &tests() {
+    static std::vector<Test> all;
+    return all;
+}
+
+void record_failure(const char *file, int line, const std::string &what) {
+    failures_in_current++;
+    std::printf("    %s:%d: %s\n", file, line, what.c_str());
+}
+
+} // namespace unit
+
+int main(int argc, char **argv) {
+    if (argc == 3 && std::strcmp(argv[1], "hold-child") == 0) {
+        std::string script = std::string("echo $$ > '") + argv[2] + "'; exec sleep 300";
+        auto status = vsg::run_process({"/bin/sh", "-c", script}, {});
+        return status && status->ok() ? 0 : 1;
+    }
+
+    const char *filter = argc > 1 ? argv[1] : "";
+    int failed = 0, ran = 0;
+    for (const unit::Test &test : unit::tests()) {
+        if (!std::strstr(test.name, filter)) continue;
+        unit::failures_in_current = 0;
+        test.run();
+        ran++;
+        if (unit::failures_in_current > 0) failed++;
+        std::printf("%s %s\n", unit::failures_in_current > 0 ? "FAILED" : "ok    ", test.name);
+    }
+    std::printf("%d checks, %d failed\n", ran, failed);
+    return failed > 0 || ran == 0 ? 1 : 0;
+}

@@ -1,0 +1,34 @@
+# vsg-gui: built by mk/gui.mk (./build.sh), which passes where our libraries,
+# their headers and our FFmpeg are. Qt 6 is the host's.
+cmake_minimum_required(VERSION 3.19)
+project(vsg-gui LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_AUTOMOC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+find_package(PkgConfig REQUIRED)
+
+# our FFmpeg only (static): the media module inside OUR_LIBS needs it at link time
+set(ENV{PKG_CONFIG_PATH} "${FFMPEG_PKGCONFIG}")
+set(ENV{PKG_CONFIG_LIBDIR} "${FFMPEG_PKGCONFIG}")
+pkg_check_modules(FF REQUIRED libavformat libavcodec libswresample libavutil)
+
+add_executable(vsg-gui
+    main.cpp
+    MainWindow.cpp MainWindow.h
+    EngineHost.cpp EngineHost.h)
+
+# The GUI sees the engine's headers (and base's, which they use); it has no
+# include path for FFmpeg, torch or any other library.
+target_include_directories(vsg-gui PRIVATE ${SRC_INCLUDE})
+# QT_NO_KEYWORDS: Qt must not turn the plain words emit, signals and slots into
+# macros, which would rewrite any of our own headers that use them as names.
+target_compile_definitions(vsg-gui PRIVATE VSG_VERSION="${VSG_VERSION}" QT_NO_KEYWORDS)
+separate_arguments(SANITIZE_FLAGS UNIX_COMMAND "${SANITIZE}")
+target_compile_options(vsg-gui PRIVATE -Wall -Wextra -Wconversion -Wshadow -Wnon-virtual-dtor -Werror ${SANITIZE_FLAGS})
+# -rdynamic: function names for the crash handler's call stack
+target_link_options(vsg-gui PRIVATE ${SANITIZE_FLAGS} -rdynamic)
+target_link_libraries(vsg-gui PRIVATE Qt6::Widgets ${OUR_LIBS} ${FF_STATIC_LDFLAGS} pthread)
