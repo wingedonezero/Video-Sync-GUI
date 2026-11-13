@@ -38,6 +38,10 @@ def test_same_as_python():
     wrong = []
     for case, mine in zip(CASES, results):
         number = mine.pop("msg", None) if isinstance(mine, dict) else None
+        if case["op"] in ("edit_tags", "delay_tags") and isinstance(mine, list):
+            # the tags in the order they are written into the file: the Python app's
+            mine = {"in order": mine}
+            case = dict(case, out={"in order": [[k, v] for k, v in case["out"].items()]})
         if mine != case["out"]:
             wrong.append((case, mine))
         elif number is not None:

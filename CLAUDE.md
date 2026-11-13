@@ -56,11 +56,11 @@ src/gui/     Qt front end          -+ both use only the engine's calls
 src/cli/     command line          -+ and events
 src/engine/  commands, events, the GPU worker's launcher (later: jobs,
              orchestrator, steps)
-src/media/   probing, the tool runner, mkvmerge -J: the only module that includes
-             FFmpeg
+src/media/   probing, the tool runner (text, and output streamed in pieces),
+             mkvmerge -J, hashing: the only module that includes FFmpeg
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
-             passthrough cuts (later: the FLAC finisher)
+             passthrough cuts, the FLAC finisher
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch
 src/base/    log, errors, message numbers, settings, exact types, processes,

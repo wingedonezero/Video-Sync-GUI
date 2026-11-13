@@ -160,6 +160,34 @@ std::string text_of(const EventAudioCut &e) {
     return out;
 }
 
+std::string text_of(const EventAudioFinish &e) {
+    const audio::FinishResult &r = e.result;
+    const audio::SourceFormat &f = r.format;
+    std::string out = std::format("{}: {}, {} Hz, {} ch{}, {}{} -> FLAC {}-bit", e.source, f.codec_name, f.sample_rate, f.channels,
+                                  f.channel_layout ? " " + *f.channel_layout : std::string(),
+                                  f.bits ? std::format("{}-bit ", f.bits) : std::string(), f.sample_fmt, f.out_bits());
+    if (f.requantized()) out += " (the samples are cut to 24 bits)";
+    out += std::format("\n  delay {:.6f} ms: ", static_cast<double>(e.delay.value) / 1e6);
+    if (e.bake.samples.value > 0)
+        out += std::format("{} samples of silence added at the start", e.bake.samples.value);
+    else if (e.bake.samples.value < 0)
+        out += std::format("{} samples cut from the start", -e.bake.samples.value);
+    else
+        out += "nothing added or cut";
+    out += std::format("; plan {}", e.plan);
+    out += std::format("\n  source {} samples, output {} samples", r.expected.source_samples.value, r.expected.output_samples.value);
+    if (!r.check) {
+        out += "\n  the encode failed";
+    } else if (r.check->ok()) {
+        out += "\n  checked: the decoded samples, the sample total, the MD5, the format and the channel layout are as planned";
+        if (!r.native_layout()) out += "\n  the layout is not one of FLAC's own channel orders: it is stored as a channel mask tag";
+    } else {
+        for (const std::string &problem : r.check->problems) out += "\n  problem: " + problem;
+    }
+    out += r.ok() ? "\n  written: " + r.out : std::string("\n  not written: the original track is kept");
+    return out;
+}
+
 std::string text_of(const EventToolOutput &e) { return e.output; }
 
 std::string text_of(const EventResult &e) {

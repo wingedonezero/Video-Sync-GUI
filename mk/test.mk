@@ -23,9 +23,9 @@ $(BUILD)/unit/%.o: $(ROOT)/tests/unit/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(OUR_CXXFLAGS) -I$(ROOT)/tests/unit $(JSON_INC) -MMD -MP -c $< -o $@
 
-$(BUILD)/bin/vsg-unit: $(UNIT_OBJS) $(audio_LIB) $(base_LIB)
+$(BUILD)/bin/vsg-unit: $(UNIT_OBJS) $(audio_LIB) $(media_LIB) $(base_LIB) $(BUILD)/ffmpeg/.installed
 	@mkdir -p $(BUILD)/bin
-	$(CXX) $(SANITIZE) -o $@ $(UNIT_OBJS) $(audio_LIB) $(base_LIB) -lpthread
+	$(CXX) $(SANITIZE) -o $@ $(UNIT_OBJS) $(audio_LIB) $(media_LIB) $(base_LIB) $(FFMPEG_LINK) -lpthread
 
 .PHONY: check unit
 unit: $(BUILD)/bin/vsg-unit

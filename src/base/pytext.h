@@ -26,6 +26,12 @@ int64_t round_half_even(double x);
 // 2^53): that rounds twice. b must not be 0.
 double int_true_divide(__int128 a, int64_t b);
 
+// repr() of a str: in single quotes, or double quotes when it holds a single
+// quote and no double one; a backslash, the quote in use, newline, carriage
+// return and tab escaped, other characters below space as \xNN.
+// Not covered: characters outside ASCII that Python does not call printable.
+std::string repr_str(std::string_view text);
+
 // str.isspace() for one character.
 bool is_space(char32_t c);
 

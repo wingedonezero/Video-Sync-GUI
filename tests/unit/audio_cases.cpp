@@ -16,6 +16,7 @@
 #include <bit>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -25,11 +26,15 @@
 
 #include "audio/dialnorm.h"
 #include "audio/edit_plan.h"
+#include "audio/finisher.h"
+#include "audio/flac_encode.h"
+#include "audio/flac_verify.h"
 #include "audio/frames.h"
 #include "audio/ogg_opus.h"
 #include "audio/passthrough.h"
 #include "audio/samples.h"
 #include "base/file_map.h"
+#include "media/stream_tool.h"
 
 namespace {
 
@@ -265,8 +270,160 @@ json passthrough_of(const json &c, const json &files) {
     return checked ? json(nullptr) : refusal(checked.error());
 }
 
+// ---- the FLAC finisher (tests/data/audio_flac.json) ----
+
+json tools_of_file; // the stand-in ffprobe and ffmpeg scripts of the data file
+
+// count bytes from a seed, as lcg() in tests/reference/gen_audio_flac.py makes them
+std::vector<uint8_t> lcg(uint32_t seed, size_t count) {
+    uint32_t x = seed & 0x7FFFFFFF;
+    std::vector<uint8_t> out;
+    for (size_t i = 0; i < count; i++) {
+        x = (x * 1103515245u + 12345u) & 0x7FFFFFFF;
+        out.push_back(static_cast<uint8_t>(x >> 16));
+    }
+    return out;
+}
+
+// A refusal with the test's folder written as <WORK>.
+json placed_refusal(const Error &error) {
+    std::string text = error.text;
+    for (size_t at; !work_dir.empty() && (at = text.find(work_dir)) != std::string::npos;) text.replace(at, work_dir.size(), "<WORK>");
+    return {{"error", text}, {"msg", static_cast<int>(error.code)}};
+}
+
+json listed(const SourceFormat &f) {
+    return json::array({f.codec_name, f.sample_rate, f.channels, f.channel_layout ? json(*f.channel_layout) : json(nullptr),
+                        f.bits, f.sample_fmt});
+}
+
+SourceFormat format_of(const json &f) {
+    SourceFormat format;
+    format.codec_name = f[0];
+    format.sample_rate = f[1];
+    format.channels = f[2];
+    if (!f[3].is_null()) format.channel_layout = f[3].get<std::string>();
+    format.bits = f[4];
+    format.sample_fmt = f[5];
+    return format;
+}
+
+void write_text(const std::string &path, const std::string &text, bool program = false) {
+    {
+        std::ofstream file(path, std::ios::binary | std::ios::trunc);
+        file << text;
+    }
+    if (program) std::filesystem::permissions(path, std::filesystem::perms::owner_all);
+}
+
+json flac_of(const json &c) {
+    const std::string op = c["op"];
+    if (op == "layout") {
+        const auto layout = default_layout(c["channels"]);
+        return layout ? json(*layout) : refusal(layout.error());
+    }
+    if (op == "native") return is_native_layout(c["layout"].get<std::string>(), c["channels"]);
+    if (op == "source_format") {
+        // no answer at all: ffprobe failed, which is the caller's refusal
+        if (c["text"].is_null()) return json{{"error", "ffprobe failed on <WORK>/src.mka"}, {"msg", 606}};
+        const auto format = parse_source_format(c["text"].get<std::string>(), "<WORK>/src.mka", 2);
+        if (!format) return refusal(format.error());
+        json out = listed(*format);
+        out.insert(out.end(), {format->is_float(), format->requantized(), format->out_bits(), format->flac_sample_fmt()});
+        return out;
+    }
+    if (op == "command") {
+        const SourceFormat format = format_of(c["format"]);
+        const auto plan = plan_of(c);
+        Tags tags;
+        for (const json &tag : c["tags"]) tags.emplace_back(tag[0], tag[1]);
+        const auto graph = build_filter_graph(c["stream"], format, *plan);
+        if (!graph) return refusal(graph.error());
+        const auto command = build_encode_command("ffmpeg", "<WORK>/in put.thd", c["stream"], format, *plan, tags, "<WORK>/out.flac");
+        if (!command) return refusal(command.error());
+        return json::array({*graph, *command});
+    }
+    if (op == "scan") {
+        SourceFormat format;
+        format.channels = c["channels"];
+        format.sample_fmt = c["sample_fmt"];
+        format.bits = c["bits"];
+        const auto plan = plan_of(c);
+        const std::vector<uint8_t> data = lcg(c["seed"], c["bytes"]);
+        ExpectedScan scan(format, *plan);
+        // in pieces of odd sizes: where a piece ends must not matter
+        static const size_t sizes[] = {1, 7, 64, 5, 4096, 3, 1000, 2};
+        size_t at = 0;
+        for (size_t i = 0; at < data.size(); i++) {
+            const size_t n = std::min(sizes[i % 8], data.size() - at);
+            scan.feed(std::span(data).subspan(at, n));
+            at += n;
+        }
+        const auto expected = scan.finish();
+        if (!expected) return refusal(expected.error());
+        return json::array({expected->source_samples.value, expected->output_samples.value, expected->sha256});
+    }
+    if (op == "streaminfo") {
+        const std::vector<uint8_t> head = unhex(c["head"]);
+        const auto info = parse_streaminfo(std::span(head).first(std::min<size_t>(head.size(), 42)), "<WORK>/head.flac");
+        if (!info) return refusal(info.error());
+        return json::array({info->sample_rate, info->channels, info->bits, info->total_samples, hex_of(info->md5)});
+    }
+    if (op == "canonical") {
+        const auto bytes = canonical_bytes(unhex(c["data"]), c["bits"]);
+        return bytes ? json(hex_of(*bytes)) : refusal(bytes.error());
+    }
+    if (op == "stream_failure") {
+        const std::vector<uint8_t> text = unhex(c["text"]);
+        const auto failure = media::stream_failure("ffmpeg", {reinterpret_cast<const char *>(text.data()), text.size()}, c["rc"]);
+        json lines = json::array();
+        for (const auto &line : failure.lines) lines.push_back(line.text);
+        return json::array({std::move(lines), failure.message});
+    }
+
+    // "finish": a whole run against the stand-in programs, which answer from
+    // the files written here.
+    for (const char *name : {"format.json", "layout.json", "encoded.flac", "src.bin.s32", "src.bin.err", "src.bin.rc",
+                             "out.flac.s32", "out.flac.err", "out.flac.rc", "out.flac"})
+        std::remove((work_dir + "/" + name).c_str());
+    write_text(work_dir + "/ffprobe", tools_of_file["ffprobe"], true);
+    write_text(work_dir + "/ffmpeg", tools_of_file["ffmpeg"], true);
+    if (!c["format"].is_null()) write_text(work_dir + "/format.json", c["format"]);
+    if (!c["layout"].is_null()) write_text(work_dir + "/layout.json", c["layout"]);
+    if (!c["flac"].is_null()) write_bytes(work_dir + "/encoded.flac", unhex(c["flac"]));
+    write_text(work_dir + "/src.bin", "source");
+    write_bytes(work_dir + "/src.bin.s32", unhex(c["source"]));
+    write_bytes(work_dir + "/out.flac.s32", unhex(c["decoded"]));
+    for (const auto &[which, key] : {std::pair{"src.bin", "source_fail"}, std::pair{"out.flac", "out_fail"}})
+        if (!c[key].is_null()) {
+            write_text(work_dir + "/" + which + ".rc", std::to_string(c[key][0].get<int>()));
+            write_text(work_dir + "/" + which + ".err", c[key][1]);
+        }
+    FlacTools tools;
+    tools.ffmpeg = work_dir + "/ffmpeg";
+    tools.ffprobe = work_dir + "/ffprobe";
+    const auto plan = plan_of(c);
+    const double delay_ms = from_bits(c["delay_ms"]);
+    const std::string out = work_dir + "/out.flac";
+    const auto result = finish(work_dir + "/src.bin", 0, *plan, out,
+                               [&](const ExpectedOutput &expected) -> Result<Tags> {
+                                   return edit_tags(delay_ms, *plan, "A_TEST", expected.source_samples);
+                               },
+                               tools);
+    if (!result) return placed_refusal(result.error());
+    return json::array({listed(result->format),
+                        json::array({result->expected.source_samples.value, result->expected.output_samples.value,
+                                     result->expected.sha256}),
+                        result->tags,
+                        result->check ? json::array({result->check->output_samples.value, result->check->problems}) : json(nullptr),
+                        result->ok(), std::filesystem::exists(out), result->native_layout()});
+}
+
 json run(const json &c, const json &streams) {
     const std::string op = c["op"];
+    if (op == "layout" || op == "native" || op == "source_format" || op == "command" || op == "scan" || op == "streaminfo" ||
+        op == "canonical" || op == "stream_failure" || op == "finish")
+        return flac_of(c);
     if (op == "kind" || op == "plan_frames" || op == "plan_samples" || op == "wav_layout" || op == "wav_header" ||
         op == "cut" || op == "verify")
         return passthrough_of(c, streams);
@@ -435,6 +592,7 @@ int run_audio_cases(const char *path, const char *work) {
     }
     const json data = json::parse(std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
     // ASCII only, so a line of output is a line whatever the text in it.
+    if (data.contains("tools")) tools_of_file = data["tools"];
     const json streams = data.contains("streams") ? data["streams"] : data.contains("files") ? data["files"] : json::object();
     for (const json &c : data["cases"]) {
         if (c["op"] == "sweep") {

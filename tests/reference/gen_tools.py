@@ -156,6 +156,11 @@ def pytext_cases() -> list[dict]:
         for n in names:
             cases.append({"op": "path_join", "in": hexed(p), "arg": hexed(n), "out": hexed(str(pp / n))})
 
+    # repr() of a str (ASCII: what the native function covers)
+    for t in ["", "stereo", "5.1(side)", "it's", 'say "hi"', "both ' and \"", "back\\slash", "tab\there", "line\nbreak",
+              "cr\rhere", "\x00\x01\x1f\x7f", " spaced ", "2 channels", "'", '"', "\\'", "a'b'c", 'a"b"c']:
+        cases.append({"op": "repr_str", "in": hexed(t), "out": hexed(repr(t))})
+
     # int / int: one rounding of the exact quotient. The numbers are written
     # in decimal, the float as the hex of its 8 bytes. Halves between two
     # floats (2**53 + 1 over 1, and over powers of two), quotients just above

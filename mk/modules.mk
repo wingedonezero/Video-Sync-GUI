@@ -26,7 +26,7 @@ $(eval $(call our_module,base,-isystem $(LIBS)/tomlc17 $(JSON_INC),))
 $(eval $(call our_module,media,-isystem $(FFMPEG)/include $(JSON_INC),$(BUILD)/ffmpeg/.installed))
 
 # ---- audio ----
-$(eval $(call our_module,audio,,))
+$(eval $(call our_module,audio,$(JSON_INC),))
 
 # ---- mux ----
 $(eval $(call our_module,mux,$(JSON_INC),))

@@ -49,6 +49,10 @@ commands:
                              a video end: whole frames, or samples of WAV and Opus. kind:
                              ac3, truehd, dts, aac, mpa, pcm, opus, or a codec id (A_EAC3).
                              <out> is written only when something is cut (--remove-dialnorm)
+  audio-finish <file> <ms> <out.flac> [<video end ns>]
+                             make a FLAC of an audio track with the delay put into its
+                             samples (silence added or samples cut), cut at the video's
+                             end, and check it against the source
   tool-run <program> [arguments]
                              run a program through the tool runner, logged as the app logs tools
   gpu-info                   start the GPU worker and report what it finds
@@ -194,6 +198,34 @@ json to_json(const vsg::EventAudioCut &e) {
             {"dialnorm_frames", c.dialnorm_frames}};
 }
 
+json to_json(const vsg::EventAudioFinish &e) {
+    const vsg::audio::FinishResult &r = e.result;
+    const vsg::audio::SourceFormat &f = r.format;
+    return {{"event", "audio_finish"},
+            {"source", e.source},
+            {"out", r.out},
+            {"delay_ns", e.delay.value},
+            {"video_end_ns", e.video_end ? json(e.video_end->value) : json(nullptr)},
+            {"codec", f.codec_name},
+            {"rate", f.sample_rate},
+            {"channels", f.channels},
+            {"layout", f.channel_layout ? json(*f.channel_layout) : json(nullptr)},
+            {"bits", f.bits},
+            {"sample_fmt", f.sample_fmt},
+            {"out_bits", f.out_bits()},
+            {"requantized", f.requantized()},
+            {"native_layout", r.native_layout()},
+            {"samples", e.bake.samples.value},
+            {"plan", e.plan},
+            {"source_samples", r.expected.source_samples.value},
+            {"output_samples", r.expected.output_samples.value},
+            {"sha256", r.expected.sha256},
+            {"tags", r.tags},
+            {"encoded", r.check.has_value()},
+            {"problems", r.check ? json(r.check->problems) : json(nullptr)},
+            {"ok", r.ok()}};
+}
+
 json to_json(const vsg::EventTracks &e) {
     json tracks = json::array();
     for (const vsg::media::MkvTrack &t : e.info.tracks) {
@@ -303,6 +335,7 @@ const Command kCommands[] = {
     {"audio-frames", 2, 2, "audio-frames takes a codec family (ac3, truehd, dts, aac, mpa) and a file"},
     {"audio-opus", 1, 1, "audio-opus takes one file"},
     {"audio-cut", 4, 5, "audio-cut takes a kind, a delay in ms, the file, the file to write and, if wanted, the video's end in ns"},
+    {"audio-finish", 3, 4, "audio-finish takes the file, a delay in ms, the FLAC to write and, if wanted, the video's end in ns"},
     {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
 };
 
@@ -431,6 +464,14 @@ int main(int argc, char **argv) {
         if (read.ec != std::errc() || read.ptr != end || (args.size() > 4 && !video_end)) return usage_error(known->usage);
         status = engine.audio_cut(args[0], delay_ms, args[2], args[3],
                                   video_end ? std::optional(vsg::Ns(*video_end)) : std::nullopt, remove_dialnorm);
+    }
+    if (command == "audio-finish") {
+        double delay_ms = 0;
+        const char *end = args[1].data() + args[1].size();
+        const auto read = std::from_chars(args[1].data(), end, delay_ms);
+        const auto video_end = args.size() > 3 ? vsg::py::to_int(args[3]) : std::optional<int64_t>();
+        if (read.ec != std::errc() || read.ptr != end || (args.size() > 3 && !video_end)) return usage_error(known->usage);
+        status = engine.audio_finish(args[0], delay_ms, args[2], video_end ? std::optional(vsg::Ns(*video_end)) : std::nullopt);
     }
     if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;

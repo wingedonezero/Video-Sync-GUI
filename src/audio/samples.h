@@ -10,9 +10,10 @@
 #ifndef VSG_AUDIO_SAMPLES_H
 #define VSG_AUDIO_SAMPLES_H
 
-#include <map>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "audio/edit_plan.h"
 #include "base/error.h"
@@ -58,18 +59,20 @@ Samples expected_output_samples(const EditPlan &plan, Samples source_samples);
 // The samples the end cap removes beyond what the plan itself keeps.
 Samples trimmed_end_samples(const EditPlan &plan, Samples source_samples);
 
+// A finished file's tags, in the order they are written into it.
+using Tags = std::vector<std::pair<std::string, std::string>>;
+
 // The tags written into a finished file, describing every edit in the plan:
 // VSG_DELAY_MS, VSG_SILENCE_SAMPLES_ADDED, VSG_SAMPLES_TRIMMED_START,
 // VSG_SAMPLES_TRIMMED_END, VSG_SOURCE_CODEC, VSG_EDIT_PLAN. delay_ms is the
 // track's (starting) delay; silence added counts every insert, the start trim
 // only the cut before the first take.
-std::map<std::string, std::string> edit_tags(double delay_ms, const EditPlan &plan, const std::string &source_codec,
-                                             Samples source_samples);
+Tags edit_tags(double delay_ms, const EditPlan &plan, const std::string &source_codec, Samples source_samples);
 
 // The tags of a plain delay (plan made from bake). An error when the plan's
 // silence is not the delay's: the two do not belong together.
-Result<std::map<std::string, std::string>> delay_tags(double delay_ms, const DelayBake &bake, const EditPlan &plan,
-                                                      const std::string &source_codec, Samples source_samples);
+Result<Tags> delay_tags(double delay_ms, const DelayBake &bake, const EditPlan &plan, const std::string &source_codec,
+                        Samples source_samples);
 
 } // namespace vsg::audio
 

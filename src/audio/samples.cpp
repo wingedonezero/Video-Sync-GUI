@@ -70,8 +70,7 @@ Samples trimmed_end_samples(const EditPlan &plan, Samples source_samples) {
     return expected_output_samples(plan.without_cap(), source_samples) - expected_output_samples(plan, source_samples);
 }
 
-std::map<std::string, std::string> edit_tags(double delay_ms, const EditPlan &plan, const std::string &source_codec,
-                                             Samples source_samples) {
+Tags edit_tags(double delay_ms, const EditPlan &plan, const std::string &source_codec, Samples source_samples) {
     const Take *first = std::get_if<Take>(&plan.ops().front());
     return {
         {"VSG_DELAY_MS", std::format("{:.6f}", delay_ms)},
@@ -83,8 +82,8 @@ std::map<std::string, std::string> edit_tags(double delay_ms, const EditPlan &pl
     };
 }
 
-Result<std::map<std::string, std::string>> delay_tags(double delay_ms, const DelayBake &bake, const EditPlan &plan,
-                                                      const std::string &source_codec, Samples source_samples) {
+Result<Tags> delay_tags(double delay_ms, const DelayBake &bake, const EditPlan &plan, const std::string &source_codec,
+                        Samples source_samples) {
     if (plan.silence_samples() != bake.silence_added())
         return fail(Msg::AudioPlanInvalid, "plan does not match the delay bake");
     return edit_tags(delay_ms, plan, source_codec, source_samples);

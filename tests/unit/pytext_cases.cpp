@@ -77,6 +77,7 @@ json run(const json &c) {
     if (op == "path_stem") return hexed(py::path_stem(in));
     if (op == "path_with_suffix") return hexed(py::path_with_suffix(in, arg));
     if (op == "path_join") return hexed(py::path_join(in, arg));
+    if (op == "repr_str") return hexed(py::repr_str(in));
     if (op == "int_true_divide") {
         // both numbers in decimal; the answer as the hex of the double's 8 bytes
         const double value = py::int_true_divide(wide(in), static_cast<int64_t>(wide(arg)));

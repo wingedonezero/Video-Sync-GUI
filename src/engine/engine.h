@@ -73,6 +73,11 @@ class Engine {
     // codec id ("A_EAC3"). dst is written only when something is cut.
     Status audio_cut(const std::string &kind, double delay_ms, const std::string &src, const std::string &dst,
                      std::optional<Ns> video_end, bool remove_dialnorm);
+    // Makes a FLAC of an extracted audio track with a delay (ms, as the
+    // analysis reports it) put into the samples, cut at the video's end when
+    // one is given, and checks the result against the source. out is left
+    // behind only when the check passes.
+    Status audio_finish(const std::string &src, double delay_ms, const std::string &out, std::optional<Ns> video_end);
     // Runs any program through the tool runner, with the log settings in effect.
     Status tool_run(const std::vector<std::string> &argv);
 

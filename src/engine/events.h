@@ -12,6 +12,7 @@
 #include <variant>
 #include <vector>
 
+#include "audio/finisher.h"
 #include "audio/frames.h"
 #include "audio/ogg_opus.h"
 #include "audio/passthrough.h"
@@ -137,6 +138,16 @@ struct EventAudioCut {
     audio::PassthroughCut cut;
 };
 
+// A track made into FLAC with its delay in the samples.         (JSON "audio_finish")
+struct EventAudioFinish {
+    std::string source;
+    Ns delay{0};
+    std::optional<Ns> video_end;
+    audio::DelayBake bake;
+    std::string plan; // the edit plan in its short form
+    audio::FinishResult result;
+};
+
 // Everything a tool printed (tool-run).                      (JSON "tool_output")
 struct EventToolOutput {
     std::string output;
@@ -151,7 +162,7 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
-                 EventAudioCut,                 EventToolOutput, EventResult>;
+                 EventAudioCut, EventAudioFinish,                 EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

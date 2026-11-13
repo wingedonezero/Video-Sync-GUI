@@ -286,6 +286,57 @@ Status Engine::audio_cut(const std::string &kind_text, double delay_ms, const st
     return finish("audio-cut", Status::Ok);
 }
 
+Status Engine::audio_finish(const std::string &src, double delay_ms, const std::string &out, std::optional<Ns> video_end) {
+    begin();
+    auto failed = [&](const Error &error) {
+        log_error(error);
+        return finish("audio-finish", Status::Failed);
+    };
+    if (!(delay_ms > -9e12 && delay_ms < 9e12)) {
+        log_msg(Msg::AudioValueInvalid, LogLevel::Error, "not a delay: {} ms", delay_ms);
+        return finish("audio-finish", Status::Failed);
+    }
+    const audio::FlacTools tools{tool_path("ffmpeg", true), tool_path("ffprobe", true), tool_log_options(), &cancel_};
+    // The plan is in the source's own samples, so its rate is read first.
+    const auto format = audio::probe_source_format(src, 0, tools);
+    if (!format) return failed(format.error());
+    if (format->sample_rate <= 0) {
+        log_msg(Msg::AudioFinishFailed, LogLevel::Error, "{} has no sample rate", src);
+        return finish("audio-finish", Status::Failed);
+    }
+    EventAudioFinish event;
+    event.source = src;
+    event.delay = audio::ms_to_ns(delay_ms);
+    event.video_end = video_end;
+    event.bake = audio::bake_delay(event.delay, format->sample_rate);
+    std::optional<Samples> cap;
+    if (video_end) {
+        const auto end_cap = audio::end_cap_samples(*video_end, format->sample_rate);
+        if (!end_cap) return failed(end_cap.error());
+        cap = *end_cap;
+    }
+    const auto plan = audio::plan_for_delay(event.bake, cap);
+    if (!plan) return failed(plan.error());
+    event.plan = plan->to_string();
+    auto result = audio::finish(
+        src, 0, *plan, out,
+        [&](const audio::ExpectedOutput &expected) {
+            return audio::delay_tags(delay_ms, event.bake, *plan, format->codec_name, expected.source_samples);
+        },
+        tools);
+    if (!result) return failed(result.error());
+    event.result = std::move(*result);
+    const bool ok = event.result.ok();
+    const std::vector<std::string> problems = event.result.check ? event.result.check->problems : std::vector<std::string>{"FLAC encode failed"};
+    send(event);
+    if (!ok) {
+        std::string all;
+        for (const std::string &problem : problems) all += (all.empty() ? "" : "; ") + problem;
+        log_msg(Msg::AudioFinishFailed, LogLevel::Error, "{}: {}. The original track is kept.", src, all);
+    }
+    return finish("audio-finish", ok ? Status::Ok : Status::Failed);
+}
+
 media::ToolLogOptions Engine::tool_log_options() const {
     media::ToolLogOptions options;
     options.compact = settings_.get_bool("log.compact");
