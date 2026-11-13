@@ -85,29 +85,50 @@ writes when run directly; the font attachment comes out whole.
 The port reproduces these because the Python app does them. Each looks like
 a mistake or a doubtful choice. None is changed without a decision.
 
-1. **A_MS/ACM audio with chosen tracks picks the wrong stream.**
-   `extract_tracks` counts audio tracks only among the tracks being extracted,
-   then gives that count to ffmpeg as `-map 0:a:N`, which counts all the
-   file's audio tracks. With every track extracted the two agree. With
-   specific tracks chosen and an earlier audio track left out, ffmpeg is
-   pointed at a different audio stream. The reference shows it: in a file
-   whose audio tracks are ids 1 to 5, choosing ids 3 and 5 runs ffmpeg with
-   `0:a:0` and `0:a:1` (the streams of ids 1 and 2). It affects only A_MS/ACM
-   audio (old AVI-style tracks).
-2. **mkvmerge finishing with warnings counts as a failure.** Any non-zero
+1. **mkvmerge finishing with warnings counts as a failure.** Any non-zero
    exit code is a failure in `CommandRunner.run`, and mkvmerge exits with 1
    when it finished with warnings. For `mkvmerge -J` that means a file whose
    identification warns cannot be read.
-3. **A failed attachment extraction is not noticed.** `extract_attachments`
+2. **A failed attachment extraction is not noticed.** `extract_attachments`
    ignores what mkvextract returned and hands back the paths either way.
-4. **A preserved video track is dropped from the mux** (see above).
-5. **A progress line that does not end in a number is dropped from the log**
+3. **A preserved video track is dropped from the mux** (see above).
+4. **A progress line that does not end in a number is dropped from the log**
    without being counted as output, so it is also missing from the tail shown
    on failure.
-6. **The failure report reads a track's id back out of its own text**, so a
+5. **The failure report reads a track's id back out of its own text**, so a
    track name containing "ID " changes the id shown in the suggested
    `mkvextract` command (in the reference: a track named "Signs ID 9, Songs"
    with id 2 gets `tracks 9:test_track_9.bin`).
+
+### Fixed here: the Python app is wrong
+
+**A_MS/ACM audio with chosen tracks extracted the wrong track** (decided
+2026-11-13: fixed in the native code; the Python app is unchanged).
+
+- **What the Python app does.** `extract_tracks` hands A_MS/ACM audio to
+  ffmpeg as `-map 0:a:N`. ffmpeg's N counts all the file's audio tracks; the
+  Python code counts only the tracks being extracted. The two agree only when
+  every audio track before the A_MS/ACM one is extracted too.
+- **It is the normal path.** The pipeline's extract step always passes the
+  chosen track ids, and every other caller passes a single id. The "every
+  track" call, where the count is right, is not used by the app.
+- **Shown on a real file** (audio ids 1 to 4: AC-3 440 Hz, A_MS/ACM 880 Hz,
+  AC-3 1320 Hz, A_MS/ACM 1760 Hz), identifying each extracted file by its
+  tone. Python app: every track chosen, all four right; only id 4 chosen,
+  it extracts 440 Hz (id 1's audio); ids 2 and 4 chosen, it extracts 440 and
+  880 Hz; ids 3 and 4 chosen, id 4 comes out as 880 Hz. No error or warning
+  in any case.
+- **The history gives no reason for it**: the count was written after the
+  chosen-tracks test in the first version of this code (2025-09-06).
+- **The fix.** The native code counts every audio track of the file, chosen
+  or not. On the same file every selection gives the right tone, and
+  `tests/test_tools_real.py` checks six selections byte for byte against the
+  stream ffmpeg extracts when named directly. Putting the Python order back
+  fails five of them.
+- **In the reference comparison** the two affected cases are listed in
+  `PYTHON_IS_WRONG` in `tests/test_tools_reference.py`, with the Python line
+  and the line the native app must log instead; everything else in those
+  cases must still match.
 
 ### Differences from the Python app, on purpose
 

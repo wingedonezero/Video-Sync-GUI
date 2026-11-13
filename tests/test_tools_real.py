@@ -127,3 +127,50 @@ def test_a_file_that_is_not_matroska(config, tmp_path):
     run = vsg(config, "extract", str(tmp_path / "missing.mkv"), str(tmp_path))
     assert run.code == 1 and run.status == "failed"
     assert "Could not get stream info for extraction from" in run.of("log")[-1]["text"]
+
+
+@pytest.fixture(scope="module")
+def acm_film(tmp_path_factory):
+    """A file whose audio tracks are AC-3, A_MS/ACM, AC-3, A_MS/ACM (ids 1 to
+    4), each a different tone at a different rate, so any two differ. ffmpeg's
+    own Matroska writer stores ADPCM as A_MS/ACM."""
+    path = tmp_path_factory.mktemp("acm") / "film.mkv"
+    tones = [("440", "48000"), ("880", "44100"), ("1320", "48000"), ("1760", "22050")]
+    sources = [arg for tone, rate in tones for arg in ("-f", "lavfi", "-i", f"sine=f={tone}:d=2:r={rate}")]
+    subprocess.run([str(FFMPEG), "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=d=2:s=320x240:r=25", *sources,
+                    "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:a", "-map", "4:a", "-c:v", "mpeg2video",
+                    "-c:a:0", "ac3", "-c:a:1", "adpcm_ms", "-c:a:2", "ac3", "-c:a:3", "adpcm_ms", str(path)], check=True)
+    codecs = [t["properties"]["codec_id"] for t in mkvmerge_says(path)["tracks"]]
+    assert codecs == ["V_MPEG2", "A_AC3", "A_MS/ACM", "A_AC3", "A_MS/ACM"]
+    return path
+
+
+@pytest.mark.parametrize("chosen", [None, [4], [2], [2, 4], [3, 4], [1, 4]], ids=str)
+def test_acm_audio_is_the_chosen_track_whatever_else_is_chosen(config, acm_film, tmp_path, chosen):
+    """An A_MS/ACM track goes through ffmpeg, named by its place among the
+    file's audio tracks. That place must not depend on which other tracks were
+    chosen. (The Python app gets this wrong: choosing only id 4 gives id 1's audio.)"""
+    out = tmp_path / "out"
+    out.mkdir()
+    args = ["--tracks", ",".join(map(str, chosen))] if chosen else []
+    run = vsg(config, *args, "extract", str(acm_film), str(out))
+    assert run.code == 0 and run.status == "ok", run.events
+    extracted = {t["id"]: t["path"] for t in run.one("extracted")["tracks"]}
+    assert sorted(extracted) == (chosen or [0, 1, 2, 3, 4])
+
+    for track_id in (2, 4):
+        if track_id not in extracted:
+            continue
+        assert extracted[track_id].endswith(f"_{track_id}.wav")
+        # ground truth: that very stream, named by its number in the file (a
+        # Matroska track id is ffmpeg's stream number), copied the same way
+        truth = tmp_path / f"truth_{track_id}.wav"
+        subprocess.run([str(FFMPEG), "-y", "-v", "error", "-nostdin", "-i", str(acm_film), "-map", f"0:{track_id}",
+                        "-vn", "-sn", "-c:a", "copy", str(truth)], check=True)
+        assert filecmp.cmp(extracted[track_id], truth, shallow=False), f"track {track_id} is not its own audio"
+    # the two ACM tracks really are different audio, so the comparison above can tell them apart
+    both = tmp_path / "other.wav"
+    subprocess.run([str(FFMPEG), "-y", "-v", "error", "-nostdin", "-i", str(acm_film), "-map", "0:2", "-c:a", "copy",
+                    str(both)], check=True)
+    if 4 in extracted:
+        assert not filecmp.cmp(extracted[4], both, shallow=False)

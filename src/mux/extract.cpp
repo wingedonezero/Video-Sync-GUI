@@ -185,15 +185,16 @@ Result<std::vector<ExtractedTrack>> extract_tracks(const std::string &mkv, const
     int64_t audio_index = -1;
 
     for (const media::MkvTrack &track : info->tracks) {
+        // The track's place among ALL the file's audio tracks, which is what
+        // ffmpeg's -map 0:a:N counts. Counted before the chosen-tracks test
+        // on purpose. The Python app counts after it, so with an earlier
+        // audio track left out it points ffmpeg at a different track: on a
+        // real file with audio ids 1 to 4, choosing only id 4 extracted the
+        // audio of id 1 (docs/plans/native-rewrite.md, "Fixed here").
+        if (track.type == "audio") audio_index++;
         if (specific_tracks &&
             std::find(specific_tracks->begin(), specific_tracks->end(), track.id) == specific_tracks->end())
             continue;
-        // As in the Python app, this counts the audio tracks that are being
-        // extracted, not all the file's audio tracks. ffmpeg's -map 0:a:N
-        // below counts all of them, so with specific_tracks set and an
-        // earlier audio track left out, N names the wrong stream. Kept as it
-        // is until the maintainer decides (docs/plans/native-rewrite.md).
-        if (track.type == "audio") audio_index++;
 
         std::string path = py::path_join(
             temp_dir, std::format("{}_track_{}_{}.{}", safe_role, stem, track.id, extension_for(track.type, track.codec_id)));

@@ -169,7 +169,8 @@ def test_extraction_does_what_the_python_app_does(config, work, case):
     command = "extract" if case["kind"] == "tracks" else "attachments"
     run = vsg(config, *args, command, mkv, str(out_dir), env=env)
 
-    expected = case["expected"]
+    expected = dict(case["expected"])
+    expected["log"] = corrected(case["name"], expected["log"])
     tools_dir = work / "tools"
     logs = blank(log_texts(run), work, tools_dir)
     if "error" in expected:
@@ -186,6 +187,40 @@ def test_extraction_does_what_the_python_app_does(config, work, case):
         else:
             assert blank(run.one("attachments")["files"], work, tools_dir) == expected["files"]
     assert {p.name: p.stat().st_size for p in sorted(out_dir.iterdir())} == expected["written"]
+
+
+# Where the native code is right and the Python app is not: the Python log
+# line in the reference, and the line the native app must log instead.
+#
+# A_MS/ACM audio is taken out by ffmpeg with -map 0:a:N, N counting all the
+# file's audio tracks. The Python app counts only the chosen ones, so with an
+# earlier audio track left out it names another track (shown on a real file
+# in tests/test_tools_real.py). In the reference file the audio ids are 1 to
+# 5, so id 2 is 0:a:1, id 3 is 0:a:2 and id 5 is 0:a:4.
+PYTHON_IS_WRONG = {
+    "ACM audio, only some tracks chosen": [
+        ("-map 0:a:0 -vn -sn -c:a copy <WORK>/out/Source_2_track_old_3.wav",
+         "-map 0:a:2 -vn -sn -c:a copy <WORK>/out/Source_2_track_old_3.wav"),
+        ("-map 0:a:1 -vn -sn -c:a copy <WORK>/out/Source_2_track_old_5.wav",
+         "-map 0:a:4 -vn -sn -c:a copy <WORK>/out/Source_2_track_old_5.wav"),
+    ],
+    "only ACM audio chosen": [
+        ("-map 0:a:0 -vn -sn -c:a copy <WORK>/out/Source_2_track_old_2.wav",
+         "-map 0:a:1 -vn -sn -c:a copy <WORK>/out/Source_2_track_old_2.wav"),
+        ("-map 0:a:0 -vn -sn -acodec pcm_s24le <WORK>/out/Source_2_track_old_2.wav",
+         "-map 0:a:1 -vn -sn -acodec pcm_s24le <WORK>/out/Source_2_track_old_2.wav"),
+    ],
+}
+
+
+def corrected(name, log):
+    """The reference's log lines with the known Python mistakes put right.
+    Every correction listed for a case must apply, exactly once."""
+    for wrong, right in PYTHON_IS_WRONG.get(name, []):
+        hits = [i for i, line in enumerate(log) if wrong in line]
+        assert len(hits) == 1, (name, wrong)
+        log = [line.replace(wrong, right) if i == hits[0] else line for i, line in enumerate(log)]
+    return log
 
 
 def test_extraction_cases_cover_every_outcome():
