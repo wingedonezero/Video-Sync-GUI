@@ -16,6 +16,7 @@
 #include "media/probe.h"
 #include "media/mkv_info.h"
 #include "media/tools.h"
+#include "media/track_list.h"
 #include "mux/extract.h"
 #include "mux/options.h"
 
@@ -77,6 +78,11 @@ struct EventTracks {
     media::MkvInfo info;
 };
 
+// A source's tracks as the selection dialog lists them.      (JSON "track_list")
+struct EventTrackList {
+    std::vector<media::ListedTrack> tracks;
+};
+
 // The tracks taken out of a file.                            (JSON "extracted")
 struct EventExtracted {
     std::vector<mux::ExtractedTrack> tracks;
@@ -100,7 +106,7 @@ struct EventResult {
 
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
-                 EventExtracted, EventAttachments, EventToolOutput, EventResult>;
+                 EventTrackList, EventExtracted, EventAttachments, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

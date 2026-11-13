@@ -88,6 +88,12 @@ std::string text_of(const EventTracks &e) {
     return out;
 }
 
+std::string text_of(const EventTrackList &e) {
+    std::string out = std::format("{} track(s):", e.tracks.size());
+    for (const media::ListedTrack &t : e.tracks) out += std::format("\n  #{} {:<10} {}", t.id, t.type, t.description);
+    return out;
+}
+
 std::string text_of(const EventExtracted &e) {
     std::string out = std::format("extracted {} track(s):", e.tracks.size());
     for (const mux::ExtractedTrack &t : e.tracks) out += std::format("\n  #{} {} -> {}", t.id, t.type, t.path);

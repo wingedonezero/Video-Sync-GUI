@@ -211,6 +211,13 @@ Status Engine::tracks(const std::string &path) {
     return finish("tracks", Status::Ok);
 }
 
+Status Engine::track_list(const std::string &path, const std::string &role) {
+    begin();
+    const media::TrackListTools tools{tool_path("mkvmerge", false), tool_path("ffprobe", true)};
+    send(EventTrackList{media::list_tracks(role, path, tools, tool_log_options(), &cancel_)});
+    return finish("track-list", Status::Ok);
+}
+
 Status Engine::extract(const std::string &path, const std::string &out_dir, const std::string &role,
                        const std::optional<std::vector<int64_t>> &track_ids) {
     begin();

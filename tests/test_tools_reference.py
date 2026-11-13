@@ -232,3 +232,36 @@ def test_extraction_cases_cover_every_outcome():
     for text in ("Falling back to PCM (pcm_s24le)", "pcm_s32le", "pcm_f64le", "pcm_s16le", "✓ Converted to",
                  "✓ Extracted successfully", "but none were identified as fonts", "font file(s)..."):
         assert text in logs, text
+
+
+# ---------------------------------------------------------------------------
+TRACK_LIST = cases("track_list.json")
+
+
+@pytest.mark.parametrize("case", TRACK_LIST, ids=lambda c: c["name"])
+def test_track_list_is_what_the_python_app_shows(config, work, case):
+    tools = fake_tools.write(work / "tools")
+    (work / "mkvmerge.json").write_text(case["mkvmerge_output"], encoding="utf-8")
+    (work / "ffprobe.json").write_text(case["ffprobe_output"], encoding="utf-8")
+    film = work / "A Film.mkv"
+    if case["file_exists"]:
+        film.write_bytes(b"")
+    env = {"VSG_FAKE_MKVMERGE_JSON": str(work / "mkvmerge.json"), "VSG_FAKE_FFPROBE_JSON": str(work / "ffprobe.json"),
+           "VSG_FAKE_MKVMERGE_EXIT": "0", "VSG_FAKE_FFPROBE_EXIT": "0", **case["env"]}
+    run = vsg(config, "--set", f"tools.mkvmerge={tools['mkvmerge']}", "--set", f"tools.ffprobe={tools['ffprobe']}",
+              "--role", "Source 2", "track-list", str(film), env=env)
+    assert run.code == 0 and run.status == "ok", run.events
+    tools_dir = work / "tools"
+    assert blank(run.one("track_list")["tracks"], work, tools_dir) == case["expected"]["tracks"]
+    assert blank(log_texts(run), work, tools_dir) == case["expected"]["log"]
+
+
+def test_track_list_cases_cover_the_description_rules():
+    descriptions = [t["description"] for c in TRACK_LIST for t in c["expected"]["tracks"]]
+    assert len(descriptions) > 600
+    for part in ("AVC/H.264", "HEVC/H.265", "MPEG (", "DTS-HD MA", "DTS-HD HRA", "TrueHD / Atmos", "MS-ACM", "VobSub",
+                 "23.976 fps", "0.333 fps", " Mb/s", "1,536 kb/s", "12,345 kb/s", "-2 kb/s", "High@L4.1", "Main@L4",
+                 "@L-.9", "HDR", "HLG", "Dolby Vision", " Hz", "-bit", "Mono", "Stereo", "5.1", "7.1", "5.1(side)",
+                 "(Signed Little Endian)", "(Floating Point Big Endian)", "(Unsigned)", " 'Commentary'", "N/A"):
+        assert any(part in d for d in descriptions) or any(
+            part == t["codec_id"] for c in TRACK_LIST for t in c["expected"]["tracks"]), part

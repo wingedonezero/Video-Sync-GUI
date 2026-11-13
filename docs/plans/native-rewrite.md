@@ -24,9 +24,9 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 563 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 707 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
-| 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run` |
+| 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 
 ### Not done, and known gaps in the skeleton
 
@@ -60,6 +60,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Tool runner | `vsg_core/io/runner.py` (`CommandRunner.run`, text mode) | `src/media/run_tool.cpp` | 135 runs: 13 kinds of output (progress, carriage returns, odd line endings, bad bytes, 70,000-character lines, none) under 5 log settings, exit 0 and 3, plus stderr ordering, signals, quoting | log lines and returned text identical |
 | Track reading | `get_stream_info_with_delays` | `src/media/mkv_info.cpp` | 12 mkvmerge outputs, with every rounding case of the container delay for audio, video and subtitles | tracks, delays and log lines identical |
 | Extraction | `extract_tracks`, `extract_attachments` | `src/mux/extract.cpp` | 20 scenarios against stand-in tools: every codec's extension, chosen tracks, each kind of failure with its full report, A_MS/ACM through ffmpeg, font detection | returned records, log lines, the failure reports word for word, and the files written (names and sizes) identical |
+| Track list for the selection dialog | `get_track_info_for_dialog`, `_build_track_description` | `src/media/track_list.cpp` | 135 cases, 691 descriptions: every codec name, each video and audio detail with its odd values, PCM formats, ffprobe and mkvmerge failing, 120 random files | records, descriptions and log lines identical |
 
 Things the comparison pinned down that are easy to get wrong:
 
@@ -120,6 +121,9 @@ a mistake or a doubtful choice. None is changed without a decision.
   in any case.
 - **The history gives no reason for it**: the count was written after the
   chosen-tracks test in the first version of this code (2025-09-06).
+- **The Python app stays as it is** (the maintainer's decision, 2026-11-13:
+  no changes to it during the rewrite). It still extracts the wrong track in
+  this case, the deployed copy included.
 - **The fix.** The native code counts every audio track of the file, chosen
   or not. On the same file every selection gives the right tone, and
   `tests/test_tools_real.py` checks six selections byte for byte against the
@@ -129,6 +133,19 @@ a mistake or a doubtful choice. None is changed without a decision.
   `PYTHON_IS_WRONG` in `tests/test_tools_reference.py`, with the Python line
   and the line the native app must log instead; everything else in those
   cases must still match.
+
+6. **One complaint from ffprobe costs a file all its details.** A tool's
+   error output is read together with its normal output
+   (`stderr=subprocess.STDOUT`). When ffprobe prints anything on its error
+   output (seen on a real file: an attached picture that is not a valid
+   JPEG), the text is no longer JSON, "[WARN] Failed to parse ffprobe JSON
+   output." is logged, and every track of that file is listed without
+   resolution, frame rate, bit rate or profile. Nothing wrong is shown, only
+   less. The Python app gives the same lines for that file.
+7. **HEVC levels are shown wrong in the track list.** The level is printed
+   from its first two digits, which is right for H.264 (41 is "4.1") and
+   wrong for HEVC, whose level 5.1 is the number 153 and is shown as "L1.5".
+   A level ffprobe reports as unknown (-99) is shown as "L-.9".
 
 ### Differences from the Python app, on purpose
 
@@ -142,10 +159,10 @@ a mistake or a doubtful choice. None is changed without a decision.
 
 ### Next
 
-Step 3 is done except for one piece: the track list the selection dialog
-shows (`get_track_info_for_dialog`), which adds ffprobe's details (profile,
-bit rate, HDR, channel layout) to each track's description. Then step 4,
-`audio`: the edit plan, the FLAC finisher and the passthrough cuts.
+Step 3 is done. Step 4 is `audio`: the edit plan, the FLAC finisher and the
+passthrough cuts (`python/vsg_core/audio_processing/`, about 2,500 lines,
+with the Python app's own tests in `python/tests/test_audio_processing*.py`
+and `test_passthrough_cuts.py` as a second reference).
 
 ## Why
 

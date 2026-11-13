@@ -42,6 +42,7 @@ Result<MkvInfo> parse_mkv_info(std::string_view json_text) {
 
     if (auto tracks = root.find("tracks"); tracks != root.end()) {
         if (!tracks->is_array()) return fail(Msg::MkvInfoInvalid, kInvalid);
+        info.has_tracks = true;
         for (const json &entry : *tracks) {
             if (!entry.is_object() || !entry.contains("id") || !entry["id"].is_number_integer() ||
                 !entry.contains("type") || !entry["type"].is_string())
@@ -54,6 +55,9 @@ Result<MkvInfo> parse_mkv_info(std::string_view json_text) {
             auto found = entry.find("properties");
             const json &props = found != entry.end() && found->is_object() ? *found : kNoProperties;
             track.codec_id = text_or(props, "codec_id", "");
+            track.has_codec_id = props.contains("codec_id") && props["codec_id"].is_string();
+            if (auto layout = props.find("channel_layout"); layout != props.end() && layout->is_string())
+                track.channel_layout = layout->get<std::string>();
             track.language = text_or(props, "language", "und");
             track.track_name = text_or(props, "track_name", "");
             track.default_track = flag(props, "default_track");

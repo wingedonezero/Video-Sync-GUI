@@ -174,3 +174,46 @@ def test_acm_audio_is_the_chosen_track_whatever_else_is_chosen(config, acm_film,
                     str(both)], check=True)
     if 4 in extracted:
         assert not filecmp.cmp(extracted[4], both, shallow=False)
+
+
+def test_track_list_describes_a_real_file(config, tmp_path):
+    """The descriptions carry what the file was made with: its size and frame
+    rate, each track's language and name, the audio's rate and channels."""
+    base, film = tmp_path / "base.mkv", tmp_path / "clean.mkv"
+    subprocess.run([str(FFMPEG), "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=d=2:s=320x240:r=24000/1001",
+                    "-f", "lavfi", "-i", "sine=d=2:r=48000", "-c:v", "mpeg2video", "-b:v", "400k", "-c:a", "ac3",
+                    "-b:a", "192k", "-ac", "2", str(base)], check=True)
+    (tmp_path / "subs.srt").write_text(SRT)
+    subprocess.run([MKVMERGE, "-q", "-o", str(film), "--language", "0:jpn", "--language", "1:jpn", str(base),
+                    "-D", "--language", "1:eng", "--track-name", "1:Late dub", str(base),
+                    "--language", "0:eng", str(tmp_path / "subs.srt")], capture_output=True)
+
+    run = vsg(config, "--role", "Source 2", "track-list", str(film))
+    assert run.code == 0 and run.status == "ok", run.events
+    tracks = run.one("track_list")["tracks"]
+    assert [(t["id"], t["type"], t["codec_id"], t["lang"], t["name"], t["audio_channels"]) for t in tracks] == [
+        (0, "video", "V_MPEG2", "jpn", "", ""), (1, "audio", "A_AC3", "jpn", "", 2),
+        (2, "audio", "A_AC3", "eng", "Late dub", 2), (3, "subtitles", "S_TEXT/UTF8", "eng", "", "")]
+    assert all(t["source"] == "Source 2" and t["original_path"] == str(film) for t in tracks)
+    video, first, late, subs = (t["description"] for t in tracks)
+    assert video.startswith("MPEG-2 (jpn) | 320x240, 23.976 fps, ")
+    # the bit rate asked of the encoder is the one ffprobe reads back from the stream
+    assert first == "AC-3 (jpn) | 192 kb/s, 48000 Hz, 32-bit, 2 ch, Stereo"
+    assert late == "AC-3 (eng) 'Late dub' | 192 kb/s, 48000 Hz, 32-bit, 2 ch, Stereo"
+    assert subs == "SRT (eng)"
+
+
+def test_track_list_loses_ffprobe_details_when_ffprobe_complains(config, film):
+    """Kept as the Python app does it (docs/plans/native-rewrite.md): a tool's
+    error output is read together with its normal output. `film` has an
+    attached picture that is no real JPEG; ffprobe says so on its error
+    output, the JSON is then no longer JSON, and every track is described
+    without ffprobe's details. The Python app gives these same lines for
+    this file."""
+    run = vsg(config, "--role", "Source 2", "track-list", str(film))
+    assert run.code == 0 and run.status == "ok"
+    assert [t["description"] for t in run.one("track_list")["tracks"]] == [
+        "MPEG-2 (jpn)", "AC-3 (jpn) | 48000 Hz, 32-bit, 1 ch, Mono",
+        "AC-3 (eng) 'Late dub' | 48000 Hz, 32-bit, 1 ch, Mono", "SRT (eng)"]
+    warnings = [e["text"] for e in run.of("log") if e["level"] == "warning"]
+    assert warnings == ["[WARN] Failed to parse ffprobe JSON output."]

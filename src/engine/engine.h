@@ -49,6 +49,8 @@ class Engine {
     Status mux_options(const std::string &plan_path);
     // A file's tracks and attachments as mkvmerge reports them, with container delays.
     Status tracks(const std::string &path);
+    // A source file's tracks with their descriptions, as the selection dialog lists them.
+    Status track_list(const std::string &path, const std::string &role);
     // Extracts tracks (all, or the given ids) into out_dir, named for role ("Source 2").
     Status extract(const std::string &path, const std::string &out_dir, const std::string &role,
                    const std::optional<std::vector<int64_t>> &track_ids);

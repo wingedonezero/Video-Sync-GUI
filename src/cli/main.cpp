@@ -29,6 +29,8 @@ commands:
   probe <file>               a media file's container and streams (FFmpeg's libraries)
   tracks <file>              a file's tracks and attachments as mkvmerge reports them,
                              with each track's container delay
+  track-list <file>          a file's tracks, each described in one line with ffprobe's
+                             details, as the selection dialog lists them (--role)
   extract <file> <folder>    extract tracks into a folder (--role, --tracks)
   attachments <file> <folder>
                              extract the font attachments into a folder (--role)
@@ -41,7 +43,8 @@ options:
   --json                     one JSON record per event instead of text
   --config <file>            the settings file (default: vsg.toml next to the program)
   --set group.key=value      a setting for this run only; may be given more than once
-  --role <name>              extract, attachments: the source the file is ("Source 1", the default)
+  --role <name>              track-list, extract, attachments: the source the file is
+                             ("Source 1", the default)
   --tracks <id,id,...>       extract: only these track ids (default: every track)
   -v, --verbose              detail lines too
   -h, --help                 this text
@@ -154,6 +157,22 @@ json to_json(const vsg::EventTracks &e) {
             {"attachments", std::move(attachments)}};
 }
 
+json to_json(const vsg::EventTrackList &e) {
+    json tracks = json::array();
+    for (const vsg::media::ListedTrack &t : e.tracks)
+        tracks.push_back({{"source", t.source},
+                          {"original_path", t.original_path},
+                          {"id", t.id},
+                          {"type", t.type},
+                          {"codec_id", t.codec_id},
+                          {"lang", t.lang},
+                          {"name", t.name},
+                          // the Python app's record has "" where there is no channel count
+                          {"audio_channels", t.audio_channels ? json(*t.audio_channels) : json("")},
+                          {"description", t.description}});
+    return {{"event", "track_list"}, {"tracks", std::move(tracks)}};
+}
+
 json to_json(const vsg::EventExtracted &e) {
     json tracks = json::array();
     for (const vsg::mux::ExtractedTrack &t : e.tracks)
@@ -209,6 +228,7 @@ const Command kCommands[] = {
     {"gpu-info", 0, 0, "gpu-info takes no arguments"},
     {"probe", 1, 1, "probe takes one file"},
     {"tracks", 1, 1, "tracks takes one file"},
+    {"track-list", 1, 1, "track-list takes one file"},
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
     {"attachments", 2, 2, "attachments takes a file and a folder"},
@@ -312,6 +332,7 @@ int main(int argc, char **argv) {
     if (command == "gpu-info") status = engine.gpu_info();
     if (command == "probe") status = engine.probe(args[0]);
     if (command == "tracks") status = engine.tracks(args[0]);
+    if (command == "track-list") status = engine.track_list(args[0], role);
     if (command == "mux-options") status = engine.mux_options(args[0]);
     if (command == "extract") status = engine.extract(args[0], args[1], role, track_ids);
     if (command == "attachments") status = engine.attachments(args[0], args[1], role);

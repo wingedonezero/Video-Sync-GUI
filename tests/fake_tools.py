@@ -9,6 +9,8 @@ without any real media.
   mkvextract   for each "id:path" argument does what VSG_FAKE_EXTRACT says
                for that id ("3=missing 5=empty"; default: writes a few bytes),
                exits with VSG_FAKE_EXTRACT_EXIT (default 0)
+  ffprobe      prints the file named by VSG_FAKE_FFPROBE_JSON, exits with
+               VSG_FAKE_FFPROBE_EXIT (default 0)
   ffmpeg       writes its last argument; VSG_FAKE_FFMPEG=copy-fails makes a
                stream copy fail, =fail makes every run fail
 """
@@ -41,6 +43,11 @@ echo "Progress: 100%"
 exit "${VSG_FAKE_EXTRACT_EXIT:-0}"
 """
 
+FFPROBE = """#!/bin/sh
+cat "$VSG_FAKE_FFPROBE_JSON"
+exit "${VSG_FAKE_FFPROBE_EXIT:-0}"
+"""
+
 FFMPEG = """#!/bin/sh
 for last; do :; done
 copy=no
@@ -54,10 +61,10 @@ printf 'RIFFfake' > "$last"
 
 
 def write(folder: Path) -> dict[str, str]:
-    """Writes the three scripts into folder; returns name -> path."""
+    """Writes the scripts into folder; returns name -> path."""
     folder.mkdir(parents=True, exist_ok=True)
     paths = {}
-    for name, text in (("mkvmerge", MKVMERGE), ("mkvextract", MKVEXTRACT), ("ffmpeg", FFMPEG)):
+    for name, text in (("mkvmerge", MKVMERGE), ("mkvextract", MKVEXTRACT), ("ffmpeg", FFMPEG), ("ffprobe", FFPROBE)):
         path = folder / name
         path.write_text(text)
         path.chmod(0o755)
