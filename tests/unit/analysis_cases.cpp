@@ -11,10 +11,14 @@
 //
 // tests/data/filters.json (tests/test_filters.py): the band-pass filter's
 // coefficients as bits, and filtered samples as the SHA-256 of their bytes.
+//
+// tests/data/decode.json (tests/test_decode.py): ffmpeg's arguments for a
+// decode, what its bytes become, and the log of a tool run with binary output.
 
 #include <bit>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -24,12 +28,14 @@
 
 #include <json.hpp>
 
+#include "analysis/decode.h"
 #include "analysis/delay_selection.h"
 #include "analysis/filtering.h"
 #include "analysis/global_shift.h"
 #include "analysis/tracks.h"
 #include "media/hash.h"
 #include "media/mkv_info.h"
+#include "media/stream_tool.h"
 
 namespace {
 
@@ -148,9 +154,80 @@ std::string sha_of(const std::vector<float> &values) {
     return sum.hex();
 }
 
+std::vector<uint8_t> bytes_of(const std::string &hex) {
+    std::vector<uint8_t> data;
+    for (size_t i = 0; i + 1 < hex.size(); i += 2) data.push_back(static_cast<uint8_t>(std::stoi(hex.substr(i, 2), nullptr, 16)));
+    return data;
+}
+
+// The first eight samples as the bytes a file holds (lowest first), in hex.
+std::string first_bytes(const std::vector<float> &out) {
+    std::string first;
+    for (size_t i = 0; i < std::min<size_t>(out.size(), 8); i++) {
+        char text[9];
+        const uint32_t raw = std::bit_cast<uint32_t>(out[i]);
+        std::snprintf(text, sizeof text, "%02x%02x%02x%02x", raw & 255, (raw >> 8) & 255, (raw >> 16) & 255, raw >> 24);
+        first += text;
+    }
+    return first;
+}
+
+// The cases of tests/data/decode.json.
+json decode_case(const json &c) {
+    const std::string op = c["op"];
+    if (op == "command")
+        return decode_command("ffmpeg", c["file"].get<std::string>(), c["stream"], c["rate"], c["soxr"].get<bool>());
+    if (op == "binary_log") {
+        const std::vector<uint8_t> text = bytes_of(c["text"]);
+        json lines = json::array();
+        for (const auto &line : media::binary_run_log({reinterpret_cast<const char *>(text.data()), text.size()}, c["rc"]))
+            lines.push_back(line.text);
+        return lines;
+    }
+    // "sink": the bytes fed in pieces of odd sizes; no bytes at all is the decode's failure
+    const std::vector<uint8_t> data = c["data"].is_null() ? std::vector<uint8_t>() : bytes_of(c["data"]);
+    if (data.empty()) return json{{"error", "ffmpeg decode failed for Episode 01.mkv"}};
+    DecodeSink sink;
+    static const size_t sizes[] = {1, 3, 7, 2, 64, 5, 1000, 4};
+    size_t at = 0;
+    for (size_t i = 0; at < data.size(); i++) {
+        const size_t n = std::min(sizes[i % 8], data.size() - at);
+        sink.feed(std::span(data).subspan(at, n));
+        at += n;
+    }
+    const DecodedAudio decoded = sink.finish("Episode 01.mkv");
+    return json::array({decoded.samples.size(), sha_of(decoded.samples), texts(decoded.log)});
+}
+
 // The cases of tests/data/filters.json.
 json filter_case(const json &c) {
     const std::string op = c["op"];
+    if (op == "command" || op == "sink" || op == "binary_log") return decode_case(c);
+    if (op == "fir_explicit") {
+        std::vector<double> h;
+        for (const json &v : c["h"]) h.push_back(from_bits(v));
+        const std::vector<uint8_t> raw = bytes_of(c["x"]);
+        std::vector<float> x(raw.size() / 4);
+        std::memcpy(x.data(), raw.data(), x.size() * 4);
+        const std::vector<float> out = fir_filter(h, x);
+        return json::array({sha_of(out), first_bytes(out)});
+    }
+    if (op == "firwin" || op == "fir") {
+        const auto taps = firwin_lowpass(c["taps"].get<int64_t>(), from_bits(c["cutoff"]));
+        if (!taps) return json{{"error", taps.error().text}};
+        if (op == "firwin") {
+            json out = json::array();
+            for (double v : *taps) out.push_back(to_bits(v));
+            return out;
+        }
+        const std::vector<float> out = fir_filter(*taps, samples_of(c["seed"], c["count"]));
+        return json::array({sha_of(out), first_bytes(out)});
+    }
+    if (op == "apply_lowpass") {
+        std::vector<float> waveform = samples_of(c["seed"], c["count"]);
+        const std::vector<Note> log = apply_lowpass(waveform, c["sr"], c["cutoff_hz"].get<int64_t>(), c["taps"].get<int64_t>());
+        return json::array({sha_of(waveform), texts(log)});
+    }
     if (op == "apply") {
         std::vector<float> waveform = samples_of(c["seed"], c["count"]);
         const std::vector<Note> log =
@@ -166,15 +243,7 @@ json filter_case(const json &c) {
         return json{{"b", std::move(b)}, {"a", std::move(a)}};
     }
     const std::vector<float> out = lfilter(*filter, samples_of(c["seed"], c["count"]));
-    std::string first;
-    for (size_t i = 0; i < std::min<size_t>(out.size(), 8); i++) {
-        char text[9];
-        uint32_t raw = std::bit_cast<uint32_t>(out[i]);
-        // the bytes as the file holds them (lowest first)
-        std::snprintf(text, sizeof text, "%02x%02x%02x%02x", raw & 255, (raw >> 8) & 255, (raw >> 16) & 255, raw >> 24);
-        first += text;
-    }
-    return json::array({sha_of(out), first});
+    return json::array({sha_of(out), first_bytes(out)});
 }
 
 json run(const json &c, const json &runs) {

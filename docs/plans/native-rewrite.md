@@ -24,7 +24,7 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 768 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 772 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 | 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
@@ -37,6 +37,7 @@ Started 2026-11-13.
 | 5b. The logic around a run (`src/analysis/tracks`, `global_shift`) | `select_audio_track`, `format_track_details`, `container_delay_info`, `calculate_delay_chain`, `find_actual_correlation_track_delay`, `normalize_lang`, `audio_stream_for`, `calculate_global_shift`, `apply_global_shift_to_delays`. **Same as the Python app on 2,723 cases.** No command yet (comes with the correlation run) |
 | Correctly rounded maths (`libs/core-math`, `src/base/crmath.h`) | `cr::sin`, `cos`, `tan`, `exp`, `log`, `log10`, `atan`, `hypot`: the double nearest the true value, the same on every machine. Checked against true values worked out to 400 bits on 12,944 values, 886 of them ones the system library gets wrong; the system library in their place fails 1,114 |
 | 5c (first half). The band-pass filter (`src/analysis/filtering`) | `butter_bandpass` (scipy's `butter` for a band), `lfilter`, `apply_bandpass`; `cr::pow` added to the correctly rounded functions. **Equal to the exact design on 485 cases**; scipy on this machine equals it on 375 of 436 settings |
+| 5c (second half). The low-pass filter and the decode (`src/analysis/filtering`, `decode`) | `firwin_lowpass` (scipy's `firwin`), `fir_filter`, `apply_lowpass`; `decode_command`, `DecodeSink`, `decode_audio`; `media::run_tool_bytes` (a tool with binary output, as the Python runner logs it); `vsg decode <file> [<stream>]`. **Low-pass equal to the exact design on 194 cases; decode same as the Python app on 142 cases and the same samples as ffmpeg run directly** |
 
 ### Not done, and known gaps in the skeleton
 
@@ -80,6 +81,8 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Delay selection | `analysis/delay_selection.py` | `src/analysis/delay_selection.cpp` | 2,040 cases over 204 made-up runs (one delay with noise, a delay between two whole milliseconds, steps with a short or long first stretch, noise, outliers, too few accepted windows, ties), each in all five modes and one unknown mode with varied settings, plus the first-stable search alone with the early share overridden | the rounded delay, the raw delay to the last bit, the method, the counts and every log line identical |
 | The logic around a run | `analysis/track_selection.py`, `container_delays.py`, `global_shift.py`, language codes and stream choice of `correlation/decode.py` | `src/analysis/tracks.cpp`, `global_shift.cpp` | 2,723 cases over 77 mkvmerge answers (no audio, no video, several of each, every codec id, odd channel counts, names with quotes, delays on video and audio): 770 track choices, 385 stream choices, 154 container delay readings, 924 lookups of the track really used, 231 global shifts with the delays after them, 200 delay chains, 59 language codes | every value and every log line identical |
 | Band-pass filter | `correlation/filtering.py` (`apply_bandpass`), which is `scipy.signal.butter` and `lfilter` | `src/analysis/filtering.cpp` | 485 cases: coefficients for 436 settings (orders 0 to 20, five sample rates, random band edges, edges next to 0 and to Nyquist) and scipy's 15 kinds of refused input; 20 filtered signals; 14 runs of the Python app's own function with its log | coefficients equal to the exact design to the last bit; filtered samples identical (SHA-256); refusals and log lines word for word |
+| Low-pass filter | `correlation/filtering.py` (`apply_lowpass`), which is `scipy.signal.firwin` and `lfilter` | `src/analysis/filtering.cpp` | 194 cases: taps for 163 settings (1 to 513 taps, cutoffs next to 0 and to Nyquist) and scipy's refusals; 9 filtered signals, 2 of them crafted so that the order of a sum shows; 15 runs of the Python app's own function with its log | taps equal to the exact design to the last bit; filtered samples identical; refusals and log lines word for word |
+| Audio decode | `correlation/decode.py` (`decode_audio`), `CommandRunner.run` with binary output | `src/analysis/decode.cpp`, `src/media/stream_tool.cpp` | 142 cases: ffmpeg's arguments for 4 decodes; 128 byte strings as ffmpeg's output (whole and part samples, text, silence, random bytes), fed to the native code in pieces of odd sizes; 10 tool runs for the runner's log. And `vsg decode` on a real file against ffmpeg run directly | samples (SHA-256), counts and every log line identical |
 
 Things the comparison pinned down that are easy to get wrong:
 
@@ -175,6 +178,17 @@ Things the comparison pinned down that are easy to get wrong:
   correctly rounded functions and never fuses (`-ffp-contract=off`), so it
   has one answer. With the system library's functions in place of the
   correctly rounded ones 2 of the 485 cases fail.
+- **The low-pass design is scipy's to the bit, and its filtering is defined,
+  not copied.** `firwin` written out step by step gives scipy's taps on
+  1,500 of 1,500 settings with the system's functions (its sum is numpy's
+  pairwise sum: a plain sum fails 110 cases); with correctly rounded
+  functions scipy's own taps are still the same on 153 of 163 settings. The
+  filtering itself goes through `numpy.convolve` in the Python app, whose
+  sums are a linear-algebra library's, in an order that depends on the CPU;
+  the native filter takes each sum in order of the input samples. The two
+  gave the same 32-bit samples on all 14,551 compared (the 64-bit sums
+  differ by a last bit at most). Only crafted samples of wildly different
+  sizes tell the orders apart; two such cases pin the native order.
 - **A preserved video track is dropped** from the output, as the Python app
   does (its builder only re-inserts preserved audio and subtitles).
 
@@ -291,6 +305,14 @@ a mistake or a doubtful choice. None is changed without a decision.
     log then prints "-20.0ms" where it would print "-20ms". Printed the
     same way here.
 
+14. **A decode that starts with silence logs a warning about text.** The
+    decode checks whether ffmpeg's first 50 bytes read as plain text (an
+    error message where audio should be) by asking whether every byte is
+    below 0x80. Digital silence is all zero bytes, so a track that starts
+    silent logs "[DECODE RAW] WARNING: First bytes decode as ASCII:
+    '\\x00\\x00...'" on every run. Logged the same way here, as a
+    warning with its own number (708).
+
 ### Fixed here: the Python app is wrong
 
 **A_MS/ACM audio with chosen tracks extracted the wrong track** (decided
@@ -402,8 +424,8 @@ the `gpu` correlation kernels. Its pieces, in the order proposed:
 |---|---|---|---|
 | 5a | Delay selection | `delay_selection.py`, `types.py` | done |
 | 5b | The logic around a run: container delays, which audio track, the global shift, language codes | `container_delays.py`, `track_selection.py`, `global_shift.py`, `correlation/decode.py` (stream choice) | done |
-| 5c | Decoding to samples, and the filters (scipy's `butter`, `firwin`, `lfilter`, ported) | `correlation/decode.py`, `filtering.py` | band-pass done; left: the decode, and the low-pass (`firwin`, off by default) |
-| 5d | The correlation itself in `vsg-gpu`: SCC, GCC-PHAT, GCC-SCOT, whitened, onset, spectrogram (torchaudio's two transforms written out), and the dense run over a file | `correlation/methods/`, `gpu_correlation.py`, `dense.py` and its runners | |
+| 5c | Decoding to samples, and the filters (scipy's `butter`, `firwin`, `lfilter`, ported) | `correlation/decode.py`, `filtering.py` | done |
+| 5d | The correlation itself in `vsg-gpu`: SCC, GCC-PHAT, GCC-SCOT, whitened, onset, spectrogram (torchaudio's two transforms written out), and the dense run over a file | `correlation/methods/`, `gpu_correlation.py`, `dense.py` and its runners | next |
 | 5e | What a run's results say: the summary, the clusters (scikit-learn's DBSCAN, ported), drift and stepping diagnosis, sync stability | `dense.py` (summary), `drift_detection.py`, `sync_stability.py` | |
 | 5f | VideoDiff | `videodiff.py` | |
 | 5g | Source separation (1,781 lines around the `audio-separator` package and its models) | `source_separation.py` | to discuss first |

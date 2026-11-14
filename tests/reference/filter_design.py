@@ -173,3 +173,74 @@ def lfilter(b: list[float], a: list[float], x: list[float]) -> list[float]:
         z[n - 2] = xn * b[n - 1] - yn * a[n - 1]
         out.append(yn)
     return out
+
+
+# ---- the low-pass: scipy.signal.firwin(numtaps, cutoff) with its defaults ----
+
+
+def pairwise_sum(a: list[float]) -> float:
+    """numpy's sum of an array of floats: eight running sums for up to 128 values, halves above that."""
+    n = len(a)
+    if n < 8:
+        total = 0.0
+        for v in a:
+            total += v
+        return total
+    if n <= 128:
+        r = a[:8]
+        i = 8
+        while i < n - (n % 8):
+            r = [r[j] + a[i + j] for j in range(8)]
+            i += 8
+        total = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]))
+        for v in a[i:]:
+            total += v
+        return total
+    half = n // 2
+    half -= half % 8
+    return pairwise_sum(a[:half]) + pairwise_sum(a[half:])
+
+
+def linspace(start: float, stop: float, count: int) -> list[float]:
+    """numpy.linspace(start, stop, count) for count > 1."""
+    step = (stop - start) / (count - 1)
+    values = [i * step + start for i in range(count)]
+    values[-1] = stop
+    return values
+
+
+def firwin_lowpass(numtaps: int, cutoff: float, f: Functions) -> list[float]:
+    """scipy.signal.firwin(numtaps, cutoff): a Hamming-windowed sinc, scaled to pass 0 Hz at exactly 1.
+    cutoff as a fraction of Nyquist; numtaps >= 1."""
+    eps = 2.220446049250313e-16
+    alpha = 0.5 * (numtaps - 1)
+    m = [float(i) - alpha for i in range(numtaps)]
+    h = []
+    for mv in m:
+        x = math.pi * (cutoff * mv)
+        y = x if x != 0.0 else eps            # numpy.sinc: sin(pi x) / (pi x), with 0 replaced by a tiny number
+        h.append((0.0 + cutoff * (f.sin(y) / y)) - 0.0 * (f.sin(eps) / eps))
+    if numtaps > 1:                             # the Hamming window: 0.54 + 0.46 cos over -pi..pi
+        fac = linspace(-math.pi, math.pi, numtaps)
+        a1 = 1.0 - 0.54
+        win = [(0.0 + 0.54 * f.cos(0.0 * t)) + a1 * f.cos(1.0 * t) for t in fac]
+    else:
+        win = [1.0]
+    h = [hv * wv for hv, wv in zip(h, win)]
+    s = pairwise_sum([hv * f.cos(math.pi * mv * 0.0) for hv, mv in zip(h, m)])
+    return [hv / s for hv in h]
+
+
+def fir_filter(h: list[float], x: list[float]) -> list[float]:
+    """y[k] = sum of h[j] * x[k - j], each sum taken in order of the input samples (oldest first).
+
+    The Python app gets this from numpy.convolve, whose dot products are BLAS's: summed in an order that
+    depends on the CPU. This plain order is the native filter's definition; it is not scipy's bits."""
+    n = len(h)
+    out = []
+    for k in range(len(x)):
+        total = 0.0
+        for i in range(max(0, k - n + 1), k + 1):
+            total += x[i] * h[k - i]
+        out.append(total)
+    return out

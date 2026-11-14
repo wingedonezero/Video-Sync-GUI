@@ -1,5 +1,6 @@
 #include "analysis/filtering.h"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <numbers>
@@ -180,6 +181,91 @@ std::vector<Note> apply_bandpass(std::vector<float> &waveform, int64_t sample_ra
     const auto filter = butter_bandpass(order, lowcut / nyquist, highcut / nyquist);
     if (!filter) return failed(filter.error().text);
     waveform = lfilter(*filter, waveform);
+    return {};
+}
+
+// numpy's sum of an array of floats: eight running sums for up to 128 values,
+// halves above that.
+static double pairwise_sum(std::span<const double> a) {
+    const size_t n = a.size();
+    if (n < 8) {
+        double total = 0.0;
+        for (double v : a) total += v;
+        return total;
+    }
+    if (n <= 128) {
+        double r[8];
+        for (size_t j = 0; j < 8; j++) r[j] = a[j];
+        size_t i = 8;
+        for (; i < n - (n % 8); i += 8)
+            for (size_t j = 0; j < 8; j++) r[j] += a[i + j];
+        double total = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]));
+        for (; i < n; i++) total += a[i];
+        return total;
+    }
+    size_t half = n / 2;
+    half -= half % 8;
+    return pairwise_sum(a.first(half)) + pairwise_sum(a.subspan(half));
+}
+
+Result<std::vector<double>> firwin_lowpass(int64_t numtaps, double cutoff) {
+    if (cutoff <= 0 || cutoff >= 1) // (not-a-number passes, as in scipy, and gives not-a-number taps)
+        return fail(Msg::AnalysisFilterInvalid,
+                    "Invalid cutoff frequency: frequencies must be greater than 0 and less than fs/2.");
+    if (numtaps <= 0)
+        return fail(Msg::AnalysisFilterInvalid, std::format("Parameter Nx={} is not a positive integer", numtaps));
+    const size_t n = static_cast<size_t>(numtaps);
+    const double pi = std::numbers::pi;
+    const double eps = 2.220446049250313e-16;
+    const double alpha = 0.5 * static_cast<double>(numtaps - 1);
+    std::vector<double> m(n), h(n);
+    for (size_t i = 0; i < n; i++) {
+        m[i] = static_cast<double>(i) - alpha;
+        // numpy.sinc: sin(pi x) / (pi x), with 0 replaced by a tiny number
+        const double x = pi * (cutoff * m[i]);
+        const double y = x != 0.0 ? x : eps;
+        h[i] = (0.0 + cutoff * (cr::sin(y) / y)) - 0.0 * (cr::sin(eps) / eps);
+    }
+    if (n > 1) {
+        // The Hamming window, 0.54 + 0.46 cos, over numpy.linspace(-pi, pi, n).
+        const double step = (pi - -pi) / static_cast<double>(n - 1);
+        const double a1 = 1.0 - 0.54;
+        for (size_t i = 0; i < n; i++) {
+            const double t = i + 1 == n ? pi : static_cast<double>(i) * step + -pi;
+            h[i] *= (0.0 + 0.54 * cr::cos(0.0 * t)) + a1 * cr::cos(1.0 * t);
+        }
+    }
+    std::vector<double> scaled(n);
+    for (size_t i = 0; i < n; i++) scaled[i] = h[i] * cr::cos(pi * m[i] * 0.0);
+    const double s = pairwise_sum(scaled);
+    for (double &v : h) v /= s;
+    return h;
+}
+
+std::vector<float> fir_filter(std::span<const double> h, std::span<const float> x) {
+    const size_t n = h.size();
+    std::vector<float> out(x.size());
+    for (size_t k = 0; k < x.size(); k++) {
+        double total = 0.0;
+        for (size_t i = k + 1 > n ? k + 1 - n : 0; i <= k; i++) total += static_cast<double>(x[i]) * h[k - i];
+        out[k] = static_cast<float>(total);
+    }
+    return out;
+}
+
+std::vector<Note> apply_lowpass(std::vector<float> &waveform, int64_t sample_rate, int64_t cutoff_hz, int64_t num_taps) {
+    if (cutoff_hz <= 0) return {};
+    auto failed = [](const std::string &why) {
+        return std::vector<Note>{{LogLevel::Warning, Msg::AnalysisFilterInvalid,
+                                  std::format("[FILTER WARNING] Low-pass filter failed ({}), using unfiltered waveform", why)}};
+    };
+    const double nyquist = static_cast<double>(sample_rate) / 2;
+    const double hz = std::min(static_cast<double>(cutoff_hz), nyquist - 1);
+    if (nyquist == 0.0) return failed("float division by zero"); // Python's words for it
+    const auto taps = firwin_lowpass(num_taps, hz / nyquist);
+    if (!taps) return failed(taps.error().text);
+    if (waveform.empty()) return failed("v cannot be empty"); // numpy.convolve's refusal
+    waveform = fir_filter(*taps, waveform);
     return {};
 }
 

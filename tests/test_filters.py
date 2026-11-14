@@ -38,6 +38,16 @@ def test_same_as_the_exact_design():
 def test_every_rule_has_cases():
     by_op = Counter(c["op"] for c in CASES)
     assert by_op["butter"] > 400 and by_op["lfilter"] >= 20 and by_op["apply"] >= 12
+    assert by_op["firwin"] > 150 and by_op["fir"] >= 7 and by_op["apply_lowpass"] >= 12
+    low_refused = {c["out"]["error"] for c in CASES if c["op"] == "firwin" and isinstance(c["out"], dict)}
+    assert low_refused == {"Invalid cutoff frequency: frequencies must be greater than 0 and less than fs/2.",
+                           "Parameter Nx=0 is not a positive integer", "Parameter Nx=-5 is not a positive integer"}
+    low_logged = [line for c in CASES if c["op"] == "apply_lowpass" for line in c["out"][1]]
+    for why in ("Parameter Nx=", "v cannot be empty", "float division by zero", "Invalid cutoff frequency"):
+        assert any(f"Low-pass filter failed ({why}" in line for line in low_logged), why
+    # scipy's own low-pass on the generating machine: nearly always the same taps, and the same 32-bit samples
+    taps_same, taps_checked, samples_differ, samples_checked = LOADED["scipy_lowpass"]
+    assert 0.9 * taps_checked < taps_same <= taps_checked and samples_differ == 0 and samples_checked > 10000
     refused = {c["out"]["error"] for c in CASES if c["op"] == "butter" and "error" in c["out"]}
     assert refused == {"filter critical frequencies must be greater than 0", "Wn[0] must be less than Wn[1]",
                        "Filter order must be a nonnegative integer", "Digital filter critical frequencies must be 0 < Wn < 1"}

@@ -53,6 +53,8 @@ commands:
                              make a FLAC of an audio track with the delay put into its
                              samples (silence added or samples cut), cut at the video's
                              end, and check it against the source
+  decode <file> [<stream>]   decode an audio stream as the correlation gets it (mono,
+                             32-bit floats, 48 kHz): how many samples, their checksum
   tool-run <program> [arguments]
                              run a program through the tool runner, logged as the app logs tools
   gpu-info                   start the GPU worker and report what it finds
@@ -226,6 +228,11 @@ json to_json(const vsg::EventAudioFinish &e) {
             {"ok", r.ok()}};
 }
 
+json to_json(const vsg::EventDecoded &e) {
+    return {{"event", "decoded"}, {"path", e.path}, {"stream", e.stream}, {"rate", e.rate}, {"samples", e.samples.value},
+            {"sha256", e.sha256}};
+}
+
 json to_json(const vsg::EventTracks &e) {
     json tracks = json::array();
     for (const vsg::media::MkvTrack &t : e.info.tracks) {
@@ -336,6 +343,7 @@ const Command kCommands[] = {
     {"audio-opus", 1, 1, "audio-opus takes one file"},
     {"audio-cut", 4, 5, "audio-cut takes a kind, a delay in ms, the file, the file to write and, if wanted, the video's end in ns"},
     {"audio-finish", 3, 4, "audio-finish takes the file, a delay in ms, the FLAC to write and, if wanted, the video's end in ns"},
+    {"decode", 1, 2, "decode takes a file and, if wanted, which audio stream (0 is the first)"},
     {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
 };
 
@@ -472,6 +480,11 @@ int main(int argc, char **argv) {
         const auto video_end = args.size() > 3 ? vsg::py::to_int(args[3]) : std::optional<int64_t>();
         if (read.ec != std::errc() || read.ptr != end || (args.size() > 3 && !video_end)) return usage_error(known->usage);
         status = engine.audio_finish(args[0], delay_ms, args[2], video_end ? std::optional(vsg::Ns(*video_end)) : std::nullopt);
+    }
+    if (command == "decode") {
+        const auto stream = args.size() > 1 ? vsg::py::to_int(args[1]) : std::optional<int64_t>(0);
+        if (!stream || *stream < 0) return usage_error(known->usage);
+        status = engine.decode(args[0], *stream);
     }
     if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;

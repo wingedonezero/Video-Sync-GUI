@@ -78,6 +78,9 @@ class Engine {
     // one is given, and checks the result against the source. out is left
     // behind only when the check passes.
     Status audio_finish(const std::string &src, double delay_ms, const std::string &out, std::optional<Ns> video_end);
+    // Decodes one audio stream of a file as the correlation gets it: mono,
+    // 32-bit floats, 48 kHz. Reports how many samples and their checksum.
+    Status decode(const std::string &path, int64_t stream_index);
     // Runs any program through the tool runner, with the log settings in effect.
     Status tool_run(const std::vector<std::string> &argv);
 

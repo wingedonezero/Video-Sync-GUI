@@ -188,6 +188,11 @@ std::string text_of(const EventAudioFinish &e) {
     return out;
 }
 
+std::string text_of(const EventDecoded &e) {
+    return std::format("{}: audio stream {} as {} Hz mono\n  {} samples = {:.3f} s\n  SHA-256 {}", e.path, e.stream, e.rate,
+                       e.samples.value, static_cast<double>(e.samples.value) / static_cast<double>(e.rate), e.sha256);
+}
+
 std::string text_of(const EventToolOutput &e) { return e.output; }
 
 std::string text_of(const EventResult &e) {

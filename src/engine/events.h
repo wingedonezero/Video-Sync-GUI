@@ -148,6 +148,15 @@ struct EventAudioFinish {
     audio::FinishResult result;
 };
 
+// An audio stream decoded for correlation.                     (JSON "decoded")
+struct EventDecoded {
+    std::string path;
+    int64_t stream = 0; // among the file's audio streams
+    int64_t rate = 0;
+    Samples samples{0};
+    std::string sha256; // of the samples as 32-bit floats
+};
+
 // Everything a tool printed (tool-run).                      (JSON "tool_output")
 struct EventToolOutput {
     std::string output;
@@ -162,7 +171,7 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
-                 EventAudioCut, EventAudioFinish,                 EventToolOutput, EventResult>;
+                 EventAudioCut, EventAudioFinish, EventDecoded,                 EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

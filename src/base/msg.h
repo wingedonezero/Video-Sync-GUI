@@ -71,6 +71,8 @@ enum class Msg : int {
     AnalysisTrackIndexInvalid = 704,
     AnalysisNoStreamInfo = 705,
     AnalysisFilterInvalid = 706,
+    AnalysisDecodeFailed = 707,
+    AnalysisDecodeLooksLikeText = 708,
 
     // 900: command line
     UsageError = 900,

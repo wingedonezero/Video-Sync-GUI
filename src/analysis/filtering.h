@@ -44,6 +44,26 @@ std::vector<float> lfilter(const FilterCoefficients &filter, std::span<const flo
 std::vector<Note> apply_bandpass(std::vector<float> &waveform, int64_t sample_rate, double lowcut, double highcut,
                                  int64_t order);
 
+// scipy.signal.firwin(numtaps, cutoff) with its defaults: a low-pass of that
+// many taps, a sinc under a Hamming window, scaled to pass 0 Hz at exactly 1.
+// cutoff is a fraction of the Nyquist frequency. Refused with scipy's words
+// for values scipy refuses. (scipy's own taps are these to the bit: its sin
+// and cos agree with the correctly rounded ones on every value tried.)
+Result<std::vector<double>> firwin_lowpass(int64_t numtaps, double cutoff);
+
+// A filter of taps only: y[k] = sum of h[j] * x[k - j], worked in 64-bit
+// floats, each sum taken in order of the input samples, oldest first, and
+// rounded to 32 bits. The Python app gets this from numpy.convolve, whose
+// sums are a linear-algebra library's and in an order that depends on the
+// CPU; they differ from these by a last bit of the 64-bit sum at most, and
+// gave the same 32-bit samples on every signal compared.
+std::vector<float> fir_filter(std::span<const double> h, std::span<const float> x);
+
+// The low-pass applied in place; nothing is done for a cutoff of 0 or less.
+// When the filter cannot be made the samples are left as they are and the
+// log says why, as the Python app does.
+std::vector<Note> apply_lowpass(std::vector<float> &waveform, int64_t sample_rate, int64_t cutoff_hz, int64_t num_taps);
+
 } // namespace vsg::analysis
 
 #endif

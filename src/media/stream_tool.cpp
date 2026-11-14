@@ -68,4 +68,46 @@ Result<void> stream_tool(const std::vector<std::string> &argv, std::string_view 
     return fail(Msg::ProcessExitNonZero, std::move(failure.message));
 }
 
+std::vector<ToolLogLine> binary_run_log(std::string_view error_output, int exit_code) {
+    std::vector<ToolLogLine> lines;
+    const std::string text = py::strip(py::decode_utf8_replace(error_output));
+    if (!text.empty()) lines.push_back({"[ffmpeg stderr] " + text, false});
+    if (exit_code != 0) lines.push_back({std::format("[!] Command failed with exit code {}", exit_code), true});
+    return lines;
+}
+
+Result<void> run_tool_bytes(const std::vector<std::string> &argv, const std::function<void(std::span<const uint8_t>)> &on_bytes,
+                            const std::atomic<bool> *cancel) {
+    if (argv.empty()) return fail(Msg::ProcessStartFailed, "no command given");
+    std::string pretty;
+    for (const std::string &arg : argv) {
+        if (!pretty.empty()) pretty += ' ';
+        pretty += py::shell_quote(arg);
+    }
+    log_text(LogLevel::Info, "$ {}", pretty);
+
+    std::string error_output;
+    ProcessOptions process;
+    process.cancel = cancel;
+    process.on_stdout_bytes = [&](std::string_view bytes) {
+        on_bytes({reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size()});
+    };
+    process.on_stderr_line = [&](std::string_view line) {
+        error_output.append(line);
+        error_output += '\n';
+    };
+    const auto status = run_process(argv, process);
+    if (!status) {
+        log_msg(Msg::ProcessStartFailed, LogLevel::Error, "[!] Failed to execute command: {}", status.error().text);
+        return std::unexpected(status.error());
+    }
+    if (status->cancelled) return fail(Msg::ToolCancelled, std::format("{}: cancelled", py::path_name(argv[0])));
+    const int exit_code = status->exited ? status->code : -status->signal;
+    for (ToolLogLine &line : binary_run_log(error_output, exit_code))
+        log_line({line.error ? LogLevel::Error : LogLevel::Info, Msg::None, {}, std::move(line.text), false});
+    if (exit_code != 0)
+        return fail(Msg::ProcessExitNonZero, std::format("{} failed: {}", py::path_name(argv[0]), status->describe()));
+    return {};
+}
+
 } // namespace vsg::media

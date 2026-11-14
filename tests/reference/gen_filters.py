@@ -18,6 +18,11 @@ Cases:
            filtered 32-bit samples and the first eight of them
   apply    the Python app's apply_bandpass: sample rate, cut-offs in Hz, order, samples
            -> the SHA-256 of what comes back and the log lines
+  firwin   taps, cutoff (a fraction of Nyquist, as bits) -> the low-pass taps as bits, or scipy's refusal
+  fir      a low-pass (taps, cutoff) and samples from a seed -> the SHA-256 of the filtered samples, each sum
+           taken in order of the input samples (the native filter's definition; scipy sums through BLAS)
+  fir_explicit   taps (bits) and 32-bit samples (hex) given outright -> the same
+  apply_lowpass  the Python app's apply_lowpass: sample rate, cutoff in Hz, taps, samples -> SHA-256 and log
 """
 
 from __future__ import annotations
@@ -32,7 +37,7 @@ from pathlib import Path
 
 import mpmath
 import numpy as np
-from scipy.signal import butter, lfilter
+from scipy.signal import butter, firwin, lfilter
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python"))
@@ -40,7 +45,7 @@ sys.path.insert(0, str(ROOT / "tests" / "reference"))
 
 import filter_design as fd  # noqa: E402
 
-from vsg_core.analysis.correlation.filtering import apply_bandpass  # noqa: E402
+from vsg_core.analysis.correlation.filtering import apply_bandpass, apply_lowpass  # noqa: E402
 
 mpmath.mp.prec = 400
 
@@ -146,12 +151,74 @@ def main() -> None:
         cases.append({"op": "apply", "sr": sr, "lowcut": bits(lowcut), "highcut": bits(highcut), "order": order, "seed": seed,
                       "count": count, "out": [hashlib.sha256(out).hexdigest(), lines]})
 
+    # the low-pass design
+    low_settings = [(101, 8000 / 24000), (101, 4000 / 24000), (1, 0.3), (2, 0.3), (7, 0.3), (8, 0.3), (9, 0.3), (128, 0.25),
+                    (129, 0.25), (255, 0.1), (513, 0.05), (101, 1e-9), (101, 0.999999)]
+    low_settings += [(rng.choice([3, 15, 31, 64, 101, 101, 127, 200, 301]), rng.uniform(0.001, 0.999)) for _ in range(150)]
+    firwin_same = 0
+    for taps, cutoff in low_settings:
+        h = fd.firwin_lowpass(taps, cutoff, EXACT)
+        firwin_same += list(firwin(taps, cutoff)) == h
+        cases.append({"op": "firwin", "taps": taps, "cutoff": bits(cutoff), "out": [bits(v) for v in h]})
+    for taps, cutoff in ((101, 0.0), (101, 1.0), (101, -0.5), (101, 1.5), (0, 0.3), (-5, 0.3), (0, 0.0)):
+        try:
+            firwin(taps, cutoff)
+            raise AssertionError((taps, cutoff))
+        except ValueError as error:
+            cases.append({"op": "firwin", "taps": taps, "cutoff": bits(cutoff), "out": {"error": str(error)}})
+    # filtering with taps: the plain sum; and how scipy's own filtering compares
+    fir_differ = fir_total = 0
+    for taps, cutoff, seed, count in [(101, 8000 / 24000, 31, 6000), (101, 8000 / 24000, 32, 1), (101, 8000 / 24000, 33, 50),
+                                      (1, 0.3, 34, 500), (8, 0.3, 35, 2000), (301, 0.1, 36, 3000), (64, 0.5, 37, 3000)]:
+        h = fd.firwin_lowpass(taps, cutoff, EXACT)
+        x = samples(seed, count)
+        out = as_f32(fd.fir_filter(h, x))
+        theirs = as_f32(lfilter(firwin(taps, cutoff), 1.0, np.asarray(x, dtype=np.float32)))
+        fir_total += count
+        fir_differ += sum(out[i:i + 4] != theirs[i:i + 4] for i in range(0, len(out), 4))
+        cases.append({"op": "fir", "taps": taps, "cutoff": bits(cutoff), "seed": seed, "count": count,
+                      "out": [hashlib.sha256(out).hexdigest(), out[:32].hex()]})
+    # Samples of very different sizes, where the order a sum is taken in changes even the 32-bit result:
+    # these pin the order (oldest sample first). Ordinary audio never tells the orders apart.
+    for h, x in (([1.0, 1.0, 1.0], [1e30, -1e30, 1.0, 1.0, -1e30, 1e30, 3.0, -1e30]),
+                 ([1.0, 1.0, 1.0, 1.0], [5.0, 1e30, -1e30, 2.0, 1e-3, -1e30, 1e30, 7.0, 0.25])):
+        x32 = [struct.unpack("<f", struct.pack("<f", v))[0] for v in x]
+        out = as_f32(fd.fir_filter(h, x32))
+        newest_first = []
+        for k in range(len(x32)):
+            total = 0.0          # a plain running sum (Python's sum() would correct it)
+            for j in range(min(len(h), k + 1)):
+                total += x32[k - j] * h[j]
+            newest_first.append(total)
+        other = as_f32(newest_first)
+        assert out != other, "this case does not tell the two orders apart"
+        cases.append({"op": "fir_explicit", "h": [bits(v) for v in h], "x": as_f32(x32).hex(), "out": [hashlib.sha256(out).hexdigest(), out[:32].hex()]})
+    for sr, cutoff_hz, taps, seed, count in [(48000, 8000, 101, 41, 5000), (44100, 4000, 101, 42, 5000), (48000, 30000, 101, 43, 2000),
+                                             (48000, 8000, 1, 44, 500), (3, 8000, 5, 45, 500), (48000, 0, 101, 46, 500),
+                                             (48000, -100, 101, 47, 500), (48000, 8000, 0, 48, 500), (48000, 8000, -5, 49, 500),
+                                             (48000, 8000, 101, 50, 0), (48000, 8000, 0, 51, 0), (0, 8000, 101, 52, 500),
+                                             (2, 8000, 101, 53, 500), (-48000, 8000, 101, 54, 500), (48000, 23999, 101, 55, 1000)]:
+        x = samples(seed, count)
+        lines = []
+        got = apply_lowpass(np.asarray(x, dtype=np.float32), sr, cutoff_hz, taps, lines.append)
+        if lines or cutoff_hz <= 0:
+            assert got.tobytes() == as_f32(x)
+            out = got.tobytes()
+        else:
+            nyquist = sr / 2
+            out = as_f32(fd.fir_filter(fd.firwin_lowpass(taps, min(cutoff_hz, nyquist - 1) / nyquist, EXACT), x))
+        cases.append({"op": "apply_lowpass", "sr": sr, "cutoff_hz": cutoff_hz, "taps": taps, "seed": seed, "count": count,
+                      "out": [hashlib.sha256(out).hexdigest(), lines]})
+
     out_path = ROOT / "tests" / "data" / "filters.json"
     out_path.write_text('{"generated_by": "tests/reference/gen_filters.py", "scipy_same": ' +
-                        json.dumps([scipy_same, scipy_checked]) + ', "cases": [\n' +
+                        json.dumps([scipy_same, scipy_checked]) + ', "scipy_lowpass": ' +
+                        json.dumps([firwin_same, len(low_settings), fir_differ, fir_total]) + ', "cases": [\n' +
                         ",\n".join(json.dumps(c, separators=(",", ":")) for c in cases) + "\n]}\n", encoding="utf-8")
     print(f"{len(cases)} cases -> tests/data/filters.json ({out_path.stat().st_size // 1024} KB)")
     print(f"scipy on this machine gives the same coefficients on {scipy_same} of {scipy_checked} settings")
+    print(f"low-pass: scipy's taps the same on {firwin_same} of {len(low_settings)} settings; "
+          f"its filtered 32-bit samples differ on {fir_differ} of {fir_total}")
 
 
 if __name__ == "__main__":

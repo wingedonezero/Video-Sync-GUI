@@ -11,7 +11,9 @@
 #include "base/crash.h"
 #include "base/log.h"
 #include "base/process.h"
+#include "analysis/decode.h"
 #include "engine/gpu_worker.h"
+#include "media/hash.h"
 #include "media/probe.h"
 #include "media/mkv_info.h"
 #include "media/run_tool.h"
@@ -335,6 +337,21 @@ Status Engine::audio_finish(const std::string &src, double delay_ms, const std::
         log_msg(Msg::AudioFinishFailed, LogLevel::Error, "{}: {}. The original track is kept.", src, all);
     }
     return finish("audio-finish", ok ? Status::Ok : Status::Failed);
+}
+
+Status Engine::decode(const std::string &path, int64_t stream_index) {
+    begin();
+    auto decoded = analysis::decode_audio(path, stream_index, analysis::kDefaultSampleRate, false, tool_path("ffmpeg", true), &cancel_);
+    if (!decoded) {
+        log_error(decoded.error());
+        return finish("decode", Status::Failed);
+    }
+    for (analysis::Note &note : decoded->log) log_line({note.level, note.code, {}, std::move(note.text), false});
+    media::Sha256 sum;
+    sum.update({reinterpret_cast<const uint8_t *>(decoded->samples.data()), decoded->samples.size() * sizeof(float)});
+    send(EventDecoded{path, stream_index, analysis::kDefaultSampleRate, Samples(static_cast<int64_t>(decoded->samples.size())),
+                      sum.hex()});
+    return finish("decode", Status::Ok);
 }
 
 media::ToolLogOptions Engine::tool_log_options() const {

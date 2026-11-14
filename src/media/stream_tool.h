@@ -42,6 +42,19 @@ struct StreamFailure {
 };
 StreamFailure stream_failure(std::string_view name, std::string_view error_output, int exit_code);
 
+// A tool whose whole output is binary data, run as the Python app's
+// CommandRunner.run does with is_binary=True. The output is handed over in
+// pieces. What is logged:
+//   $ <the command>
+//   "[ffmpeg stderr] <text>" when the tool wrote anything to its error output
+//   (whether it failed or not)
+//   on failure: "[!] Command failed with exit code N"
+Result<void> run_tool_bytes(const std::vector<std::string> &argv, const std::function<void(std::span<const uint8_t>)> &on_bytes,
+                            const std::atomic<bool> *cancel = nullptr);
+
+// The pure part: the log lines after the "$ command" line.
+std::vector<ToolLogLine> binary_run_log(std::string_view error_output, int exit_code);
+
 } // namespace vsg::media
 
 #endif
