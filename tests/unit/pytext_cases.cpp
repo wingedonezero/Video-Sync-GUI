@@ -78,6 +78,12 @@ json run(const json &c) {
     if (op == "path_with_suffix") return hexed(py::path_with_suffix(in, arg));
     if (op == "path_join") return hexed(py::path_join(in, arg));
     if (op == "repr_str") return hexed(py::repr_str(in));
+    if (op == "round_digits") {
+        char text[17];
+        const double rounded = py::round_digits(std::bit_cast<double>(std::stoull(in, nullptr, 16)), std::stoi(arg));
+        std::snprintf(text, sizeof text, "%016llx", static_cast<unsigned long long>(std::bit_cast<uint64_t>(rounded)));
+        return std::string(text);
+    }
     if (op == "repr_float") return hexed(py::repr_float(std::bit_cast<double>(std::stoull(in, nullptr, 16))));
     if (op == "sum") {
         // the values as 16 hex digits each; the sum the same way

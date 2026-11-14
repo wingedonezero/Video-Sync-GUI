@@ -108,6 +108,7 @@ Result<WindowPlan> plan_windows(int64_t ref_samples, int64_t tgt_samples, int64_
     if (plan.window_samples <= 0) return invalid("the correlation window is shorter than one sample");
     if (plan.hop_samples <= 0) return invalid("the step between windows is shorter than one sample");
     if (plan.scan_start < 0) return invalid("the scan range starts before the audio");
+    plan.samples = min_len;
     plan.total_positions = std::max<int64_t>(0, floor_div(plan.scan_end - plan.scan_start - plan.window_samples, plan.hop_samples) + 1);
     return plan;
 }
@@ -171,6 +172,8 @@ Result<JobPlan> plan_job(std::span<const float> ref, std::span<const float> tgt,
     plan.start_pct = start_pct;
     plan.end_pct = end_pct;
     plan.scc_peak_fit = settings.audio_peak_fit;
+    plan.summary = {settings.dense_outlier_threshold_ms, settings.detection_dbscan_epsilon_ms,
+                    settings.detection_dbscan_min_samples_pct};
     if (multi_corr) {
         for (int m = 0; m < kMethodCount; m++)
             if (settings.multi_corr[m]) plan.methods.push_back(static_cast<Method>(m));
@@ -213,6 +216,11 @@ JobResult finish_job(const JobPlan &plan, std::span<const MethodValues> values, 
         }
         out.by_method.push_back(window_results(plan.windows, plan.active.starts, values[m], min_match));
         out.log.push_back(done);
+        const WindowPlan &w = plan.windows;
+        std::vector<Note> summary =
+            dense_summary(out.by_method.back(), plan.active.silent, method_name(plan.methods[m]), py::int_true_divide(w.samples, w.rate),
+                          py::int_true_divide(w.scan_start, w.rate), py::int_true_divide(w.scan_end, w.rate), plan.summary);
+        out.log.insert(out.log.end(), summary.begin(), summary.end());
     }
     if (!plan.multi) return out;
 

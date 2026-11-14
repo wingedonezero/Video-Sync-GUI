@@ -21,6 +21,11 @@ namespace vsg::py {
 // round(x) for a float: the nearest whole number, an exact half to the even one.
 int64_t round_half_even(double x);
 
+// round(x, ndigits) for a float and ndigits of 0 or more: x written with
+// that many decimals (correctly rounded, an exact half to the even digit) and
+// read back as a float.
+double round_digits(double x, int ndigits);
+
 // a / b for two whole numbers (Python's true division of ints): the exact
 // quotient rounded once to the nearest double, a half to the even one. Not
 // the same as dividing two doubles when a does not fit one exactly (above

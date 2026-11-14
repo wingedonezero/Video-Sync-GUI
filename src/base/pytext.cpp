@@ -41,6 +41,11 @@ bool is_continuation(std::string_view bytes, size_t i, unsigned char low = 0x80,
 
 int64_t round_half_even(double x) { return static_cast<int64_t>(std::nearbyint(x)); }
 
+double round_digits(double x, int ndigits) {
+    if (!std::isfinite(x)) return x;
+    return std::strtod(std::format("{:.{}f}", x, ndigits).c_str(), nullptr);
+}
+
 std::string repr_float(double x) {
     if (std::isnan(x)) return "nan";
     if (std::isinf(x)) return x < 0 ? "-inf" : "inf";

@@ -189,6 +189,22 @@ def pytext_cases() -> list[dict]:
     for v in values:
         cases.append({"op": "repr_float", "in": hexed(struct.pack(">d", v).hex()), "out": hexed(repr(v))})
 
+    # round(x, ndigits) of a float: halves that are not halves in binary (2.675 is a little below), exact
+    # halves (0.125, 2.5), values a float cannot hold with that many decimals, large and tiny ones
+    rounder = random.Random(131)
+    pairs = [(2.675, 2), (2.665, 2), (0.125, 2), (0.375, 2), (2.5, 0), (3.5, 0), (-2.5, 0), (1.00005, 4), (1.00015, 4),
+             (0.00005, 4), (0.00015, 4), (-0.00005, 4), (661.7916666666666, 4), (-1001.3958333333334, 4), (1e-9, 4), (0.0, 4),
+             (-0.0, 4), (123456789.123456789, 4), (1e22, 4), (1.7976931348623157e308, 4), (5e-324, 4), (0.30000000000000004, 1),
+             (9.99995, 4), (9.99994999, 4), (99999.99995, 4), (0.1, 0), (float("inf"), 4), (float("-inf"), 2)]
+    for _ in range(300):
+        digits = rounder.choice([4, 4, 4, 0, 1, 2, 3, 6])
+        value = rounder.choice([rounder.uniform(-2000, 2000), rounder.randint(-10**7, 10**7) / 10**5 + 5 / 10 ** (digits + 1),
+                                rounder.uniform(-1, 1) * 10 ** rounder.randint(-12, 12)])
+        pairs.append((value, digits))
+    for value, digits in pairs:
+        cases.append({"op": "round_digits", "in": hexed(struct.pack(">d", value).hex()), "arg": hexed(str(digits)),
+                      "out": struct.pack(">d", round(value, digits)).hex()})
+
     # int / int: one rounding of the exact quotient. The numbers are written
     # in decimal, the float as the hex of its 8 bytes. Halves between two
     # floats (2**53 + 1 over 1, and over powers of two), quotients just above

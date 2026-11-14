@@ -8,10 +8,10 @@ Run it with a Python that can import the Python app, from the repo root:
     python tests/reference/gen_dense.py
 
 No GPU is used. The correlation methods' find_delay is replaced by one that
-hands out scripted values (the case records them), the clock by a scripted
-one, and the summary at the end of a pass (the next piece of the port) by
-nothing. Everything else is the Python app's own code: the window schedule,
-the silence check, the rounding, what is accepted, every log line.
+hands out scripted values (the case records them) and the clock by a scripted
+one. Everything else is the Python app's own code: the window schedule, the
+silence check, the rounding, what is accepted, every log line, the summary
+of each pass (its own cases are in run_analysis.json).
 
 Numbers that must be exact are the hex of their 8 bytes (4 for a 32-bit one).
 
@@ -336,7 +336,6 @@ def job_cases(rng: random.Random) -> list[dict]:
 
 def main() -> None:
     rng = random.Random(20261114)
-    dense._log_dense_summary = lambda *args, **kwargs: None  # the next piece of the port
     gpu_backend.cleanup_gpu = lambda: None  # would load torch; nothing here uses the GPU
     cases = numpy_cases(rng) + silence_cases(rng) + job_cases(rng)
     out = ROOT / "tests" / "data" / "dense.json"

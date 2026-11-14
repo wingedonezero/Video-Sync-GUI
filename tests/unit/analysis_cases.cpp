@@ -18,6 +18,10 @@
 // tests/data/dense.json (tests/test_dense.py): numpy's sums, a window's level
 // and whether it is silent, and the correlation run over a file with the
 // worker's values scripted (the log, the chosen method, the results).
+//
+// tests/data/run_analysis.json (tests/test_run_analysis.py): what is made of
+// a run's results: the groups of delays, the summary of a pass, the diagnosis
+// of drift and stepping, the stability check; and Python's exact statistics.
 
 #include <bit>
 #include <cmath>
@@ -28,18 +32,24 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include <json.hpp>
 
+#include "analysis/dbscan.h"
 #include "analysis/decode.h"
 #include "analysis/delay_selection.h"
+#include "analysis/diagnosis.h"
 #include "analysis/dense.h"
 #include "analysis/filtering.h"
 #include "analysis/global_shift.h"
+#include "analysis/sync_stability.h"
 #include "analysis/tracks.h"
 #include "base/npmath.h"
+#include "base/pystats.h"
+#include "base/pytext.h"
 #include "media/hash.h"
 #include "media/mkv_info.h"
 #include "media/stream_tool.h"
@@ -395,6 +405,191 @@ json dense_case(const json &c) {
     return out;
 }
 
+// A run's results as the reference describes them (gen_run_analysis.py).
+std::vector<WindowResult> described_results(const json &run) {
+    const double t0 = from_bits(run["t0"]), hop = from_bits(run["hop"]), jitter = from_bits(run["jitter"]), step = from_bits(run["step"]);
+    const double base = from_bits(run["match"][0]), spread = from_bits(run["match"][1]), min_match = from_bits(run["min_match"]);
+    const int64_t seed = run["seed"];
+    std::map<int64_t, double> given;
+    for (const json &o : run["outliers"]) given[o[0].get<int64_t>()] = from_bits(o[1]);
+    std::vector<bool> rejected(run["n"].get<size_t>(), false);
+    for (const json &r : run["rejected"]) rejected[r.get<size_t>()] = true;
+    std::vector<WindowResult> out;
+    size_t segment = 0;
+    for (int64_t i = 0; i < run["n"].get<int64_t>(); i++) {
+        while (segment + 1 < run["segments"].size() && run["segments"][segment + 1][0].get<int64_t>() <= i) segment++;
+        const int64_t h = ((i * 2654435761 + seed * 40503 + 12345) >> 5) % 4096;
+        const double level = from_bits(run["segments"][segment][1]);
+        WindowResult r;
+        r.raw_delay_ms =
+            given.contains(i) ? given[i] : level + static_cast<double>(i) * step + static_cast<double>(h - 2048) / 2048.0 * jitter;
+        const int64_t g = ((i * 40503 + seed * 2654435761 + 977) >> 3) % 1000;
+        double own_base = base, own_spread = spread;
+        for (const json &range : run["match_ranges"])
+            if (range[0].get<int64_t>() <= i && i < range[1].get<int64_t>()) own_base = from_bits(range[2]), own_spread = from_bits(range[3]);
+        r.match_pct = rejected[static_cast<size_t>(i)] ? 0.0 : own_base + static_cast<double>(g) / 1000.0 * own_spread;
+        r.delay = Ms{py::round_half_even(r.raw_delay_ms)};
+        r.start_s = t0 + static_cast<double>(i) * hop;
+        r.accepted = r.match_pct >= min_match;
+        out.push_back(r);
+    }
+    return out;
+}
+
+// Whole numbers in rising order as "0-79,81,90-95".
+std::string as_ranges(const std::vector<int64_t> &numbers) {
+    std::string out;
+    for (size_t i = 0; i < numbers.size();) {
+        size_t j = i;
+        while (j + 1 < numbers.size() && numbers[j + 1] == numbers[j] + 1) j++;
+        out += (out.empty() ? "" : ",") + std::to_string(numbers[i]) + (j > i ? "-" + std::to_string(numbers[j]) : "");
+        i = j + 1;
+    }
+    return out;
+}
+
+DiagnosisSettings diagnosis_settings(const json &changes) {
+    DiagnosisSettings s;
+    for (const auto &[key, value] : changes.items()) {
+        if (key == "detection_dbscan_epsilon_ms") s.detection_dbscan_epsilon_ms = value;
+        else if (key == "detection_dbscan_min_samples_pct") s.detection_dbscan_min_samples_pct = value;
+        else if (key == "dense_window_s") s.dense_window_s = value;
+        else if (key == "drift_detection_r2_threshold") s.drift_detection_r2_threshold = value;
+        else if (key == "drift_detection_r2_threshold_lossless") s.drift_detection_r2_threshold_lossless = value;
+        else if (key == "drift_detection_slope_threshold_lossy") s.drift_detection_slope_threshold_lossy = value;
+        else if (key == "drift_detection_slope_threshold_lossless") s.drift_detection_slope_threshold_lossless = value;
+        else if (key == "stepping_correction_mode") s.stepping_correction_mode = value;
+        else if (key == "stepping_quality_mode") s.stepping_quality_mode = value;
+        else if (key == "stepping_min_cluster_percentage") s.stepping_min_cluster_percentage = value;
+        else if (key == "stepping_min_cluster_duration_s") s.stepping_min_cluster_duration_s = value;
+        else if (key == "stepping_min_match_quality_pct") s.stepping_min_match_quality_pct = value;
+        else if (key == "stepping_min_total_clusters") s.stepping_min_total_clusters = value;
+        else if (key == "stepping_filtered_fallback") s.stepping_filtered_fallback = value;
+        else if (key == "stepping_diagnostics_verbose") s.stepping_diagnostics_verbose = value;
+        else throw std::runtime_error("a diagnosis setting the runner does not know: " + key);
+    }
+    return s;
+}
+
+json diagnosis_json(const Diagnosis &d) {
+    json out{{"kind", diagnosis_name(d.kind)}, {"log", texts(d.log)}};
+    if (d.kind == DiagnosisKind::PalDrift || d.kind == DiagnosisKind::LinearDrift) out["rate"] = to_bits(d.rate);
+    if (d.kind != DiagnosisKind::Stepping) return out;
+    out["cluster_count"] = d.cluster_count;
+    out["correction_mode"] = d.correction_mode;
+    out["fallback_mode"] = d.fallback_mode ? json(*d.fallback_mode) : json(nullptr);
+    json details = json::array(), validation = json::array(), noise = json::array();
+    for (const ClusterDiagnostic &c : d.cluster_details) {
+        media::Sha256 sum;
+        sum.update({reinterpret_cast<const uint8_t *>(c.raw_delays.data()), c.raw_delays.size() * sizeof(double)});
+        details.push_back(json::array({c.cluster_id, to_bits(c.mean_delay_ms), to_bits(c.std_delay_ms), c.chunk_count, as_ranges(c.chunk_numbers),
+                                       sum.hex(), to_bits(c.time_start), to_bits(c.time_end), to_bits(c.mean_match_pct),
+                                       to_bits(c.min_match_pct)}));
+    }
+    auto members = [](const ClusterMembers &clusters) {
+        json list = json::array();
+        for (const auto &[label, indices] : clusters) list.push_back(json::array({label, as_ranges(indices)}));
+        return list;
+    };
+    for (const auto &[label, v] : d.validation_results) {
+        json checks = json::array();
+        for (const ValidationCheck *check : {&v.percentage, &v.duration, &v.match_quality})
+            checks.push_back(json::array({check->passed, to_bits(check->value), to_bits(check->threshold), check->label}));
+        validation.push_back(json::array({label, v.valid, checks, v.passed_count, v.total_checks, v.cluster_size, to_bits(v.cluster_percentage),
+                                          to_bits(v.cluster_duration_s), to_bits(v.avg_match_quality), to_bits(v.min_match_quality),
+                                          to_bits(v.time_start), to_bits(v.time_end)}));
+    }
+    for (const auto &[t, delay] : d.noise_points) noise.push_back(json::array({to_bits(t), to_bits(delay)}));
+    out["details"] = details;
+    out["valid"] = members(d.valid_clusters);
+    out["invalid"] = members(d.invalid_clusters);
+    out["validation"] = validation;
+    out["noise"] = noise;
+    return out;
+}
+
+// The stability record as the Python app's dict, every float as "f:" and its bits.
+json stability_json(const std::optional<SyncStability> &stability) {
+    if (!stability) return nullptr;
+    const SyncStability &s = *stability;
+    auto f = [](double v) { return "f:" + to_bits(v); };
+    json out{{"source", s.source}, {"variance_detected", s.variance_detected}};
+    if (s.reason) {
+        out["reason"] = *s.reason;
+        out["chunk_count"] = s.chunk_count;
+        return out;
+    }
+    out["max_variance_ms"] = f(s.max_variance_ms);
+    if (!s.is_stepping) {
+        out["std_dev_ms"] = f(*s.std_dev_ms);
+        out["mean_delay_ms"] = f(*s.mean_delay_ms);
+        out["min_delay_ms"] = f(*s.min_delay_ms);
+        out["max_delay_ms"] = f(*s.max_delay_ms);
+    }
+    out["chunk_count"] = s.chunk_count;
+    out["outlier_count"] = s.outlier_count;
+    out["outliers"] = json::array();
+    for (const StabilityOutlier &o : s.outliers) {
+        json one;
+        if (o.cluster_id) one["cluster_id"] = *o.cluster_id;
+        one["chunk_index"] = o.chunk_index;
+        if (o.time_s) one["time_s"] = f(*o.time_s);
+        one["delay_ms"] = f(o.delay_ms);
+        one["deviation_ms"] = f(o.deviation_ms);
+        out["outliers"].push_back(one);
+    }
+    out["cluster_count"] = s.cluster_count;
+    out["is_stepping"] = s.is_stepping;
+    if (s.is_stepping) {
+        out["cluster_issues"] = json::array();
+        for (const ClusterIssue &issue : s.cluster_issues)
+            out["cluster_issues"].push_back({{"cluster_id", issue.cluster_id}, {"mean_delay", f(issue.mean_delay)},
+                                             {"variance", f(issue.variance)}, {"outlier_count", issue.outlier_count}});
+    }
+    return out;
+}
+
+// The cases of tests/data/run_analysis.json.
+json run_analysis_case(const json &c, const json &runs) {
+    const std::string op = c["op"];
+    if (op == "dbscan") {
+        std::vector<double> values;
+        for (const json &v : c["values"]) values.push_back(from_bits(v));
+        return dbscan(values, from_bits(c["eps"]), c["min_samples"].get<int64_t>());
+    }
+    if (op == "pystats") {
+        std::vector<double> values;
+        for (const json &v : c["in"]) values.push_back(from_bits(v));
+        return json{{"mean", to_bits(pystats::mean(values))}, {"stdev", to_bits(pystats::stdev(values))}};
+    }
+    const std::vector<WindowResult> results = described_results(runs[c["run"].get<size_t>()]);
+    if (op == "diagnose")
+        return diagnosis_json(diagnose_audio_issue(results, diagnosis_settings(c["settings"]), from_bits(c["framerate"]),
+                                                   c["codec"].get<std::string>()));
+    if (op == "stability") {
+        const Diagnosis diagnosis = diagnose_audio_issue(results, diagnosis_settings(c["diagnosis_settings"]), 24000.0 / 1001.0, "A_AC3");
+        StabilitySettings settings;
+        for (const auto &[key, value] : c["settings"].items()) {
+            if (key == "sync_stability_enabled") settings.sync_stability_enabled = value;
+            else if (key == "sync_stability_variance_threshold") settings.sync_stability_variance_threshold = value;
+            else if (key == "sync_stability_min_windows") settings.sync_stability_min_windows = value;
+            else if (key == "sync_stability_outlier_mode") settings.sync_stability_outlier_mode = value;
+            else if (key == "sync_stability_outlier_threshold") settings.sync_stability_outlier_threshold = value;
+            else throw std::runtime_error("a stability setting the runner does not know: " + key);
+        }
+        // (as the analysis step: the groups of a stepped run, when there are any)
+        const bool stepped = diagnosis.kind == DiagnosisKind::Stepping && !diagnosis.cluster_details.empty();
+        const StabilityResult result =
+            analyze_sync_stability(results, c["source"].get<std::string>(), settings,
+                                   stepped ? std::span<const ClusterDiagnostic>(diagnosis.cluster_details) : std::span<const ClusterDiagnostic>());
+        return json{{"stability", stability_json(result.stability)}, {"log", texts(result.log)}, {"stepped", stepped}};
+    }
+    // "summary"
+    const SummarySettings settings{from_bits(c["outlier_ms"]), from_bits(c["eps"]), from_bits(c["pct"])};
+    return texts(dense_summary(results, c["silence"].get<int64_t>(), c["method"].get<std::string>(), from_bits(c["duration"]),
+                               from_bits(c["scan_start"]), from_bits(c["scan_end"]), settings));
+}
+
 } // namespace
 
 int run_analysis_cases(const char *path) {
@@ -405,10 +600,12 @@ int run_analysis_cases(const char *path) {
     }
     const json data = json::parse(std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
     for (const json &c : data["cases"]) {
-        const json out = data.contains("files")   ? tracks_case(c, data["files"])
-                         : data.contains("runs")  ? run(c, data["runs"])
-                         : data.contains("numpy") ? dense_case(c)
-                                                  : filter_case(c);
+        // which reference file this is shows in a key only it has
+        const json out = data.contains("files")     ? tracks_case(c, data["files"])
+                         : data.contains("sklearn") ? run_analysis_case(c, data["runs"])
+                         : data.contains("runs")    ? run(c, data["runs"])
+                         : data.contains("numpy")   ? dense_case(c)
+                                                    : filter_case(c);
         std::printf("%s\n", out.dump(-1, ' ', true).c_str());
     }
     return 0;

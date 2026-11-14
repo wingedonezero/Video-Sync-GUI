@@ -1,8 +1,7 @@
 // The correlation run over a whole file: which windows of the two signals
 // are compared, which of them are skipped as silence, and what the delays
 // the GPU worker measures become. Port of the Python app's
-// python/vsg_core/analysis/correlation/dense.py (without its summary, which
-// is the next piece), dense_runner.py and run.py.
+// python/vsg_core/analysis/correlation/dense.py, dense_runner.py and run.py.
 //
 // A window of 10 s is taken every 2 s across the file (both from settings).
 // A window in which either signal is silent is skipped. For the others the
@@ -21,6 +20,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "analysis/delay_selection.h"
@@ -45,6 +45,9 @@ struct CorrelationSettings {
     double dense_silence_threshold_db = -60.0;
     std::string correlation_method = "Phase Correlation (GCC-PHAT)";
     std::string correlation_method_source_separated = "Phase Correlation (GCC-PHAT)";
+    double dense_outlier_threshold_ms = 50.0;      // the summary: how far from the median counts as an outlier
+    double detection_dbscan_epsilon_ms = 20.0;     // the summary's groups of delays (dbscan.h)
+    double detection_dbscan_min_samples_pct = 1.5; // ... and how many windows, in percent, make a group
     bool audio_peak_fit = false; // SCC only
     // which methods a multi-method run uses, by Method
     bool multi_corr[kMethodCount] = {true, true, false, false, false, false};
@@ -58,6 +61,7 @@ struct WindowPlan {
     int64_t scan_start = 0; // the first window starts here
     int64_t scan_end = 0;   // no window reaches past this
     int64_t total_positions = 0;
+    int64_t samples = 0; // the shorter signal's length
 };
 
 // The windows for two signals of these lengths: window_s long, every hop_s,
@@ -97,6 +101,19 @@ struct MethodValues {
 std::vector<WindowResult> window_results(const WindowPlan &plan, std::span<const int64_t> starts, const MethodValues &values,
                                          double min_match);
 
+// The summary the Python app logs after a method's pass over the file: what
+// kind of result it is at a glance, how much of the file it covers, how the
+// windows agree, the spread of the delays and of the confidence, the most
+// common delays, and, when the delays fall into groups (a step in the
+// audio), the groups and where one gives way to the next.
+struct SummarySettings {
+    double outlier_threshold_ms = 50.0;
+    double dbscan_epsilon_ms = 20.0;
+    double dbscan_min_samples_pct = 1.5;
+};
+std::vector<Note> dense_summary(std::span<const WindowResult> results, int64_t silence_count, std::string_view method_name,
+                                double file_duration_s, double scan_start_s, double scan_end_s, const SummarySettings &settings);
+
 // The line the Python app logs every 5 s of a long run:
 // "  [ 42.0%] 300/714 (60/s, ETA 7s)".
 Note dense_progress_line(int64_t done, int64_t total, double elapsed_s);
@@ -109,6 +126,7 @@ struct JobPlan {
     WindowPlan windows;
     ActiveWindows active;
     double window_s = 0, hop_s = 0, start_pct = 0, end_pct = 0; // as asked, for the log
+    SummarySettings summary;
     std::vector<Note> log;                                      // the lines up to the correlation itself
 };
 
