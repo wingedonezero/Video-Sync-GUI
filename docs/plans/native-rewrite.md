@@ -1093,8 +1093,11 @@ the 2.12.0 and older zips; what changed inside AOTriton between 0.11.2 and
    - **Reading:** for the delay, which is what the app uses, 32-bit and
      64-bit give the same answer on these files; 64-bit would cost time
      and buy a more exact confidence figure only. Neither is exact, 64-bit
-     has more digits. Proposed: stay on 32 bits, keep the switch in the
-     worker for measuring. The maintainer decides.
+     has more digits.
+   - **Decided (maintainer, 2026-11-14): the correlation stays on 32-bit
+     floats for now; to be looked into more later.** The switch stays in
+     the worker for measuring, and `compare_precision.py` repeats the
+     measurement on other files.
 
 ## Order of work
 
