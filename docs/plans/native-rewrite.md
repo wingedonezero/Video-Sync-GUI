@@ -1146,7 +1146,7 @@ the C++ torch package carries the same GPU libraries.
 | Settings | A TOML file written by the program, as in Disc-Remuxer: every setting with its help, new settings added at their default, dead ones removed (both logged), written as a new file then swapped in, previous file kept as `.bak`. One-time import of `settings.json` with a report of what did not carry over |
 | OpenCV | Built in `libs/` (core and image-processing modules only) |
 | VapourSynth | Kept, newer version (R73 installed, R82 upstream on 2026-11-01), plugins built in |
-| Spell check | Open: hunspell alone, or enchant + hunspell (see open items) |
+| Spell check | enchant with hunspell under it, both in `libs/` (maintainer, 2026-11-14: enchant can use other spell-check libraries when they are present, and the Python app has been using it through pyenchant) |
 | Repo layout | Python app in `python/`; native tree at the root: `src/`, `libs/`, `mk/`, `build.sh` |
 | Program names | `vsg` (command line), `vsg-gui` |
 | Build system | As Disc-Remuxer: `build.sh`, a top `Makefile`, `mk/*.mk`, each library built by its own build system (adds `meson` and `ninja` to the tools needed) |
@@ -1255,7 +1255,7 @@ sanitizers in the debug build.
 | PyAV | subtitle editor preview | the FFmpeg fork's libraries |
 | opencv-python | colour convert, threshold, median blur, contours, drawing, one resize | OpenCV in `libs/` |
 | lxml | chapter XML | a small XML library |
-| pyenchant | OCR spell check | hunspell (see open items) |
+| pyenchant | OCR spell check | enchant and hunspell, built in `libs/` (decided 2026-11-14) |
 | fontTools, `fc-query` | font names, glyph widths, font info | FreeType, fontconfig |
 | regex, and `re` in 24 files | OCR fix-up rules, parsing | PCRE2 |
 
@@ -1469,9 +1469,8 @@ the 2.12.0 and older zips; what changed inside AOTriton between 0.11.2 and
 4. VapourSynth: confirm its current build can leave out the Python parts.
 5. Pillow's 8-bit resize: confirm it is whole-number maths (expected) so the
    port can be exact.
-6. Spell check: hunspell alone gives the same answers on this machine (every
-   language the app asks for resolves to hunspell); enchant + hunspell keeps
-   the exact current behaviour. Not yet chosen.
+6. Spell check: decided 2026-11-14, enchant with hunspell (see Decisions).
+   On this machine every language the app asks for resolves to hunspell.
 7. GEMM auto-tuning (see the PaddleOCR-VL findings): proposed on, with the
    choices file in a fixed folder next to the program, and a pinned file with
    tuning off for tests. Untuned was about 20% slower. Decide when `gpu` is
@@ -1550,19 +1549,41 @@ the 2.12.0 and older zips; what changed inside AOTriton between 0.11.2 and
 
 ## Order of work
 
-Steps 1 and 2 are agreed; the order after that is proposed.
+Steps 1 to 5 are done (5 but for the separation models set aside). The
+order from 6 on was agreed with the maintainer on 2026-11-14: his jobs are
+video-verified subtitle sync with OCR, so those come before a whole job is
+put together, and the first whole job the native app runs is then one of
+his own. Each piece uses only pieces already checked.
 
-1. Move the Python app and docs into `python/` (one commit).
+1. Move the Python app and docs into `python/` (one commit). Done.
 2. Build skeleton: `build.sh`, `libs/` with the first libraries, `base`
    (log, errors, settings, exact types), the engine's events, an empty GUI
-   and command line, the layers test, the test bridge.
-3. `media` and `mux`: probing, tool runner, mkvmerge options. Compare option
-   files with Python's.
-4. `audio`: edit plan, FLAC finisher, passthrough cuts. Compare output files.
-5. `analysis` with the `gpu` correlation kernels. Compare delays.
-6. `subtitles`, then `ocr`.
-7. `audit`, reports.
-8. GUI dialogs alongside the modules they drive.
+   and command line, the layers test, the test bridge. Done.
+3. `media` and `mux`: probing, tool runner, mkvmerge options. Done.
+4. `audio`: edit plan, FLAC finisher, passthrough cuts. Done.
+5. `analysis` with the `gpu` correlation kernels. Done; of source
+   separation, HTDemucs.
+6. Subtitles, in this order:
+
+   | | Piece | Python (about, lines) | Libraries it brings |
+   |---|---|---|---|
+   | 6a | Subtitle data, the ASS and SRT parsers and writers | `subtitles/data.py`, `parsers/`, `writers/` (2,800) | none |
+   | 6b | Frame timing: the real frame table, exact rounding, video properties | `frame_utils/frame_table.py`, `frame_clock.py`, `surgical_rounding.py`, `video_properties.py`, `frame_grids.py` (2,100) | ffms2, VapourSynth |
+   | 6c | Time-based sync, the operations (style, rescale, duration checks), the edit plan, the track processor | `sync_mode_plugins/time_based.py`, `sync_dispatcher.py`, `operations/`, `edit_plan.py`, `track_processor.py`, `style_engine.py` (5,800) | none |
+   | 6d | Video-verified sync: frame reading, pHash, SSCD mixup in the GPU worker, the sliding matcher, the frame audit | `sync_mode_plugins/video_verified/`, `frame_utils/frame_hashing.py`, `frame_audit.py`, `visual_verify.py` (5,900) | OpenCV |
+   | 6e | Image subtitles: the VobSub and PGS parsers and their timing | `ocr/parsers/`, `operations/vobsub_timing.py`, `pgs_timing.py`, `bitmap_audit.py` (3,800) | none |
+   | 6f | OCR: PaddleOCR-VL 1.5 in the GPU worker, clean-up, dictionaries, the ASS output | the rest of `ocr/` (10,500) | enchant, hunspell, fonts |
+
+   The other video-verified backends (SSCD large, ISC) come after 6d's
+   two (SSCD mixup and pHash are the ones in use).
+7. The job: chapters, the steps (analysis, extract, audio processing,
+   subtitles, attachments, chapters, mux), the orchestrator, `vsg merge`
+   on a job description; then the final audit's checks, which are how a
+   merged file is verified.
+8. Stepping correction.
+9. GUI dialogs, with the reports shown in them.
+
+Set aside until the rest works: see "Set aside for later".
 
 ## PaddleOCR-VL in C++: status
 
