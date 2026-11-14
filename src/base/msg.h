@@ -39,6 +39,8 @@ enum class Msg : int {
     MediaNoStreamInfo = 301,
     MkvInfoUnreadable = 302,
     MkvInfoInvalid = 303,
+    FrameIndexFailed = 304,    // a video's frames could not be indexed (unreadable, no video track, cannot be decoded)
+    FrameIndexCancelled = 305,
 
     // 400: GPU worker
     GpuWorkerMissing = 400,

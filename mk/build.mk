@@ -85,6 +85,7 @@ libs: $(BUILD)/ffmpeg/.installed
 include mk/zlib.mk
 include mk/uchardet.mk
 include mk/ffmpeg.mk
+include mk/ffms2.mk
 include mk/torch.mk
 include mk/modules.mk
 include mk/gpu.mk

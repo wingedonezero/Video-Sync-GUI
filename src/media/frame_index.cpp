@@ -1,0 +1,159 @@
+#include "media/frame_index.h"
+
+#include <sys/stat.h>
+
+#include <charconv>
+#include <cstdio>
+#include <filesystem>
+#include <format>
+#include <mutex>
+#include <span>
+
+#include <ffms.h>
+
+#include "base/pytext.h"
+#include "media/hash.h"
+
+namespace vsg::media {
+
+namespace {
+
+// ffms2 turns FFmpeg's log off for the whole program when it starts. The
+// app's own FFmpeg messages (src/media/probe.cpp) must keep coming, so the
+// level is put back.
+void start_ffms2() {
+    static std::once_flag once;
+    std::call_once(once, [] {
+        const int level = FFMS_GetLogLevel();
+        FFMS_Init(0, 0);
+        FFMS_SetLogLevel(level);
+    });
+}
+
+struct ErrorText {
+    char buffer[1024] = {};
+    FFMS_ErrorInfo info{FFMS_ERROR_SUCCESS, FFMS_ERROR_SUCCESS, sizeof(buffer), buffer};
+};
+
+int FFMS_CC stop_when_cancelled(int64_t, int64_t, void *cancel) {
+    return static_cast<const std::atomic<bool> *>(cancel)->load() ? 1 : 0;
+}
+
+bool exists(const std::string &path) {
+    struct stat st {};
+    return ::stat(path.c_str(), &st) == 0;
+}
+
+struct IndexDeleter {
+    void operator()(FFMS_Index *index) const { FFMS_DestroyIndex(index); }
+};
+using IndexPtr = std::unique_ptr<FFMS_Index, IndexDeleter>;
+
+// One go at what the plugin's Source() does. `stale` is set when the index
+// file was there and was not used.
+Result<FrameIndex> read_once(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel, bool &stale) {
+    ErrorText e;
+    FrameIndex out;
+    IndexPtr index;
+    if (exists(index_path)) {
+        index.reset(FFMS_ReadIndex(index_path.c_str(), &e.info));
+        if (index && FFMS_IndexBelongsToFile(index.get(), video.c_str(), &e.info) != FFMS_ERROR_SUCCESS) index.reset();
+        stale = !index;
+    }
+    if (!index) {
+        FFMS_Indexer *indexer = FFMS_CreateIndexer(video.c_str(), &e.info);
+        if (!indexer) return fail(Msg::FrameIndexFailed, std::format("{} cannot be indexed: {}", video, e.buffer));
+        if (cancel) FFMS_SetProgressCallback(indexer, stop_when_cancelled, const_cast<std::atomic<bool> *>(cancel));
+        // (the indexer is freed by this call, whatever comes of it)
+        index.reset(FFMS_DoIndexing2(indexer, FFMS_IEH_CLEAR_TRACK, &e.info));
+        if (!index) {
+            if (cancel && cancel->load()) return fail(Msg::FrameIndexCancelled, std::format("indexing {} was cancelled", video));
+            return fail(Msg::FrameIndexFailed, std::format("{} cannot be indexed: {}", video, e.buffer));
+        }
+        if (FFMS_WriteIndex(index_path.c_str(), index.get(), &e.info) != FFMS_ERROR_SUCCESS)
+            return fail(Msg::FrameIndexFailed, std::format("the index of {} cannot be written to {}: {}", video, index_path, e.buffer));
+        out.built = true;
+    }
+    out.track = FFMS_GetFirstIndexedTrackOfType(index.get(), FFMS_TYPE_VIDEO, &e.info);
+    if (out.track < 0) return fail(Msg::FrameIndexFailed, std::format("{} has no video track", video));
+
+    FFMS_Track *track = FFMS_GetTrackFromIndex(index.get(), out.track);
+    const FFMS_TrackTimeBase *time_base = FFMS_GetTimeBase(track);
+    out.time_base_num = time_base->Num;
+    out.time_base_den = time_base->Den;
+    const int frames = FFMS_GetNumFrames(track);
+    out.pts.reserve(static_cast<size_t>(frames));
+    for (int n = 0; n < frames; n++) out.pts.push_back(FFMS_GetFrameInfo(track, n)->PTS);
+
+    // The video is opened as the plugin opens it: a video that cannot be
+    // decoded gives no frame times in the Python app, and none here.
+    FFMS_VideoSource *source = FFMS_CreateVideoSource(video.c_str(), out.track, index.get(), 1, FFMS_SEEK_NORMAL, &e.info);
+    if (!source) return fail(Msg::FrameIndexFailed, std::format("{} cannot be opened: {}", video, e.buffer));
+    out.source_frames = FFMS_GetVideoProperties(source)->NumFrames;
+    FFMS_DestroyVideoSource(source);
+    return out;
+}
+
+// pathlib: Path(path).parent.name
+std::string parent_name(std::string_view path) {
+    const std::string whole = py::path_str(path);
+    const size_t slash = whole.rfind('/');
+    if (slash == std::string::npos) return ""; // the parent is "."
+    return py::path_name(slash == 0 ? "/" : std::string_view(whole).substr(0, slash));
+}
+
+} // namespace
+
+Result<FrameIndex> read_frame_index(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel) {
+    start_ffms2();
+    bool stale = false;
+    Result<FrameIndex> first = read_once(video, index_path, cancel, stale);
+    if (first || first.error().code == Msg::FrameIndexCancelled) {
+        if (first) first->rebuilt = stale;
+        return first;
+    }
+    // An index file that is there and of no use (old, damaged) is removed and
+    // the whole thing tried once more, as the Python app does.
+    if (!exists(index_path)) return first;
+    std::remove(index_path.c_str());
+    bool unused = false;
+    Result<FrameIndex> second = read_once(video, index_path, cancel, unused);
+    if (second) second->rebuilt = true;
+    return second;
+}
+
+std::vector<double> frame_times_ms(const FrameIndex &index) {
+    std::vector<double> times;
+    times.reserve(index.pts.size());
+    for (const int64_t pts : index.pts) {
+        // ffms2's own line of the timecodes file ("%.02f"), then Python's float() of it
+        const std::string text = std::format("{:.2f}", static_cast<double>(pts * index.time_base_num) / static_cast<double>(index.time_base_den));
+        double value = 0;
+        std::from_chars(text.data(), text.data() + text.size(), value);
+        times.push_back(value);
+    }
+    return times;
+}
+
+std::string frame_index_name(std::string_view video_path, std::string_view full_path, int64_t size, int64_t mtime) {
+    const std::string stem = py::path_stem(video_path);
+    std::string folder = parent_name(video_path);
+    if (folder.empty() || folder == ".") {
+        Md5 md5;
+        md5.update(std::span(reinterpret_cast<const uint8_t *>(full_path.data()), full_path.size()));
+        std::string hex;
+        for (const uint8_t byte : md5.digest()) hex += std::format("{:02x}", byte);
+        return std::format("{}_{}_{}_{}.ffindex", stem, hex.substr(0, 8), size, mtime);
+    }
+    return std::format("{}_{}_{}_{}.ffindex", folder, stem, size, mtime);
+}
+
+Result<std::string> frame_index_path(const std::string &video, const std::string &folder) {
+    struct stat st {};
+    if (::stat(video.c_str(), &st) != 0) return fail(Msg::FileUnreadable, std::format("{} cannot be read", video));
+    std::error_code ignored;
+    const std::string full = std::filesystem::weakly_canonical(std::filesystem::absolute(video, ignored), ignored).string();
+    return py::path_join(folder, frame_index_name(video, full, static_cast<int64_t>(st.st_size), static_cast<int64_t>(st.st_mtim.tv_sec)));
+}
+
+} // namespace vsg::media

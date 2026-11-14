@@ -4,8 +4,8 @@
 #
 #   base    libc, the C++ library, tomlc17 (settings file), JSON, the Encoding
 #           Standard's tables (made into C++ at build time)
-#   media   base + FFmpeg (the only module here with FFmpeg's include path), JSON
-#           (mkvmerge -J)
+#   media   base + FFmpeg (the only module here with FFmpeg's include path), ffms2
+#           (the index of a video's frames, built on FFmpeg), JSON (mkvmerge -J)
 #   audio   base, media: the edit plan, exact sample arithmetic, cuts, the FLAC
 #           finisher
 #   analysis  base, media: delay selection (later: decode, filters, the
@@ -52,7 +52,8 @@ $(BUILD)/base/tomlc17.o: $(LIBS)/tomlc17/tomlc17.c
 $(eval $(call our_module,base,-isystem $(LIBS)/tomlc17 $(JSON_INC) -I$(BUILD)/gen,$(ENCODING_TABLES)))
 
 # ---- media ----
-$(eval $(call our_module,media,-isystem $(FFMPEG)/include $(JSON_INC),$(BUILD)/ffmpeg/.installed))
+media_EXTRA := $(FFMS2_OBJS)
+$(eval $(call our_module,media,-isystem $(FFMPEG)/include $(FFMS2_INC) $(JSON_INC),$(BUILD)/ffmpeg/.installed))
 
 # ---- audio ----
 $(eval $(call our_module,audio,$(JSON_INC),))
@@ -76,7 +77,7 @@ $(eval $(call our_module,cli,$(JSON_INC),))
 OUR_LIBS   := $(engine_LIB) $(mux_LIB) $(subtitles_LIB) $(analysis_LIB) $(audio_LIB) $(media_LIB) $(base_LIB)
 # -rdynamic keeps our function names in the program, so the crash handler's
 # call stack (src/base/crash.cpp) names them even in a stripped release build.
-FFMPEG_LINK = $$($(FFMPEG_PC) pkg-config --static --libs libavformat libavcodec libswresample libavutil)
+FFMPEG_LINK = $$($(FFMPEG_PC) pkg-config --static --libs libavformat libavcodec libswscale libswresample libavutil)
 
 $(BUILD)/bin/vsg: $(cli_OBJS) $(OUR_LIBS) $(BUILD)/ffmpeg/.installed
 	@mkdir -p $(BUILD)/bin
