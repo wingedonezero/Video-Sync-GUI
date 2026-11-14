@@ -736,6 +736,23 @@ the 2.12.0 and older zips; what changed inside AOTriton between 0.11.2 and
    built.
 8. `CLAUDE.md` needs a C++ section (style, checks, layer rules), with the
    Python rules scoped to `python/`. Part of the skeleton step.
+9. Float precision in the correlation, to test once the native correlation
+   matches the Python app and can be run on real files (raised by the
+   maintainer on 2026-11-14; not to be changed before then):
+   - The correlation runs in 32-bit floats (about 7 digits), as the Python
+     app's does; the averaging of the delays afterwards is in 64-bit floats.
+     Neither is exact: each step rounds, and the far digits depend on the
+     order of the steps (which is also why another torch version can change
+     them). What comes out as a whole number, the peak's position in samples,
+     only moves when two peaks are practically tied.
+   - To measure on real files: the same runs in 64-bit floats on the GPU. How
+     many windows give a different delay, how much the confidence moves, how
+     much slower it is. If no delay changes, 64-bit buys nothing; if some do,
+     decide on a setting with those numbers.
+   - To measure alongside: torch 2.12.1 against 2.14.1 on the same files (the
+     plan for piece 5d), with the same three numbers.
+   - The parts that must be exact stay whole numbers (samples, nanoseconds,
+     frames) or exact fractions (frame rates), whatever this shows.
 
 ## Order of work
 
