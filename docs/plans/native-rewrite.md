@@ -24,7 +24,7 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 796 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 801 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 | 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
@@ -41,6 +41,7 @@ Started 2026-11-13.
 | 5d (first part). The GPU correlation, two methods (`src/gpu/correlate`, `src/base/shared_block`) | `vsg-gpu correlate <request>`: per window, the delay and the confidence of GCC-PHAT and SCC (with the optional peak fit), following the Python code operation by operation; a request names the audio, the window starts and the methods, and may cap the worker's share of the card's memory. `SharedBlock`: memory the app fills and the worker reads, with no file and no copy, freed by the system when the last user lets go. **Same 64-bit values as the Python app on 521 windows in the suite, 2,256 made-up and 1,408 real windows outside it, with torch 2.12.1 and 2.14.1 alike** |
 | 5d (second part). The correlation run over a file (`src/analysis/dense`, `src/base/npmath`), and `vsg correlate` | `plan_job` (which windows, which of them silent, which methods), `finish_job` (results, the log for one method and for several); `apply_filtering` (the filter by settings); `np::sum`, `mean`, `median`, `std` (numpy's way of adding up); `py::repr_float`. Settings: a number with a fraction as a new kind, and the 27 analysis settings a run reads, plus `gpu.memory_share`. `vsg correlate <file> <other file>`: decode, filter, windows, the worker with the audio in shared memory, the delay chosen. **The run without its GPU part same as the Python app on 154 runs (6,660 windows); whole runs on six real pairs (5,177 windows) the same to the last bit, with the delay chosen and every log line** |
 | 5d (third part). The other four methods in the worker (`src/gpu/correlate`) | GCC-SCOT, the whitened method, onset detection and spectrogram correlation, with torchaudio's `Spectrogram` and `MelSpectrogram` written out (Hann window, mirrored ends, the transform, the mel filter bank) and the peak search of the two feature methods. **All six methods: same 64-bit values as the Python app on 545 windows in the suite, 1,408 real windows per method outside it, and eleven whole runs of `vsg correlate` on real files (12,369 windows), with torch 2.12.1 and 2.14.1 alike** |
+| 5e. What a run's results say (`src/analysis/dbscan`, `dense_summary`, `diagnosis`, `sync_stability`, `src/base/pystats`) | `dbscan` (the groups of delays), `dense_summary` (the summary after a pass, with the groups and their transitions, now in the run's log), `diagnose_audio_issue` (one delay, PAL or linear drift, steps with each group's quality checks), `analyze_sync_stability` (over the run, or group by group for a stepped one); `pystats::mean` and `stdev` (Python's `statistics`, exact), `py::round_digits`. 20 more analysis settings. `vsg correlate` reports the kind of result and the stability record. **Same as the Python app on 1,442 cases, and twelve whole runs on real files with the summary, the diagnosis and the stability record the same** |
 
 ### Not done, and known gaps in the skeleton
 
@@ -70,7 +71,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Piece | Python | Native | Cases | Result |
 |---|---|---|---|---|
 | mkvmerge options | `vsg_core/mux/options_builder.py` | `src/mux/options.cpp` | 344 plans: 44 written by hand (every delay rule, exact halves, blank and odd track names, missing file) and 300 random | tokens identical, options file byte-identical, per-track delay records identical; the 12 plans the Python app refuses are refused with the same message |
-| Python's text and number rules | `round`, `str.strip / split / splitlines`, `bytes.decode(errors="replace")`, `shlex.quote`, `int`, `pathlib`, `int / int` | `src/base/pytext.cpp` | 5,887 inputs (with `repr()` of a str and of a float, and `sum()` of floats) | every answer identical (the first run found 33 that were not: `int()` with spaces around the number, and `pathlib` on an empty folder, `/` and `.`) |
+| Python's text and number rules | `round`, `str.strip / split / splitlines`, `bytes.decode(errors="replace")`, `shlex.quote`, `int`, `pathlib`, `int / int` | `src/base/pytext.cpp` | 6,215 inputs (with `repr()` of a str and of a float, `round(x, n)`, and `sum()` of floats) | every answer identical (the first run found 33 that were not: `int()` with spaces around the number, and `pathlib` on an empty folder, `/` and `.`) |
 | Tool runner | `vsg_core/io/runner.py` (`CommandRunner.run`, text mode) | `src/media/run_tool.cpp` | 135 runs: 13 kinds of output (progress, carriage returns, odd line endings, bad bytes, 70,000-character lines, none) under 5 log settings, exit 0 and 3, plus stderr ordering, signals, quoting | log lines and returned text identical |
 | Track reading | `get_stream_info_with_delays` | `src/media/mkv_info.cpp` | 12 mkvmerge outputs, with every rounding case of the container delay for audio, video and subtitles | tracks, delays and log lines identical |
 | Extraction | `extract_tracks`, `extract_attachments` | `src/mux/extract.cpp` | 20 scenarios against stand-in tools: every codec's extension, chosen tracks, each kind of failure with its full report, A_MS/ACM through ffmpeg, font detection | returned records, log lines, the failure reports word for word, and the files written (names and sizes) identical |
@@ -90,6 +91,11 @@ neither Python's app nor its environment; only regenerating a reference does.
 | The correlation run over a file | `correlation/dense.py` (`run_dense_correlation`, `_rms_db`; not its summary), `dense_runner.py`, `run.py` | `src/analysis/dense.cpp` | 154 runs with the methods' `find_delay` and the clock scripted (6,660 windows): every method by name and names that are none, several methods at once in every mix, silence in either signal, lengths around one window, scan ranges, windows and hops whose sample count is an exact half, delays on an exact half, confidences on the threshold and not a number, the progress line. 963 windows for the level and the silence check | results (every value's bits), the method chosen, every log line identical; the silence check as described under "Piece 5d" |
 | numpy's sums | `numpy.sum` (64 and 32 bit), `mean`, `median`, `std` | `src/base/npmath.cpp` | 90 lists of 0 to 1,337 values | every bit identical |
 | The filter by settings | `_apply_filtering` in `orchestrator/steps/analysis_step.py` | `src/analysis/filtering.cpp` (`apply_filtering`) | 12 settings: each filter, switched off, names that are none, a refusal of each | samples (the exact design's) and log lines identical |
+| Groups of delays | scikit-learn's `DBSCAN(eps, min_samples).fit(...).labels_` on one column, as `dense.py` and `drift_detection.py` call it | `src/analysis/dbscan.cpp` | 182 sets of 0 to 200 values: one to four levels with noise, delays as whole samples, values eps apart to the last digit | labels identical by the plain rule; scikit-learn's own answer is another on 2 sets (see "Differences on purpose") |
+| The summary of a pass | `_log_dense_summary`, `_classify_result`, `_log_cluster_analysis`, `_fmt_time` in `correlation/dense.py` | `src/analysis/dense_summary.cpp` | 140 summaries (2,614 lines) of described runs: one delay, steps of several sizes, levels closer than and just past the grouping distance, noise, drift, too few windows, nothing matched, files of hours; and inside the 154 whole-run cases of `dense.json` | every line identical |
+| Python's exact statistics | `statistics.mean`, `statistics.stdev` | `src/base/pystats.cpp` | 129 lists: delays, whole samples in ms, values from 1e-323 to 1e308 mixed, cancelling sums, the smallest floats | every bit identical |
+| Drift and stepping diagnosis | `drift_detection.py` (`diagnose_audio_issue` and what it calls) | `src/analysis/diagnosis.cpp` | 526 diagnoses: every correction mode, quality mode and fallback, the frame rates around 25, lossy and lossless codecs, drifts at rates around each threshold, 14 clearly stepped runs under 19 settings each | kind, every log line, every group, check and noise point identical; the slope as described under "Differences on purpose" |
+| Sync stability | `sync_stability.py` | `src/analysis/sync_stability.cpp` | 465 checks: off, too few windows, the run as a whole, stepped runs group by group, both outlier modes, thresholds of 0 and below | the record and every log line identical |
 
 Things the comparison pinned down that are easy to get wrong:
 
@@ -361,6 +367,17 @@ a mistake or a doubtful choice. None is changed without a decision.
     not tell a wrong answer from a right one here. Made-up audio shows
     the same: on steady noise with a known shift it finds 0, on noise in
     bursts it finds the shift. Ported as it is; not a method to rely on.
+17. **The pattern line of a stepped track always says the delays
+    increase.** The diagnosis lists the groups by rising delay "to show
+    progression" and then looks at the jumps from one to the next, which are
+    therefore always upward: "All delays INCREASE (accumulating lag =
+    missing content)" is logged for every stepped track, also one whose
+    delay falls over time; the other two lines ("DECREASE", "Mixed
+    pattern") cannot be reached. Ported as it is. (The summary of a pass
+    lists the same groups by time and shows the real direction.)
+18. **A line of the summary that cannot be reached**: "(no clean
+    transitions detected)" needs two groups and no change from one to the
+    other in time order. Ported with the rest.
 
 ### Fixed here: the Python app is wrong
 
@@ -461,6 +478,26 @@ a mistake or a doubtful choice. None is changed without a decision.
   values are the same; the "Done" line of every method shows the time of the
   whole run, and the progress line counts the windows the worker has to do
   (the silent ones are set aside before it starts).
+- **Two delays are in one group when they are at most 20 ms apart
+  (`|x - y| <= eps`)**, to the last digit. scikit-learn searches with a
+  tree and, for two values exactly that far apart, its answer depends on
+  how the tree happened to split: on ordinary data the two agree (2,000 of
+  2,000 random sets, and 180 of the 182 reference sets); of 2,000 sets
+  made to hold such pairs, scikit-learn differed on 63, from either simple
+  rule.
+- **The slope of a drift is by the plain formulas for a straight line.**
+  numpy's `polyfit` solves the same problem through LAPACK, whose last
+  digits depend on the maths library. On the 79 reference drifts the far
+  digits differ in 67, never by more than a billionth of the value, and no
+  logged line (two decimals for the slope, three for the fit) differs.
+- **The stability check with no accepted window and a setting that asks
+  for none** gives the "too few" record. The Python app stops with a
+  StatisticsError. (The setting's range starts at 2, so only a settings
+  file edited by hand gets there.)
+- **The frame rate for the PAL test is read through FFmpeg's library**,
+  not by running ffprobe: the same number, without the tool run's log
+  line. It is the only line the Python app logs in a whole run that the
+  native one does not.
 - **A run can be cancelled**, and a child process dies with the app.
 - **`vsg --json` writes plain ASCII**, every other character as a `\u`
   escape, so no character inside a record can split it into two lines.
@@ -492,7 +529,7 @@ the `gpu` correlation kernels. Its pieces, in the order proposed:
 | 5b | The logic around a run: container delays, which audio track, the global shift, language codes | `container_delays.py`, `track_selection.py`, `global_shift.py`, `correlation/decode.py` (stream choice) | done |
 | 5c | Decoding to samples, and the filters (scipy's `butter`, `firwin`, `lfilter`, ported) | `correlation/decode.py`, `filtering.py` | done |
 | 5d | The correlation itself in `vsg-gpu`: SCC, GCC-PHAT, GCC-SCOT, whitened, onset, spectrogram (torchaudio's two transforms written out), and the dense run over a file | `correlation/methods/`, `gpu_correlation.py`, `dense.py` and its runners | done |
-| 5e | What a run's results say: the summary, the clusters (scikit-learn's DBSCAN, ported), drift and stepping diagnosis, sync stability | `dense.py` (summary), `drift_detection.py`, `sync_stability.py` | |
+| 5e | What a run's results say: the summary, the clusters (scikit-learn's DBSCAN, ported), drift and stepping diagnosis, sync stability | `dense.py` (summary), `drift_detection.py`, `sync_stability.py` | done |
 | 5f | VideoDiff | `videodiff.py` | |
 | 5g | Source separation (1,781 lines around the `audio-separator` package and its models) | `source_separation.py` | to discuss first |
 
@@ -616,6 +653,15 @@ method on each window (the window is sent to the card once).
   same delay chosen, and every native log line one of Python's in the same
   order. A 24 minute episode takes 11 s in the release build, 4.7 s of it
   the silence check and the correlation.
+- **With piece 5e** the command also logs the summary of each pass,
+  diagnoses the first method's results (one delay, drift, or steps) and
+  checks how steady the delays are. For the diagnosis it reads the first
+  file's video frame rate (FFmpeg's library) and the second file's audio
+  codec (`mkvmerge -J`; "unknown" when mkvmerge names none, as for a WAV
+  file). A stepped track is reported, not corrected: what the Python step
+  does next (`_handle_stepping`, the stepping correction) is a later piece.
+  `compare_run.py` now compares these too, on twelve runs: the kind, the
+  stability record, and the log in both directions.
 - **The memory cap** is torch's own setting (`PYTORCH_ALLOC_CONF`,
   `per_process_memory_fraction`), set by the worker from the request's
   `memory_share` before torch first touches the card; a value already in the

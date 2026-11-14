@@ -14,6 +14,8 @@
 
 #include "analysis/delay_selection.h"
 #include "analysis/dense.h"
+#include "analysis/diagnosis.h"
+#include "analysis/sync_stability.h"
 #include "audio/finisher.h"
 #include "audio/frames.h"
 #include "audio/ogg_opus.h"
@@ -174,6 +176,12 @@ struct EventCorrelation {
     std::vector<MethodRun> methods; // the delay is chosen from the first
     std::string delay_mode;
     std::optional<analysis::DelayCalculation> delay; // empty: too few windows matched
+    // What the first method's results show: one delay, a drift, or steps
+    // (its log lines are not kept here: they were logged).
+    analysis::Diagnosis diagnosis;
+    double ref_framerate = 0;                         // the first file's video, frames per second; 0: none known
+    std::string tgt_codec_id;                         // the second file's audio track ("A_AC3"; "unknown")
+    std::optional<analysis::SyncStability> stability; // empty: the check is off, or too few windows
 };
 
 // Everything a tool printed (tool-run).                      (JSON "tool_output")

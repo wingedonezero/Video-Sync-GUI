@@ -82,6 +82,17 @@ def test_the_known_shift_is_found(config, pair):
     assert "  Window: 2.0s, Hop: 0.5s, Range: 0%-100% (0.0s - 10.0s)" in texts and "  Total windows: 17" in texts
     assert any(t.startswith("  Done: 17 active + 0 silence = 17 windows in ") for t in texts)
     assert any(e["event"] == "progress" and e["task"] == "correlate" for e in run.events)
+    # the summary of the pass, what kind of result it is, and how steady
+    assert "  CORRELATION SUMMARY — Phase Correlation (GCC-PHAT)" in texts
+    assert "  Result:      ⚠ LOW DATA (only 17 accepted windows)" in texts and "  Agreement:   100.0% at -100ms (17/17 windows)" in texts
+    # (no video in a WAV file, and mkvmerge names no Matroska codec for its track: "unknown", as in the Python app)
+    assert found["diagnosis"] == {"kind": "UNIFORM", "ref_framerate": 0.0, "tgt_codec_id": "unknown"}
+    assert "[DBSCAN] eps=20ms, min_samples=2 (1.5% of 17 windows)" in texts
+    assert "[DriftDiagnosis] Codec: unknown (lossless=False). Using R²>0.90, slope>0.7 ms/s." in texts
+    assert found["stability"] == {"source": "Source 2", "variance_detected": False, "chunk_count": 17, "max_variance_ms": 0.0,
+                                  "std_dev_ms": 0.0, "mean_delay_ms": -100.0, "min_delay_ms": -100.0, "max_delay_ms": -100.0,
+                                  "outlier_count": 0, "outliers": [], "cluster_count": 1, "is_stepping": False}
+    assert "[Sync Stability] Source 2: OK - consistent results (variance: 0.0000ms)" in texts
 
 
 @needs_gpu
@@ -115,6 +126,48 @@ def test_each_window_is_measured_where_it_is(config, pair):
     # the eight windows of the first half, then the nine that reach into the second
     assert [w[1] for w in found["methods"][0]["windows"]] == [-100] * 8 + [-50] * 9
     assert found["delay"] == {"rounded_ms": -50, "raw_ms": -50.0, "method": "mode", "accepted_windows": 17, "total_windows": 17}
+    # two groups of delays are seen, but each lasts 5 s where 20 are asked for: taken as one delay
+    texts = [e["text"] for e in run.of("log")]
+    assert "\n  Cluster Analysis (2 groups, 0 noise points):" in texts
+    assert "    -100.0ms → -50.0ms between 0:04 and 0:05" in texts
+    assert "[Stepping Detection] Found 2 timing clusters" in texts
+    assert "[Stepping Rejected] 2/2 clusters failed validation in 'full' mode." in texts
+    assert found["diagnosis"]["kind"] == "UNIFORM"
+    assert found["stability"]["variance_detected"] and found["stability"]["max_variance_ms"] == 50.0
+    assert found["stability"]["outlier_count"] == 17 and len(found["stability"]["outliers"]) == 10
+    assert "[Sync Stability] Source 2: Variance detected!" in texts
+
+
+@needs_gpu
+def test_a_stepped_track_is_diagnosed(config, pair):
+    """With groups allowed to be as short as these, the same pair is a stepped track."""
+    run = vsg(config, *FAST, "--set", "analysis.stepping_quality_mode=custom", "--set", "analysis.stepping_min_cluster_duration_s=1.0",
+              "correlate", str(pair / "first.wav"), str(pair / "stepped.wav"))
+    assert run.status == "ok"
+    found = run.one("correlation")
+    diagnosis = found["diagnosis"]
+    assert diagnosis["kind"] == "STEPPING" and diagnosis["cluster_count"] == 2 and diagnosis["noise_points"] == 0
+    assert [(c["mean_delay_ms"], c["windows"], c["time_start"], c["time_end"]) for c in diagnosis["clusters"]] == [
+        (-100.0, 8, 1.0, 4.5), (-50.0, 9, 5.0, 9.0)]
+    assert diagnosis["valid_clusters"] == [0, 1] and diagnosis["invalid_clusters"] == []
+    assert diagnosis["correction_mode"] == "full" and diagnosis["fallback_mode"] is None
+    texts = [e["text"] for e in run.of("log")]
+    assert "[Stepping Accepted] All 2 clusters passed validation." in texts
+    assert "  Cluster 1: delay=-100±0.0ms, chunks 1-8 (@1.0s - @4.5s), match=100.0% (min=100.0%)" in texts
+    # each group is steady in itself
+    assert found["stability"] == {"source": "Source 2", "variance_detected": False, "chunk_count": 17, "max_variance_ms": 0.0,
+                                  "outlier_count": 0, "outliers": [], "cluster_count": 2, "is_stepping": True, "cluster_issues": []}
+    assert "[Sync Stability] Source 2: OK - clusters internally consistent" in texts
+
+
+@needs_gpu
+def test_the_video_frame_rate_and_the_codec_reach_the_diagnosis(config, sample_mkv):
+    """A file with video and AC-3 audio against itself: too short for a delay
+    to be chosen (one window), but what the diagnosis is given shows."""
+    run = vsg(config, "--set", "analysis.dense_window_s=2.0", "correlate", str(sample_mkv), str(sample_mkv))
+    found = run.one("correlation")
+    assert run.status == "failed" and found["delay"] is None and found["stability"] is None
+    assert found["diagnosis"] == {"kind": "UNIFORM", "ref_framerate": 24000 / 1001, "tgt_codec_id": "A_AC3"}
 
 
 def test_silence_needs_no_gpu_and_gives_no_delay(config, pair):
@@ -125,6 +178,8 @@ def test_silence_needs_no_gpu_and_gives_no_delay(config, pair):
     found = run.one("correlation")
     assert found["total_windows"] == 17 and found["silent_windows"] == 17 and found["device"] == "" and found["delay"] is None
     assert found["methods"] == [{"name": "Phase Correlation (GCC-PHAT)", "windows": []}]
+    assert found["diagnosis"]["kind"] == "UNIFORM" and found["stability"] is None
+    assert "\n  [Summary] Phase Correlation (GCC-PHAT): NO ACCEPTED WINDOWS (all 0 rejected)" in [e["text"] for e in run.of("log")]
     assert "  Done: 0 active + 17 silence = 17 windows in " in " | ".join(e["text"] for e in run.of("log"))
     assert len(run.log(NO_SELECTION)) >= 1
 

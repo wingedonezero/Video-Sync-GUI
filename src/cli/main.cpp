@@ -259,7 +259,72 @@ json to_json(const vsg::EventCorrelation &e) {
                  {"method", e.delay->selection_method},
                  {"accepted_windows", e.delay->accepted_windows},
                  {"total_windows", e.delay->total_windows}};
+    // what the results show
+    const vsg::analysis::Diagnosis &d = e.diagnosis;
+    json diagnosis = {{"kind", vsg::analysis::diagnosis_name(d.kind)}, {"ref_framerate", e.ref_framerate}, {"tgt_codec_id", e.tgt_codec_id}};
+    if (d.kind == vsg::analysis::DiagnosisKind::PalDrift || d.kind == vsg::analysis::DiagnosisKind::LinearDrift) diagnosis["rate"] = d.rate;
+    if (d.kind == vsg::analysis::DiagnosisKind::Stepping) {
+        json clusters = json::array();
+        for (const vsg::analysis::ClusterDiagnostic &c : d.cluster_details)
+            clusters.push_back({{"id", c.cluster_id},
+                                {"mean_delay_ms", c.mean_delay_ms},
+                                {"std_delay_ms", c.std_delay_ms},
+                                {"windows", c.chunk_count},
+                                {"time_start", c.time_start},
+                                {"time_end", c.time_end},
+                                {"mean_match_pct", c.mean_match_pct},
+                                {"min_match_pct", c.min_match_pct}});
+        auto labels = [](const vsg::analysis::ClusterMembers &members) {
+            json list = json::array();
+            for (const auto &[label, windows] : members) list.push_back(label);
+            return list;
+        };
+        diagnosis["cluster_count"] = d.cluster_count;
+        diagnosis["clusters"] = std::move(clusters);
+        diagnosis["valid_clusters"] = labels(d.valid_clusters);
+        diagnosis["invalid_clusters"] = labels(d.invalid_clusters);
+        diagnosis["noise_points"] = d.noise_points.size();
+        diagnosis["correction_mode"] = d.correction_mode;
+        diagnosis["fallback_mode"] = d.fallback_mode ? json(*d.fallback_mode) : json(nullptr);
+    }
+    // how steady the delays are: the record the job's report gets, under the Python app's names
+    json stability = nullptr;
+    if (e.stability) {
+        const vsg::analysis::SyncStability &s = *e.stability;
+        stability = {{"source", s.source}, {"variance_detected", s.variance_detected}, {"chunk_count", s.chunk_count}};
+        if (s.reason) {
+            stability["reason"] = *s.reason;
+        } else {
+            stability["max_variance_ms"] = s.max_variance_ms;
+            if (s.std_dev_ms) {
+                stability["std_dev_ms"] = *s.std_dev_ms;
+                stability["mean_delay_ms"] = *s.mean_delay_ms;
+                stability["min_delay_ms"] = *s.min_delay_ms;
+                stability["max_delay_ms"] = *s.max_delay_ms;
+            }
+            stability["outlier_count"] = s.outlier_count;
+            stability["outliers"] = json::array();
+            for (const vsg::analysis::StabilityOutlier &o : s.outliers) {
+                json one = {{"chunk_index", o.chunk_index}, {"delay_ms", o.delay_ms}, {"deviation_ms", o.deviation_ms}};
+                if (o.cluster_id) one["cluster_id"] = *o.cluster_id;
+                if (o.time_s) one["time_s"] = *o.time_s;
+                stability["outliers"].push_back(std::move(one));
+            }
+            stability["cluster_count"] = s.cluster_count;
+            stability["is_stepping"] = s.is_stepping;
+            if (s.is_stepping) {
+                stability["cluster_issues"] = json::array();
+                for (const vsg::analysis::ClusterIssue &issue : s.cluster_issues)
+                    stability["cluster_issues"].push_back({{"cluster_id", issue.cluster_id},
+                                                           {"mean_delay", issue.mean_delay},
+                                                           {"variance", issue.variance},
+                                                           {"outlier_count", issue.outlier_count}});
+            }
+        }
+    }
     return {{"event", "correlation"},
+            {"diagnosis", std::move(diagnosis)},
+            {"stability", std::move(stability)},
             {"ref", {{"path", e.ref_path}, {"stream", e.ref_stream}, {"samples", e.ref_samples.value}}},
             {"tgt", {{"path", e.tgt_path}, {"stream", e.tgt_stream}, {"samples", e.tgt_samples.value}}},
             {"rate", e.windows.rate},

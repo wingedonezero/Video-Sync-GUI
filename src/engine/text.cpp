@@ -209,6 +209,26 @@ std::string text_of(const EventCorrelation &e) {
                            e.delay->raw_ms, e.delay->selection_method, e.delay->accepted_windows, e.delay->total_windows);
     else
         out += "\n  delay: none could be chosen (too few windows matched)";
+    const analysis::Diagnosis &d = e.diagnosis;
+    switch (d.kind) {
+    case analysis::DiagnosisKind::Uniform: out += "\n  kind: one delay for the whole file"; break;
+    case analysis::DiagnosisKind::PalDrift:
+        out += std::format("\n  kind: PAL drift, the delay changes by {:.2f} ms every second", d.rate);
+        break;
+    case analysis::DiagnosisKind::LinearDrift:
+        out += std::format("\n  kind: a steady drift, the delay changes by {:.2f} ms every second", d.rate);
+        break;
+    case analysis::DiagnosisKind::Stepping:
+        out += std::format("\n  kind: stepped, {} groups of delays", d.cluster_count);
+        for (const analysis::ClusterDiagnostic &c : d.cluster_details)
+            out += std::format("\n    {:+.1f} ms: {} windows, {:.1f} s to {:.1f} s", c.mean_delay_ms, c.chunk_count, c.time_start, c.time_end);
+        break;
+    }
+    if (e.stability && !e.stability->reason)
+        out += e.stability->variance_detected
+                   ? std::format("\n  steadiness: the delays vary by {:.4f} ms; {} windows stand out", e.stability->max_variance_ms,
+                                 e.stability->outlier_count)
+                   : std::format("\n  steadiness: steady (the delays vary by {:.4f} ms)", e.stability->max_variance_ms);
     return out;
 }
 

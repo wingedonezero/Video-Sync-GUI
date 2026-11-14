@@ -16,6 +16,8 @@
 #include "analysis/decode.h"
 #include "analysis/delay_selection.h"
 #include "analysis/dense.h"
+#include "analysis/diagnosis.h"
+#include "analysis/sync_stability.h"
 #include "analysis/filtering.h"
 #include "base/shared_block.h"
 #include "engine/gpu_worker.h"
@@ -413,6 +415,9 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
     settings.dense_silence_threshold_db = settings_.get_number("analysis.dense_silence_threshold_db");
     settings.correlation_method = settings_.get_text("analysis.correlation_method");
     settings.audio_peak_fit = settings_.get_bool("analysis.audio_peak_fit");
+    settings.dense_outlier_threshold_ms = settings_.get_number("analysis.dense_outlier_threshold_ms");
+    settings.detection_dbscan_epsilon_ms = settings_.get_number("analysis.detection_dbscan_epsilon_ms");
+    settings.detection_dbscan_min_samples_pct = settings_.get_number("analysis.detection_dbscan_min_samples_pct");
     for (int m = 0; m < analysis::kMethodCount; m++)
         settings.multi_corr[m] =
             settings_.get_bool(std::string("analysis.multi_corr_") + analysis::method_id(static_cast<analysis::Method>(m)));
@@ -494,16 +499,73 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
     analysis::JobResult job = analysis::finish_job(*plan, values, min_match, seconds());
     log_notes(job.log);
 
+    // What the results show: one delay, a steady drift, or steps. The drift
+    // test wants the first file's video frame rate (film sped up to 25
+    // frames a second is its own case) and the second file's audio codec.
+    EventCorrelation event;
+    if (const auto probed = media::probe_file(ref_path)) {
+        for (const media::StreamInfo &stream : probed->streams) {
+            if (stream.kind != media::StreamKind::Video) continue;
+            if (stream.frame_rate.den() != 0)
+                event.ref_framerate = static_cast<double>(stream.frame_rate.num()) / static_cast<double>(stream.frame_rate.den());
+            break;
+        }
+    }
+    event.tgt_codec_id = "unknown";
+    if (const auto info = media::read_mkv_info(tool_path("mkvmerge", false), tgt_path, tool_log_options(), &cancel_)) {
+        int64_t audio = 0;
+        for (const media::MkvTrack &track : info->tracks) {
+            if (track.type != "audio") continue;
+            if (audio++ == tgt_stream && track.has_codec_id) event.tgt_codec_id = track.codec_id;
+        }
+    }
+    analysis::DiagnosisSettings diagnosis_settings;
+    diagnosis_settings.detection_dbscan_epsilon_ms = settings.detection_dbscan_epsilon_ms;
+    diagnosis_settings.detection_dbscan_min_samples_pct = settings.detection_dbscan_min_samples_pct;
+    diagnosis_settings.dense_window_s = settings.dense_window_s;
+    diagnosis_settings.drift_detection_r2_threshold = settings_.get_number("analysis.drift_detection_r2_threshold");
+    diagnosis_settings.drift_detection_r2_threshold_lossless = settings_.get_number("analysis.drift_detection_r2_threshold_lossless");
+    diagnosis_settings.drift_detection_slope_threshold_lossy = settings_.get_number("analysis.drift_detection_slope_threshold_lossy");
+    diagnosis_settings.drift_detection_slope_threshold_lossless =
+        settings_.get_number("analysis.drift_detection_slope_threshold_lossless");
+    diagnosis_settings.stepping_correction_mode = settings_.get_text("analysis.stepping_correction_mode");
+    diagnosis_settings.stepping_quality_mode = settings_.get_text("analysis.stepping_quality_mode");
+    diagnosis_settings.stepping_min_cluster_percentage = settings_.get_number("analysis.stepping_min_cluster_percentage");
+    diagnosis_settings.stepping_min_cluster_duration_s = settings_.get_number("analysis.stepping_min_cluster_duration_s");
+    diagnosis_settings.stepping_min_match_quality_pct = settings_.get_number("analysis.stepping_min_match_quality_pct");
+    diagnosis_settings.stepping_min_total_clusters = settings_.get_int("analysis.stepping_min_total_clusters");
+    diagnosis_settings.stepping_filtered_fallback = settings_.get_text("analysis.stepping_filtered_fallback");
+    diagnosis_settings.stepping_diagnostics_verbose = settings_.get_bool("analysis.stepping_diagnostics_verbose");
+    event.diagnosis = analysis::diagnose_audio_issue(job.by_method[0], diagnosis_settings, event.ref_framerate, event.tgt_codec_id);
+    log_notes(event.diagnosis.log);
+    event.diagnosis.log.clear();
+
     // One delay from the first method's windows.
     analysis::DelaySettings delay_settings;
     delay_settings.min_accepted_pct = settings_.get_number("analysis.min_accepted_pct");
     delay_settings.first_stable_early_pct = settings_.get_number("analysis.first_stable_early_pct");
     delay_settings.early_cluster_early_pct = settings_.get_number("analysis.early_cluster_early_pct");
     delay_settings.early_cluster_min_presence_pct = settings_.get_number("analysis.early_cluster_min_presence_pct");
-    EventCorrelation event;
     event.delay_mode = settings_.get_text("analysis.delay_selection_mode");
     analysis::Selected selected = analysis::calculate_delay(job.by_method[0], delay_settings, event.delay_mode, role);
     log_notes(selected.log);
+
+    // How steady the delays are (group by group for a stepped track).
+    if (selected.delay) {
+        analysis::StabilitySettings stability_settings;
+        stability_settings.sync_stability_enabled = settings_.get_bool("analysis.sync_stability_enabled");
+        stability_settings.sync_stability_variance_threshold = settings_.get_number("analysis.sync_stability_variance_threshold");
+        stability_settings.sync_stability_min_windows = settings_.get_int("analysis.sync_stability_min_windows");
+        stability_settings.sync_stability_outlier_mode = settings_.get_text("analysis.sync_stability_outlier_mode");
+        stability_settings.sync_stability_outlier_threshold = settings_.get_number("analysis.sync_stability_outlier_threshold");
+        const bool stepped = event.diagnosis.kind == analysis::DiagnosisKind::Stepping;
+        analysis::StabilityResult stability =
+            analysis::analyze_sync_stability(job.by_method[0], role, stability_settings,
+                                             stepped ? std::span<const analysis::ClusterDiagnostic>(event.diagnosis.cluster_details)
+                                                     : std::span<const analysis::ClusterDiagnostic>());
+        log_notes(stability.log);
+        event.stability = std::move(stability.stability);
+    }
 
     event.ref_path = ref_path;
     event.tgt_path = tgt_path;

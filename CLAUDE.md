@@ -60,9 +60,9 @@ src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing: the only module that includes FFmpeg
 src/analysis/  the audio decode and the filters before correlation, which
              audio track is correlated, container delays, the correlation
-             run over a file (windows, silence, results), choosing a delay
-             from a run's results, the global shift (later: the diagnosis
-             of drift and stepping)
+             run over a file (windows, silence, results, summary), groups
+             of delays, the diagnosis of drift and stepping, sync stability,
+             choosing a delay from a run's results, the global shift
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
              passthrough cuts, the FLAC finisher
@@ -71,7 +71,8 @@ src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows)
 src/base/    log, errors, message numbers, settings, exact types, processes,
              file mapping, shared memory, Python's text rules (pytext),
-             numpy's sums (npmath), correctly rounded maths (crmath)
+             numpy's sums (npmath), Python's exact statistics (pystats),
+             correctly rounded maths (crmath)
 libs/        every library, built from source (libs/README.md)
 mk/          the build rules
 tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference/
@@ -142,6 +143,8 @@ does, not what the names suggest. `src/base/pytext.h` holds these rules,
 each checked against Python; use it instead of writing the rule again.
 numpy does not add an array up from left to right: a sum, mean, median or
 std the Python app takes with numpy goes through `src/base/npmath.h`.
+Python's `statistics.mean` and `stdev` are exact (they work in fractions):
+`src/base/pystats.h`.
 
 When the Python app's behaviour looks wrong, port it as it is and record it
 under "Python behaviour kept as it is" in the plan; the maintainer decides.
