@@ -62,7 +62,8 @@ src/analysis/  the audio decode and the filters before correlation, which
              audio track is correlated, container delays, the correlation
              run over a file (windows, silence, results, summary), groups
              of delays, the diagnosis of drift and stepping, sync stability,
-             choosing a delay from a run's results, the global shift
+             choosing a delay from a run's results, the global shift,
+             VideoDiff (the delay from the pictures)
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
              passthrough cuts, the FLAC finisher
@@ -71,8 +72,8 @@ src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows)
 src/base/    log, errors, message numbers, settings, exact types, processes,
              file mapping, shared memory, Python's text rules (pytext),
-             numpy's sums (npmath), Python's exact statistics (pystats),
-             correctly rounded maths (crmath)
+             numpy's sums (npmath) and random numbers (nprandom), Python's
+             exact statistics (pystats), correctly rounded maths (crmath)
 libs/        every library, built from source (libs/README.md)
 mk/          the build rules
 tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference/

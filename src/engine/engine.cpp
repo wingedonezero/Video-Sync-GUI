@@ -18,6 +18,7 @@
 #include "analysis/dense.h"
 #include "analysis/diagnosis.h"
 #include "analysis/sync_stability.h"
+#include "analysis/videodiff.h"
 #include "analysis/filtering.h"
 #include "base/shared_block.h"
 #include "engine/gpu_worker.h"
@@ -581,6 +582,54 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
     event.delay = selected.delay;
     send(event);
     return finish("correlate", event.delay ? Status::Ok : Status::Failed);
+}
+
+Status Engine::videodiff(const std::string &ref_path, const std::string &tgt_path) {
+    begin();
+    const auto log_notes = [](std::vector<analysis::Note> &notes) {
+        for (analysis::Note &note : notes) log_line({note.level, note.code, {}, std::move(note.text), false});
+        notes.clear();
+    };
+    analysis::VideoDiffSettings settings;
+    settings.videodiff_sample_fps = settings_.get_number("analysis.videodiff_sample_fps");
+    settings.videodiff_match_threshold = settings_.get_int("analysis.videodiff_match_threshold");
+    settings.videodiff_min_matches = settings_.get_int("analysis.videodiff_min_matches");
+    settings.videodiff_inlier_threshold_ms = settings_.get_number("analysis.videodiff_inlier_threshold_ms");
+    std::vector<analysis::Note> log = analysis::videodiff_intro(settings);
+    log_notes(log);
+
+    // A video's own frame rate, for reading every frame (as the Python app finds it, quirks included).
+    const auto native_fps = [this](const std::string &path) {
+        return analysis::probe_fps(path, tool_path("ffprobe", true), tool_log_options(), &cancel_);
+    };
+    EventVideoDiff event;
+    event.ref_path = ref_path;
+    event.tgt_path = tgt_path;
+    const bool every_frame = settings.videodiff_sample_fps <= 0;
+    const std::string ffmpeg = tool_path("ffmpeg", true);
+    const auto log_note = [](const analysis::Note &note) { log_line({note.level, note.code, {}, note.text, false}); };
+    // each video in turn: its rate, then its frames
+    const auto read = [&](const std::string &path, double &fps) {
+        fps = every_frame ? native_fps(path) : settings.videodiff_sample_fps;
+        log_note(analysis::extracting_note(path, settings.videodiff_sample_fps, fps));
+        analysis::FrameHashes frames = analysis::extract_frame_hashes(path, settings.videodiff_sample_fps, fps, ffmpeg, &cancel_);
+        log_notes(frames.log);
+        return frames;
+    };
+    const analysis::FrameHashes ref = read(ref_path, event.ref_fps);
+    if (cancel_.load()) return finish("videodiff", Status::Cancelled);
+    const analysis::FrameHashes tgt = read(tgt_path, event.tgt_fps);
+    if (cancel_.load()) return finish("videodiff", Status::Cancelled);
+
+    const auto analyzed = analysis::analyze_frames(ref, tgt, settings, ref_path, tgt_path, log);
+    log_notes(log);
+    if (!analyzed) {
+        log_error(analyzed.error());
+        return finish("videodiff", Status::Failed);
+    }
+    event.result = *analyzed;
+    send(event);
+    return finish("videodiff", Status::Ok);
 }
 
 media::ToolLogOptions Engine::tool_log_options() const {

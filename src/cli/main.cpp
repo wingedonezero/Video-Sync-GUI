@@ -60,6 +60,9 @@ commands:
                              both decoded and filtered, windows across the file correlated
                              on the GPU, one delay chosen (the analysis settings;
                              --ref-track, --tgt-track, --role)
+  videodiff <file> <other file>
+                             the delay of the second file's video against the first's,
+                             from the pictures: frames of both matched by fingerprint
   tool-run <program> [arguments]
                              run a program through the tool runner, logged as the app logs tools
   gpu-info                   start the GPU worker and report what it finds
@@ -340,6 +343,21 @@ json to_json(const vsg::EventCorrelation &e) {
             {"delay", std::move(delay)}};
 }
 
+json to_json(const vsg::EventVideoDiff &e) {
+    const vsg::analysis::VideoDiffResult &r = e.result;
+    return {{"event", "videodiff"},
+            {"ref", {{"path", e.ref_path}, {"fps", e.ref_fps}, {"frames", r.ref_frames_extracted}}},
+            {"tgt", {{"path", e.tgt_path}, {"fps", e.tgt_fps}, {"frames", r.target_frames_extracted}}},
+            {"offset_ms", r.offset.value},
+            {"raw_offset_ms", r.raw_offset_ms},
+            {"matched_frames", r.matched_frames},
+            {"inlier_count", r.inlier_count},
+            {"inlier_ratio", r.inlier_ratio},
+            {"mean_residual_ms", r.mean_residual_ms},
+            {"confidence", r.confidence},
+            {"speed_drift_detected", r.speed_drift_detected}};
+}
+
 json to_json(const vsg::EventTracks &e) {
     json tracks = json::array();
     for (const vsg::media::MkvTrack &t : e.info.tracks) {
@@ -452,6 +470,7 @@ const Command kCommands[] = {
     {"audio-finish", 3, 4, "audio-finish takes the file, a delay in ms, the FLAC to write and, if wanted, the video's end in ns"},
     {"decode", 1, 2, "decode takes a file and, if wanted, which audio stream (0 is the first)"},
     {"correlate", 2, 2, "correlate takes two files"},
+    {"videodiff", 2, 2, "videodiff takes two files"},
     {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
 };
 
@@ -604,6 +623,7 @@ int main(int argc, char **argv) {
         status = engine.decode(args[0], *stream);
     }
     if (command == "correlate") status = engine.correlate(args[0], ref_track, args[1], tgt_track, role_given ? role : "Source 2");
+    if (command == "videodiff") status = engine.videodiff(args[0], args[1]);
     if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;
 }

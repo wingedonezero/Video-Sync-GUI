@@ -119,7 +119,9 @@ struct Line {
     double intercept = 0;
 };
 Line fit_line(std::span<const double> x, std::span<const double> y);
-// How well two series go together: the square of their correlation, 0 to 1.
+// How well two series go together: their correlation, -1 to 1 (not a
+// number when one of them does not vary), and its square.
+double correlation(std::span<const double> a, std::span<const double> b);
 double r_squared(std::span<const double> a, std::span<const double> b);
 
 } // namespace vsg::analysis

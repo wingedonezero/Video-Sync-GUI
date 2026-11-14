@@ -16,6 +16,7 @@
 #include "analysis/dense.h"
 #include "analysis/diagnosis.h"
 #include "analysis/sync_stability.h"
+#include "analysis/videodiff.h"
 #include "audio/finisher.h"
 #include "audio/frames.h"
 #include "audio/ogg_opus.h"
@@ -184,6 +185,13 @@ struct EventCorrelation {
     std::optional<analysis::SyncStability> stability; // empty: the check is off, or too few windows
 };
 
+// The delay between two videos from their pictures.            (JSON "videodiff")
+struct EventVideoDiff {
+    std::string ref_path, tgt_path;
+    double ref_fps = 0, tgt_fps = 0; // the rate each video's frames were read at
+    analysis::VideoDiffResult result;
+};
+
 // Everything a tool printed (tool-run).                      (JSON "tool_output")
 struct EventToolOutput {
     std::string output;
@@ -198,7 +206,7 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
-                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventToolOutput, EventResult>;
+                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

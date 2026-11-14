@@ -76,6 +76,9 @@ enum class Msg : int {
     AnalysisDecodeLooksLikeText = 708,
     // 709 was used while the GPU worker had only two of the methods; not used again
     AnalysisWorkerResultInvalid = 710,
+    VideoDiffNoFrames = 720,
+    VideoDiffTooFewMatches = 721,
+    VideoDiffExtractWarning = 722,
 
     // 900: command line
     UsageError = 900,

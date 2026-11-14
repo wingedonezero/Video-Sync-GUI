@@ -177,6 +177,11 @@ Line fit_line(std::span<const double> x, std::span<const double> y) {
 }
 
 double r_squared(std::span<const double> a, std::span<const double> b) {
+    const double r = correlation(a, b);
+    return r * r;
+}
+
+double correlation(std::span<const double> a, std::span<const double> b) {
     const double n = static_cast<double>(a.size());
     double sum_a = 0, sum_b = 0;
     for (size_t i = 0; i < a.size(); i++) sum_a += a[i], sum_b += b[i];
@@ -187,9 +192,8 @@ double r_squared(std::span<const double> a, std::span<const double> b) {
         saa += (a[i] - mean_a) * (a[i] - mean_a);
         sbb += (b[i] - mean_b) * (b[i] - mean_b);
     }
-    double r = sab / std::sqrt(saa * sbb);
-    r = r > 1.0 ? 1.0 : r < -1.0 ? -1.0 : r; // (numpy keeps it within -1 and 1; not a number stays that)
-    return r * r;
+    const double r = sab / std::sqrt(saa * sbb);
+    return r > 1.0 ? 1.0 : r < -1.0 ? -1.0 : r; // (numpy keeps it within -1 and 1; not a number stays that)
 }
 
 Diagnosis diagnose_audio_issue(std::span<const WindowResult> results, const DiagnosisSettings &settings, double framerate,

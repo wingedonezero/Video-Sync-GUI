@@ -24,7 +24,7 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 801 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 809 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 | 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
@@ -42,6 +42,7 @@ Started 2026-11-13.
 | 5d (second part). The correlation run over a file (`src/analysis/dense`, `src/base/npmath`), and `vsg correlate` | `plan_job` (which windows, which of them silent, which methods), `finish_job` (results, the log for one method and for several); `apply_filtering` (the filter by settings); `np::sum`, `mean`, `median`, `std` (numpy's way of adding up); `py::repr_float`. Settings: a number with a fraction as a new kind, and the 27 analysis settings a run reads, plus `gpu.memory_share`. `vsg correlate <file> <other file>`: decode, filter, windows, the worker with the audio in shared memory, the delay chosen. **The run without its GPU part same as the Python app on 154 runs (6,660 windows); whole runs on six real pairs (5,177 windows) the same to the last bit, with the delay chosen and every log line** |
 | 5d (third part). The other four methods in the worker (`src/gpu/correlate`) | GCC-SCOT, the whitened method, onset detection and spectrogram correlation, with torchaudio's `Spectrogram` and `MelSpectrogram` written out (Hann window, mirrored ends, the transform, the mel filter bank) and the peak search of the two feature methods. **All six methods: same 64-bit values as the Python app on 545 windows in the suite, 1,408 real windows per method outside it, and eleven whole runs of `vsg correlate` on real files (12,369 windows), with torch 2.12.1 and 2.14.1 alike** |
 | 5e. What a run's results say (`src/analysis/dbscan`, `dense_summary`, `diagnosis`, `sync_stability`, `src/base/pystats`) | `dbscan` (the groups of delays), `dense_summary` (the summary after a pass, with the groups and their transitions, now in the run's log), `diagnose_audio_issue` (one delay, PAL or linear drift, steps with each group's quality checks), `analyze_sync_stability` (over the run, or group by group for a stepped one); `pystats::mean` and `stdev` (Python's `statistics`, exact), `py::round_digits`. 20 more analysis settings. `vsg correlate` reports the kind of result and the stability record. **Same as the Python app on 1,442 cases, and twelve whole runs on real files with the summary, the diagnosis and the stability record the same** |
+| 5f. VideoDiff (`src/analysis/videodiff`, `src/base/nprandom`) | `dhash` (a frame's 64-bit fingerprint), `extract_frame_hashes` (ffmpeg, every frame or a sample), `match_frames`, `ransac_offset`, `detect_speed_drift`, `analyze_frames`, `probe_fps`; `np::Generator` (numpy's `default_rng(seed).integers`: SeedSequence, PCG64, its way of drawing a bounded number). `vsg videodiff <file> <other file>` and four settings. **Same as the Python app on 535 cases and on four whole runs over real files, with one rule made fixed (which of several equally near frames is matched); see "Piece 5f"** |
 
 ### Not done, and known gaps in the skeleton
 
@@ -96,6 +97,8 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Python's exact statistics | `statistics.mean`, `statistics.stdev` | `src/base/pystats.cpp` | 129 lists: delays, whole samples in ms, values from 1e-323 to 1e308 mixed, cancelling sums, the smallest floats | every bit identical |
 | Drift and stepping diagnosis | `drift_detection.py` (`diagnose_audio_issue` and what it calls) | `src/analysis/diagnosis.cpp` | 526 diagnoses: every correction mode, quality mode and fallback, the frame rates around 25, lossy and lossless codecs, drifts at rates around each threshold, 14 clearly stepped runs under 19 settings each | kind, every log line, every group, check and noise point identical; the slope as described under "Differences on purpose" |
 | Sync stability | `sync_stability.py` | `src/analysis/sync_stability.cpp` | 465 checks: off, too few windows, the run as a whole, stepped runs group by group, both outlier modes, thresholds of 0 and below | the record and every log line identical |
+| VideoDiff after the frames are read | `videodiff.py` (`_compute_dhash`, `_match_frames`, `_ransac_offset`, `_detect_speed_drift`, `_compute_confidence`, `run_native_videodiff`) | `src/analysis/videodiff.cpp` | 246 frames for the fingerprint (noise, blocks, smooth slopes, flat); 14 pairs of fingerprint lists for the matching; 83 whole analyses with the frame reading replaced by described fingerprints: shifts both ways, bits turned over, unrelated frames, still pictures, two offsets in one file, different speeds, exactly the counts and shares each confidence asks for, every error; 30 answers of ffprobe for the frame rate | results (every bit), logs and error texts identical to the Python app with numpy's sort made stable |
+| numpy's random whole numbers | `numpy.random.default_rng(seed).integers(0, n)` | `src/base/nprandom.cpp` | 162 sequences (12,960 numbers): 9 seeds from 0 to 2^64 - 1, 18 ranges from 1 to 2^63 - 1, among them ranges where a quarter to a half of the draws are thrown away | every number identical |
 
 Things the comparison pinned down that are easy to get wrong:
 
@@ -378,6 +381,19 @@ a mistake or a doubtful choice. None is changed without a decision.
 18. **A line of the summary that cannot be reached**: "(no clean
     transitions detected)" needs two groups and no change from one to the
     other in time order. Ported with the rest.
+19. **VideoDiff reads a video at 23.976 frames a second when ffprobe's
+    answer ends in a comma.** To read every frame the Python app asks
+    ffprobe for the video's rate (`-show_entries stream=r_frame_rate -of
+    csv=p=0`) and divides the two numbers of "24000/1001". For a stream
+    that carries side data ffprobe prints "30000/1001," with a comma
+    after it; the app cannot read that as a number and, without a word,
+    takes 23.976. Found on the US DVD of Princess Resurrection (MPEG-2,
+    30000/1001): it is read at 23.976, 36,190 frames where 29.97 would
+    give 45,238. For this disc that happens to be the film's own rate
+    (the disc repeats fields to reach 29.97); for true 29.97 or 25
+    material with side data it would be the wrong rate. The same
+    stand-in is used for any answer that is not two numbers. Ported as it
+    is (`parse_probe_fps`), with ffprobe run the same way.
 
 ### Fixed here: the Python app is wrong
 
@@ -498,6 +514,22 @@ a mistake or a doubtful choice. None is changed without a decision.
   not by running ffprobe: the same number, without the tool run's log
   line. It is the only line the Python app logs in a whole run that the
   native one does not.
+- **VideoDiff matches the earliest of several equally near frames.** For
+  a target frame the Python app sorts the reference frames by how many
+  bits their fingerprints differ in and takes the first one not taken yet;
+  it sorts with numpy's default sort, which does not keep equal values in
+  order and on this machine does not (numpy uses different sort code on
+  different CPUs). Which of several equally near frames is matched is
+  therefore not a rule of the Python app but an accident of the machine.
+  The native code takes the earliest. It matters where a video holds still
+  pictures (many frames with one fingerprint): see "Piece 5f".
+- **VideoDiff with a frame rate of nothing** (ffprobe printing "0/1") uses
+  the stand-in of 23.976; the Python app divides by zero. A failing ffmpeg
+  is logged by the tool runner (its error output, its exit code) and a
+  warning with the runner's error; the Python app logs the first 200
+  characters of the error output. ffprobe and ffmpeg are run through the
+  tool runner, so their commands are logged; the Python app runs both
+  directly and logs neither.
 - **A run can be cancelled**, and a child process dies with the app.
 - **`vsg --json` writes plain ASCII**, every other character as a `\u`
   escape, so no character inside a record can split it into two lines.
@@ -530,7 +562,7 @@ the `gpu` correlation kernels. Its pieces, in the order proposed:
 | 5c | Decoding to samples, and the filters (scipy's `butter`, `firwin`, `lfilter`, ported) | `correlation/decode.py`, `filtering.py` | done |
 | 5d | The correlation itself in `vsg-gpu`: SCC, GCC-PHAT, GCC-SCOT, whitened, onset, spectrogram (torchaudio's two transforms written out), and the dense run over a file | `correlation/methods/`, `gpu_correlation.py`, `dense.py` and its runners | done |
 | 5e | What a run's results say: the summary, the clusters (scikit-learn's DBSCAN, ported), drift and stepping diagnosis, sync stability | `dense.py` (summary), `drift_detection.py`, `sync_stability.py` | done |
-| 5f | VideoDiff | `videodiff.py` | |
+| 5f | VideoDiff | `videodiff.py` | done |
 | 5g | Source separation (1,781 lines around the `audio-separator` package and its models) | `source_separation.py` | to discuss first |
 
 Found before starting 5c (2026-11-14): **the Python app's own maths depends on
@@ -614,6 +646,53 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   filter, a `log10` per window of a run) any of these speeds is far below
   anything that could be noticed: a thousand calls at the slowest figure is
   2 ms. It would only matter in a loop over every sample.
+
+#### Piece 5f: VideoDiff, and the one rule that had to be fixed
+
+`vsg videodiff <file> <other file>` reads every frame of both videos (or a
+sample, `analysis.videodiff_sample_fps`) through ffmpeg as 32 x 32 grey
+pictures, reduces each to a 64-bit fingerprint, matches frames whose
+fingerprints differ in few bits, and takes the delay most matched pairs
+agree on. The step for a job (the delay chain with the video's container
+delay) comes with the analysis step.
+
+- **numpy's random numbers are ported.** The delay is found by trying the
+  time difference of one matched pair picked at random, 2,000 times
+  (`default_rng(seed=42).integers(0, n)`). To give the Python app's answer
+  the native code draws the same numbers: numpy's SeedSequence, the PCG64
+  generator, and numpy's way of turning a draw into a number below n
+  (`src/base/nprandom`). 12,960 numbers of 162 sequences are the same.
+- **Which of several equally near frames is matched was not a rule in the
+  Python app**: it depends on numpy's sort, which differs between CPUs
+  (see "Differences on purpose"). The native code takes the earliest, and
+  the reference is the Python app with numpy's sort made stable. Measured
+  against the Python app as it is, on the machine the reference was made
+  on:
+  - made-up videos: another answer in 8 of 83 analyses, every one with
+    still pictures or heavy differences. In one (still stretches of 60
+    and 190 frames, true delay 208.5 ms) the fixed rule gives 208.542 ms with 340
+    of 395 pairs agreeing, HIGH; numpy's order gives 198.115 ms with 168
+    agreeing, LOW.
+  - real files (`Tests/native_port/videodiff/compare_real.py`, Princess
+    Resurrection episode 1): the native result equals the Python app with
+    the stable sort to the last bit on all four runs, with the same log
+    lines. The Python app as it is has fewer pairs agreeing every time
+    and, reading every frame, another delay:
+
+    | Run | Native, and Python with a stable sort | Python as it is |
+    |---|---|---|
+    | US DVD against the encode, every frame | 56 ms, 13,179 of 32,695 pairs agree | 34 ms, 11,405 of 32,553 |
+    | US DVD against the Japanese DVD, 6 frames a second | -2000 ms, 1,517 of 7,027 | -2000 ms, 1,149 of 6,980 |
+    | Blu-ray against the US DVD, 2 frames a second | 500 ms, 1,216 of 2,152 | 500 ms, 999 of 2,134 |
+    | The encode against the US DVD, 4 frames a second, looser settings | 0 ms, 3,512 of 5,548 | 0 ms, 2,700 of 5,529 |
+
+  - Every one of these real runs has LOW confidence, and their delays do
+    not agree with the audio correlation's (Blu-ray against US DVD: +662
+    ms by audio). On these sources VideoDiff is not a measurement to act
+    on, in the Python app or here.
+- **The frame rate quirk** is item 19 under "Python behaviour kept as it
+  is": the first comparison differed because the native code read the US
+  DVD at its 29.97 where the Python app silently takes 23.976.
 
 #### Piece 5d: how the GPU correlation is split, and what was measured
 

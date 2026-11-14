@@ -232,6 +232,17 @@ std::string text_of(const EventCorrelation &e) {
     return out;
 }
 
+std::string text_of(const EventVideoDiff &e) {
+    const analysis::VideoDiffResult &r = e.result;
+    std::string out = std::format("{} against {}\n  frames read: {} at {:.3f} fps, {} at {:.3f} fps\n  matched: {}, of which {} agree ({:.1f}%)",
+                                  e.tgt_path, e.ref_path, r.target_frames_extracted, e.tgt_fps, r.ref_frames_extracted, e.ref_fps,
+                                  r.matched_frames, r.inlier_count, r.inlier_ratio * 100);
+    out += std::format("\n  delay: {:+d} ms (unrounded {:+.3f} ms; confidence {}, off by {:.1f} ms on average)", r.offset.value,
+                       r.raw_offset_ms, r.confidence, r.mean_residual_ms);
+    if (r.speed_drift_detected) out += "\n  the two videos seem to run at different speeds: the delay changes over the file";
+    return out;
+}
+
 std::string text_of(const EventToolOutput &e) { return e.output; }
 
 std::string text_of(const EventResult &e) {

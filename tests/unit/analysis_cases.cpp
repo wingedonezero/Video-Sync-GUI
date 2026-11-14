@@ -22,7 +22,11 @@
 // tests/data/run_analysis.json (tests/test_run_analysis.py): what is made of
 // a run's results: the groups of delays, the summary of a pass, the diagnosis
 // of drift and stepping, the stability check; and Python's exact statistics.
+//
+// tests/data/videodiff.json (tests/test_videodiff.py): frame fingerprints,
+// matching, the offset from matched frames, and numpy's random whole numbers.
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstdint>
@@ -47,7 +51,9 @@
 #include "analysis/global_shift.h"
 #include "analysis/sync_stability.h"
 #include "analysis/tracks.h"
+#include "analysis/videodiff.h"
 #include "base/npmath.h"
+#include "base/nprandom.h"
 #include "base/pystats.h"
 #include "base/pytext.h"
 #include "media/hash.h"
@@ -590,6 +596,112 @@ json run_analysis_case(const json &c, const json &runs) {
                                from_bits(c["scan_start"]), from_bits(c["scan_end"]), settings));
 }
 
+// A frame and a pair of videos as tests/reference/gen_videodiff.py describes them.
+std::vector<uint8_t> described_frame(const std::string &kind, int64_t seed) {
+    uint32_t x = static_cast<uint32_t>((static_cast<uint64_t>(seed) * 2654435761u) & 0x7FFFFFFF);
+    auto noise = [&x] {
+        x = (x * 1103515245u + 12345u) & 0x7FFFFFFF;
+        return static_cast<uint8_t>((x >> 16) & 0xFF);
+    };
+    std::vector<uint8_t> frame(1024);
+    if (kind == "noise") {
+        for (uint8_t &v : frame) v = noise();
+    } else if (kind == "blocks") {
+        uint8_t blocks[64];
+        for (uint8_t &v : blocks) v = noise();
+        for (size_t i = 0; i < 1024; i++) frame[i] = blocks[(i / 32 / 4) * 8 + (i % 32) / 4];
+    } else if (kind == "smooth") {
+        const int64_t base = seed % 200, a = (seed >> 3) % 7 - 3, b = (seed >> 6) % 7 - 3;
+        for (int64_t i = 0; i < 1024; i++)
+            frame[static_cast<size_t>(i)] =
+                static_cast<uint8_t>(std::clamp<int64_t>(base + (a * (i % 32) + b * (i / 32) + 1000) / 2 - 500 + (noise() & 3), 0, 255));
+    } else {
+        std::fill(frame.begin(), frame.end(), static_cast<uint8_t>(seed % 256));
+    }
+    return frame;
+}
+
+uint64_t splitmix(uint64_t x) {
+    x += 0x9E3779B97F4A7C15ull;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+    return x ^ (x >> 31);
+}
+
+void described_videos(const json &v, FrameHashes &ref, FrameHashes &target) {
+    const int64_t n_ref = v["n_ref"], n_target = v["n_target"], seed = v["seed"];
+    const double ms_ref = 1000.0 / v["fps_ref"].get<double>(), ms_target = 1000.0 / v["fps_target"].get<double>();
+    for (int64_t i = 0; i < n_ref; i++) {
+        int64_t scene = i;
+        for (const json &still : v["static"])
+            if (still[0].get<int64_t>() <= i && i < still[1].get<int64_t>()) {
+                scene = still[0];
+                break;
+            }
+        ref.hashes.push_back(splitmix(static_cast<uint64_t>(seed * 1000003 + scene)));
+        ref.timestamps_ms.push_back(static_cast<double>(i) * ms_ref);
+    }
+    const int64_t junk_every = v["junk_every"], max_flips = v["max_flips"];
+    for (int64_t j = 0; j < n_target; j++) {
+        const int64_t source = j + (!v["second_at"].is_null() && j >= v["second_at"].get<int64_t>() ? v["shift2"] : v["shift"]).get<int64_t>();
+        uint64_t h;
+        if (source < 0 || source >= n_ref || (junk_every && j % junk_every == 1)) {
+            h = splitmix(static_cast<uint64_t>(seed * 7919 + 21845 + j));
+        } else {
+            h = ref.hashes[static_cast<size_t>(source)];
+            const int64_t flips = ((j * 2654435761) >> 11) % (max_flips + 1);
+            for (int64_t k = 0; k < flips; k++) h ^= uint64_t{1} << ((j * 31 + k * 17) % 64);
+        }
+        target.hashes.push_back(h);
+        target.timestamps_ms.push_back(static_cast<double>(j) * ms_target);
+    }
+}
+
+// The cases of tests/data/videodiff.json.
+json videodiff_case(const json &c) {
+    const std::string op = c["op"];
+    if (op == "np_integers") {
+        np::Generator random(std::stoull(c["seed"].get<std::string>()));
+        const int64_t n = static_cast<int64_t>(std::stoull(c["n"].get<std::string>()));
+        json out = json::array();
+        for (size_t i = 0; i < c["out"].size(); i++) out.push_back(std::to_string(random.integers(0, n)));
+        return out;
+    }
+    if (op == "dhash") {
+        char text[17];
+        std::snprintf(text, sizeof text, "%016llx",
+                      static_cast<unsigned long long>(dhash(described_frame(c["frame"][0], c["frame"][1].get<int64_t>()))));
+        return std::string(text);
+    }
+    if (op == "probe_fps")
+        return json::array({to_bits(parse_probe_fps(c["text"].get<std::string>())), probe_fps_command("ffprobe", "/a folder/video 1.mkv")});
+    FrameHashes ref, target;
+    described_videos(c["videos"], ref, target);
+    if (op == "match") {
+        json out = json::array();
+        for (const FrameMatch &m : match_frames(ref.hashes, ref.timestamps_ms, target.hashes, target.timestamps_ms, c["max_hamming"].get<int64_t>()))
+            out.push_back(json::array({to_bits(m.ref_ms), to_bits(m.target_ms)}));
+        return out;
+    }
+    // "analyze"
+    VideoDiffSettings settings;
+    for (const auto &[key, value] : c["settings"].items()) {
+        if (key == "videodiff_sample_fps") settings.videodiff_sample_fps = value;
+        else if (key == "videodiff_match_threshold") settings.videodiff_match_threshold = value;
+        else if (key == "videodiff_min_matches") settings.videodiff_min_matches = value;
+        else if (key == "videodiff_inlier_threshold_ms") settings.videodiff_inlier_threshold_ms = value;
+        else throw std::runtime_error("a VideoDiff setting the runner does not know: " + key);
+    }
+    std::vector<Note> log = videodiff_intro(settings);
+    const auto analyzed = analyze_frames(ref, target, settings, "ref.mkv", "target.mkv", log);
+    if (!analyzed) return json{{"error", analyzed.error().text}, {"log", texts(log)}};
+    const VideoDiffResult &r = *analyzed;
+    return json{{"result", json::array({r.offset.value, to_bits(r.raw_offset_ms), r.matched_frames, r.inlier_count, to_bits(r.inlier_ratio),
+                                        to_bits(r.mean_residual_ms), r.confidence, r.ref_frames_extracted, r.target_frames_extracted,
+                                        r.speed_drift_detected})},
+                {"log", texts(log)}};
+}
+
 } // namespace
 
 int run_analysis_cases(const char *path) {
@@ -601,7 +713,8 @@ int run_analysis_cases(const char *path) {
     const json data = json::parse(std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
     for (const json &c : data["cases"]) {
         // which reference file this is shows in a key only it has
-        const json out = data.contains("files")     ? tracks_case(c, data["files"])
+        const json out = data.contains("videodiff") ? videodiff_case(c)
+                         : data.contains("files")   ? tracks_case(c, data["files"])
                          : data.contains("sklearn") ? run_analysis_case(c, data["runs"])
                          : data.contains("runs")    ? run(c, data["runs"])
                          : data.contains("numpy")   ? dense_case(c)

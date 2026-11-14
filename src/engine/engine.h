@@ -87,6 +87,10 @@ class Engine {
     // settings). role names the second file in the log ("Source 2").
     Status correlate(const std::string &ref_path, int64_t ref_stream, const std::string &tgt_path, int64_t tgt_stream,
                      const std::string &role);
+    // Measures the delay of the second file's video against the first's from
+    // the pictures themselves (VideoDiff): every frame of both reduced to a
+    // fingerprint, the frames matched, the delay most matches agree on.
+    Status videodiff(const std::string &ref_path, const std::string &tgt_path);
     // Runs any program through the tool runner, with the log settings in effect.
     Status tool_run(const std::vector<std::string> &argv);
 
