@@ -47,6 +47,34 @@ Started 2026-11-13.
 | 5g (second part). Separation with an HTDemucs model, in the worker (`src/gpu/htdemucs`, `separate`, `src/analysis/separation`) | `HTDemucs` (the network, from the weights file's own settings, operation by operation as the Python model), `vsg-gpu separate <request>` (a mono signal's vocals, or everything but them: the model run twice with fixed shifts over overlapping segments, the stems lowered to a peak of 0.9, cut to 16 bits and averaged), `plan_separation` (the windows a long track is done in). **The network: every one of 37 stages the same bytes as the Python model on five blocks of audio. The whole separation: every window's stems and the answer the same bytes as the Python app's on real audio of 0.3 s to 640 s, both modes, with torch 2.12.1 and 2.14.1 alike; with two things held still in Python, the random shifts and the attention kernel: see "Piece 5g"** |
 | 5g (third part). Separation in `vsg correlate` (`src/analysis/separation`, `src/engine`) | `find_separation_model` (the model a settings name stands for, its weights file found and its checksum verified), `separation_timeout`, `separation_target`; the engine separates both tracks of a pair through the worker (audio in and out by shared memory, a time limit, cancel) and falls back to both tracks as they are when either fails. `vsg correlate --separate`, six settings (`source_separation_mode`, `_model`, `_model_dir`, `_timeout`, `correlation_method_source_separated`, `delay_selection_mode_source_separated`). **Whole runs on real files against the Python app: see "Piece 5g"** |
 
+### Set aside for later (maintainer, 2026-11-14)
+
+The maintainer's order: get everything else ported and working together
+first, so the rewrite is nearly whole, then come back to these.
+
+- **The other separation models**: the Roformer in its two kinds
+  (BS-Roformer, three installed models; MelBand Roformer, three), and any
+  other family after them. Until then a setting that names one of them is
+  answered with a warning and the pair is correlated unseparated. HTDemucs,
+  the one normally used, is done.
+- **The attention kernel (SDPA)**: `scaled_dot_product_attention` gives
+  other last digits on torch 2.14 than on 2.12 through the GPU library's
+  own kernel, and the same bytes through plain matrix products, which is
+  what the separation model uses now (and what the OCR model can use). To
+  be looked into properly: why the two kernel builds differ, what each path
+  costs, and which one the app should settle on for separation and OCR.
+- **32-bit or 64-bit floats in the correlation**: measured, 32-bit kept
+  for now (open item 9).
+- **GCC-SCOT and the whitened method** were meant to differ from GCC-PHAT
+  and today do not ("Python behaviour kept as it is", 15).
+- **VideoDiff** is to be reworked; it is ported as the Python app has it.
+- **Separation, kept as the Python app does it, to be decided**: 48 kHz
+  audio into a model trained on 44.1 kHz; one bad window undoing the whole
+  separation; a stem's level stepping at a window's edge ("Python
+  behaviour kept as it is", 20 to 22).
+- **Putting models into `.config/models/`**: the folder is looked in, but
+  nothing fills it yet.
+
 ### Not done, and known gaps in the skeleton
 
 - **torch 2.14.1 is installed** at `/opt/libtorch/2.14.1+rocm7.2/` by
@@ -633,7 +661,7 @@ the `gpu` correlation kernels. Its pieces, in the order proposed:
 | 5d | The correlation itself in `vsg-gpu`: SCC, GCC-PHAT, GCC-SCOT, whitened, onset, spectrogram (torchaudio's two transforms written out), and the dense run over a file | `correlation/methods/`, `gpu_correlation.py`, `dense.py` and its runners | done |
 | 5e | What a run's results say: the summary, the clusters (scikit-learn's DBSCAN, ported), drift and stepping diagnosis, sync stability | `dense.py` (summary), `drift_detection.py`, `sync_stability.py` | done |
 | 5f | VideoDiff | `videodiff.py` | done |
-| 5g | Source separation (1,781 lines around the `audio-separator` package and its models) | `source_separation.py` | under discussion: see "Piece 5g" |
+| 5g | Source separation (1,781 lines around the `audio-separator` package and its models) | `source_separation.py` | HTDemucs done; the Roformer models set aside for later: see "Piece 5g" |
 
 Found before starting 5c (2026-11-14): **the Python app's own maths depends on
 the CPU in the last bit.** On a CPU with AVX-512 (this one) numpy uses its
@@ -785,7 +813,9 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   the GPU (done); the way it is applied (steps 3 to 5 above) and the app's
   windows (done, in the worker); the settings (mode, model, model folder,
   timeout, method and delay mode for separated pairs) and the use from
-  `vsg correlate --separate` (done); then the Roformer and its two kinds.
+  `vsg correlate --separate` (done); then the Roformer and its two kinds
+  (**set aside by the maintainer on 2026-11-14 until the rest of the app
+  is ported**: see "Set aside for later").
   Still open for HTDemucs: the `.config/models/separation` folder is only
   looked in, nothing puts models there yet (the setting can point at the
   Python app's folder meanwhile); which pairs of a job are separated is
@@ -1433,8 +1463,8 @@ the 2.12.0 and older zips; what changed inside AOTriton between 0.11.2 and
 1. PaddleOCR-VL in C++: proven for the native engine on DVD-size frames (see
    status below). Left: PGS frame sizes, the 2x engine, the tokenizer's encode
    side, and the decision on GEMM auto-tuning.
-2. Source separation: htdemucs first; the other model families one at a time.
-   The MDX models are ONNX files.
+2. Source separation: htdemucs is done; the other model families one at a
+   time, later (see "Set aside for later"). The MDX models are ONNX files.
 3. ISC: export to a file or write the model.
 4. VapourSynth: confirm its current build can leave out the Python parts.
 5. Pillow's 8-bit resize: confirm it is whole-number maths (expected) so the
