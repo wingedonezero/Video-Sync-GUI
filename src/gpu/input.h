@@ -40,6 +40,26 @@ class Input {
             ::close(fd);
         }
     }
+    // The whole file, however long it is.
+    explicit Input(const std::string &path) {
+        const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+        if (fd < 0) throw std::runtime_error("cannot open " + path + ": " + std::strerror(errno));
+        struct stat info {};
+        if (::fstat(fd, &info) != 0) {
+            ::close(fd);
+            throw std::runtime_error("cannot read the size of " + path);
+        }
+        size_ = static_cast<size_t>(info.st_size);
+        if (size_) {
+            void *mapped = ::mmap(nullptr, size_, PROT_READ, MAP_SHARED, fd, 0);
+            const int error = errno;
+            ::close(fd);
+            if (mapped == MAP_FAILED) throw std::runtime_error("cannot map " + path + ": " + std::strerror(error));
+            data_ = mapped;
+        } else {
+            ::close(fd);
+        }
+    }
     ~Input() {
         if (data_) ::munmap(data_, size_);
     }
@@ -47,6 +67,7 @@ class Input {
     Input &operator=(const Input &) = delete;
 
     const void *data() const { return data_; }
+    size_t size() const { return size_; }
 
   private:
     void *data_ = nullptr;

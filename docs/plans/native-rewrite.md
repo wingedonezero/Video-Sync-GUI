@@ -24,7 +24,7 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 809 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 812 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 | 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
@@ -43,6 +43,7 @@ Started 2026-11-13.
 | 5d (third part). The other four methods in the worker (`src/gpu/correlate`) | GCC-SCOT, the whitened method, onset detection and spectrogram correlation, with torchaudio's `Spectrogram` and `MelSpectrogram` written out (Hann window, mirrored ends, the transform, the mel filter bank) and the peak search of the two feature methods. **All six methods: same 64-bit values as the Python app on 545 windows in the suite, 1,408 real windows per method outside it, and eleven whole runs of `vsg correlate` on real files (12,369 windows), with torch 2.12.1 and 2.14.1 alike** |
 | 5e. What a run's results say (`src/analysis/dbscan`, `dense_summary`, `diagnosis`, `sync_stability`, `src/base/pystats`) | `dbscan` (the groups of delays), `dense_summary` (the summary after a pass, with the groups and their transitions, now in the run's log), `diagnose_audio_issue` (one delay, PAL or linear drift, steps with each group's quality checks), `analyze_sync_stability` (over the run, or group by group for a stepped one); `pystats::mean` and `stdev` (Python's `statistics`, exact), `py::round_digits`. 20 more analysis settings. `vsg correlate` reports the kind of result and the stability record. **Same as the Python app on 1,442 cases, and twelve whole runs on real files with the summary, the diagnosis and the stability record the same** |
 | 5f. VideoDiff (`src/analysis/videodiff`, `src/base/nprandom`) | `dhash` (a frame's 64-bit fingerprint), `extract_frame_hashes` (ffmpeg, every frame or a sample), `match_frames`, `ransac_offset`, `detect_speed_drift`, `analyze_frames`, `probe_fps`; `np::Generator` (numpy's `default_rng(seed).integers`: SeedSequence, PCG64, its way of drawing a bounded number). `vsg videodiff <file> <other file>` and four settings. **Same as the Python app on 535 cases and on four whole runs over real files, with one rule made fixed (which of several equally near frames is matched); see "Piece 5f"** |
+| 5g (first part). Reading model weights (`src/gpu/checkpoint`) | `Checkpoint`: a file written by `torch.save` (a zip with nothing compressed, one pickle of protocol 2, one entry of numbers per tensor) read as it is, with no conversion step: the pickle as a tree of plain values, tensors copied out by name. `vsg-gpu weights <file>` lists a file's tensors and settings. **Every tensor of the seven installed separation models (1,097,161,752 numbers in 4,682 tensors) the same as `torch.load` gives, and the Demucs file's class and 62 settings** |
 
 ### Not done, and known gaps in the skeleton
 
@@ -664,12 +665,56 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   `audio-separator` runs each (about 5,500 lines of Python there: loading
   and normalising the audio, chunks with overlap, the stems), and reading
   the weight files, which are PyTorch's own zip-and-pickle format.
-- **The model folders are to be put in order with this piece.** Today the
+- **The model folders are put in order with this piece.** Today the
   Python app has two: `.config/` (settings backups, logs, reports, fonts,
   OCR dictionaries, and the separation and ISC models) and `models/` (ISC,
-  OCR, Silero VAD, SSCD). The maintainer leans to one config folder with
-  the models inside it. The native app's config and data folders have not
-  been discussed yet: to settle before 5g starts.
+  OCR, Silero VAD, SSCD). **Decided (maintainer, 2026-11-14): one hidden
+  `.config` folder next to the programs, everything in it, the models too;
+  the settings file stays beside the programs.**
+
+  ```
+  vsg, vsg-gui, vsg-gpu, ffmpeg, ffprobe
+  vsg.toml                  the settings
+  .config/
+    logs/  reports/
+    fonts/  ocr/            dictionaries and the like
+    models/
+      separation/  isc/  sscd/  ocr/  silero_vad/
+  ```
+
+  Where a kind of model is looked for stays a setting (the Python app has
+  `source_separation_model_dir`), empty meaning its folder under
+  `.config/models/`. Not built yet: it comes with the first command that
+  loads a model by name.
+- **HTDemucs first** (maintainer: the one normally used).
+- **How the Python app runs HTDemucs, as read from the code** (to be
+  ported step for step):
+  1. The app writes the 48 kHz mono audio as a WAV and, for a track longer
+     than 5 minutes and 15 seconds, separates it in windows of 5 minutes
+     with 15 seconds of real audio either side, keeping only the middle.
+  2. `audio-separator` (0.44.2) loads the WAV at the rate it is told, which
+     is the audio's own 48 kHz: nothing is resampled, and the model, which
+     was trained on 44.1 kHz, is given 48 kHz samples as they are. Mono
+     becomes two equal channels.
+  3. The mix is brought to zero mean and unit spread, and the model is
+     applied the way Demucs does: twice, each time moved by a random number
+     of samples up to half a second and moved back (the "shift trick"), in
+     segments of 7.8 s (39/5, from the weights file) that overlap by a
+     quarter and are blended with a triangle.
+  4. Each of the four stems is brought down to a peak of 0.9 when it is
+     above that, cut to 16-bit whole numbers and written as a WAV.
+  5. The app reads the stems back (16-bit to float, the two channels
+     averaged) and takes the vocals, or for "instrumental" adds up the
+     three that are not vocals.
+- **The random shifts make the Python app's separation differ from run to
+  run**: `random.randint` without a seed. The native code will have to use
+  fixed ones; to be measured and put to the maintainer when that step is
+  reached, with what it changes in the delays found afterwards.
+- **Order of work for 5g**: the weights reader (done); the HTDemucs
+  network on torch C++, checked layer by layer against the Python model on
+  the GPU; the way it is applied (steps 3 to 5 above) and the app's
+  windows; the command, the settings (mode, model, model folder, timeout)
+  and the use from `vsg correlate`; then the Roformer and its two kinds.
 - **VideoDiff is to be reworked later** (maintainer): the port is as the
   Python app has it; its weak results on real files are a matter for that
   rework, not this port.

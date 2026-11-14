@@ -69,7 +69,7 @@ src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              passthrough cuts, the FLAC finisher
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
-             of audio windows)
+             of audio windows, reading model weights)
 src/base/    log, errors, message numbers, settings, exact types, processes,
              file mapping, shared memory, Python's text rules (pytext),
              numpy's sums (npmath) and random numbers (nprandom), Python's
