@@ -1144,6 +1144,32 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   further, with changes in indexing, the track and the decoder's packet
   search.
 
+- **ffms2 against BestSource, measured (2026-11-14).** BestSource is the
+  newer library by ffms2's first author, who calls ffms2 obsolete; ffms2
+  has another maintainer and commits from April 2026. Three programs built
+  against our FFmpeg fork: ffms2 at the installed plugin's commit
+  (`adf56fb`), ffms2 at master (`3af2ef2`), BestSource R23 (2026-10-28,
+  which asks for FFmpeg 9.0). Five whole files: a 1080p H.264 WEB episode
+  (34,526 frames), an H.264 Blu-ray episode (34,069), an interlaced MPEG-2
+  DVD episode (43,347), a 480p H.264 encode that declares 2997/100
+  (35,083), a 10-bit HEVC file (42,624). The truth is every frame decoded
+  in order by the `ffmpeg` program, each picture hashed.
+
+  | | ffms2 (both commits) | BestSource R23 |
+  |---|---|---|
+  | every frame in order | the truth's picture, all five files | the same |
+  | 1,080 frames a file asked for out of order (600 anywhere, 80 places walked backwards for 6 frames) | none wrong | none wrong |
+  | every frame's time | the same in both commits | the same as ffms2's |
+  | first open of a file | 0.08 to 0.65 s | 4.2 to 81 s (one whole decode: WEB 24 s, Blu-ray 50 s, DVD 4 s, 480p 6 s, HEVC 81 s) |
+  | one frame out of order | WEB 37 ms, Blu-ray 79 ms, DVD 1 ms, 480p 17 ms, HEVC 190 ms | 28 ms, 63 ms, 2 ms, 12 ms, 117 ms |
+
+  The two ffms2 commits gave the same result in every measurement. Not
+  tried: VC-1, M2TS and TS (where ffms2's own manual says a seek can be
+  off by a few frames), MP4, a file with holes in its timestamps. The
+  programs and scripts are in
+  `~/Desktop/Makemkv/Tests/native_port/source_filters/` (`run_file.sh
+  <name> <video>` runs one file through all three).
+
 #### Piece 6a: subtitle files, notes
 
 - **The encodings are the Encoding Standard's**, not Python's and not the
