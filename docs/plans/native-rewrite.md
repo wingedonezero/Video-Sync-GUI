@@ -24,7 +24,7 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 764 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 766 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 | 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
@@ -35,6 +35,7 @@ Started 2026-11-13.
 | 4f. FLAC finisher (`src/audio/flac_encode`, `flac_verify`, `finisher`) | `finish`: read the source's format (ffprobe), scan the decoded source for what the output must hold, encode with one ffmpeg run, decode the FLAC and check it (samples by SHA-256, the file's own sample total and MD5, format, channel layout); `build_filter_graph`, `build_encode_command`, `ExpectedScan`, `check_output`, `parse_streaminfo`, `canonical_bytes`; `media::stream_tool` (a tool's output handed on in pieces) and `media::Sha256` / `Md5` (FFmpeg's); `vsg audio-finish <file> <ms> <out.flac> [<video end ns>]`. **Same as the Python app on 1,255 crafted cases and on 76 runs over 38 real files** |
 | 5a. Delay selection (`src/analysis`) | `calculate_delay` (Mode (Most Common), Mode (Clustered), Mode (Early Cluster), First Stable, Average), `find_first_stable_segment_delay`; `py::sum` (Python's float sum). **Same as the Python app on 2,040 cases.** No command yet: it comes with the correlation run, and its settings need a new kind of setting (a number with a fraction) |
 | 5b. The logic around a run (`src/analysis/tracks`, `global_shift`) | `select_audio_track`, `format_track_details`, `container_delay_info`, `calculate_delay_chain`, `find_actual_correlation_track_delay`, `normalize_lang`, `audio_stream_for`, `calculate_global_shift`, `apply_global_shift_to_delays`. **Same as the Python app on 2,723 cases.** No command yet (comes with the correlation run) |
+| Correctly rounded maths (`libs/core-math`, `src/base/crmath.h`) | `cr::sin`, `cos`, `tan`, `exp`, `log`, `log10`, `atan`, `hypot`: the double nearest the true value, the same on every machine. Checked against true values worked out to 400 bits on 12,944 values, 886 of them ones the system library gets wrong; the system library in their place fails 1,114 |
 
 ### Not done, and known gaps in the skeleton
 
@@ -431,11 +432,14 @@ itself against an independent calculation at 300 bits (mpmath).
 
 So neither "what the Python app gives" nor "what the system library gives" is
 one fixed answer for these functions: both depend on the CPU. Only the
-correctly rounded value is the same everywhere. To decide: vendor CORE-MATH
-(one C file per function, self-contained) in `libs/` and use it wherever the
-native app takes one of these functions on a value that matters, with the
-reference for those values computed at high precision instead of taken from
-numpy.
+correctly rounded value is the same everywhere.
+
+**Decided 2026-11-14: CORE-MATH is in `libs/core-math` and is used wherever
+the native app takes one of these functions on a value that matters**
+(`src/base/crmath.h`), from piece 5c on. For such values the reference is the
+true value computed at high precision, not what numpy gives; where the
+Python app's own result differs from it, that is counted and recorded, not
+matched.
 
 Speed, measured the same day (`check/mathspeed.c`, `check/numpyspeed.py`;
 nanoseconds per call on this CPU, best of three runs over 5,000,000 values):

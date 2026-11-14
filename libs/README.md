@@ -21,7 +21,7 @@ programs: the maintainer's MKVToolNix-Mod, installed system-wide.
 | Library | Changed from upstream | What our changes are |
 |---|---|---|
 | `ffmpeg/` | **yes**: it is the maintainer's fork, taken whole | the fork's changes (strict decoding errors for TrueHD / DTS-HD, and the rest of its commits); none of ours on top |
-| `zlib/`, `tomlc17/`, `json/` | no | none |
+| `zlib/`, `tomlc17/`, `json/`, `core-math/` | no | none |
 
 ## The releases
 
@@ -31,8 +31,9 @@ programs: the maintainer's MKVToolNix-Mod, installed system-wide.
 | `zlib/` | zlib 1.4 (2026-11-05) | https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.xz | tarball sha256 `4f11c512053d7bab8d9e9b89bde3575add3e4c50a383b42ef6cb837035fc5a7c` (= the hash published on https://zlib.net/) |
 | `tomlc17/` | tomlc17 R261109 (2026-11-10; tag commit `aa4ca1bc5fe6382ac631a8d1428077a9a084a64d`) | `src/tomlc17.c`, `src/tomlc17.h`, `LICENSE` from https://github.com/cktan/tomlc17 at that tag | `tomlc17.c` sha256 `7476923b6c9b8f0858b82b63ed6107f57448882983390e70c31327f7d3e2a362`, `tomlc17.h` sha256 `29c0909092f4b23c7edce705167064f4a90548db5334b4aa2cd95d7ad801adb9` |
 | `json/` | nlohmann/json 3.12.0 (2025-04-11), the single header | https://github.com/nlohmann/json/releases/download/v3.12.0/json.hpp | `json.hpp` sha256 `aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63` (= the hash in the release notes) |
+| `core-math/` | CORE-MATH at commit `018fa97cbdacf59924b899a9dfa422d532cb2bb7` (2026-11-10; the project has no numbered releases) | https://gitlab.inria.fr/core-math/core-math: `src/binary64/<function>/<function>.c` for sin, cos, tan, exp, log, log10, atan, hypot (log and log10 with their `dint.h`), and `LICENSE` | taken with git from that commit (git checks every file against the commit); sha256 of each file in the commit message of `9d8dae92`; every function checked against the true value worked out to 400 bits on 12,944 values (`tests/test_exact_math.py`) |
 
-All four were the newest release of each on 2026-11-13.
+All four were the newest release of each on 2026-11-13; CORE-MATH's commit was its newest on 2026-11-14.
 
 ## How each is built and used
 
@@ -42,6 +43,7 @@ All four were the newest release of each on 2026-11-13.
 | `ffmpeg/` | `mk/ffmpeg.mk`: its own configure + make, static, autodetection off, zlib ours | `src/media` links its libraries; the `ffmpeg` and `ffprobe` programs are shipped next to the app |
 | `tomlc17/` | `mk/modules.mk`: one `.c` file into `libvsg-base.a` | `src/base/settings.cpp` reads the settings file with it |
 | `json/` | header only | `src/cli` (the `--json` rendering), `src/engine` and `src/gpu` (worker messages) |
+| `core-math/` | `mk/modules.mk`: one `.c` file per function into `libvsg-base.a` (GNU C, `-frounding-math`, no `-march`) | `src/base/crmath.h`: correctly rounded sin, cos, tan, exp, log, log10, atan, hypot, for values whose last digit matters (filter design first) |
 
 ## Still to come (the second batch)
 

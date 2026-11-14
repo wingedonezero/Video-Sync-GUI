@@ -67,7 +67,8 @@ src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch
 src/base/    log, errors, message numbers, settings, exact types, processes,
-             file mapping, Python's text rules (pytext)
+             file mapping, Python's text rules (pytext), correctly rounded
+             maths (crmath)
 libs/        every library, built from source (libs/README.md)
 mk/          the build rules
 tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference/
@@ -97,6 +98,10 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   are for programming errors, not for a missing file or a failed tool.
 - **Every warning and error has a message number** (`Msg`), never reused.
   Tests check the number, not the wording.
+- **Maths functions whose last digit matters go through `src/base/crmath.h`**
+  (`cr::sin`, `cr::tan`, `cr::log10`, ...: CORE-MATH, always the nearest
+  double). The system's `sin`, `tan`, `exp`, `log10` are not always right in
+  the last digit and change with the CPU. `sqrt` is exact as it is.
 - **Exact types** (`src/base/types.h`): `Ms`, `Ns`, `Frames`, `Samples`,
   `Rational`. No floating point for anything on a discrete grid; no bare
   `int64_t` for a time or a count in an interface.

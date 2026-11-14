@@ -18,7 +18,20 @@
 JSON_INC := -isystem $(LIBS)/json
 
 # ---- base ----
-base_EXTRA := $(BUILD)/base/tomlc17.o
+# CORE-MATH (libs/core-math): correctly rounded maths functions, one C file
+# each, compiled into the base library. GNU C (it uses inline assembly) and
+# -frounding-math, as its own build
+# uses; no -march, so the app runs on any 64-bit PC (on one without fused
+# multiply-add these functions are slow, not wrong).
+COREMATH_FUNCS := sin cos tan exp log log10 atan hypot
+COREMATH_OBJS  := $(foreach f,$(COREMATH_FUNCS),$(BUILD)/base/coremath/$(f).o)
+$(BUILD)/base/coremath/%.o:
+	@mkdir -p $(dir $@)
+	$(CC) $(LIB_CFLAGS) -std=gnu17 -frounding-math -I$(LIBS)/core-math/binary64/$* -MMD -MP -c $(LIBS)/core-math/binary64/$*/$*.c -o $@
+$(foreach f,$(COREMATH_FUNCS),$(eval $(BUILD)/base/coremath/$(f).o: $(LIBS)/core-math/binary64/$(f)/$(f).c))
+-include $(COREMATH_OBJS:.o=.d)
+
+base_EXTRA := $(BUILD)/base/tomlc17.o $(COREMATH_OBJS)
 $(BUILD)/base/tomlc17.o: $(LIBS)/tomlc17/tomlc17.c
 	@mkdir -p $(dir $@)
 	$(CC) $(LIB_CFLAGS) -std=c17 -c $< -o $@
