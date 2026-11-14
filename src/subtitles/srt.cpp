@@ -5,7 +5,6 @@
 
 #include <format>
 
-#include "base/pycodecs.h"
 #include "base/pytext.h"
 #include "subtitles/files.h"
 #include "subtitles/internal.h"
@@ -15,8 +14,6 @@ namespace vsg::subtitles {
 namespace {
 
 using Text = std::u32string;
-
-const std::vector<py::Codec> kTried = {py::Codec::Utf8Sig, py::Codec::Utf8, py::Codec::Utf16, py::Codec::Cp1252, py::Codec::Latin1};
 
 // ---- the timing line ----
 
@@ -250,17 +247,10 @@ Text vtt_to_ass(Text text) {
 }
 
 Result<Data> read(std::string_view bytes, const std::string &path, bool vtt) {
-    const internal::Found found = internal::find_encoding(bytes, kTried, /*utf16_be_mark=*/false);
-    const auto decoded = py::decode(bytes, found.codec);
-    if (!decoded)
-        return fail(Msg::SubtitleUnreadable, std::format("{} cannot be read as {} text", path, py::codec_name(found.codec)));
-    Text content = py::code_points(py::universal_newlines(*decoded));
-
     Data data;
     data.source_path = path;
     data.source_format = vtt ? "vtt" : "srt";
-    data.encoding = std::string(py::codec_name(found.codec));
-    data.has_bom = found.has_bom;
+    Text content = py::code_points(internal::text_of(bytes, data));
     Style plain;
     plain.name = "Default";
     data.styles.push_back(plain); // a style for the lines, should they be written as ASS
@@ -372,9 +362,7 @@ Result<std::string> srt_bytes(const Data &data, const std::string &rounding) {
         content += std::to_string(event.srt_index ? *event.srt_index : number) + "\n" + *start + " --> " + *end + "\n" +
                    ass_text_to_srt(event.text) + "\n";
     }
-    auto encoded = py::encode(content, data.has_bom ? py::Codec::Utf8Sig : py::Codec::Utf8);
-    if (!encoded) return fail(Msg::SubtitleWriteFailed, "the subtitles hold text that is not valid UTF-8");
-    return *encoded;
+    return (data.has_bom ? "\xEF\xBB\xBF" : "") + content;
 }
 
 } // namespace vsg::subtitles

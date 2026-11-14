@@ -203,8 +203,11 @@ struct EventVideoDiff {
 struct EventSubtitles {
     std::string path;
     std::string format;   // "ass", "ssa", "srt", "vtt"
-    std::string encoding; // the codec the file was read with, by Python's name for it
-    bool has_bom = false;
+    std::string encoding;       // what the file is in, by the Encoding Standard's name ("UTF-8", "Shift_JIS")
+    std::string encoding_found; // how that was found: "mark", "pattern", "utf-8", "detector", "fallback"
+    std::string detector;       // the detector's own answer, when it was asked
+    bool has_mark = false;      // the file begins with a byte order mark
+    int64_t replaced = 0;       // bytes that were no text in that encoding
     int64_t dialogue_lines = 0, comment_lines = 0;
     std::vector<std::string> sections;                         // an ASS file's sections, in its order
     std::vector<std::string> styles;                           // the styles it defines

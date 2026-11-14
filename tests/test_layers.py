@@ -41,6 +41,9 @@ LIBRARIES = {
     "torch": (re.compile(r"^(torch|ATen|c10|caffe2)/"), {"gpu"}),
     "Qt": (re.compile(r"^(Q[A-Z]\w*$|Qt\w*/)"), {"gui"}),
     "FFmpeg": (re.compile(r"^(libav[a-z]*|libsw[a-z]*|libpostproc)/"), {"media"}),
+    "uchardet": (re.compile(r"^uchardet\.h$"), {"subtitles"}),
+    # the Encoding Standard's tables, generated at build time from libs/encoding
+    "encoding tables": (re.compile(r"^encoding_tables\.inc$"), {"base"}),
 }
 
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*([<"])([^>"]+)[>"]', re.M)

@@ -8,6 +8,8 @@
 //                                 reference values (crmath_cases.cpp)
 //   vsg-unit subtitles <cases.json>  subtitle files read, changed and written
 //                                 (subtitles_cases.cpp)
+//   vsg-unit encoding <cases.json>  the Encoding Standard's decoders against a
+//                                 browser's (encoding_cases.cpp)
 //   vsg-unit analysis <cases.json>
 //                                 runs the analysis module on reference cases
 //                                 (analysis_cases.cpp)
@@ -54,6 +56,7 @@ int run_pytext_cases(const char *path); // pytext_cases.cpp
 int run_analysis_cases(const char *path); // analysis_cases.cpp
 int run_crmath_cases(const char *path);   // crmath_cases.cpp
 int run_subtitles_cases(const char *path); // subtitles_cases.cpp
+int run_encoding_cases(const char *path);  // encoding_cases.cpp
 int run_audio_cases(const char *path, const char *work); // audio_cases.cpp
 int dump_frame_file(const char *family, const char *path); // audio_cases.cpp
 int dialnorm_file(const char *path);                       // audio_cases.cpp
@@ -64,6 +67,7 @@ int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "analysis") == 0) return run_analysis_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "crmath") == 0) return run_crmath_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "subtitles") == 0) return run_subtitles_cases(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "encoding") == 0) return run_encoding_cases(argv[2]);
     if ((argc == 3 || argc == 4) && std::strcmp(argv[1], "audio") == 0) return run_audio_cases(argv[2], argc == 4 ? argv[3] : nullptr);
     if (argc == 4 && std::strcmp(argv[1], "frames-file") == 0) return dump_frame_file(argv[2], argv[3]);
     if (argc == 3 && std::strcmp(argv[1], "dialnorm-file") == 0) return dialnorm_file(argv[2]);

@@ -2,14 +2,16 @@
 # to top. Dependencies point down only; what each module may include is set
 # by the include paths given here and checked by tests/test_layers.py:
 #
-#   base    libc, the C++ library, tomlc17 (settings file), JSON
+#   base    libc, the C++ library, tomlc17 (settings file), JSON, the Encoding
+#           Standard's tables (made into C++ at build time)
 #   media   base + FFmpeg (the only module here with FFmpeg's include path), JSON
 #           (mkvmerge -J)
 #   audio   base, media: the edit plan, exact sample arithmetic, cuts, the FLAC
 #           finisher
 #   analysis  base, media: delay selection (later: decode, filters, the
 #           diagnosis of drift and stepping)
-#   subtitles  base, media: subtitle data, reading and writing ASS, SRT, WebVTT
+#   subtitles  base, media, uchardet: subtitle data, reading and writing ASS,
+#           SRT, WebVTT
 #   mux     base, media, JSON (reads a plan file; extraction runs tools)
 #   engine  base, media, mux: no library's include path but the JSON header
 #           (worker messages), so a step or the orchestrator cannot include
@@ -32,11 +34,22 @@ $(BUILD)/base/coremath/%.o:
 $(foreach f,$(COREMATH_FUNCS),$(eval $(BUILD)/base/coremath/$(f).o: $(LIBS)/core-math/binary64/$(f)/$(f).c))
 -include $(COREMATH_OBJS:.o=.d)
 
+# The Encoding Standard's tables (libs/encoding), turned into C++ when the
+# app is built: src/base/encoding.cpp includes the result.
+ENCODING_GEN    := $(BUILD)/bin/gen-encoding-tables
+ENCODING_TABLES := $(BUILD)/gen/encoding_tables.inc
+$(ENCODING_GEN): $(ROOT)/mk/gen_encoding_tables.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) -std=c++23 -O1 $(JSON_INC) -o $@ $<
+$(ENCODING_TABLES): $(ENCODING_GEN) $(wildcard $(LIBS)/encoding/*)
+	@mkdir -p $(dir $@)
+	$(ENCODING_GEN) $(LIBS)/encoding $@
+
 base_EXTRA := $(BUILD)/base/tomlc17.o $(COREMATH_OBJS)
 $(BUILD)/base/tomlc17.o: $(LIBS)/tomlc17/tomlc17.c
 	@mkdir -p $(dir $@)
 	$(CC) $(LIB_CFLAGS) -std=c17 -c $< -o $@
-$(eval $(call our_module,base,-isystem $(LIBS)/tomlc17 $(JSON_INC),))
+$(eval $(call our_module,base,-isystem $(LIBS)/tomlc17 $(JSON_INC) -I$(BUILD)/gen,$(ENCODING_TABLES)))
 
 # ---- media ----
 $(eval $(call our_module,media,-isystem $(FFMPEG)/include $(JSON_INC),$(BUILD)/ffmpeg/.installed))
@@ -48,7 +61,8 @@ $(eval $(call our_module,audio,$(JSON_INC),))
 $(eval $(call our_module,analysis,$(JSON_INC),))
 
 # ---- subtitles ----
-$(eval $(call our_module,subtitles,$(JSON_INC),))
+subtitles_EXTRA := $(UCHARDET_OBJS)
+$(eval $(call our_module,subtitles,$(JSON_INC) $(UCHARDET_INC),))
 
 # ---- mux ----
 $(eval $(call our_module,mux,$(JSON_INC),))

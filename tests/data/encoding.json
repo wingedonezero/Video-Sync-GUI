@@ -1,0 +1,620 @@
+{
+ "made_with": "the TextDecoder of Chrome/156.0.8078.75 (Chromium), a new one for every text, asked through tests/reference/gen_encoding.js on 2026-11-14",
+ "labels_checked": 228,
+ "cases": [
+  {
+   "op": "sweep",
+   "encoding": "UTF-8",
+   "kind": "pairs",
+   "out": "defcce8cd250f3a36e92ab95d2c940356a64d54af60c66b6b13df7a9248db50c"
+  },
+  {
+   "op": "sweep",
+   "encoding": "UTF-8",
+   "kind": "random",
+   "out": "c9c6cfa25bd0a9d780c36247ba6d447c814f51da24ad3a62e02c66c4fc1e1861"
+  },
+  {
+   "op": "sweep",
+   "encoding": "IBM866",
+   "kind": "pairs",
+   "out": "820224d2c1b664fbda3ee0dc550be8c06eaeafa5f8ace3e2bd7efe9bb3782858"
+  },
+  {
+   "op": "sweep",
+   "encoding": "IBM866",
+   "kind": "random",
+   "out": "4ffb99ed4e1a3faea9760046968c41b340563faa161ac2291c00e40d8d529fd1"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-2",
+   "kind": "pairs",
+   "out": "a8373e8bc0d93274f45658d3a3e4a5a027b200b7133d0bf76ae5e5784bb6f9a5"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-2",
+   "kind": "random",
+   "out": "8918cb0e895cf03c3519172303fa27a4918613bf112d0d2a1d5c550fb7280b20"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-3",
+   "kind": "pairs",
+   "out": "6cc53c26d4305dfc83b805a95faaa51937967fbb9887a18f60c012cd37f1e5ce"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-3",
+   "kind": "random",
+   "out": "6f115d7b2002d7c3f281e4c1968810184de27da4c6f0a404d8ce770c0193e065"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-4",
+   "kind": "pairs",
+   "out": "c1d497bfa46533b83d133348f9d3ab56a9597cc88442b0d57513bc3e49ea8031"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-4",
+   "kind": "random",
+   "out": "e5447b2b4b0c27f7281103c67faf9c0a1c4b9360de066e400292202e9bbac18b"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-5",
+   "kind": "pairs",
+   "out": "c0512c046638896fea2f773579c8b71a49e445ff5faa7ad594974c789b1e08a3"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-5",
+   "kind": "random",
+   "out": "b44870b1b064bc566241b5baaf279fc831a7a72784ef46cdb137e792a1962ed1"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-6",
+   "kind": "pairs",
+   "out": "3589226346eb04699898a36e4ef1afcfee36c2d5111bc1ea5a7f0368a1038127"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-6",
+   "kind": "random",
+   "out": "ec7edd929a3286b730070448c37835ecd0e16edf419a4e9e2a93e6a2499089b5"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-7",
+   "kind": "pairs",
+   "out": "9c5a774e7e6727f7eedd88b14726c58705ae1db7a7787a4d7306818115c03b05"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-7",
+   "kind": "random",
+   "out": "0805f0b51241a209c597b19a0488ec9fb304e7dce6f042cc2ed99f07902fba74"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-8",
+   "kind": "pairs",
+   "out": "89f5704d0c2e997ef4eee774c733fe71649698ac10d538e879b7843a7f027ee4"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-8",
+   "kind": "random",
+   "out": "0e6524917c87d416c74210ab8d0faf75068e7231ca46c739ec27cf450d1ac5fc"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-8-I",
+   "kind": "pairs",
+   "out": "89f5704d0c2e997ef4eee774c733fe71649698ac10d538e879b7843a7f027ee4"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-8-I",
+   "kind": "random",
+   "out": "0e6524917c87d416c74210ab8d0faf75068e7231ca46c739ec27cf450d1ac5fc"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-10",
+   "kind": "pairs",
+   "out": "fc9b9991fe396bb212e39994857e93b93aa80a045ace872d5762069ff3ddaf75"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-10",
+   "kind": "random",
+   "out": "ce6460f3d428a26beae24333bbfaf9f32d2026de1f4951a7613668410e756ae5"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-13",
+   "kind": "pairs",
+   "out": "80dc6f16792b897fb6437a95c46e66999b44bb1d5717fa0c0134dcd9a6cd412f"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-13",
+   "kind": "random",
+   "out": "38f7eb711299343c155d49979f53afbf9c6757019901c065759b97a702644139"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-14",
+   "kind": "pairs",
+   "out": "cf82b9a83855e9a7c94d95932e1e9c774d9114dcd791acbe1eeacbc2b0e93a39"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-14",
+   "kind": "random",
+   "out": "40e1f7ccad794a3ec4d968009a87d3e206dd55b9ff1d48f7207d81f9ca232bf1"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-15",
+   "kind": "pairs",
+   "out": "89666d0ddbaeea8bc03be2ef1ea1794f5bb68cb988f66cb90abb0600abe5955b"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-15",
+   "kind": "random",
+   "out": "f81f1daec25578055d02332bba6ae7e77dc40ac0fb4a2bb3abbe16d79c40fceb"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-16",
+   "kind": "pairs",
+   "out": "73bbd171a6ef202d63d84951e15197166aad2528082d789cbd24c820d8f8491d"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-8859-16",
+   "kind": "random",
+   "out": "cdbdd6391cfd2dc5b89d8bbe7300dfc60cf4a529c535f72253e5a321997a6d37"
+  },
+  {
+   "op": "sweep",
+   "encoding": "KOI8-R",
+   "kind": "pairs",
+   "out": "dbcb13607b2ea751285db034f66a14a6c964e156fdbf894062f6ea70ad8e2b0b"
+  },
+  {
+   "op": "sweep",
+   "encoding": "KOI8-R",
+   "kind": "random",
+   "out": "df71b1dd2f38a6ab2168ea90025d40a7d6d455917fa181f33d7071a67a5c8190"
+  },
+  {
+   "op": "sweep",
+   "encoding": "KOI8-U",
+   "kind": "pairs",
+   "out": "566e3351095b5567be4a46d3967aa94b8bd23b97697c0a951f21094c353aaab6"
+  },
+  {
+   "op": "sweep",
+   "encoding": "KOI8-U",
+   "kind": "random",
+   "out": "1f758f9afe1c674dbb258a4ea7020247be2a1a1ea479e57eb5eaa567a9d8c6d0"
+  },
+  {
+   "op": "sweep",
+   "encoding": "macintosh",
+   "kind": "pairs",
+   "out": "9ac2193816878dc63e5de54085d54325e493d6b415b33cbb38a7c82fd36f2179"
+  },
+  {
+   "op": "sweep",
+   "encoding": "macintosh",
+   "kind": "random",
+   "out": "87176cc52a872e86c95e1175275f5840146eca6c063614a3467b1ea1545b4981"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-874",
+   "kind": "pairs",
+   "out": "01fdc97ac2b965c99ed3199879fc6fdce59453e7e20cd551b5e511e3acf09379"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-874",
+   "kind": "random",
+   "out": "f67f24f7db1585e7be56263a6496ff13e73fbcffae5791ab3b39f801209f53b2"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1250",
+   "kind": "pairs",
+   "out": "8ffa6ef55691eaf2f7aad2b756bcdb7d8ba29f1eba50c79c73b87ef236bd5763"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1250",
+   "kind": "random",
+   "out": "a0224ce5d2a8ad82806b8a1a052f86c807c58ff8428a33ea5ef81025b1131c4f"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1251",
+   "kind": "pairs",
+   "out": "35db179dd2b30c111aa9e3880c5c58bc3b71c42d58cfc2005c0f0f5420fbc7d2"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1251",
+   "kind": "random",
+   "out": "ffc034780808a45eb4e6d5b119c040d70b6802f41722c28c927092e7e7e1d4dd"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1252",
+   "kind": "pairs",
+   "out": "841f9462ea0d0a99647c4500af1efb58c48d96b45d2026238fa1d540feb69cea"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1252",
+   "kind": "random",
+   "out": "fa3a0e814b6f72c192c4ea470938a74bb6a2aaf8f869f4f52c7f948ff8cf1187"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1253",
+   "kind": "pairs",
+   "out": "b703745b246479dcce5cbc4bf7726f721a0a2f99e86d04a7b582a5ab6b29566c"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1253",
+   "kind": "random",
+   "out": "926ef20e24260cb25c59b5455e962e9456cf9a4f1dd4774306b196992bf2e2b8"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1254",
+   "kind": "pairs",
+   "out": "216b8c3f08b9b426657b1b27b52529c2ed9ae94fe1b858fa75de254801aaf372"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1254",
+   "kind": "random",
+   "out": "14fcc701d48495f96003cfd6ce9dd630a19b9df251dc9829be19ca669f78a00d"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1255",
+   "kind": "pairs",
+   "out": "6c4cc2472a13c6c28f096c21c6f05411fa82a40b60e09e74942dcfc458f37209"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1255",
+   "kind": "random",
+   "out": "a47de2a1adefd8b48db11f33be06c0c0377f9778e065588c15a8890251501a57"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1256",
+   "kind": "pairs",
+   "out": "aea73eb0a53f2462456c64ecf5adb3e6a20bcc3cb6a23e4100e1a025d1cfcad6"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1256",
+   "kind": "random",
+   "out": "40acfc6c5bfc08decd212d1b7393be8e692ee8afb76662c95637d28f06860d20"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1257",
+   "kind": "pairs",
+   "out": "2c18d7d86a98f7271c0460fd1081b7f1972ccbba1d86e763640611767912f19a"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1257",
+   "kind": "random",
+   "out": "4aa5f46b284e6a5169cfa7f99d59ddb29824eeb660ceab91730c7b2b6e7f0278"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1258",
+   "kind": "pairs",
+   "out": "4c25fbf07acefb76ba2d98a3efc7137e6300b80a232eb4296b677537724620e3"
+  },
+  {
+   "op": "sweep",
+   "encoding": "windows-1258",
+   "kind": "random",
+   "out": "5ac34e02801dda1f84190fa200ef98daba3b2354406354a3498ab5564ad2baa2"
+  },
+  {
+   "op": "sweep",
+   "encoding": "x-mac-cyrillic",
+   "kind": "pairs",
+   "out": "273ba90247b833c4f3a98f2a598df0211e804361755d3e37460915c9ac36129a"
+  },
+  {
+   "op": "sweep",
+   "encoding": "x-mac-cyrillic",
+   "kind": "random",
+   "out": "2213dbfd2e6a0efa6fb2fbc13c2abc741301247e1c8384598af7c9f8901a6a66"
+  },
+  {
+   "op": "sweep",
+   "encoding": "GBK",
+   "kind": "pairs",
+   "out": "612b419f95d41074c7df4919b2509d92e4aa4e57a19447a3b021da17b230afb5"
+  },
+  {
+   "op": "sweep",
+   "encoding": "GBK",
+   "kind": "random",
+   "out": "481349183dc52670a2694ec792453e25f701ba7677255af6de265f3f87ec3977"
+  },
+  {
+   "op": "sweep",
+   "encoding": "gb18030",
+   "kind": "pairs",
+   "out": "612b419f95d41074c7df4919b2509d92e4aa4e57a19447a3b021da17b230afb5"
+  },
+  {
+   "op": "sweep",
+   "encoding": "gb18030",
+   "kind": "random",
+   "out": "481349183dc52670a2694ec792453e25f701ba7677255af6de265f3f87ec3977"
+  },
+  {
+   "op": "sweep",
+   "encoding": "Big5",
+   "kind": "pairs",
+   "out": "9e44f95e4fc3dfbc50d4592112cbf20493329d043246a7ead9d99b6460cccd7b"
+  },
+  {
+   "op": "sweep",
+   "encoding": "Big5",
+   "kind": "random",
+   "out": "0241607bd64a26c5d5f38d9355b464fa6a83f38d8bea075f0190e12e01a7c072"
+  },
+  {
+   "op": "sweep",
+   "encoding": "EUC-JP",
+   "kind": "pairs",
+   "out": "ddb53e0f99a515c6f783574c7dd8792422ab096c3151b5487e2dfdaa8199c31e"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-2022-JP",
+   "kind": "pairs",
+   "out": "eb0b91d19a45a2f8759a73a4e16f3342becc1428ced0a00152ba096a5dd3910a"
+  },
+  {
+   "op": "sweep",
+   "encoding": "Shift_JIS",
+   "kind": "pairs",
+   "out": "d0926359a22401673198b9c984e58da7214cb83bcc9fdad5fce994b074705ce4"
+  },
+  {
+   "op": "sweep",
+   "encoding": "Shift_JIS",
+   "kind": "random",
+   "out": "fcab645360d8993cf7276e7bedb969f6b0f8627d595e999dc4326e271ab14343"
+  },
+  {
+   "op": "sweep",
+   "encoding": "EUC-KR",
+   "kind": "pairs",
+   "out": "e5158c5ab5383127f4b1d42db7d48e7f93661b0fc43171ee06a7dedcf5a34168"
+  },
+  {
+   "op": "sweep",
+   "encoding": "EUC-KR",
+   "kind": "random",
+   "out": "5cb6418bbdac785421a4027e54e967e79370c9bebe9dfc285f2acccd92b79949"
+  },
+  {
+   "op": "sweep",
+   "encoding": "UTF-16BE",
+   "kind": "pairs",
+   "out": "747c25761c17d8ed93b06645e146403fd5511bb9e467c49d67dc55d4b2df0eb8"
+  },
+  {
+   "op": "sweep",
+   "encoding": "UTF-16BE",
+   "kind": "random",
+   "out": "49711721914bffeee0307416be1bb3d582283768ebbec07a84b3f9b887e4f5e6"
+  },
+  {
+   "op": "sweep",
+   "encoding": "UTF-16LE",
+   "kind": "pairs",
+   "out": "f6205258c0ae9abebb2f77273be3091ea532a4b02bb35baa9d3bb43a0df834ca"
+  },
+  {
+   "op": "sweep",
+   "encoding": "UTF-16LE",
+   "kind": "random",
+   "out": "6c7be7d02468c41214011e3c0422ccee165fbcd6f186f742918d8ddc567ff7b0"
+  },
+  {
+   "op": "sweep",
+   "encoding": "gb18030",
+   "kind": "four",
+   "out": "3c5607f64db336377805d5b0f63d8ea0e0e91ec0661643f3ebfcb71b7177f18a"
+  },
+  {
+   "op": "sweep",
+   "encoding": "EUC-JP",
+   "kind": "random_without_8f",
+   "inputs": 19009,
+   "out": "9e5e932bcf2fc70a50706b3a4e90eeeb46cf0e94a433369056192f66808caddc"
+  },
+  {
+   "op": "sweep",
+   "encoding": "EUC-JP",
+   "kind": "three",
+   "out": "816cdd19b564072aaf82fd12367000d21f99c869fe34d8fdf2a4c9d9951baa4c"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-2022-JP",
+   "kind": "random_without_broken_escape",
+   "inputs": 19986,
+   "out": "07f44c388334d062ae6e36288dafe2be06f32bfea10e7c8b1df0821afd7fbea8"
+  },
+  {
+   "op": "sweep",
+   "encoding": "ISO-2022-JP",
+   "kind": "escapes",
+   "out": "b50c9f09e31f6a35a327889ea0030bafa7ba60a1ff5bc15e4968810920aaa8dc",
+   "inputs": 327674
+  },
+  {
+   "op": "text",
+   "encoding": "EUC-JP",
+   "in": "588fb484dbac",
+   "out": "58efbfbde69c8f",
+   "browser": "58efbfbde89d83"
+  },
+  {
+   "op": "text",
+   "encoding": "EUC-JP",
+   "in": "238fc933e8bd",
+   "out": "23efbfbd33e88e89",
+   "browser": "23efbfbd33e9a2b0"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b2880",
+   "out": "efbfbd28efbfbd",
+   "browser": "efbfbd28"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b28ff41",
+   "out": "efbfbd28efbfbd41",
+   "browser": "efbfbd2841"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b280e",
+   "out": "efbfbd28efbfbd",
+   "browser": "efbfbd28"
+  },
+  {
+   "op": "text",
+   "encoding": "Big5",
+   "in": "8862",
+   "out": "c38acc84",
+   "browser": "c293efbfbd"
+  },
+  {
+   "op": "text",
+   "encoding": "Big5",
+   "in": "88a5",
+   "out": "c3aacc8c",
+   "browser": "c2b3efbfbd"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b2841",
+   "out": "efbfbd2841"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b2441",
+   "out": "efbfbd2441"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b281b284241",
+   "out": "efbfbd2841"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b28",
+   "out": "efbfbd28"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b24",
+   "out": "efbfbd24"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b28491b24",
+   "out": "efbfbdefbda4",
+   "browser": "efbfbd24"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b24421b28",
+   "out": "efbfbdefbfbd",
+   "browser": "efbfbd28"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b28421b284a41",
+   "out": "efbfbd41"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b24421b284241",
+   "out": "efbfbd41"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b284a411b284242",
+   "out": "4142"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b28421b28421b2842",
+   "out": "efbfbdefbfbd"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b244224221b2842",
+   "out": "e38182"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b284241",
+   "out": "41"
+  },
+  {
+   "op": "text",
+   "encoding": "ISO-2022-JP",
+   "in": "1b28491b284a5c",
+   "out": "efbfbdc2a5"
+  }
+ ],
+ "corrected": "Four places where this browser leaves the standard's text; in each the reference follows the text (tests/test_encoding.py quotes it). Big5: the byte pairs 88 62, 88 64, 88 A3 and 88 A5 are a letter and a combining mark (the browser gives two wrong characters); those answers are put right in the sweeps (5 texts). EUC-JP: after a three-byte sequence that fails, the next two-byte character is read from the usual table (the browser reads it from the three-byte table); the random sweep leaves out texts with the byte 8F, and every three-byte sequence is swept on its own. ISO-2022-JP: after a broken escape sequence both of its bytes are read again (the browser drops the second when it is not a valid byte); the random sweep leaves out texts with a broken escape. ISO-2022-JP: an escape cut short by the end of the text has its byte read again in the mode the text was in (the browser reads it as ASCII); the sweep of pairs after each escape leaves out the six texts that end so in katakana or two-byte mode.",
+ "texts": "Single texts, each with the browser's answer. ISO-2022-JP: an escape sequence right after another (nothing output between them) is an error, the first of a text is not. Where a case has a \"browser\" entry, the browser's answer is that one and \"out\" is the standard's (see \"corrected\")."
+}

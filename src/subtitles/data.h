@@ -88,8 +88,17 @@ struct InfoEntry {
 struct Data {
     std::string source_path;
     std::string source_format = "ass"; // "ass", "ssa", "srt", "vtt"
-    std::string encoding = "utf-8";    // the codec the file was read with, by Python's name for it
+    // The file is written as UTF-8, with a byte order mark when has_bom is
+    // set. A file that was read has "utf-8-sig" and a mark here whatever it
+    // was in, as the Python app records for every UTF-8 file.
+    std::string encoding = "utf-8";
     bool has_bom = false;
+    // What the file that was read was really in (subtitles/detect.h).
+    std::string source_encoding;    // the Encoding Standard's name; empty for data not read from a file
+    std::string source_found_by;    // "mark", "pattern", "utf-8", "detector", "fallback"
+    bool source_had_mark = false;
+    int64_t source_replaced = 0;    // bytes that were no text in that encoding
+    std::string source_detector;    // the detector's own answer, when it was asked
 
     std::vector<InfoEntry> script_info;                               // in the file's order
     std::vector<std::pair<std::string, std::string>> aegisub_garbage; // [Aegisub Project Garbage], in order

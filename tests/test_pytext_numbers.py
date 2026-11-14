@@ -1,13 +1,13 @@
-"""Python's text codecs and number rules as the subtitle reader needs them
-(src/base/pycodecs.h, and the additions to src/base/pytext.h), against
-Python itself.
+"""Python's number and text rules as the subtitle reader needs them (the
+additions to src/base/pytext.h: float(), int() with digits of any script,
+str.isdigit(), str.splitlines(), str.lower() compared with ASCII text),
+against Python itself.
 
-tests/data/pycodecs.json is written by tests/reference/gen_pycodecs.py. The
-codecs' tables themselves are generated from Python too
-(tests/reference/gen_pytables.py writes src/base/pytables.inc); this test
-is what shows the native functions built on them give Python's answers: for
-every single byte and every pair of bytes in each legacy codec, for every
-character there is in each codec, and for texts whole."""
+tests/data/pytext_numbers.json is written by
+tests/reference/gen_pytext_numbers.py. Which characters are digits comes
+from tables made from Python (tests/reference/gen_pytables.py writes
+src/base/pytables.inc); the "digits_each" case checks every character there
+is."""
 
 import json
 import subprocess
@@ -15,7 +15,7 @@ from collections import Counter
 
 from helpers import ROOT, VSG_UNIT
 
-DATA = ROOT / "tests" / "data" / "pycodecs.json"
+DATA = ROOT / "tests" / "data" / "pytext_numbers.json"
 CASES = json.loads(DATA.read_text(encoding="utf-8"))["cases"]
 
 
@@ -34,14 +34,8 @@ def test_same_as_python():
 
 
 def test_every_rule_has_cases():
-    counts = Counter(c["op"] for c in CASES)
-    assert counts == {"decode_each": 5, "encode_each": 11, "encode": 1804, "decode": 6429, "to_float": 394, "to_int": 28,
-                      "is_digit": 28, "digits_each": 1, "lower_equals": 556, "lower_startswith": 556, "splitlines": 22}
-    decodes = [c for c in CASES if c["op"] == "decode"]
-    # every codec both accepts and refuses something, but latin1, which takes any bytes
-    for codec in {c["arg"] for c in decodes}:
-        answers = {c["out"] is None for c in decodes if c["arg"] == codec}
-        assert answers == ({False} if codec == "latin1" else {True, False}), codec
+    assert Counter(c["op"] for c in CASES) == {"to_float": 394, "to_int": 28, "is_digit": 28, "digits_each": 1, "lower_equals": 556,
+                                               "lower_startswith": 556, "splitlines": 22}
     floats = [c for c in CASES if c["op"] == "to_float"]
     assert sum(c["out"] is None for c in floats) > 100 and sum(c["out"] is not None for c in floats) > 100
     lowers = [c for c in CASES if c["op"] == "lower_equals"]

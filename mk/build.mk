@@ -83,6 +83,7 @@ DIST_PROGRAMS := $(DIST)/vsg $(DIST)/vsg-gui $(DIST)/ffmpeg $(DIST)/ffprobe
 libs: $(BUILD)/ffmpeg/.installed
 
 include mk/zlib.mk
+include mk/uchardet.mk
 include mk/ffmpeg.mk
 include mk/torch.mk
 include mk/modules.mk

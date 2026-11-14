@@ -6,7 +6,6 @@
 #include <format>
 #include <map>
 
-#include "base/pycodecs.h"
 #include "base/pytext.h"
 #include "subtitles/files.h"
 #include "subtitles/internal.h"
@@ -14,11 +13,6 @@
 namespace vsg::subtitles {
 
 namespace {
-
-// The codecs tried for a file with no byte order mark, in this order.
-const std::vector<py::Codec> kTried = {py::Codec::Utf8Sig, py::Codec::Utf8,   py::Codec::Utf16, py::Codec::Utf16Le,
-                                       py::Codec::Utf16Be, py::Codec::ShiftJis, py::Codec::Gbk,  py::Codec::Gb2312,
-                                       py::Codec::Big5,    py::Codec::Cp1252,   py::Codec::Latin1};
 
 // A Format line's field names against a line's values: field name (lower case) -> value.
 using FieldMap = std::map<std::string, std::string>;
@@ -449,17 +443,10 @@ void write_extradata(const Data &data, std::vector<std::string> &lines) {
 } // namespace
 
 Result<Data> read_ass(std::string_view bytes, const std::string &path) {
-    const internal::Found found = internal::find_encoding(bytes, kTried, /*utf16_be_mark=*/true);
-    const auto decoded = py::decode(bytes, found.codec);
-    if (!decoded)
-        return fail(Msg::SubtitleUnreadable, std::format("{} cannot be read as {} text", path, py::codec_name(found.codec)));
-    const std::vector<std::string> lines = py::splitlines(py::universal_newlines(*decoded));
-
     Data data;
     data.source_path = path;
     data.source_format = internal::suffix_lower(path) == ".ass" ? "ass" : "ssa";
-    data.encoding = std::string(py::codec_name(found.codec));
-    data.has_bom = found.has_bom;
+    const std::vector<std::string> lines = py::splitlines(internal::text_of(bytes, data));
 
     std::optional<std::string> section;
     std::vector<std::string> held;
@@ -584,11 +571,10 @@ Result<std::string> ass_bytes(const Data &data, const std::string &rounding) {
         lines.push_back("");
     }
 
-    // In the encoding the file was read with; "utf-8" with a mark is "utf-8-sig". Every line end becomes "\r\n".
-    auto codec = py::codec_by_name(data.encoding);
-    if (!codec) return fail(Msg::SubtitleWriteFailed, std::format("{} is no encoding the app can write", data.encoding));
-    if (*codec == py::Codec::Utf8 && data.has_bom) codec = py::Codec::Utf8Sig;
-    std::string content;
+    // UTF-8, with a mark first when the data says so; every line end becomes "\r\n". (The Python app wrote a
+    // file back in the encoding it was read with; a file in an older encoding is muxed as nonsense that way,
+    // because mkvmerge takes text subtitles to be UTF-8 unless it is told otherwise, and it never was.)
+    std::string content = data.has_bom || data.encoding == "utf-8-sig" ? "\xEF\xBB\xBF" : "";
     for (size_t i = 0; i < lines.size(); i++) {
         if (i) content += "\r\n";
         for (char c : lines[i]) {
@@ -598,11 +584,7 @@ Result<std::string> ass_bytes(const Data &data, const std::string &rounding) {
                 content += c;
         }
     }
-    auto encoded = py::encode(content, *codec);
-    if (!encoded)
-        return fail(Msg::SubtitleWriteFailed,
-                    std::format("the subtitles hold a character that {} has no bytes for (the encoding the file was read with)", data.encoding));
-    return *encoded;
+    return content;
 }
 
 } // namespace vsg::subtitles

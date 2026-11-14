@@ -69,14 +69,16 @@ src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
              passthrough cuts, the FLAC finisher
 src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
-             reading and writing those files
+             reading and writing those files, finding a file's encoding
+             (the only module that includes uchardet)
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
              source separation with it)
 src/base/    log, errors, message numbers, settings, exact types, processes,
-             file mapping, shared memory, Python's text rules (pytext) and
-             text codecs (pycodecs, tables generated from Python),
+             file mapping, shared memory, Python's text rules (pytext),
+             text encodings (encoding: the Encoding Standard's decoders,
+             tables built from libs/encoding),
              numpy's sums (npmath) and random numbers (nprandom), Python's
              exact statistics (pystats), correctly rounded maths (crmath)
 libs/        every library, built from source (libs/README.md)
@@ -95,7 +97,8 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   JSON header excepted, for worker messages). A step
   only decides which module calls to make and in what order. If code could be
   run by the command line without a job, it belongs in a module.
-- **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg only in `src/media`.**
+- **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg only in `src/media`,
+  uchardet only in `src/subtitles`.**
 - **Front ends never reach past the engine.** New behaviour is an engine call
   plus events; both front ends then get it.
 - **`src/gpu` uses only header-only files of `src/base`** (it is built apart,
@@ -147,8 +150,9 @@ Python's `round()` sends a half to the even neighbour, `str.strip()` removes
 Unicode spaces, `splitlines()` breaks on more than "\n": match what Python
 does, not what the names suggest. `src/base/pytext.h` holds these rules,
 each checked against Python; use it instead of writing the rule again.
-Reading a text file the way Python's `open(path, encoding=...)` does (which
-bytes a codec accepts, the byte order mark) is `src/base/pycodecs.h`.
+Text encodings are not Python's: bytes become text through the Encoding
+Standard's decoders (`src/base/encoding.h`), and a subtitle file's encoding
+is found by `src/subtitles/detect.h`.
 numpy does not add an array up from left to right: a sum, mean, median or
 std the Python app takes with numpy goes through `src/base/npmath.h`.
 Python's `statistics.mean` and `stdev` are exact (they work in fractions):

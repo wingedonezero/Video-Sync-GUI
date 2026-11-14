@@ -243,8 +243,8 @@ std::string subtitle_time(double ms) {
 }
 
 std::string text_of(const EventSubtitles &e) {
-    std::string out = std::format("{}\n  {} read as {}{}: {} dialogue lines, {} comment lines", e.path, e.format, e.encoding,
-                                  e.has_bom ? " (marked)" : "", e.dialogue_lines, e.comment_lines);
+    std::string out = std::format("{}\n  {} in {}{}: {} dialogue lines, {} comment lines", e.path, e.format, e.encoding,
+                                  e.has_mark ? " (with a byte order mark)" : "", e.dialogue_lines, e.comment_lines);
     if (e.dialogue_lines + e.comment_lines > 0)
         out += std::format("\n  from {} to {}", subtitle_time(e.first_ms), subtitle_time(e.last_ms));
     if (!e.sections.empty()) {

@@ -46,7 +46,7 @@ Started 2026-11-13.
 | 5g (first part). Reading model weights (`src/gpu/checkpoint`) | `Checkpoint`: a file written by `torch.save` (a zip with nothing compressed, one pickle of protocol 2, one entry of numbers per tensor) read as it is, with no conversion step: the pickle as a tree of plain values, tensors copied out by name. `vsg-gpu weights <file>` lists a file's tensors and settings. **Every tensor of the seven installed separation models (1,097,161,752 numbers in 4,682 tensors) the same as `torch.load` gives, and the Demucs file's class and 62 settings** |
 | 5g (second part). Separation with an HTDemucs model, in the worker (`src/gpu/htdemucs`, `separate`, `src/analysis/separation`) | `HTDemucs` (the network, from the weights file's own settings, operation by operation as the Python model), `vsg-gpu separate <request>` (a mono signal's vocals, or everything but them: the model run twice with fixed shifts over overlapping segments, the stems lowered to a peak of 0.9, cut to 16 bits and averaged), `plan_separation` (the windows a long track is done in). **The network: every one of 37 stages the same bytes as the Python model on five blocks of audio. The whole separation: every window's stems and the answer the same bytes as the Python app's on real audio of 0.3 s to 640 s, both modes, with torch 2.12.1 and 2.14.1 alike; with two things held still in Python, the random shifts and the attention kernel: see "Piece 5g"** |
 | 5g (third part). Separation in `vsg correlate` (`src/analysis/separation`, `src/engine`) | `find_separation_model` (the model a settings name stands for, its weights file found and its checksum verified), `separation_timeout`, `separation_target`; the engine separates both tracks of a pair through the worker (audio in and out by shared memory, a time limit, cancel) and falls back to both tracks as they are when either fails. `vsg correlate --separate`, six settings (`source_separation_mode`, `_model`, `_model_dir`, `_timeout`, `correlation_method_source_separated`, `delay_selection_mode_source_separated`). **Whole runs on real files against the Python app: see "Piece 5g"** |
-| 6a. Subtitle data, ASS, SRT and WebVTT files (`src/subtitles`, `src/base/pycodecs`) | `subtitles::Data` (everything a file holds, kept so that it can be written again with nothing lost) with its plain operations (style counts, the timing range, checks, sort, remove, shift, repeats removed); `read_ass`, `read_srt`, `read_vtt`, `read_file`; `ass_bytes`, `srt_bytes`, `write_file` (the one rounding of times, to centiseconds or milliseconds); the tag conversions between SRT, WebVTT and ASS. `py::decode` and `py::encode` (Python's codecs), `py::to_float`, digits of every script. `vsg sub-info <file>`, `vsg sub-convert <file> <out>`. **Same as the Python app on 576 cases (377 files read, 1,216 written) and on 262 real files (192,256 lines read, 1,572 files written)**. Not in this piece: the JSON form of the data (`save_json`, `from_json`) and the per-line records of OCR, sync and stepping, which come with the pieces that fill them; rounding with a frame grid, which is 6b |
+| 6a. Subtitle data, ASS, SRT and WebVTT files (`src/subtitles`, `src/base/encoding`) | `subtitles::Data` (everything a file holds, kept so that it can be written again with nothing lost) with its plain operations (style counts, the timing range, checks, sort, remove, shift, repeats removed); `read_ass`, `read_srt`, `read_vtt`, `read_file`; `ass_bytes`, `srt_bytes`, `write_file` (the one rounding of times, to centiseconds or milliseconds); the tag conversions between SRT, WebVTT and ASS. `decode_file` (what encoding a file is in: a byte order mark, UTF-16 by its zero bytes, UTF-8, else uchardet's judgement), `enc::decode` (the Encoding Standard's decoders, tables built from the standard's published files), `py::to_float`, digits of every script. `vsg sub-info <file>`, `vsg sub-convert <file> <out>`. **Same as the Python app on 628 cases (408 files read, 1,300 written) and on 262 real files (192,256 lines read, 1,572 files written); the decoders the same as a browser's on 79 sweeps of all 38 encodings and 21 single texts**. How the encoding is found is not the Python app's: see "Fixed here". Not in this piece: the JSON form of the data (`save_json`, `from_json`) and the per-line records of OCR, sync and stepping, which come with the pieces that fill them; rounding with a frame grid, which is 6b |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -131,8 +131,9 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Sync stability | `sync_stability.py` | `src/analysis/sync_stability.cpp` | 465 checks: off, too few windows, the run as a whole, stepped runs group by group, both outlier modes, thresholds of 0 and below | the record and every log line identical |
 | VideoDiff after the frames are read | `videodiff.py` (`_compute_dhash`, `_match_frames`, `_ransac_offset`, `_detect_speed_drift`, `_compute_confidence`, `run_native_videodiff`) | `src/analysis/videodiff.cpp` | 246 frames for the fingerprint (noise, blocks, smooth slopes, flat); 14 pairs of fingerprint lists for the matching; 83 whole analyses with the frame reading replaced by described fingerprints: shifts both ways, bits turned over, unrelated frames, still pictures, two offsets in one file, different speeds, exactly the counts and shares each confidence asks for, every error; 30 answers of ffprobe for the frame rate | results (every bit), logs and error texts identical to the Python app with numpy's sort made stable |
 | numpy's random whole numbers | `numpy.random.default_rng(seed).integers(0, n)` | `src/base/nprandom.cpp` | 162 sequences (12,960 numbers): 9 seeds from 0 to 2^64 - 1, 18 ranges from 1 to 2^63 - 1, among them ranges where a quarter to a half of the draws are thrown away | every number identical |
-| Python's text codecs and number reading | `open(path, encoding=...)` reading and writing for utf-8, utf-8-sig, utf-16, utf-16-le, utf-16-be, shift_jis, gbk, gb2312, big5, cp1252, latin1; `float()`, `int()` with digits of any script, `str.isdigit()`, `str.splitlines()`, `str.lower()` compared with ASCII | `src/base/pycodecs.cpp`, `pytext.cpp`, tables in `src/base/pytables.inc` generated from Python 3.13.5 (Unicode 15.1) by `tests/reference/gen_pytables.py` | 9,834 cases: every single byte and every pair of bytes of each legacy codec on its own, every character there is written in each of the eleven codecs, 6,429 texts read (each codec's own text by every codec, cut short, a byte knocked out, every form of byte order mark, lone surrogates, UTF-8 that is not), 1,804 written, 394 strings for `float()`, the digit value and `isdigit()` of every character | every answer identical |
-| Subtitle files | `subtitles/data.py` (the container, `from_format_line`, `to_format_values`, the plain operations), `parsers/ass_parser.py`, `parsers/srt_parser.py`, `writers/ass_writer.py`, `writers/srt_writer.py` | `src/subtitles/data.cpp`, `ass.cpp`, `srt.cpp`, `files.cpp` | 576 cases. 377 files: whole ASS files with every kind of section, each line ending, every codec of the readers' lists with an odd and an even count of bytes, every byte order mark, characters Python breaks lines on, sections in odd spellings, twice, unknown; 16 forms of [Script Info]; 30 style sections (Format lines short, reordered, doubled, American spelling, numbers in every form `float()` reads and refuses); 26 event sections; 40 ways of writing a time; fonts and graphics; 72 SRT and 29 WebVTT files (numbers, timing lines, blocks, spacing). 130 of them changed after reading: times at the edges of each rounding, the plain operations, a style's numbers, the encoding, the order of sections, the Format lines. Each written as ASS and as SRT with each rounding. 199 texts through the tag conversions and the time reader. Outside the suite: every subtitle file under the Tests folder (171 ASS, 90 SRT, 1 WebVTT) | everything read identical; every written file's bytes identical; the same files refused |
+| Python's number reading | `float()`, `int()` with digits of any script, `str.isdigit()`, `str.splitlines()`, `str.lower()` compared with ASCII | `src/base/pytext.cpp`, digit tables in `src/base/pytables.inc` generated from Python 3.13.5 (Unicode 15.1) by `tests/reference/gen_pytables.py` | 1,585 cases (`tests/data/pytext_numbers.json`): 394 strings for `float()`, the digit value and `isdigit()` of every character | every answer identical |
+| Text encodings (not a port: the Encoding Standard, with a browser as the reference) | https://encoding.spec.whatwg.org/ : the decoders for the 38 encodings it names (UTF-8, UTF-16LE/BE, gb18030 and GBK, Big5, EUC-JP, ISO-2022-JP, Shift_JIS, EUC-KR and 28 single-byte ones), and the 228 names they go by | `src/base/encoding.cpp`, written from the standard's text; tables built from `libs/encoding` by `mk/gen_encoding_tables.cpp` | 100 cases (`tests/data/encoding.json`, made in Chrome 156 by `tests/reference/gen_encoding.js`): in each encoding every single byte and every pair of bytes, and 20,000 random byte strings; every four-byte sequence of gb18030; every three-byte sequence of EUC-JP; every pair of bytes after each ISO-2022-JP escape (327,674 texts); 21 single texts (the four places where the browser leaves the standard's text, and ISO-2022-JP escape sequences in a row); all 228 names in every spelling | every sweep's digest identical; in the four places the standard's text is followed (see "Piece 6a") |
+| Subtitle files | `subtitles/data.py` (the container, `from_format_line`, `to_format_values`, the plain operations), `parsers/ass_parser.py`, `parsers/srt_parser.py`, `writers/ass_writer.py`, `writers/srt_writer.py` | `src/subtitles/data.cpp`, `ass.cpp`, `srt.cpp`, `files.cpp`, `detect.cpp` | 628 cases. 429 files: whole ASS files with every kind of section, each line ending, characters Python breaks lines on, sections in odd spellings, twice, unknown; 16 forms of [Script Info]; 30 style sections (Format lines short, reordered, doubled, American spelling, numbers in every form `float()` reads and refuses); 26 event sections; 40 ways of writing a time; fonts and graphics; SRT and WebVTT files (numbers, timing lines, blocks, spacing). 119 of the files are not UTF-8: lines of dialogue in 14 languages, as ASS and as SRT, in 21 older encodings (100 files), UTF-16 and UTF-32 with a mark (15), UTF-16 without (4). For each of those the expected answer is the Python app's for the same text as UTF-8. 116 files changed after reading: times at the edges of each rounding, the plain operations, a style's numbers, the mark, the order of sections, the Format lines. Each written as ASS and as SRT with each rounding. 199 texts through the tag conversions and the time reader. Outside the suite: every subtitle file under the Tests folder (171 ASS, 90 SRT, 1 WebVTT; all UTF-8, 230 with a mark and 32 without) | everything read identical; every written file's bytes identical; the same files refused; every file's encoding found the way its case says (281 as UTF-8, 20 by a mark, 4 by UTF-16's zero bytes, 100 by the detector, each the right one) |
 | Model weights file | `torch.load` on a file written by `torch.save` | `src/gpu/checkpoint.cpp` | a small file with every kind of value the reader knows; outside the suite the seven installed models | every tensor's bytes and every setting identical |
 | HTDemucs, the network | `audio-separator`'s copy of Demucs: `demucs/htdemucs.py`, `hdemucs.py`, `demucs.py`, `transformer.py`, `spec.py` | `src/gpu/htdemucs.cpp` | outside the suite: 37 stages on 5 blocks with the installed model. In the suite: through the separation below. Needs the GPU | every stage the same bytes |
 | Separation with HTDemucs | the worker script in `analysis/source_separation.py` (`run_separation`, `_separate_file`, `load_wav_file`), `audio-separator`'s `demucs_separator.py`, `demucs/apply.py`, `common_separator.py` (`prepare_mix`, `write_audio_pydub`), `spec_utils.normalize` | `src/gpu/separate.cpp`, `src/analysis/separation.cpp` | 6 runs of a small made-up model in both modes; 20 sets of stems in both modes; 74 window plans. Outside the suite: the installed model on real audio of 0.3 s to 640 s. Reference made with the shifts fixed and the attention kernel off (see "Differences on purpose"). The runs need the GPU | every window's stems and the answer the same bytes; failures in the same cases; windows identical |
@@ -456,32 +457,25 @@ a mistake or a doubtful choice. None is changed without a decision.
     file (towards zero, by 32,767, read back over 32,768), and the two
     channels of a stem are averaged after the cut. Ported as it is: the
     answer's samples are whole 65,536ths.
-24. **An ASS file in an older encoding is read as nothing when its count
-    of bytes is even.** The reader tries codecs in order and takes the first
-    that reads every byte: UTF-8, then UTF-16 little endian, then
-    Shift-JIS, GBK, Big5, cp1252. Almost any even count of bytes is valid
-    UTF-16, so a Shift-JIS, GBK, Big5 or cp1252 file of even length is read
-    as UTF-16: nonsense characters, no section found, no styles, no lines,
-    and no error. With an odd count of bytes UTF-16 fails and the right
-    codec is reached. (Checked: the same Japanese file as Shift-JIS gives 4
-    lines at 223 bytes and 0 lines at 222.) The SRT reader's list has no
-    UTF-16 without a mark in it and is spared. Ported as it is.
-25. **A UTF-16 file with its byte order mark loses its beginning.** The
-    mark is kept as a character at the front of the text. In an ASS file
-    it stands before "[Script Info]", which is then not seen as a section:
-    its lines are kept only as loose lines, so nothing after can look up
-    the script's resolution or any other key. In an SRT file (little
-    endian) it stands before the first subtitle's number, and the first
-    subtitle is dropped. Ported as it is.
-26. **Every UTF-8 file is taken to have a byte order mark.** The first
-    codec tried is "UTF-8 with a mark, if any", it reads every UTF-8 file,
-    and the reader then records that the file had a mark. An ASS or SRT
-    file that had none is written back with one. Ported as it is.
+24. (No longer kept: how a subtitle file's encoding is found was redone,
+    2026-11-14. See "Fixed here".)
+25. (No longer kept, for the same reason: a UTF-16 file's byte order mark
+    is no longer read as a character.)
+26. **Every subtitle file is written with a byte order mark.** The Python
+    reader's first codec is "UTF-8 with a mark, if any"; it reads every
+    UTF-8 file, and the reader then records that the file had a mark. An ASS
+    or SRT file that had none is written back with one. Kept: the native
+    reader records the same for every file it reads (whether the file
+    really had a mark is kept beside it, for the log), so the written bytes
+    are the Python app's.
 27. **An ASS time's fraction is read as a count of centiseconds**, however
     many digits it has: "0:00:01.5" is 1.05 s and "0:00:01.500" is 6 s.
-    Aegisub always writes two digits; a file from a tool that writes three
-    gets wrong times. A time that cannot be read at all is 0, silently.
-    Ported as it is.
+    This is not the Python app's own idea: libass, which draws the
+    subtitles in every player the files are made for, reads the fraction
+    the same way. Aegisub reads it by the digits' places (".5" is half a
+    second). Aegisub always writes two digits, where the two readings
+    agree. Kept as libass has it, so a line is timed here as it is shown.
+    A time that cannot be read at all is 0, silently. Ported as it is.
 28. **A number that is no number makes the whole file unreadable**: a
     style's size of "12pt", a layer of "x", an empty margin, an SRT number
     line of a digit `int()` cannot read (a superscript two). Python stops
@@ -546,6 +540,79 @@ a mistake or a doubtful choice. None is changed without a decision.
   `PYTHON_IS_WRONG` in `tests/test_tools_reference.py`, with the Python line
   and the line the native app must log instead; everything else in those
   cases must still match.
+
+**The encoding of a subtitle file was found by trial** (decided 2026-11-14
+with the maintainer: the native reader finds it properly, by rules other
+subtitle tools use and with published tables; the Python app is unchanged).
+
+- **What the Python app does.** The reader tries a list of codecs in order
+  and takes the first that raises no error. For ASS: UTF-8, UTF-16 (three
+  ways), Shift-JIS, GBK, GB2312, Big5, cp1252, Latin-1. For SRT: UTF-8,
+  UTF-16, cp1252, Latin-1. No error is not the same as the right codec:
+  - almost any even count of bytes is valid UTF-16, so an ASS file in
+    Shift-JIS, GBK, Big5 or cp1252 of even length is read as UTF-16:
+    nonsense characters, no section, no styles, no lines, and no error
+    (the same Japanese file as Shift-JIS gives 4 lines at 223 bytes and 0
+    at 222);
+  - a UTF-16 file with its byte order mark keeps the mark as a character
+    in front of the text: "[Script Info]" is then no section, and in an
+    SRT file the first subtitle is dropped;
+  - an SRT file in Shift-JIS, or any file in an encoding that is not on
+    the list (Windows-1251 Russian, Windows-1250 Polish, EUC-KR, ...), is
+    read as cp1252 or Latin-1, which accept every byte: the lines come out
+    as accented nonsense, with no warning;
+  - the file was then written in whatever codec had been settled on, and
+    mkvmerge (which the app never tells the encoding) takes text subtitles
+    for UTF-8.
+- **None of it shows on a UTF-8 file**, which is what Aegisub and Subtitle
+  Edit write and what all 262 real files under the Tests folder are.
+- **What the native reader does** (`src/subtitles/detect.h`), in the order
+  Subtitle Edit uses:
+  1. a byte order mark decides (UTF-8, UTF-16 and UTF-32, either byte
+     order) and is dropped;
+  2. a file of 64 bytes or more with a zero in over 40 % of the bytes at
+     one end of each pair and under 2 % at the other is UTF-16 without a
+     mark;
+  3. bytes that are well-formed UTF-8 are UTF-8;
+  4. anything else is shown to uchardet (the detector mpv and VLC use, and
+     the one Subtitle Edit falls back on) and decoded with the Encoding
+     Standard's table for its answer;
+  5. when it has no answer, or names an encoding the standard has no table
+     for (the DOS code pages 852 and 855 among them), the file is read as
+     windows-1252, which accepts every byte.
+- **The tables are the published ones**: the Encoding Standard's index
+  files (`libs/encoding`), which web browsers follow and which hold the
+  wide, Windows forms of Shift_JIS, GBK and Big5 that real files are
+  written in. The first version of this piece generated its tables from
+  Python's codecs, to give the Python reader's answers byte for byte;
+  with the trial list gone there was nothing left for them to match, and
+  `src/base/pycodecs` was removed.
+- **Steps 1 to 3 are certain; step 4 is a judgement, and the app says
+  so**: message 804 in the log names the encoding it settled on (as a
+  warning when it is the stand-in of step 5), and message 805 warns when
+  bytes that are no text in the file's encoding had to be replaced. `vsg
+  sub-info` reports the encoding, how it was found, the detector's own
+  answer and the count of replaced places.
+- **What is written is always UTF-8**, with a mark (kept behaviour 26),
+  whatever the file was read from: that is what mkvmerge expects.
+- **One exception to step 3.** ISO-2022-JP writes Japanese in 7-bit bytes
+  switched by escape sequences, so such a file is valid ASCII. A file with
+  no byte above 0x7F that holds an escape byte is shown to the detector,
+  and read as ISO-2022-JP only when that is its answer (text with terminal
+  colour codes stays UTF-8).
+- **Checked.** Lines of dialogue in 14 languages, as ASS and as SRT,
+  written in 21 older encodings and in UTF-16 and UTF-32: each of the 119
+  files reads to exactly what the Python app reads from the same text as
+  UTF-8. The rules one at a time, with their edges, in
+  `tests/test_subtitle_encodings.py`. Every UTF-8 file reads as before:
+  the reference cases and the real files are identical to the Python app.
+- **What it cannot do.** A judgement needs text to judge by: one accented
+  word can be called the wrong one of two similar code pages (the tests
+  pin "caf\xe9" coming out as ISO-8859-2, where the letter happens to be
+  the same). Whole subtitle files have been right in every case tried.
+- **In the reference comparison** a file that is not UTF-8 is listed with
+  the Python app's answer for its UTF-8 twin, so nothing of the Python
+  app's wrong reading is pinned anywhere.
 
 ### Differences from the Python app, on purpose
 
@@ -692,9 +759,13 @@ a mistake or a doubtful choice. None is changed without a decision.
   (as it does any text that is no time). A time beyond 64 bits of
   centiseconds or milliseconds, which Python would still write out, is
   refused when writing.
-- **A subtitle file is written only in an encoding the reader can give**:
-  the eleven of its lists, by the names it uses. Python knows the same
-  codecs by many names and many more codecs.
+- **A subtitle file is always written as UTF-8.** The Python writer used
+  the codec the reader had settled on (see "Fixed here": the encoding of a
+  subtitle file).
+- **Bytes that are no text in a marked file are replaced, not refused.** A
+  file with a UTF-8 mark and a stray byte made the Python reader fail (or
+  fall through to cp1252); the native reader believes the mark, puts
+  U+FFFD in the bad place and warns (message 805).
 - **A stem holding a number that is not finite** fails the separation
   (the worker says "not_finite"). The Python library cuts such numbers to
   16 bits all the same, which gives whatever the CPU makes of them.
@@ -1043,20 +1114,29 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 
 #### Piece 6a: subtitle files, notes
 
-- **The codecs are Python's own tables.** The legacy codecs (Shift-JIS,
-  GBK, GB2312, Big5, cp1252) are generated from Python into
-  `src/base/pytables.inc`; the system's converter is not used, because it
-  disagrees with Python (glibc reads the Shift-JIS byte 0x5C as a yen sign,
-  Python as a backslash), and which bytes a codec accepts decides which
-  codec the reader settles on.
+- **The encodings are the Encoding Standard's**, not Python's and not the
+  system's (see "Fixed here"). The decoders are written from the
+  standard's text and checked against a browser's decoder, which follows
+  the same standard: Chrome 156, asked through `tests/reference/
+  gen_encoding.js`.
+- **Where the browser leaves the standard's text, the text is followed.**
+  Four places, each read in the standard itself and quoted in
+  `tests/test_encoding.py`: four Big5 byte pairs that stand for a letter
+  with a combining mark (the browser gives two other characters); in
+  EUC-JP, a failed three-byte sequence makes the browser read the next
+  two-byte character from the wrong table; in ISO-2022-JP, the browser
+  drops the second byte of a broken escape sequence, and reads an escape
+  cut short by the end of the text in the wrong mode. None of them can
+  happen in a well-formed file; they decide only what broken bytes turn
+  into.
+- **The browser's decoder must be a new one for every text.** One that is
+  used again carries state over from the text before (the EUC-JP table
+  flag, an ISO-2022-JP escape): the first reference had 60 wrong digests
+  from that.
 - **Python's regular expressions are written out** as the scans they
   amount to, with Python's meaning of a digit (of any script) and of
   whitespace, and its folding of letters when case is ignored (the dotted
   capital I and the dotless small one count as "i").
-- **Reading "utf-16" needs a mark.** Opened as a file, Python's "utf-16"
-  codec refuses text of two bytes or more that has no byte order mark, so
-  that entry of the readers' lists only ever takes a file the mark check
-  before it did not (a big-endian mark, for SRT).
 - **Broken on purpose, 24 rules**: 22 caught. Two are no rules: turning
   "\r\n" and "\r" into "\n" before an ASS file's lines are split changes
   nothing (the split breaks at all three already), and cutting an event
@@ -1064,6 +1144,13 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   as cutting it at every comma (the text's pieces are joined again).
 - **Found by a break that was not caught**, then given cases: an SRT time
   without hours is no time (a WebVTT one is).
+- **The encoding code broken on purpose, 62 rules** (40 in the decoders
+  and the names, 19 in the detection, 3 in what the engine says): 60
+  failed tests as they were. Two did not, and got cases: a replacement
+  character that is already in a UTF-8 text was not told apart from one
+  the reader put in when both are in one file; and no reference text had
+  two ISO-2022-JP escape sequences in a row (the second is an error),
+  now seven texts with the browser's answers. With those, all 62 fail.
 
 #### Piece 5f: VideoDiff, and the one rule that had to be fixed
 
@@ -1240,6 +1327,7 @@ the C++ torch package carries the same GPU libraries.
 | Settings | A TOML file written by the program, as in Disc-Remuxer: every setting with its help, new settings added at their default, dead ones removed (both logged), written as a new file then swapped in, previous file kept as `.bak`. One-time import of `settings.json` with a report of what did not carry over |
 | OpenCV | Built in `libs/` (core and image-processing modules only) |
 | VapourSynth | Kept, newer version (R73 installed, R82 upstream on 2026-11-01), plugins built in |
+| Text encodings | The Encoding Standard (WHATWG): its published tables in `libs/encoding`, its decoders written out in `src/base/encoding`. Finding a subtitle file's encoding: byte order mark, UTF-16's zero bytes, UTF-8, else uchardet (in `libs/`), the order Subtitle Edit uses (maintainer, 2026-11-14: a real standard, not what Python happened to give; no word lists) |
 | Spell check | enchant with hunspell under it, both in `libs/` (maintainer, 2026-11-14: enchant can use other spell-check libraries when they are present, and the Python app has been using it through pyenchant) |
 | Repo layout | Python app in `python/`; native tree at the root: `src/`, `libs/`, `mk/`, `build.sh` |
 | Program names | `vsg` (command line), `vsg-gui` |
@@ -1386,6 +1474,7 @@ sanitizers in the debug build.
 - **Downloads**: Silero model, romaji dictionary, model weights over HTTPS.
   Running `curl` is lighter than linking a download and a TLS library.
 - **Text encodings, zip, gzip**: free in Python, need a library or our code.
+  (Text encodings: done, the Encoding Standard's tables and uchardet.)
 - **Hunspell dictionaries** are a system dependency today
   (`/usr/share/hunspell`); put them in the repo.
 - **The Tests harness** imports `vsg_core` about 90 times. It needs a bridge

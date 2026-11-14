@@ -3,7 +3,14 @@
 
 tests/data/subtitles.json is written by tests/reference/gen_subtitles.py:
 files read by the Python app's parsers, changed, and written by its writers.
-`vsg-unit subtitles` runs the native code on the same cases."""
+`vsg-unit subtitles` runs the native code on the same cases.
+
+One thing is not the Python app's: which encoding a file is in. The Python
+app tried a list of codecs in turn and took the first that raised no error,
+which reads a Shift-JIS or Windows-1251 file as garbage. The native reader
+finds the encoding (src/subtitles/detect.h), so a file in an older encoding
+is in the data with the Python app's answer for the same text as UTF-8: the
+native reader must give that answer from the older bytes."""
 
 import hashlib
 import json
@@ -15,6 +22,18 @@ from helpers import ROOT, VSG_UNIT
 DATA = ROOT / "tests" / "data" / "subtitles.json"
 CASES = json.loads(DATA.read_text(encoding="utf-8"))["cases"]
 FILES = [c for c in CASES if c["op"] == "file"]
+# What tests/data/subtitles.json holds, from a run: a change to the generator shows here.
+OPS = {"file": 429, "srt_to_ass": 65, "vtt_to_ass": 65, "ass_to_srt": 27, "ass_time": 42}
+READ = (408, 21)  # files the Python app reads, and refuses
+KINDS = {"ass": 282, "ssa": 1, "srt": 117, "vtt": 29}
+WRITES = (1300, 39)  # files written from them, and writes the Python app refuses
+EDITED, EVENTS = 116, 1976
+# How the native reader found each file's encoding (405 files: three of the 408 it refuses on purpose).
+HOW_FOUND = {"utf-8": 281, "mark": 20, "detector": 100, "pattern": 4}
+DETECTED = {"Shift_JIS": 8, "EUC-JP": 4, "ISO-2022-JP": 4, "gb18030": 8, "Big5": 4, "EUC-KR": 4, "windows-1251": 4, "KOI8-R": 4, "IBM866": 4,
+            "ISO-8859-5": 4, "windows-1252": 12, "windows-1250": 8, "ISO-8859-2": 8, "ISO-8859-7": 8, "windows-1254": 4, "windows-1255": 4,
+            "windows-1256": 4, "windows-874": 4}
+SOURCES: dict[str, list] = {}  # name -> [encoding, how it was found, had a mark, bytes replaced, the detector's answer], filled by the first test
 
 
 def same(mine, theirs) -> bool:
@@ -58,6 +77,10 @@ def test_same_as_python():
     assert len(results) == len(CASES)
     wrong = []
     for c, mine in zip(CASES, results):
+        # what the file was in is no part of the Python app's answer: it is checked in test_what_each_file_was_in
+        source = mine.pop("source", None) if isinstance(mine, dict) else None
+        if c["op"] == "file" and "read" in mine:
+            SOURCES[c["name"]] = source
         if "native" in c:  # the native answer differs on purpose, and this is it
             assert mine == c["native"] != c["out"], c
         elif c.get("native_fails") == ["read"]:  # refused natively on purpose where Python reads the file
@@ -72,23 +95,32 @@ def test_same_as_python():
     assert not wrong, f"{len(wrong)} of {len(CASES)} differ:\n" + "\n".join(wrong[:15])
 
 
+def test_what_each_file_was_in():
+    """Every file's encoding is found the way its case says: by a byte order
+    mark, as UTF-8, as UTF-16 by its zero bytes, or by the detector, and
+    nothing in any of them had to be replaced."""
+    assert SOURCES, "runs after test_same_as_python"
+    wrong = []
+    for c in FILES:
+        if c["name"] not in SOURCES:
+            continue
+        encoding, found_by, mark, replaced, _detector = SOURCES[c["name"]]
+        want = c["source"]
+        if (found_by, mark, replaced) != (want["found_by"], want["mark"], 0) or ("encoding" in want and encoding != want["encoding"]):
+            wrong.append(f"{c['name']}: {SOURCES[c['name']]} against {want}")
+    assert not wrong, wrong[:10]
+    assert Counter(source[1] for source in SOURCES.values()) == HOW_FOUND
+    assert Counter(source[0] for source in SOURCES.values() if source[1] == "detector") == DETECTED
+
+
 def test_every_rule_has_cases():
-    assert Counter(c["op"] for c in CASES) == {"file": 377, "srt_to_ass": 65, "vtt_to_ass": 65, "ass_to_srt": 27, "ass_time": 42}
+    assert Counter(c["op"] for c in CASES) == OPS
     read = [c for c in FILES if "read" in c["out"]]
-    assert len(read) == 354 and len(FILES) - len(read) == 23
-    assert Counter(c["name"].rsplit(".", 1)[1].lower() for c in FILES) == {"ass": 275, "srt": 72, "vtt": 29, "ssa": 1}
-    # every codec of the readers' lists is found for some file, the app's two odd outcomes among them:
-    # UTF-8 without a mark recorded as "utf-8-sig", and a file in an older encoding read as UTF-16
-    assert Counter(c["out"]["read"]["encoding"] for c in read) == {"utf-8-sig": 304, "utf-16-le": 24, "cp1252": 13, "gbk": 4, "shift_jis": 2, "big5": 2,
-                                                                           "utf-16-be": 2, "latin1": 2, "utf-16": 1}
-    by_name = {c["name"]: c["out"] for c in FILES}
-    assert by_name["typical.ass"]["read"]["has_bom"] is True
-    assert by_name["shift_jis_0.ass"]["read"]["encoding"] == "utf-16-le" and by_name["shift_jis_0.ass"]["read"]["events"] == []
-    assert by_name["shift_jis_1.ass"]["read"]["encoding"] == "shift_jis" and len(by_name["shift_jis_1.ass"]["read"]["events"]) == 4
-    # a UTF-16 file with its mark: the mark stays in the text and hides the first section's name
-    assert by_name["utf16le_mark.ass"]["read"]["script_info"] == [] and by_name["utf16le_mark.ass"]["read"]["header_lines"][0] == "\ufeff[Script Info]"
-    assert len(by_name["utf16le_mark.srt"]["read"]["events"]) == 2 and len(by_name["typical.srt"]["read"]["events"]) == 3
+    assert (len(read), len(FILES) - len(read)) == READ
+    assert Counter(c["name"].rsplit(".", 1)[1].lower() for c in FILES) == KINDS
+    # the Python app records every file it reads as UTF-8 with a mark; a file that was not UTF-8 is here as its UTF-8 twin
+    assert {(c["out"]["read"]["encoding"], c["out"]["read"]["has_bom"]) for c in read} == {("utf-8-sig", True)}
     writes = [v for c in read for k, v in c["out"].items() if k[:4] in ("ass:", "srt:")]
-    assert len(writes) == 1216 and sum(isinstance(v, dict) and "fails" in v for v in writes) == 45
-    assert sum("edits" in c for c in FILES) == 130
-    assert sum(len(c["out"]["read"]["events"]) for c in read) == 1455
+    assert (len(writes), sum(isinstance(v, dict) and "fails" in v for v in writes)) == WRITES
+    assert sum("edits" in c for c in FILES) == EDITED
+    assert sum(len(c["out"]["read"]["events"]) for c in read) == EVENTS

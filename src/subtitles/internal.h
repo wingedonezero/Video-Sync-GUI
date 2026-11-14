@@ -11,8 +11,9 @@
 #include <string_view>
 #include <vector>
 
-#include "base/pycodecs.h"
 #include "base/pytext.h"
+#include "subtitles/data.h"
+#include "subtitles/detect.h"
 
 namespace vsg::subtitles::internal {
 
@@ -61,22 +62,19 @@ inline std::string suffix_lower(const std::string &path) {
     return py::lower_for_compare(name.substr(dot));
 }
 
-// detect_encoding of the Python parsers: a byte order mark decides; without
-// one, the first codec of the list that reads all the bytes. has_bom is what
-// the Python app records: true for a mark, and true for any file the first
-// codec of both lists (UTF-8 with or without a mark) reads.
-struct Found {
-    py::Codec codec;
-    bool has_bom;
-};
-inline Found find_encoding(std::string_view bytes, const std::vector<py::Codec> &tried, bool utf16_be_mark) {
-    const std::string_view start = bytes.substr(0, 4);
-    if (start.starts_with("\xEF\xBB\xBF")) return {py::Codec::Utf8Sig, true};
-    if (start.starts_with("\xFF\xFE")) return {py::Codec::Utf16Le, true};
-    if (utf16_be_mark && start.starts_with("\xFE\xFF")) return {py::Codec::Utf16Be, true};
-    for (py::Codec codec : tried)
-        if (py::decode(bytes, codec)) return {codec, codec == py::Codec::Utf8Sig};
-    return {py::Codec::Utf8, false};
+// What every reader starts with: the file's text (subtitles/detect.h), line
+// ends made "\n", and where the text came from noted in the data.
+inline std::string text_of(std::string_view bytes, Data &data) {
+    DecodedFile file = decode_file(bytes);
+    data.source_encoding = file.encoding;
+    data.source_found_by = found_by_name(file.found_by);
+    data.source_had_mark = file.had_mark;
+    data.source_replaced = file.replaced;
+    data.source_detector = file.detector;
+    // (as the Python app has it for a UTF-8 file, which is what the text now is)
+    data.encoding = "utf-8-sig";
+    data.has_bom = true;
+    return py::universal_newlines(file.text);
 }
 
 } // namespace vsg::subtitles::internal

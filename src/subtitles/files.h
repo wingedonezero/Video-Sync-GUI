@@ -2,12 +2,11 @@
 // SSA, SRT and (read only) WebVTT. Port of the Python app's
 // python/vsg_core/subtitles/parsers/ and writers/.
 //
-// The Python app does not ask what encoding a file is in: it tries a list of
-// codecs in order and takes the first that reads the whole file without an
-// error (base/pycodecs.h), and an ASS file is written back in that codec.
-// The lists and their order are the Python app's, and so are their
-// consequences (docs/plans/native-rewrite.md, "Python behaviour kept as it
-// is").
+// What encoding a file is in is found as subtitles/detect.h describes (a
+// byte order mark, UTF-8, or a detector's judgement of an older encoding),
+// and every file is written as UTF-8. Both differ from the Python app on
+// purpose for files that are not UTF-8 (docs/plans/native-rewrite.md, "Fixed
+// here: the Python app is wrong"); for UTF-8 files nothing differs.
 //
 // The one rounding of times happens when a file is written: to centiseconds
 // for ASS, to milliseconds for SRT.
@@ -37,8 +36,8 @@ Result<Data> read_file(const std::string &path);
 // half to the even neighbour) or "ceil"; anything else is "floor" for ASS
 // and "round" for SRT, as in the Python app.
 //
-// ASS: every part as it was read, in the order it was read, in the encoding
-// it was read with, lines ending "\r\n".
+// ASS: every part as it was read, in the order it was read, as UTF-8, lines
+// ending "\r\n".
 // SRT: the dialogue lines numbered (a line read from an SRT file keeps its
 // number), bold, italic and underline as <b>, <i>, <u>, every other
 // override tag dropped; UTF-8, lines ending "\n".

@@ -89,7 +89,9 @@ enum class Msg : int {
     SubtitleFormatUnsupported = 800, // a file name's ending is none the app reads, or writes
     SubtitleUnreadable = 801,        // the bytes cannot be read as text in the encoding found for them
     SubtitleValueInvalid = 802,      // a number in a style or an event that is no number
-    SubtitleWriteFailed = 803,       // a time or a number that cannot be written, or a character the file's encoding has no bytes for
+    SubtitleWriteFailed = 803,       // a time or a number that cannot be written, or the file cannot be written
+    SubtitleEncodingGuessed = 804,   // the file is neither marked nor UTF-8: its encoding is the detector's judgement, or the stand-in
+    SubtitleBytesReplaced = 805,     // bytes that are no text in the file's encoding were replaced
 
     // 900: command line
     UsageError = 900,

@@ -755,8 +755,21 @@ Status Engine::subtitles(const std::string &path, const std::string &out, const 
     EventSubtitles event;
     event.path = path;
     event.format = data->source_format;
-    event.encoding = data->encoding;
-    event.has_bom = data->has_bom;
+    event.encoding = data->source_encoding;
+    event.encoding_found = data->source_found_by;
+    event.detector = data->source_detector;
+    event.has_mark = data->source_had_mark;
+    event.replaced = data->source_replaced;
+    // A file that is neither marked nor UTF-8 was judged, and a judgement can be wrong: say so.
+    if (event.encoding_found == "detector")
+        log_msg(Msg::SubtitleEncodingGuessed, LogLevel::Info, "{} is not UTF-8: read as {} (the detector's answer)", path, event.encoding);
+    if (event.encoding_found == "fallback")
+        log_msg(Msg::SubtitleEncodingGuessed, LogLevel::Warning,
+                "{} is not UTF-8 and the detector {}: read as windows-1252", path,
+                event.detector.empty() ? std::string("could not tell what it is") : "says " + event.detector + ", which the app has no table for");
+    if (event.replaced > 0)
+        log_msg(Msg::SubtitleBytesReplaced, LogLevel::Warning, "{}: {} places are not {} text and were replaced by U+FFFD", path,
+                event.replaced, event.encoding);
     for (const subtitles::Event &line : data->events) (line.is_comment ? event.comment_lines : event.dialogue_lines)++;
     event.sections = data->section_order;
     for (const subtitles::Style &style : data->styles) event.styles.push_back(style.name);

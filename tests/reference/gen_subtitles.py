@@ -30,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 
+import subtitle_samples as samples
 from vsg_core.subtitles.data import SubtitleData, _parse_ass_time
 from vsg_core.subtitles.parsers.ass_parser import parse_ass_file
 from vsg_core.subtitles.parsers.srt_parser import _convert_srt_tags_to_ass, _convert_vtt_tags_to_ass, parse_srt_file, parse_vtt_file
@@ -122,12 +123,23 @@ def written(write, data, mode: str):
     return raw.hex() if len(raw) <= 600 else {"sha256": hashlib.sha256(raw).hexdigest(), "size": len(raw)}
 
 
-def file_case(name: str, raw: bytes, ask: list, edits: list | None = None, native_fails: list | None = None) -> dict:
+def file_case(name: str, raw: bytes, ask: list, edits: list | None = None, native_fails: list | None = None, as_text: str | None = None,
+              found_by: str | None = None) -> dict:
+    """as_text: the file is not UTF-8. The Python app reads such files wrongly
+    (or not at all), so its answer is taken for the same text as a UTF-8
+    file, which is what the native reader must give for the bytes; found_by
+    says how the native reader has to find the encoding."""
     case = {"op": "file", "name": name, "bytes": raw.hex(), "ask": ask}
     if edits is not None:
         case["edits"] = edits
+    marks = (b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff")
+    if as_text is None:
+        raw.decode("utf-8")  # (a case that is not UTF-8 has to say what its text is)
+        case["source"] = {"found_by": "mark" if raw.startswith(marks[0]) else "utf-8", "mark": raw.startswith(marks[0]), "encoding": "UTF-8"}
+    else:
+        case["source"] = {"found_by": found_by, "mark": raw.startswith(marks)}
     path = TMP / name
-    path.write_bytes(raw)
+    path.write_bytes(raw if as_text is None else as_text.encode("utf-8"))
     reader = parse_srt_file if name.endswith(".srt") else parse_vtt_file if name.endswith(".vtt") else parse_ass_file
     try:
         data = reader(path)
@@ -194,31 +206,32 @@ def text_cases() -> list[dict]:
     ass("no_final_newline.ass", (TYPICAL + EXTRA).rstrip("\n"))
     ass("upper_names.ASS", TYPICAL)
     for name, data in (("empty.ass", b""), ("spaces.ass", b"  \n\t\n"), ("one_line.ass", b"just text"), ("header_only.ass", b"; a comment\nsome line\n"),
-                       ("mark_only.ass", b"\xef\xbb\xbf"), ("half_mark.ass", b"\xef\xbb"), ("le_mark_only.ass", b"\xff\xfe"), ("nul.ass", b"\x00")):
+                       ("mark_only.ass", b"\xef\xbb\xbf"), ("nul.ass", b"\x00")):
         raw(name, data, EVERY_WRITE)
 
-    # --- encodings: the list is tried in order, and the first that reads the bytes wins ---
-    japanese = TYPICAL.replace("Hello, world", "こんにちは、世界").replace("Arial", "ＭＳ ゴシック")
-    for codec in ("utf-16", "utf-16-le", "utf-16-be", "shift_jis", "cp1252", "latin1", "gbk", "gb2312", "big5"):
-        text = {"cp1252": TYPICAL.replace("Hello", "Héllo – “quoted” €").replace("日本語", "fin"),
-                "latin1": TYPICAL.replace("Hello", "Héllo ÿ").replace("日本語", "fin"),
-                "gbk": TYPICAL.replace("Hello, world", "你好，世界").replace("日本語", "中文"),
-                "gb2312": TYPICAL.replace("Hello, world", "你好，世界").replace("日本語", "中文"),
-                "big5": TYPICAL.replace("Hello, world", "你好，世界").replace("日本語", "中文")}.get(codec, japanese)
-        data = text.encode(codec)
-        raw(f"{codec}_{len(data) % 2}.ass", data, EVERY_WRITE)
-        raw(f"{codec}_{(len(data) + 1) % 2}.ass", (text + "\n").encode(codec), EVERY_WRITE)
-        raw(f"{codec}_plus_space.ass", (text + " ").encode(codec))
-    raw("utf16le_mark.ass", b"\xff\xfe" + japanese.encode("utf-16-le"), EVERY_WRITE)
-    raw("utf16be_mark.ass", b"\xfe\xff" + japanese.encode("utf-16-be"), EVERY_WRITE)
-    raw("utf16le_mark_odd.ass", b"\xff\xfe" + japanese.encode("utf-16-le") + b"\x00")
-    raw("utf8_mark_then_bad.ass", b"\xef\xbb\xbf[Script Info]\nTitle: caf\xe9\n")
-    raw("utf8_bad_byte.ass", TYPICAL.encode() + b"\n; caf\xe9\n")
-    raw("utf8_bad_byte_even.ass", TYPICAL.encode() + b"\n; caf\xe9 \n")
-    raw("bytes_81.ass", TYPICAL.encode() + b"\x81\x8d\n")
-    raw("bytes_81_even.ass", TYPICAL.encode() + b"\x81\x8d \n")
-    raw("lone_surrogate_le.ass", "[Script Info]\nTitle: x\n".encode("utf-16-le") + b"\x00\xd8")
-    raw("utf32_mark.ass", b"\xff\xfe\x00\x00" + "[Script Info]".encode("utf-32-le"))
+    # --- files that are not UTF-8: each must give what the same text gives as a UTF-8 file ---
+    for language, codecs in samples.CODECS.items():
+        for codec in codecs:
+            for kind, text in ((".ass", samples.ass(samples.LINES[language])), (".srt", samples.srt(samples.LINES[language]))):
+                data = text.encode(codec)
+                # (an even and an odd count of bytes: the Python app read the first as UTF-16)
+                cases.append(file_case(f"{language}_{codec}_{len(data) % 2}{kind}", data, BASIC, as_text=text, found_by="detector"))
+                cases.append(file_case(f"{language}_{codec}_{(len(data) + 1) % 2}{kind}", (text + "\n").encode(codec), BASIC, as_text=text + "\n",
+                                       found_by="detector"))
+    japanese = samples.ass(samples.LINES["japanese"])
+    for kind, text in ((".ass", japanese), (".srt", samples.srt(samples.LINES["japanese"])), (".ass", TYPICAL + EXTRA)):
+        stem = "typical" if text.startswith(INFO) else "japanese"
+        for label, mark, codec in (("utf16le", b"\xff\xfe", "utf-16-le"), ("utf16be", b"\xfe\xff", "utf-16-be"), ("utf32le", b"\xff\xfe\x00\x00", "utf-32-le"),
+                                   ("utf32be", b"\x00\x00\xfe\xff", "utf-32-be")):
+            cases.append(file_case(f"{stem}_{label}_mark{kind}", mark + text.encode(codec), EVERY_WRITE, as_text=text, found_by="mark"))
+    # UTF-16 without a mark is known by its zero bytes: Latin text has them, and at least 64 bytes are asked for
+    latin = samples.ass(samples.LINES["german"])
+    for label, codec in (("utf16le", "utf-16-le"), ("utf16be", "utf-16-be")):
+        cases.append(file_case(f"german_{label}_no_mark.ass", latin.encode(codec), BASIC, as_text=latin, found_by="pattern"))
+        cases.append(file_case(f"german_{label}_no_mark.srt", samples.srt(samples.LINES["german"]).encode(codec), BASIC,
+                               as_text=samples.srt(samples.LINES["german"]), found_by="pattern"))
+    cases.append(file_case("mark_utf16le_only.ass", b"\xff\xfe", EVERY_WRITE, as_text="", found_by="mark"))
+    cases.append(file_case("mark_utf16be_only.srt", b"\xfe\xff", EVERY_WRITE, as_text="", found_by="mark"))
 
     # --- characters Python splits lines on, and ones it does not ---
     for i, mark in enumerate(["\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", " ", " ", "\x1f", "​", "\x00", "\t"]):
@@ -381,14 +394,12 @@ def text_cases() -> list[dict]:
         cases.append(file_case(f"number_{i}.ass", TYPICAL.encode(), [["ass", "floor"]], [["style_number", "Sign", field, bits(value)] for field in
                                                                                          ("fontsize", "scale_x", "scale_y", "spacing", "angle", "outline", "shadow")]))
     cases.append(file_case("number_one_bad.ass", TYPICAL.encode(), [["ass", "floor"]], [["style_number", "Sign", "shadow", bits(NAN)], ["format", "styles", ["Name", "Fontsize"]]]))
-    for i, (codec, mark) in enumerate([("utf-8", False), ("utf-8", True), ("utf-8-sig", False), ("utf-8-sig", True), ("utf-16", False), ("utf-16", True),
-                                       ("utf-16-le", True), ("utf-16-be", False), ("shift_jis", False), ("cp1252", False), ("cp1252", True), ("latin1", True),
-                                       ("gbk", False), ("big5", False), ("gb2312", True), ("no-such-codec", False), ("", False), ("UTF-8", False)]):
-        # (Python knows its codecs by many names, "UTF-8" among them; the app itself only ever has the names its reader gives)
-        cases.append(file_case(f"encoding_{i}.ass", TYPICAL.encode(), BASIC, [["encoding", codec, mark]], native_fails=["ass:floor"] if codec == "UTF-8" else None))
-    cases.append(file_case("encoding_plain_text.ass", TYPICAL.replace("日本語", "plain").encode(), BASIC, [["encoding", "cp1252", False]]))
-    cases.append(file_case("encoding_empty_file.ass", b"", EVERY_WRITE, [["encoding", "utf-16", False]]))
+    # (every file is written as UTF-8; what is left of the encoding is whether a byte order mark goes first)
+    for i, (codec, mark) in enumerate([("utf-8", False), ("utf-8", True), ("utf-8-sig", False), ("utf-8-sig", True)]):
+        cases.append(file_case(f"encoding_{i}.ass", TYPICAL.encode(), BASIC, [["encoding", codec, mark]]))
+    cases.append(file_case("encoding_no_mark.srt", b"1\n00:00:01,000 --> 00:00:02,000\nplain\n", EVERY_WRITE, [["encoding", "utf-8", False]]))
     cases.append(file_case("encoding_empty_marked.srt", b"", EVERY_WRITE, [["encoding", "utf-8", True]]))
+    cases.append(file_case("encoding_empty_unmarked.ass", b"", EVERY_WRITE, [["encoding", "utf-8", False]]))
     full = TYPICAL + EXTRA
     for i, edits in enumerate([[["order", []]], [["order", ["[Events]", "[Script Info]"]]], [["order", ["[events]", "[EVENTS]", "[v4 styles]", "[V4+ Styles]"]]],
                                [["order", ["[My Own Section]", "[Nothing Here]", "[Fonts]"]]], [["custom", "[Added]", ["one", "two"]]],
@@ -412,15 +423,7 @@ def text_cases() -> list[dict]:
     srt("padded.srt", "\n\n  \n" + typical + "\n\n\n")
     for name, data in (("empty.srt", b""), ("spaces.srt", b" \n \n"), ("one_line.srt", b"1"), ("mark_only.srt", b"\xef\xbb\xbf")):
         raw(name, data)
-    for codec in ("utf-16", "utf-16-le", "utf-16-be", "cp1252", "latin1"):
-        text = typical.replace("日本語", "café ÿ") if codec in ("cp1252", "latin1") else typical
-        data = text.encode(codec)
-        raw(f"{codec}_{len(data) % 2}.srt", data)
-        raw(f"{codec}_{(len(data) + 1) % 2}.srt", (text + "\n").encode(codec))
-    raw("utf16le_mark.srt", b"\xff\xfe" + typical.encode("utf-16-le"))
-    raw("utf16be_mark.srt", b"\xfe\xff" + typical.encode("utf-16-be"))
-    raw("bytes_81.srt", typical.replace("日本語", "x").encode() + b"\x81\n")
-    raw("shift_jis.srt", typical.encode("shift_jis"))
+    cases.append(file_case("typical_utf16le_mark.srt", b"\xff\xfe" + typical.encode("utf-16-le"), EVERY_WRITE, as_text=typical, found_by="mark"))
     blocks = [
         "1\n00:00:01,000 --> 00:00:02,000\nplain", "00:00:01,000 --> 00:00:02,000\nno number", "x\n00:00:01,000 --> 00:00:02,000\nnot a number first",
         "1\n\n00:00:01,000 --> 00:00:02,000\nblank after number", "1\n00:00:01,000 --> 00:00:02,000", "1\n00:00:01,000 --> 00:00:02,000\n",

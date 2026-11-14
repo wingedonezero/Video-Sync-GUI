@@ -15,6 +15,7 @@
 #include <json.hpp>
 
 #include "subtitles/data.h"
+#include "subtitles/detect.h"
 #include "subtitles/files.h"
 
 namespace {
@@ -145,6 +146,11 @@ json run(const json &c) {
     if (op == "vtt_to_ass") return hexed(vtt_text_to_ass(unhex(c["in"])));
     if (op == "ass_to_srt") return hexed(ass_text_to_srt(unhex(c["in"])));
     if (op == "ass_time") return bits(parse_ass_time(unhex(c["in"])));
+    if (op == "detect") {
+        const DecodedFile file = decode_file(unhex(c["in"]));
+        return {{"encoding", file.encoding}, {"found_by", found_by_name(file.found_by)}, {"mark", file.had_mark},
+                {"replaced", file.replaced}, {"detector", file.detector}, {"text", hexed(file.text)}};
+    }
 
     // op "file": read, change, and answer what "ask" lists
     const std::string name = c["name"], bytes = unhex(c["bytes"]);
@@ -153,7 +159,9 @@ json run(const json &c) {
                                                       : read_ass(bytes, name);
     if (!read) return {{"fails", true}};
     Data &data = *read;
-    json out = {{"read", dump(data)}};
+    // (what the file was in: not part of what the Python app reads, checked on its own)
+    json out = {{"read", dump(data)},
+                {"source", {data.source_encoding, data.source_found_by, data.source_had_mark, data.source_replaced, data.source_detector}}};
     if (c.contains("edits")) {
         json returned = json::array();
         for (const json &edit : c["edits"]) returned.push_back(change(data, edit));
