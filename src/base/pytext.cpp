@@ -10,6 +10,10 @@ namespace vsg::py {
 
 namespace {
 
+#define VSG_PYTABLES_DIGITS
+#include "base/pytables.inc"
+#undef VSG_PYTABLES_DIGITS
+
 // One character of UTF-8 text at position i: its code point and length.
 // A byte that is not part of valid UTF-8 counts as U+FFFD with length 1, so
 // callers always advance and never mistake it for a space or a line end.
@@ -302,35 +306,197 @@ std::string universal_newlines(std::string_view text) {
     return out;
 }
 
+int decimal_digit(char32_t c) {
+    if (c < 0x80) return c >= '0' && c <= '9' ? static_cast<int>(c - '0') : -1;
+    for (const auto &range : kDecimalRanges)
+        if (c >= range[0] && c <= range[1]) return static_cast<int>((c - range[0]) % 10);
+    return -1;
+}
+
+bool is_digit_text(std::string_view text) {
+    if (text.empty()) return false;
+    for (size_t i = 0; i < text.size();) {
+        const Decoded d = decode_at(text, i);
+        bool digit = false;
+        for (const auto &range : kIsDigitRanges)
+            if (d.code >= range[0] && d.code <= range[1]) digit = true;
+        if (!digit) return false;
+        i += d.length;
+    }
+    return true;
+}
+
 std::optional<int64_t> to_int(std::string_view raw) {
     // int() ignores whitespace around the number.
-    const std::string stripped = strip(raw);
-    std::string_view text = stripped;
+    const std::u32string text = code_points(strip(raw));
     size_t i = 0;
     bool negative = false;
-    if (i < text.size() && (text[i] == '+' || text[i] == '-')) negative = text[i++] == '-';
+    if (i < text.size() && (text[i] == U'+' || text[i] == U'-')) negative = text[i++] == U'-';
     if (i >= text.size()) return std::nullopt;
     // Built up as a negative number: the most negative 64-bit value has no
     // positive counterpart.
     int64_t value = 0;
     bool last_was_digit = false;
     for (; i < text.size(); i++) {
-        const char c = text[i];
-        if (c == '_') {
+        if (text[i] == U'_') {
             // only between two digits
             if (!last_was_digit || i + 1 >= text.size()) return std::nullopt;
             last_was_digit = false;
             continue;
         }
-        if (c < '0' || c > '9') return std::nullopt;
-        if (__builtin_mul_overflow(value, 10, &value) || __builtin_sub_overflow(value, c - '0', &value))
-            return std::nullopt;
+        const int digit = decimal_digit(text[i]);
+        if (digit < 0) return std::nullopt;
+        if (__builtin_mul_overflow(value, 10, &value) || __builtin_sub_overflow(value, digit, &value)) return std::nullopt;
         last_was_digit = true;
     }
     if (!last_was_digit) return std::nullopt;
     if (negative) return value;
     if (value == INT64_MIN) return std::nullopt;
     return -value;
+}
+
+std::optional<double> to_float(std::string_view raw) {
+    const std::u32string text = code_points(strip(raw));
+    size_t i = 0;
+    bool negative = false;
+    if (i < text.size() && (text[i] == U'+' || text[i] == U'-')) negative = text[i++] == U'-';
+    // inf, infinity, nan: in any case
+    std::string word;
+    for (size_t k = i; k < text.size() && text[k] < 0x80; k++)
+        word += static_cast<char>(text[k] >= 'A' && text[k] <= 'Z' ? text[k] + 32 : text[k]);
+    if (word.size() == text.size() - i) {
+        if (word == "inf" || word == "infinity") return negative ? -HUGE_VAL : HUGE_VAL;
+        if (word == "nan") return negative ? -std::nan("") : std::nan("");
+    }
+    // The number in plain ASCII, underscores gone, as the grammar allows them: digits [. digits] [e [sign] digits]
+    std::string plain;
+    const auto digits = [&]() {
+        size_t count = 0;
+        bool last_was_digit = false;
+        while (i < text.size()) {
+            if (text[i] == U'_') {
+                if (!last_was_digit || i + 1 >= text.size() || decimal_digit(text[i + 1]) < 0) return static_cast<size_t>(-1);
+                last_was_digit = false;
+                i++;
+                continue;
+            }
+            const int digit = decimal_digit(text[i]);
+            if (digit < 0) break;
+            plain += static_cast<char>('0' + digit);
+            last_was_digit = true;
+            count++;
+            i++;
+        }
+        return count;
+    };
+    const size_t whole = digits();
+    if (whole == static_cast<size_t>(-1)) return std::nullopt;
+    size_t fraction = 0;
+    if (i < text.size() && text[i] == U'.') {
+        i++;
+        plain += '.';
+        fraction = digits();
+        if (fraction == static_cast<size_t>(-1)) return std::nullopt;
+    }
+    if (whole + fraction == 0) return std::nullopt;
+    if (i < text.size() && (text[i] == U'e' || text[i] == U'E')) {
+        i++;
+        plain += 'e';
+        if (i < text.size() && (text[i] == U'+' || text[i] == U'-')) plain += static_cast<char>(text[i++]);
+        const size_t exponent = digits();
+        if (exponent == 0 || exponent == static_cast<size_t>(-1)) return std::nullopt;
+    }
+    if (i != text.size()) return std::nullopt;
+    if (plain.front() == '.') plain.insert(plain.begin(), '0'); // from_chars wants a digit first
+    double value = 0;
+    const auto read = std::from_chars(plain.data(), plain.data() + plain.size(), value);
+    if (read.ec == std::errc::result_out_of_range) {
+        // Too large is infinity, too small is zero. Which of the two: where the
+        // first digit that is not 0 stands, counted from the decimal point,
+        // plus the exponent (far beyond 64 bits only for a number that is one
+        // of the two anyway).
+        const size_t e = plain.find('e');
+        const std::string_view mantissa = std::string_view(plain).substr(0, e);
+        const size_t point = std::min(mantissa.find('.'), mantissa.size());
+        const size_t first = mantissa.find_first_not_of("0.");
+        double place = first < point ? static_cast<double>(point - first) : -static_cast<double>(first - point);
+        if (e != std::string::npos) place += std::strtod(plain.c_str() + e + 1, nullptr);
+        value = place < 0 ? 0.0 : HUGE_VAL;
+    } else if (read.ec != std::errc() || read.ptr != plain.data() + plain.size()) {
+        return std::nullopt;
+    }
+    return negative ? -value : value;
+}
+
+std::string lower_for_compare(std::string_view text) {
+    std::string out;
+    out.reserve(text.size());
+    for (size_t i = 0; i < text.size();) {
+        const auto b = static_cast<unsigned char>(text[i]);
+        if (b >= 'A' && b <= 'Z') {
+            out += static_cast<char>(b + 32);
+            i++;
+        } else if (b == 0xE2 && text.substr(i, 3) == "\xE2\x84\xAA") { // U+212A, the Kelvin sign
+            out += 'k';
+            i += 3;
+        } else {
+            out += text[i++];
+        }
+    }
+    return out;
+}
+
+std::vector<std::string> splitlines(std::string_view text) {
+    std::vector<std::string> out = splitlines_keepends(text);
+    for (std::string &line : out) {
+        if (line.ends_with("\r\n")) {
+            line.resize(line.size() - 2);
+            continue;
+        }
+        // the ending is the line's last character, if it is one of the endings
+        size_t last = line.size();
+        while (last > 0 && (static_cast<unsigned char>(line[last - 1]) & 0xC0) == 0x80) last--;
+        if (last == 0) continue;
+        const Decoded d = decode_at(line, last - 1);
+        if (d.code == '\n' || d.code == '\r' || d.code == 0x0B || d.code == 0x0C || (d.code >= 0x1C && d.code <= 0x1E) ||
+            d.code == 0x85 || d.code == 0x2028 || d.code == 0x2029)
+            line.resize(last - 1);
+    }
+    return out;
+}
+
+std::u32string code_points(std::string_view text) {
+    std::u32string out;
+    for (size_t i = 0; i < text.size();) {
+        const Decoded d = decode_at(text, i);
+        out += d.code;
+        i += d.length;
+    }
+    return out;
+}
+
+void append_utf8(std::string &out, char32_t c) {
+    if (c < 0x80) {
+        out += static_cast<char>(c);
+    } else if (c < 0x800) {
+        out += static_cast<char>(0xC0 | (c >> 6));
+        out += static_cast<char>(0x80 | (c & 0x3F));
+    } else if (c < 0x10000) {
+        out += static_cast<char>(0xE0 | (c >> 12));
+        out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (c & 0x3F));
+    } else {
+        out += static_cast<char>(0xF0 | (c >> 18));
+        out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+        out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (c & 0x3F));
+    }
+}
+
+std::string utf8(std::u32string_view text) {
+    std::string out;
+    for (char32_t c : text) append_utf8(out, c);
+    return out;
 }
 
 std::string shell_quote(std::string_view text) {

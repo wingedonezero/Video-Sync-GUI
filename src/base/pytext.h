@@ -74,11 +74,42 @@ std::string decode_utf8_replace(std::string_view bytes);
 // \r both become \n.
 std::string universal_newlines(std::string_view text);
 
-// int(text) for the plain cases: whitespace around it ignored, an optional
-// sign, ASCII digits with single underscores allowed between digits. Empty
-// when Python would raise.
-// Not covered: non-ASCII digits and numbers beyond 64 bits (both absent here).
+// int(text): whitespace around it ignored, an optional sign, decimal digits
+// of any script ("١٢" is 12) with single underscores allowed between digits.
+// Empty when Python would raise.
+// Not covered: numbers beyond 64 bits (Python has no limit; here they are refused).
 std::optional<int64_t> to_int(std::string_view text);
+
+// float(text): whitespace around it ignored, an optional sign, then digits
+// with an optional fraction and exponent (decimal digits of any script,
+// single underscores between digits), or "inf", "infinity" or "nan" in any
+// case. The nearest double; a number too large is infinity. Empty when
+// Python would raise.
+std::optional<double> to_float(std::string_view text);
+
+// The value 0 to 9 of a decimal digit of any script (what int(), float() and
+// a regular expression's \d accept); -1 for any other character.
+int decimal_digit(char32_t c);
+
+// text.isdigit(): not empty, and every character a digit. That is more than
+// the decimal digits: a superscript two is a digit here and int() refuses it.
+bool is_digit_text(std::string_view text);
+
+// text.lower(), good wherever the result is only compared with ASCII text:
+// the ASCII letters are lowered, and so is the one other character whose
+// lower case is an ASCII letter (the Kelvin sign U+212A, "k"). Every other
+// character is left as it is, which Python would not do, but no such
+// character can make the result equal to ASCII text either way.
+std::string lower_for_compare(std::string_view text);
+
+// text.splitlines(): as splitlines_keepends, without the line endings.
+std::vector<std::string> splitlines(std::string_view text);
+
+// The characters of UTF-8 text as code points (a byte that is not part of
+// valid UTF-8 counts as U+FFFD), and code points back as UTF-8.
+std::u32string code_points(std::string_view text);
+std::string utf8(std::u32string_view text);
+void append_utf8(std::string &out, char32_t c);
 
 // shlex.quote(text): the text as one shell word.
 std::string shell_quote(std::string_view text);

@@ -131,8 +131,6 @@ def pytext_cases() -> list[dict]:
             value = value if -(2**63) <= value < 2**63 else None
         except ValueError:
             value = None
-        if n == "५":
-            value = None  # non-ASCII digits: not covered natively (documented)
         cases.append({"op": "to_int", "in": hexed(n), "out": value})
 
     for t in ["", "a", "A", "aBc", "ABC", "vIDEO", "audio", "é", "1a", "ÉA", "subtitles", "a b"]:

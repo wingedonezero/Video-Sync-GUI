@@ -73,7 +73,8 @@ src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
              source separation with it)
 src/base/    log, errors, message numbers, settings, exact types, processes,
-             file mapping, shared memory, Python's text rules (pytext),
+             file mapping, shared memory, Python's text rules (pytext) and
+             text codecs (pycodecs, tables generated from Python),
              numpy's sums (npmath) and random numbers (nprandom), Python's
              exact statistics (pystats), correctly rounded maths (crmath)
 libs/        every library, built from source (libs/README.md)
@@ -144,6 +145,8 @@ Python's `round()` sends a half to the even neighbour, `str.strip()` removes
 Unicode spaces, `splitlines()` breaks on more than "\n": match what Python
 does, not what the names suggest. `src/base/pytext.h` holds these rules,
 each checked against Python; use it instead of writing the rule again.
+Reading a text file the way Python's `open(path, encoding=...)` does (which
+bytes a codec accepts, the byte order mark) is `src/base/pycodecs.h`.
 numpy does not add an array up from left to right: a sum, mean, median or
 std the Python app takes with numpy goes through `src/base/npmath.h`.
 Python's `statistics.mean` and `stdev` are exact (they work in fractions):
