@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,6 +26,11 @@ int64_t round_half_even(double x);
 // the same as dividing two doubles when a does not fit one exactly (above
 // 2^53): that rounds twice. b must not be 0.
 double int_true_divide(__int128 a, int64_t b);
+
+// sum() of floats, as Python 3.12 and later add them up: with a running
+// correction for what each addition loses (Neumaier's method), so the result
+// is not the plain left-to-right sum.
+double sum(std::span<const double> values);
 
 // repr() of a str: in single quotes, or double quotes when it holds a single
 // quote and no double one; a backslash, the quote in use, newline, carriage

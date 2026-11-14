@@ -78,6 +78,14 @@ json run(const json &c) {
     if (op == "path_with_suffix") return hexed(py::path_with_suffix(in, arg));
     if (op == "path_join") return hexed(py::path_join(in, arg));
     if (op == "repr_str") return hexed(py::repr_str(in));
+    if (op == "sum") {
+        // the values as 16 hex digits each; the sum the same way
+        std::vector<double> values;
+        for (size_t i = 0; i + 16 <= in.size(); i += 16) values.push_back(std::bit_cast<double>(std::stoull(in.substr(i, 16), nullptr, 16)));
+        char text[17];
+        std::snprintf(text, sizeof text, "%016llx", static_cast<unsigned long long>(std::bit_cast<uint64_t>(py::sum(values))));
+        return std::string(text);
+    }
     if (op == "int_true_divide") {
         // both numbers in decimal; the answer as the hex of the double's 8 bytes
         const double value = py::int_true_divide(wide(in), static_cast<int64_t>(wide(arg)));

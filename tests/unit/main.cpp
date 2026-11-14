@@ -4,6 +4,9 @@
 //   vsg-unit [filter]             every check whose name contains filter
 //   vsg-unit pytext <cases.json>  runs base/pytext.h on reference cases
 //                                 (pytext_cases.cpp)
+//   vsg-unit analysis <cases.json>
+//                                 runs the analysis module on reference cases
+//                                 (analysis_cases.cpp)
 //   vsg-unit audio <cases.json> [<folder>]
 //                                 runs the audio module on reference cases
 //                                 (audio_cases.cpp); cut cases write their
@@ -44,6 +47,7 @@ void record_failure(const char *file, int line, const std::string &what) {
 } // namespace unit
 
 int run_pytext_cases(const char *path); // pytext_cases.cpp
+int run_analysis_cases(const char *path); // analysis_cases.cpp
 int run_audio_cases(const char *path, const char *work); // audio_cases.cpp
 int dump_frame_file(const char *family, const char *path); // audio_cases.cpp
 int dialnorm_file(const char *path);                       // audio_cases.cpp
@@ -51,6 +55,7 @@ int opus_file(const char *path);                           // audio_cases.cpp
 
 int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "pytext") == 0) return run_pytext_cases(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "analysis") == 0) return run_analysis_cases(argv[2]);
     if ((argc == 3 || argc == 4) && std::strcmp(argv[1], "audio") == 0) return run_audio_cases(argv[2], argc == 4 ? argv[3] : nullptr);
     if (argc == 4 && std::strcmp(argv[1], "frames-file") == 0) return dump_frame_file(argv[2], argv[3]);
     if (argc == 3 && std::strcmp(argv[1], "dialnorm-file") == 0) return dialnorm_file(argv[2]);

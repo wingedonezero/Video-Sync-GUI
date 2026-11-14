@@ -156,6 +156,20 @@ def pytext_cases() -> list[dict]:
         for n in names:
             cases.append({"op": "path_join", "in": hexed(p), "arg": hexed(n), "out": hexed(str(pp / n))})
 
+    # sum() of floats (Python 3.12 and later: with a running correction). The values and the sum as the hex of their
+    # 8 bytes each. Lists where the plain left-to-right sum differs from Python's: large and small values mixed.
+    adder = random.Random(71)
+    lists = [[], [0.0], [-0.0], [-0.0, -0.0], [1e100, 1.0, -1e100], [1.0, 1e100, 1.0, -1e100], [0.1] * 10, [1e16, 1.0, 1.0],
+             [float("inf"), 1.0], [float("inf"), float("-inf")], [1e308, 1e308, -1e308], [5e-324, 5e-324], [1.5, -1.5]]
+    for _ in range(250):
+        n = adder.randint(1, 60)
+        scale = adder.choice([1.0, 1.0, 1e-3, 1e6, 1e15])
+        lists.append([adder.choice([adder.uniform(-2000, 2000), adder.gauss(145.3, 0.05), adder.uniform(-1, 1) * 1e12,
+                                    adder.uniform(-1, 1) * 1e-9]) * scale for _ in range(n)])
+    for values in lists:
+        cases.append({"op": "sum", "in": hexed("".join(struct.pack(">d", v).hex() for v in values)),
+                      "out": struct.pack(">d", sum(values) if values else 0.0).hex()})
+
     # repr() of a str (ASCII: what the native function covers)
     for t in ["", "stereo", "5.1(side)", "it's", 'say "hi"', "both ' and \"", "back\\slash", "tab\there", "line\nbreak",
               "cr\rhere", "\x00\x01\x1f\x7f", " spaced ", "2 channels", "'", '"', "\\'", "a'b'c", 'a"b"c']:

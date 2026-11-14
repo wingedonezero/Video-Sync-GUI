@@ -63,6 +63,11 @@ enum class Msg : int {
     AudioCutRefused = 605,
     AudioFinishFailed = 606,
 
+    // 700: analysis
+    AnalysisTooFewWindows = 700,
+    AnalysisSelectionFallback = 701,
+    AnalysisInputInvalid = 702,
+
     // 900: command line
     UsageError = 900,
 };

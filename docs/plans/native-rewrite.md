@@ -24,7 +24,7 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 760 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 762 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 | 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
@@ -33,6 +33,7 @@ Started 2026-11-13.
 | 4d. Ogg Opus (`src/audio/ogg_opus`) | `parse_ogg_opus` / `read_ogg_opus`, `build_ogg_opus` / `write_ogg_opus` (one packet per page, pre-skip and end granule set), `opus_packet_samples`, `ogg_crc`; `vsg audio-opus <file>`. **Same as the Python app on 8,293 crafted cases and on 65 real files** |
 | 4e. Passthrough cuts (`src/audio/passthrough`) | `cut_passthrough` for AC-3 / E-AC-3, TrueHD / MLP, DTS, AAC, MPEG audio (whole units, the first an entry unit), WAV (samples; RIFF and RF64) and Opus (samples, through pre-skip and end granule); `plan_frames`, `plan_samples`, `parse_wav_layout`, `wav_header`, `verify_frames`, `passthrough_kind`; the dialogue normalisation edit while cutting; every written file read again and checked; `vsg audio-cut <kind> <ms> <file> <out> [<video end ns>]` (`--remove-dialnorm`). **Same as the Python app on 7,280 crafted cases and on 282 cuts of 72 real files** |
 | 4f. FLAC finisher (`src/audio/flac_encode`, `flac_verify`, `finisher`) | `finish`: read the source's format (ffprobe), scan the decoded source for what the output must hold, encode with one ffmpeg run, decode the FLAC and check it (samples by SHA-256, the file's own sample total and MD5, format, channel layout); `build_filter_graph`, `build_encode_command`, `ExpectedScan`, `check_output`, `parse_streaminfo`, `canonical_bytes`; `media::stream_tool` (a tool's output handed on in pieces) and `media::Sha256` / `Md5` (FFmpeg's); `vsg audio-finish <file> <ms> <out.flac> [<video end ns>]`. **Same as the Python app on 1,255 crafted cases and on 76 runs over 38 real files** |
+| 5a. Delay selection (`src/analysis`) | `calculate_delay` (Mode (Most Common), Mode (Clustered), Mode (Early Cluster), First Stable, Average), `find_first_stable_segment_delay`; `py::sum` (Python's float sum). **Same as the Python app on 2,040 cases.** No command yet: it comes with the correlation run, and its settings need a new kind of setting (a number with a fraction) |
 
 ### Not done, and known gaps in the skeleton
 
@@ -62,7 +63,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Piece | Python | Native | Cases | Result |
 |---|---|---|---|---|
 | mkvmerge options | `vsg_core/mux/options_builder.py` | `src/mux/options.cpp` | 344 plans: 44 written by hand (every delay rule, exact halves, blank and odd track names, missing file) and 300 random | tokens identical, options file byte-identical, per-track delay records identical; the 12 plans the Python app refuses are refused with the same message |
-| Python's text and number rules | `round`, `str.strip / split / splitlines`, `bytes.decode(errors="replace")`, `shlex.quote`, `int`, `pathlib`, `int / int` | `src/base/pytext.cpp` | 5,281 inputs (with `repr()` of a str) | every answer identical (the first run found 33 that were not: `int()` with spaces around the number, and `pathlib` on an empty folder, `/` and `.`) |
+| Python's text and number rules | `round`, `str.strip / split / splitlines`, `bytes.decode(errors="replace")`, `shlex.quote`, `int`, `pathlib`, `int / int` | `src/base/pytext.cpp` | 5,544 inputs (with `repr()` of a str and `sum()` of floats) | every answer identical (the first run found 33 that were not: `int()` with spaces around the number, and `pathlib` on an empty folder, `/` and `.`) |
 | Tool runner | `vsg_core/io/runner.py` (`CommandRunner.run`, text mode) | `src/media/run_tool.cpp` | 135 runs: 13 kinds of output (progress, carriage returns, odd line endings, bad bytes, 70,000-character lines, none) under 5 log settings, exit 0 and 3, plus stderr ordering, signals, quoting | log lines and returned text identical |
 | Track reading | `get_stream_info_with_delays` | `src/media/mkv_info.cpp` | 12 mkvmerge outputs, with every rounding case of the container delay for audio, video and subtitles | tracks, delays and log lines identical |
 | Extraction | `extract_tracks`, `extract_attachments` | `src/mux/extract.cpp` | 20 scenarios against stand-in tools: every codec's extension, chosen tracks, each kind of failure with its full report, A_MS/ACM through ffmpeg, font detection | returned records, log lines, the failure reports word for word, and the files written (names and sizes) identical |
@@ -73,6 +74,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Ogg Opus | `audio_processing/ogg_opus.py` | `src/audio/ogg_opus.cpp` | 8,293 cases from 30 crafted files: 6,180 reads (each file whole, cut at every length, bytes overwritten at random; packets sharing pages, packets running over pages, chained streams, missing headers, odd granules), 268 writes (ranges of packets, pre-skips in and out of range, packets of 254 to 70,000 bytes), every first byte of an Opus packet with seven tails, 52 checksums | streams, written files, sample counts and refusals identical |
 | Passthrough cuts | `audio_processing/passthrough.py` | `src/audio/passthrough.cpp` | 7,280 cases: 1,505 plans over made-up packet maps and 1,476 over sample counts (delays and video ends on and one nanosecond either side of unit boundaries, half milliseconds, tracks long enough to pass 64 bits); 1,144 WAV headers read (cut short, bytes overwritten, RF64 sizes past 4 GB) and 48 written; 2,404 whole cuts of 44 crafted files (every kind, files written and files left alone, refused files); 671 checks of a written file spoiled afterwards; 32 codec ids | plans, layouts, headers, everything a cut reports, the written file (length and checksum) and every refusal word for word identical |
 | FLAC finisher | `audio_processing/encoder.py`, `verify.py`, `finisher.py`, `CommandRunner.stream_binary` | `src/audio/flac_encode.cpp`, `flac_verify.cpp`, `finisher.cpp`, `src/media/stream_tool.cpp` | 1,255 cases: 239 answers from ffprobe (as it writes them and odd ones), 192 filter graphs with their whole ffmpeg command, 428 scans of a decoded source (lengths and the SHA-256 the output must have; sources that end early, inside a take, inside a sample), 73 FLAC headers, 36 MD5 inputs, 12 failed tool runs (log lines and error), 204 layout answers, and 71 whole finisher runs against stand-in ffmpeg and ffprobe programs with every stage failing in turn | formats, graphs, commands, sums, problems and errors word for word identical |
+| Delay selection | `analysis/delay_selection.py` | `src/analysis/delay_selection.cpp` | 2,040 cases over 204 made-up runs (one delay with noise, a delay between two whole milliseconds, steps with a short or long first stretch, noise, outliers, too few accepted windows, ties), each in all five modes and one unknown mode with varied settings, plus the first-stable search alone with the early share overridden | the rounded delay, the raw delay to the last bit, the method, the counts and every log line identical |
 
 Things the comparison pinned down that are easy to get wrong:
 
@@ -133,6 +135,16 @@ Things the comparison pinned down that are easy to get wrong:
   before they are hashed, as the encoder cuts them (79); FLAC's MD5 is taken
   over samples at their own depth, 20-bit ones in 3 bytes (10); the encoder
   is told the depth for anything but 16-bit (96).
+- **Python's `sum()` of floats is not a plain sum.** Since Python 3.12 it
+  carries a running correction (Neumaier's method), and the mean of the raw
+  delays is taken with it. A plain left-to-right sum gives a raw delay that
+  differs in its last bit in 618 of the 2,040 cases (tried on purpose).
+  The reference runs on Python 3.13, as the app does.
+- **A tie for the most common delay goes to the one seen first** (Python's
+  `Counter.most_common`); the last seen fails 259 cases. Counting only the
+  exact delay, without its neighbours a millisecond either side, fails 565.
+- **"First Stable" and "Mode (Early Cluster)" log their line twice**: the
+  Python app asks once for the rounded value and once for the raw one.
 - **A preserved video track is dropped** from the output, as the Python app
   does (its builder only re-inserts preserved audio and subtitles).
 
@@ -340,9 +352,27 @@ The step that calls them (`audio_processing_step.py`: which route a track
 takes, the stepping edit plans, the summary lines) comes with the engine's
 steps.
 
-Step 5 is `analysis` with the `gpu` correlation kernels, compared by the
-delays it gives. The torch question left open (2.14.1 here against 2.12.1 in
-the Python app, see "torch package") comes back there.
+Step 5 is `analysis` (`python/vsg_core/analysis/`, about 6,000 lines), with
+the `gpu` correlation kernels. Its pieces, in the order proposed:
+
+| | Piece | Python | State |
+|---|---|---|---|
+| 5a | Delay selection | `delay_selection.py`, `types.py` | done |
+| 5b | The logic around a run: container delays, which audio track, the global shift, language codes | `container_delays.py`, `track_selection.py`, `global_shift.py`, `correlation/decode.py` (stream choice) | next |
+| 5c | Decoding to samples, and the filters (scipy's `butter`, `firwin`, `lfilter`, ported) | `correlation/decode.py`, `filtering.py` | |
+| 5d | The correlation itself in `vsg-gpu`: SCC, GCC-PHAT, GCC-SCOT, whitened, onset, spectrogram (torchaudio's two transforms written out), and the dense run over a file | `correlation/methods/`, `gpu_correlation.py`, `dense.py` and its runners | |
+| 5e | What a run's results say: the summary, the clusters (scikit-learn's DBSCAN, ported), drift and stepping diagnosis, sync stability | `dense.py` (summary), `drift_detection.py`, `sync_stability.py` | |
+| 5f | VideoDiff | `videodiff.py` | |
+| 5g | Source separation (1,781 lines around the `audio-separator` package and its models) | `source_separation.py` | to discuss first |
+
+For 5d the torch question comes back (2.14.1 here, 2.12.1 in the Python
+app). Proposed: build `vsg-gpu` once against the 2.12.1 copy that is still in
+`/opt/libtorch` and require the same bits as the Python app there, which
+shows the port is right; then measure what 2.14.1 changes in delays and
+confidence, and decide with numbers. No new download is needed for that.
+
+The stepping correction (`python/vsg_core/correction/stepping/`, about 4,700
+lines) builds on 5e and on the audio step; it is not in this list yet.
 
 ## Why
 

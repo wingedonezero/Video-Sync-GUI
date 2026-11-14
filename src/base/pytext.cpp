@@ -82,6 +82,18 @@ double int_true_divide(__int128 a, int64_t b) {
     return negative ? -value : value;
 }
 
+double sum(std::span<const double> values) {
+    double total = 0.0, correction = 0.0;
+    for (const double x : values) {
+        const double t = total + x;
+        correction += std::fabs(total) >= std::fabs(x) ? (total - t) + x : (x - t) + total;
+        total = t;
+    }
+    // Not when the correction is not finite: it must not turn an infinite sum into a NaN.
+    if (correction != 0.0 && std::isfinite(correction)) total += correction;
+    return total;
+}
+
 std::string repr_str(std::string_view text) {
     const bool has_single = text.find('\'') != std::string_view::npos;
     const bool has_double = text.find('"') != std::string_view::npos;

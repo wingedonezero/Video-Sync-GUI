@@ -3,7 +3,7 @@
 tests/data/pytext.json holds inputs and what Python itself gave for each
 (written by tests/reference/gen_tools.py): round(), str.strip / split /
 splitlines, decoding with errors="replace", shlex.quote, int(), pathlib,
-int / int, repr() of a str.
+int / int, repr() of a str, sum() of floats.
 vsg-unit runs the native functions on the same inputs."""
 
 import json
@@ -37,5 +37,5 @@ def test_every_rule_has_cases():
     assert set(counts) == {
         "round_half_even", "is_blank", "strip", "rstrip", "rstrip_newlines", "split", "splitlines_keepends",
         "shell_quote", "universal_newlines", "decode_utf8_replace", "to_int", "capitalize_ascii", "upper_ascii",
-        "lower_ascii", "path_str", "path_name", "path_stem", "path_with_suffix", "path_join", "int_true_divide", "repr_str"}
+        "lower_ascii", "path_str", "path_name", "path_stem", "path_with_suffix", "path_join", "int_true_divide", "repr_str", "sum"}
     assert counts["decode_utf8_replace"] > 1000 and counts["round_half_even"] > 200
