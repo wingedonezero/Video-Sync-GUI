@@ -1041,6 +1041,30 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   under which name, comes with which piece, or dropped and why), and a
   test that fails when a Python setting is not in it.
 
+#### Piece 6a: subtitle files, notes
+
+- **The codecs are Python's own tables.** The legacy codecs (Shift-JIS,
+  GBK, GB2312, Big5, cp1252) are generated from Python into
+  `src/base/pytables.inc`; the system's converter is not used, because it
+  disagrees with Python (glibc reads the Shift-JIS byte 0x5C as a yen sign,
+  Python as a backslash), and which bytes a codec accepts decides which
+  codec the reader settles on.
+- **Python's regular expressions are written out** as the scans they
+  amount to, with Python's meaning of a digit (of any script) and of
+  whitespace, and its folding of letters when case is ignored (the dotted
+  capital I and the dotless small one count as "i").
+- **Reading "utf-16" needs a mark.** Opened as a file, Python's "utf-16"
+  codec refuses text of two bytes or more that has no byte order mark, so
+  that entry of the readers' lists only ever takes a file the mark check
+  before it did not (a big-endian mark, for SRT).
+- **Broken on purpose, 24 rules**: 22 caught. Two are no rules: turning
+  "\r\n" and "\r" into "\n" before an ASS file's lines are split changes
+  nothing (the split breaks at all three already), and cutting an event
+  line only as often as there are fields before the text gives the same
+  as cutting it at every comma (the text's pieces are joined again).
+- **Found by a break that was not caught**, then given cases: an SRT time
+  without hours is no time (a WebVTT one is).
+
 #### Piece 5f: VideoDiff, and the one rule that had to be fixed
 
 `vsg videodiff <file> <other file>` reads every frame of both videos (or a
