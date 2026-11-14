@@ -9,6 +9,7 @@ outside the suite); here the answer is known because the shift is.
 
 Tests that reach the GPU are skipped without one."""
 
+import hashlib
 import sys
 import wave
 from array import array
@@ -23,7 +24,7 @@ import gpu_signals  # noqa: E402
 
 RATE = 48000
 FAST = ("--set", "analysis.dense_window_s=2.0", "--set", "analysis.dense_hop_s=0.5")  # 17 windows in 10 s
-NO_SELECTION, NOT_IN_WORKER = 700, 709  # message numbers (src/base/msg.h)
+NO_SELECTION = 700  # message number (src/base/msg.h)
 
 
 def write_wav(path, samples: list[int]) -> None:
@@ -47,6 +48,16 @@ def pair(tmp_path_factory):
     write_wav(folder / "earlier.wav", gpu_signals.shifted(base, -1234))
     write_wav(folder / "silent.wav", [0] * (10 * RATE))
     # 100 ms later for its first five seconds, 50 ms later after that
+    # sound with things happening in it: bursts of the noise at uneven places, and the same ten slices of 512
+    # samples (106.67 ms) later
+    events, at = [0] * (10 * RATE), 3000
+    while at < 470000:
+        pick = hashlib.sha256(str(at).encode()).digest()
+        length = 2000 + int.from_bytes(pick[:2], "little") % 6000
+        events[at:at + length] = base[at:at + length]
+        at += length + 4000 + int.from_bytes(pick[2:4], "little") % 30000
+    write_wav(folder / "events.wav", events)
+    write_wav(folder / "events_later.wav", gpu_signals.shifted(events, 5120))
     write_wav(folder / "stepped.wav", gpu_signals.shifted(base, 4800)[: 5 * RATE] + gpu_signals.shifted(base, 2400)[5 * RATE:])
     return folder
 
@@ -118,11 +129,35 @@ def test_silence_needs_no_gpu_and_gives_no_delay(config, pair):
     assert len(run.log(NO_SELECTION)) >= 1
 
 
-def test_a_method_the_worker_does_not_have_yet_is_said(config, pair):
-    run = vsg(config, *FAST, "--set", "analysis.correlation_method=Onset Detection", "correlate", str(pair / "first.wav"),
-              str(pair / "later.wav"))
-    assert run.code == 1 and run.status == "failed" and not run.of("correlation")
-    assert len(run.log(NOT_IN_WORKER)) == 1 and "Onset Detection is not in the GPU worker yet" in run.log(NOT_IN_WORKER)[0]["text"]
+@needs_gpu
+def test_all_six_methods(config, pair):
+    every = [arg for name in ("scc", "gcc_phat", "onset", "gcc_scot", "gcc_whiten", "spectrogram")
+             for arg in ("--set", f"analysis.multi_corr_{name}=true")]
+    run = vsg(config, *FAST, "--set", "analysis.multi_correlation_enabled=true", *every, "correlate", str(pair / "events.wav"),
+              str(pair / "events_later.wav"))
+    assert run.status == "ok", run.events[-3:]
+    found = run.one("correlation")
+    assert [m["name"] for m in found["methods"]] == [
+        "Standard Correlation (SCC)", "Phase Correlation (GCC-PHAT)", "Onset Detection", "GCC-SCOT", "Whitened Cross-Correlation",
+        "Spectrogram Correlation"]
+    # every method finds the ten slices in every window
+    for method in found["methods"]:
+        assert [w[1:3] for w in method["windows"]] == [[-107, -5120 / 48]] * 17, method["name"]
+        assert all(w[4] for w in method["windows"])
+    assert found["delay"]["rounded_ms"] == -107 and found["silent_windows"] == 0
+    texts = [e["text"] for e in run.of("log")]
+    assert "\n[MULTI-CORRELATION] Running 6 methods (dense sliding window)" in texts
+    assert sum(" median | std=" in t for t in texts) == 6
+
+
+@needs_gpu
+def test_a_single_feature_method_by_its_setting(config, pair):
+    for name in ("Onset Detection", "Spectrogram Correlation", "GCC-SCOT", "Whitened Cross-Correlation"):
+        run = vsg(config, *FAST, "--set", f"analysis.correlation_method={name}", "correlate", str(pair / "events.wav"),
+                  str(pair / "events_later.wav"))
+        found = run.one("correlation")
+        assert run.status == "ok" and [m["name"] for m in found["methods"]] == [name]
+        assert found["delay"]["rounded_ms"] == -107 and f"[Dense Correlation] {name}" in [e["text"] for e in run.of("log")]
 
 
 def test_what_cannot_be_decoded_fails(config, pair, tmp_path):

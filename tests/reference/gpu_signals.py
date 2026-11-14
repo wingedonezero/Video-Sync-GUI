@@ -53,6 +53,9 @@ def segment(seed: str, kind: str, window: int) -> tuple[list[float], list[float]
     elif kind.startswith("faint/"):  # faint/<n>: a copy at 1/n of its level, under other noise
         part = int(kind.split("/")[1])
         tgt = [o + b // part for o, b in zip(other, shifted(base, d))]
+    elif kind.startswith("echo/"):  # echo/<n>: the copy, and a weaker one n slices of 512 samples after it
+        gap = 512 * int(kind.split("/")[1])
+        tgt = [a + (3 * b) // 4 for a, b in zip(shifted(base, d), shifted(base, d + gap))]
     elif kind == "unrelated":
         tgt = other
     elif kind == "same":

@@ -74,7 +74,7 @@ enum class Msg : int {
     AnalysisFilterInvalid = 706,
     AnalysisDecodeFailed = 707,
     AnalysisDecodeLooksLikeText = 708,
-    AnalysisMethodNotInWorker = 709,
+    // 709 was used while the GPU worker had only two of the methods; not used again
     AnalysisWorkerResultInvalid = 710,
 
     // 900: command line

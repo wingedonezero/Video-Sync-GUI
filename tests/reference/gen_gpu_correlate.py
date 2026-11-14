@@ -10,6 +10,9 @@ and are not stored: the test builds them again.
 The values depend on torch and on the card's own libraries; the file records
 which made it. The same values came from the worker built against torch
 2.12.1 and 2.14.1 on the card named in the file.
+
+The Python app's first use of a GPU method in a process warns that the numpy
+array it is given cannot be written to; nothing is written to it.
 """
 
 import json
@@ -25,8 +28,12 @@ import numpy as np
 import torch
 
 import gpu_signals
-from vsg_core.analysis.correlation.methods.gcc_phat import GccPhat
-from vsg_core.analysis.correlation.methods.scc import Scc
+from vsg_core.analysis.correlation.methods import GccPhat, GccScot, GccWhiten, OnsetDetection, Scc, SpectrogramCorrelation
+
+# the worker's name for each method, in the order the requests ask for them
+METHODS = {"gcc_phat": lambda fit: GccPhat(), "scc": lambda fit: Scc(peak_fit=fit), "gcc_scot": lambda fit: GccScot(),
+           "gcc_whiten": lambda fit: GccWhiten(), "onset": lambda fit: OnsetDetection(),
+           "spectrogram": lambda fit: SpectrogramCorrelation()}
 
 assert torch.cuda.is_available(), "this reference is made on the GPU"
 torch.zeros(1, device="cuda")
@@ -48,21 +55,33 @@ REQUESTS = [  # window, rate, the SCC peak fit, kinds
 requests = []
 for window, rate, peak_fit, kinds in REQUESTS:
     kinds = kinds + [f"faint/{n}" for n in FAINT[window]]
+    if window == 480000:
+        # a second peak near the first: the feature methods leave out 1 percent of the lags around the peak
+        # when they look for the next best (9 slices each side here), so echoes inside and outside that
+        kinds = kinds + ["echo/5", "echo/8", "echo/10", "echo/12", "echo/15", "echo/30"]
     seed = f"w{window}"
     ref_a, tgt_a = gpu_signals.build(seed, window, kinds)
     ref, tgt = np.frombuffer(ref_a.tobytes(), dtype="<f4"), np.frombuffer(tgt_a.tobytes(), dtype="<f4")
     starts = gpu_signals.window_starts(window, len(kinds))
-    runs = {"gcc_phat": {"delay_ms": [], "confidence": []}, "scc": {"delay_ms": [], "confidence": []}}
-    for start in starts:
-        r, t = ref[start:start + window], tgt[start:start + window]
-        for name, method in (("gcc_phat", GccPhat()), ("scc", Scc(peak_fit=peak_fit))):
-            delay, confidence = method.find_delay(r, t, rate)
-            runs[name]["delay_ms"].append(float(delay).hex())
-            runs[name]["confidence"].append(float(confidence).hex())
+    # A method that cuts the window into slices of 2,048 samples raises on a
+    # window shorter than half a slice: "raises" names those, and the worker
+    # must fail when asked for one of them.
+    runs, raises = {}, []
+    for name, make in METHODS.items():
+        delays, confidences = [], []
+        try:
+            for start in starts:
+                delay, confidence = make(peak_fit).find_delay(ref[start:start + window], tgt[start:start + window], rate)
+                delays.append(float(delay).hex())
+                confidences.append(float(confidence).hex())
+            runs[name] = {"delay_ms": delays, "confidence": confidences}
+        except RuntimeError:
+            raises.append(name)
     requests.append({"seed": seed, "window": window, "rate": rate, "scc_peak_fit": peak_fit, "kinds": kinds,
-                     "starts": starts, "runs": runs})
+                     "starts": starts, "runs": runs, "raises": raises})
     between = sum(0 < float.fromhex(v) < 100 for v in runs["gcc_phat"]["confidence"])
-    print(f"window {window} rate {rate} fit {peak_fit}: {len(starts)} windows, {between} GCC-PHAT confidences between 0 and 100")
+    print(f"window {window} rate {rate} fit {peak_fit}: {len(starts)} windows, {between} GCC-PHAT confidences between 0 and 100, "
+          f"raises: {raises}")
 
 out = ROOT / "tests" / "data" / "gpu_correlate.json"
 out.write_text(json.dumps({"torch": torch.__version__, "device": torch.cuda.get_device_name(0), "requests": requests},

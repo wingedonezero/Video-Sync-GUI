@@ -24,9 +24,14 @@ $(BUILD)/gpu/%.o: $(ROOT)/src/gpu/%.cpp $(BUILD)/gpu/args
 	@mkdir -p $(dir $@)
 	$(CXX) $(GPU_CXXFLAGS) -MMD -MP -c $< -o $@
 
-$(BUILD)/bin/vsg-gpu: $(GPU_OBJS) $(BUILD)/gpu/args
+# The one library object the worker shares with the other programs: the
+# correctly rounded log10 (libs/core-math, built without sanitizers like
+# every library), for base/crmath.h.
+GPU_MATH := $(BUILD)/base/coremath/log10.o
+
+$(BUILD)/bin/vsg-gpu: $(GPU_OBJS) $(GPU_MATH) $(BUILD)/gpu/args
 	@mkdir -p $(BUILD)/bin
-	$(CXX) -o $@ $(GPU_OBJS) $(GPU_LINK)
+	$(CXX) -o $@ $(GPU_OBJS) $(GPU_MATH) $(GPU_LINK)
 ifeq ($(MODE),release)
 	strip $@
 endif

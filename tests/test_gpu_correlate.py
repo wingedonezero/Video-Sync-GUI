@@ -26,6 +26,8 @@ import gpu_signals  # noqa: E402
 
 DATA = json.loads((ROOT / "tests" / "data" / "gpu_correlate.json").read_text(encoding="utf-8"))
 REQUESTS = DATA["requests"]
+PHASE = ["gcc_phat", "scc", "gcc_scot", "gcc_whiten"]  # correlate the sound itself
+FEATURE = ["onset", "spectrogram"]  # correlate a curve made of it, one value per 512 samples
 
 
 def worker(*args: str) -> tuple[int, list[dict]]:
@@ -67,14 +69,17 @@ def as_hex(value) -> str:
 def test_same_as_python(case, tmp_path):
     ref, tgt = gpu_signals.build(case["seed"], case["window"], case["kinds"])
     assert case["starts"] == gpu_signals.window_starts(case["window"], len(case["kinds"]))
-    request = write_request(tmp_path, {"rate": case["rate"], "window": case["window"], "starts": case["starts"],
-                                       "methods": ["gcc_phat", "scc"], "scc_peak_fit": case["scc_peak_fit"],
-                                       "memory_share": 0.75}, ref, tgt)
-    code, messages = worker("correlate", request)
+    fields = {"rate": case["rate"], "window": case["window"], "starts": case["starts"], "scc_peak_fit": case["scc_peak_fit"],
+              "memory_share": 0.75}
+    code, messages = worker("correlate", write_request(tmp_path, {**fields, "methods": list(case["runs"])}, ref, tgt))
     assert code == 0, messages[-1:]
     result = messages[-1]
     assert result["type"] == "result" and result["device"] == "cuda"
-    assert [run["method"] for run in result["runs"]] == ["gcc_phat", "scc"]
+    assert [run["method"] for run in result["runs"]] == list(case["runs"])
+    # where the Python app's method raises (a window too short for its slices), the worker fails
+    for method in case["raises"]:
+        code, failed = worker("correlate", write_request(tmp_path, {**fields, "methods": [method]}, ref, tgt))
+        assert code != 0 and failed[-1]["type"] == "error", (method, failed[-1:])
     assert any(m["type"] == "progress" for m in messages)
     wrong = []
     for run in result["runs"]:
@@ -88,21 +93,41 @@ def test_same_as_python(case, tmp_path):
 
 def test_every_rule_has_cases():
     def values(method, what):
-        return [float.fromhex(v) for case in REQUESTS for v in case["runs"][method][what]]
+        return [float.fromhex(v) for case in REQUESTS if method in case["runs"] for v in case["runs"][method][what]]
 
-    assert sum(len(c["starts"]) for c in REQUESTS) == 521
+    assert sum(len(c["starts"]) for c in REQUESTS) == 545
     assert {c["window"] for c in REQUESTS} == {1000, 4096, 48000, 480000} and {c["rate"] for c in REQUESTS} == {44100, 48000}
-    # the phase method's confidence: noise (0), certain (100), the stretch between, and not a number
-    phat = values("gcc_phat", "confidence")
-    assert sum(v == 0 for v in phat) > 100 and sum(v == 100 for v in phat) > 100
-    assert sum(0 < v < 100 for v in phat) == 35 and sum(math.isnan(v) for v in phat) >= 12
-    # the plain method's confidence is never "not a number", and reaches 0
-    scc = values("scc", "confidence")
-    assert all(0 <= v <= 100 for v in scc) and sum(v == 0 for v in scc) > 20 and sum(0 < v < 100 for v in scc) > 300
-    # delays to both sides and none, and the peak fit moving a delay between two samples
-    for method in ("gcc_phat", "scc"):
+    # every method on every request, but for the two that need a window of more than half a slice
+    assert all(list(c["runs"]) + c["raises"] == PHASE + FEATURE for c in REQUESTS)
+    assert [c["raises"] for c in REQUESTS] == [FEATURE, FEATURE, [], [], [], [], []]
+    assert all(len(values(m, "delay_ms")) == (545 if m in PHASE else 379) for m in PHASE + FEATURE)
+    # the three phase methods' confidence: noise (0), certain (100), the stretch between, and not a number
+    for method in ("gcc_phat", "gcc_scot", "gcc_whiten"):
+        found = values(method, "confidence")
+        assert sum(v == 0 for v in found) == 258 and sum(v == 100 for v in found) == 228
+        assert sum(0 < v < 100 for v in found) == 35 and sum(math.isnan(v) for v in found) == 24
+    # GCC-SCOT and the whitened one are GCC-PHAT in other words: the same delay everywhere, and a confidence
+    # that differs only where it is neither 0 nor 100, in its far digits. Those windows tell the three apart.
+    for method, apart in (("gcc_scot", 20), ("gcc_whiten", 18)):
+        assert values(method, "delay_ms") == values("gcc_phat", "delay_ms")
+        pairs = [(a, b) for a, b in zip(values(method, "confidence"), values("gcc_phat", "confidence")) if a != b and a == a]
+        assert len(pairs) == apart and all(abs(a - b) < 1e-4 for a, b in pairs)
+    # the other three are never "not a number", reach 0, and are mostly in between
+    for method, zero, between, full in (("scc", 84, 461, 0), ("onset", 56, 301, 22), ("spectrogram", 56, 289, 34)):
+        found = values(method, "confidence")
+        assert (sum(v == 0 for v in found), sum(0 < v < 100 for v in found), sum(v == 100 for v in found)) == (zero, between, full)
+    # delays to both sides and none; the feature methods' are whole slices of 512 samples
+    for method in PHASE + FEATURE:
         delays = values(method, "delay_ms")
-        assert sum(v > 0 for v in delays) > 50 and sum(v < 0 for v in delays) > 50 and sum(v == 0 for v in delays) > 20
+        assert sum(v > 0 for v in delays) > 20 and sum(v < 0 for v in delays) > 50 and sum(v == 0 for v in delays) > 100
+    for case in REQUESTS:
+        for method in FEATURE:
+            for v in case["runs"].get(method, {}).get("delay_ms", []):
+                slices = float.fromhex(v) * case["rate"] / 512 / 1000
+                assert abs(slices - round(slices)) < 1e-9
+    # a second peak close to the first (an echo), inside and outside the stretch the feature methods leave out
+    assert sum(kind.startswith("echo/") for kind in REQUESTS[-1]["kinds"]) == 6
+    # the peak fit moving SCC's delay between two samples
     # (a delay is lag / rate * 1000: back in samples it is a whole number but for the last digits)
     def between_samples(case) -> int:
         lags = [float.fromhex(v) * case["rate"] / 1000.0 for v in case["runs"]["scc"]["delay_ms"]]

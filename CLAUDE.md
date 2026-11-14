@@ -92,7 +92,8 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
 - **Front ends never reach past the engine.** New behaviour is an engine call
   plus events; both front ends then get it.
 - **`src/gpu` uses only header-only files of `src/base`** (it is built apart,
-  without sanitizers, and links none of the other programs' object code).
+  without sanitizers, and links none of the other programs' object code; the
+  one library object it shares is CORE-MATH's log10, for `crmath.h`).
 
 ### Code style
 

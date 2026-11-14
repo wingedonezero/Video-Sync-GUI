@@ -16,7 +16,8 @@
 //    "ref": {"path": "...", "samples": N},   mono 32-bit float samples
 //    "tgt": {"path": "...", "samples": M},
 //    "starts": [0, 96000, ...],      first sample of each window, in both
-//    "methods": ["gcc_phat", "scc"], which methods to run on every window
+//    "methods": ["gcc_phat", "scc"], which methods to run on every window: scc, gcc_phat,
+//                                    gcc_scot, gcc_whiten, onset, spectrogram
 //    "scc_peak_fit": false,          SCC only: refine the peak between samples
 //    "memory_share": 0.75}           optional: the most of the card's memory
 //                                    this worker may take, 0 to 1

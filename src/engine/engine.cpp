@@ -434,12 +434,7 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
     std::string device;
     if (active > 0) {
         nlohmann::json methods = nlohmann::json::array();
-        for (analysis::Method method : plan->methods) {
-            if (method != analysis::Method::Scc && method != analysis::Method::GccPhat)
-                return failed(Error{Msg::AnalysisMethodNotInWorker,
-                                    std::format("{} is not in the GPU worker yet", analysis::method_name(method))});
-            methods.push_back(analysis::method_id(method));
-        }
+        for (analysis::Method method : plan->methods) methods.push_back(analysis::method_id(method));
         const std::string request =
             nlohmann::json{{"rate", rate},
                            {"window", plan->windows.window_samples},

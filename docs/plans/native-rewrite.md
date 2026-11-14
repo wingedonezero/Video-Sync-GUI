@@ -24,7 +24,7 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 794 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 795 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 | 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
@@ -40,6 +40,7 @@ Started 2026-11-13.
 | 5c (second half). The low-pass filter and the decode (`src/analysis/filtering`, `decode`) | `firwin_lowpass` (scipy's `firwin`), `fir_filter`, `apply_lowpass`; `decode_command`, `DecodeSink`, `decode_audio`; `media::run_tool_bytes` (a tool with binary output, as the Python runner logs it); `vsg decode <file> [<stream>]`. **Low-pass equal to the exact design on 194 cases; decode same as the Python app on 142 cases and the same samples as ffmpeg run directly** |
 | 5d (first part). The GPU correlation, two methods (`src/gpu/correlate`, `src/base/shared_block`) | `vsg-gpu correlate <request>`: per window, the delay and the confidence of GCC-PHAT and SCC (with the optional peak fit), following the Python code operation by operation; a request names the audio, the window starts and the methods, and may cap the worker's share of the card's memory. `SharedBlock`: memory the app fills and the worker reads, with no file and no copy, freed by the system when the last user lets go. **Same 64-bit values as the Python app on 521 windows in the suite, 2,256 made-up and 1,408 real windows outside it, with torch 2.12.1 and 2.14.1 alike** |
 | 5d (second part). The correlation run over a file (`src/analysis/dense`, `src/base/npmath`), and `vsg correlate` | `plan_job` (which windows, which of them silent, which methods), `finish_job` (results, the log for one method and for several); `apply_filtering` (the filter by settings); `np::sum`, `mean`, `median`, `std` (numpy's way of adding up); `py::repr_float`. Settings: a number with a fraction as a new kind, and the 27 analysis settings a run reads, plus `gpu.memory_share`. `vsg correlate <file> <other file>`: decode, filter, windows, the worker with the audio in shared memory, the delay chosen. **The run without its GPU part same as the Python app on 154 runs (6,660 windows); whole runs on six real pairs (5,177 windows) the same to the last bit, with the delay chosen and every log line** |
+| 5d (third part). The other four methods in the worker (`src/gpu/correlate`) | GCC-SCOT, the whitened method, onset detection and spectrogram correlation, with torchaudio's `Spectrogram` and `MelSpectrogram` written out (Hann window, mirrored ends, the transform, the mel filter bank) and the peak search of the two feature methods. **All six methods: same 64-bit values as the Python app on 545 windows in the suite, 1,408 real windows per method outside it, and eleven whole runs of `vsg correlate` on real files (12,369 windows), with torch 2.12.1 and 2.14.1 alike** |
 
 ### Not done, and known gaps in the skeleton
 
@@ -85,7 +86,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Band-pass filter | `correlation/filtering.py` (`apply_bandpass`), which is `scipy.signal.butter` and `lfilter` | `src/analysis/filtering.cpp` | 485 cases: coefficients for 436 settings (orders 0 to 20, five sample rates, random band edges, edges next to 0 and to Nyquist) and scipy's 15 kinds of refused input; 20 filtered signals; 14 runs of the Python app's own function with its log | coefficients equal to the exact design to the last bit; filtered samples identical (SHA-256); refusals and log lines word for word |
 | Low-pass filter | `correlation/filtering.py` (`apply_lowpass`), which is `scipy.signal.firwin` and `lfilter` | `src/analysis/filtering.cpp` | 194 cases: taps for 163 settings (1 to 513 taps, cutoffs next to 0 and to Nyquist) and scipy's refusals; 9 filtered signals, 2 of them crafted so that the order of a sum shows; 15 runs of the Python app's own function with its log | taps equal to the exact design to the last bit; filtered samples identical; refusals and log lines word for word |
 | Audio decode | `correlation/decode.py` (`decode_audio`), `CommandRunner.run` with binary output | `src/analysis/decode.cpp`, `src/media/stream_tool.cpp` | 142 cases: ffmpeg's arguments for 4 decodes; 128 byte strings as ffmpeg's output (whole and part samples, text, silence, random bytes), fed to the native code in pieces of odd sizes; 10 tool runs for the runner's log. And `vsg decode` on a real file against ffmpeg run directly | samples (SHA-256), counts and every log line identical |
-| GPU correlation: GCC-PHAT, SCC | `correlation/gpu_correlation.py` (`bandpass_mask`, `extract_peak`, `scc_confidence`, `psr_confidence`), `methods/gcc_phat.py`, `methods/scc.py` | `src/gpu/correlate.cpp` | 521 windows of made-up signals in 7 requests (windows of 1,000 to 480,000 samples, 44.1 and 48 kHz, peak fit on and off): a copy later and earlier, a faint copy under noise at a ladder of levels, unrelated noise, the same signal, silence, a constant, a repeating wave, very quiet, clipped, inverted, a sample that is not a number or infinite. Reference made by the Python app on the GPU (torch 2.12.1, Radeon RX 7900 GRE). Needs the GPU; skipped without one | every delay and confidence the same 64-bit value |
+| GPU correlation: all six methods | `correlation/gpu_correlation.py` (`bandpass_mask`, `extract_peak`, `scc_confidence`, `psr_confidence`, `extract_peak_feature`), `methods/` (`gcc_phat`, `scc`, `gcc_scot`, `gcc_whiten`, `onset`, `spectrogram`), `gpu_backend.py`'s two torchaudio transforms (torchaudio 2.11: `functional.spectrogram`, `melscale_fbanks`) | `src/gpu/correlate.cpp` | 545 windows of made-up signals in 7 requests (windows of 1,000 to 480,000 samples, 44.1 and 48 kHz, peak fit on and off): a copy later and earlier, a faint copy under noise at a ladder of levels, a copy with an echo at six distances, unrelated noise, the same signal, silence, a constant, a repeating wave, very quiet, clipped, inverted, a sample that is not a number or infinite. The two feature methods on the 379 windows long enough for them; on the shorter ones they raise in Python and the worker fails. Reference made by the Python app on the GPU (torch 2.12.1, Radeon RX 7900 GRE). Needs the GPU; skipped without one | every delay and confidence the same 64-bit value |
 | The correlation run over a file | `correlation/dense.py` (`run_dense_correlation`, `_rms_db`; not its summary), `dense_runner.py`, `run.py` | `src/analysis/dense.cpp` | 154 runs with the methods' `find_delay` and the clock scripted (6,660 windows): every method by name and names that are none, several methods at once in every mix, silence in either signal, lengths around one window, scan ranges, windows and hops whose sample count is an exact half, delays on an exact half, confidences on the threshold and not a number, the progress line. 963 windows for the level and the silence check | results (every value's bits), the method chosen, every log line identical; the silence check as described under "Piece 5d" |
 | numpy's sums | `numpy.sum` (64 and 32 bit), `mean`, `median`, `std` | `src/base/npmath.cpp` | 90 lists of 0 to 1,337 values | every bit identical |
 | The filter by settings | `_apply_filtering` in `orchestrator/steps/analysis_step.py` | `src/analysis/filtering.cpp` (`apply_filtering`) | 12 settings: each filter, switched off, names that are none, a refusal of each | samples (the exact design's) and log lines identical |
@@ -335,6 +336,30 @@ a mistake or a doubtful choice. None is changed without a decision.
     '\\x00\\x00...'" on every run. Logged the same way here, as a
     warning with its own number (708).
 
+15. **GCC-SCOT and Whitened Cross-Correlation are GCC-PHAT in other
+    words.** GCC-PHAT divides each frequency bin of `R * conj(T)` by its
+    own length. The Python app's GCC-SCOT divides it by
+    `sqrt(|R|^2 * |T|^2)`, and its whitened method divides `R` and `T` by
+    their lengths before multiplying them: both are the same division,
+    since the length of `R * conj(T)` is `|R| * |T|`. Only the rounding
+    differs. On the 545 reference windows the three give the same delay
+    everywhere, and a confidence that differs from the seventh digit on
+    in 20 (SCOT) and 18 (whitened) windows; on the real Blu-ray and DVD
+    pair all three report the same median and confidence. (SCOT as the
+    literature has it weighs by spectra averaged over several stretches of
+    the signal, which is what would make it differ.) Ported as it is: the
+    three settings stay, and agree.
+16. **Spectrogram Correlation reports a delay of 0 with high confidence on
+    files the other methods agree about.** On Princess Resurrection
+    episode 1, Blu-ray against US DVD, the five other methods give +661.8
+    ms (Japanese) and +648.1 ms (English) on all 719 windows; Spectrogram
+    Correlation gives a median of 0.000 ms with 98 percent confidence, 719
+    of 719 windows accepted, about 310 of them far from that median. The
+    native worker gives the same numbers, to the bit. Its confidence does
+    not tell a wrong answer from a right one here. Made-up audio shows
+    the same: on steady noise with a known shift it finds 0, on noise in
+    bursts it finds the shift. Ported as it is; not a method to rely on.
+
 ### Fixed here: the Python app is wrong
 
 **A_MS/ACM audio with chosen tracks extracted the wrong track** (decided
@@ -464,7 +489,7 @@ the `gpu` correlation kernels. Its pieces, in the order proposed:
 | 5a | Delay selection | `delay_selection.py`, `types.py` | done |
 | 5b | The logic around a run: container delays, which audio track, the global shift, language codes | `container_delays.py`, `track_selection.py`, `global_shift.py`, `correlation/decode.py` (stream choice) | done |
 | 5c | Decoding to samples, and the filters (scipy's `butter`, `firwin`, `lfilter`, ported) | `correlation/decode.py`, `filtering.py` | done |
-| 5d | The correlation itself in `vsg-gpu`: SCC, GCC-PHAT, GCC-SCOT, whitened, onset, spectrogram (torchaudio's two transforms written out), and the dense run over a file | `correlation/methods/`, `gpu_correlation.py`, `dense.py` and its runners | SCC and GCC-PHAT done, with the run over a file and `vsg correlate`. Next: the other four methods in the worker |
+| 5d | The correlation itself in `vsg-gpu`: SCC, GCC-PHAT, GCC-SCOT, whitened, onset, spectrogram (torchaudio's two transforms written out), and the dense run over a file | `correlation/methods/`, `gpu_correlation.py`, `dense.py` and its runners | done |
 | 5e | What a run's results say: the summary, the clusters (scikit-learn's DBSCAN, ported), drift and stepping diagnosis, sync stability | `dense.py` (summary), `drift_detection.py`, `sync_stability.py` | |
 | 5f | VideoDiff | `videodiff.py` | |
 | 5g | Source separation (1,781 lines around the `audio-separator` package and its models) | `source_separation.py` | to discuss first |
@@ -583,8 +608,9 @@ method on each window (the window is sent to the card once).
   episode 1 with different settings: the defaults; SCC with the peak fit;
   both methods at once with Mode (Clustered); no filter with Average; the
   low-pass filter with 5 s windows every 1.5 s over 5 to 95 percent and
-  First Stable; SCC with Mode (Early Cluster) and a -45 dB threshold. 5,177
-  windows: every window's place, delay and confidence the same bits, the
+  First Stable; SCC with Mode (Early Cluster) and a -45 dB threshold; each
+  of the other four methods alone; all six at once. 12,369 windows in
+  eleven runs: every window's place, delay and confidence the same bits, the
   same delay chosen, and every native log line one of Python's in the same
   order. A 24 minute episode takes 11 s in the release build, 4.7 s of it
   the silence check and the correlation.
@@ -597,17 +623,35 @@ method on each window (the window is sent to the card once).
   headers, which the torch package does not carry. The setting for it
   is `gpu.memory_share` (default 0.75, which is 12 GiB of this machine's
   16).
-- **The torch question for these two methods is answered: 2.12.1 and 2.14.1
+- **The torch question is answered for all six methods: 2.12.1 and 2.14.1
   give the same bits.** The worker was built against both
   (`Tests/native_port/gpu_correlate/build_worker.sh`) and compared with the
-  Python app on torch 2.12.1: 2,256 windows of made-up signals
-  (`compare_seeded.py small` and `full`) and 1,408 windows of real audio
-  (`compare_real.py`: six minutes each of Princess Resurrection episode 1,
-  Blu-ray against the US DVD in Japanese and in English, Japanese against the
-  English dub, and an encode's two tracks unfiltered), each with both methods
-  and with the peak fit on and off. No delay and no confidence differs, with
-  either version. The four methods still to port use other torch operations
-  (STFT, mel filters), so the question is asked again for each.
+  Python app on torch 2.12.1: made-up signals (`compare_seeded.py`: 800
+  windows of 4,096 and 48,000 samples with every method; 800 more of 1,000
+  and 30,000 samples, the two feature methods on the 400 long enough for
+  them and refused, as Python raises, on 160 requests for the short ones)
+  and 1,408 windows of real audio with every method (`compare_real.py`: six
+  minutes each of Princess Resurrection episode 1, Blu-ray against the US
+  DVD in Japanese and in English, Japanese against the English dub, and an
+  encode's two tracks unfiltered), with the peak fit on and off. No delay
+  and no confidence differs, with either version. This covers the Fourier
+  transforms, torch's STFT, its Hann window and the mel filter bank made on
+  the CPU.
+- **torchaudio is written out.** The two feature methods use torchaudio's
+  `Spectrogram` and `MelSpectrogram`, which are Python (torchaudio 2.11.0).
+  The worker does their steps with the same torch calls: `torch.hann_window`
+  made on the CPU and moved to the card; `torch.stft`'s own centring (the
+  signal mirrored by half a slice at both ends, done in Python there) and
+  the transform; `melscale_fbanks` with the "htk" scale (two `linspace`s,
+  `10 ** (mel / 2595)`, the triangles). One step is plain Python arithmetic
+  there, `2595 * math.log10(1 + f / 700)` for the top of the mel scale:
+  the worker takes the correctly rounded `cr::log10` (CORE-MATH's log10 is
+  linked into the worker for it), which equals the system's value on this
+  machine for every usual sample rate from 8 to 192 kHz.
+- **A window shorter than 1,025 samples** cannot be mirrored by half a
+  slice: the two feature methods raise in Python, and the worker fails with
+  torch's message. With the settings' shortest window (2 s) it cannot
+  happen in the app.
 - **`** 0.5` in the SCC confidence**: Python's is the system's `pow()`, the
   worker uses `sqrt` (always exact). No confidence compared differs because
   of it.
@@ -999,8 +1043,9 @@ the 2.12.0 and older zips; what changed inside AOTriton between 0.11.2 and
    - To measure alongside: torch 2.12.1 against 2.14.1 on the same files (the
      plan for piece 5d), with the same three numbers. **Measured for GCC-PHAT
      and SCC (2026-11-14): no difference at all** on 2,256 made-up and 1,408
-     real windows (see "Piece 5d"). Still to do for the other four methods,
-     and the 64-bit comparison for all.
+     real windows; **and for the other four methods (2026-11-14): no
+     difference either** (see "Piece 5d"). Still to do: the 64-bit
+     comparison.
    - The parts that must be exact stay whole numbers (samples, nanoseconds,
      frames) or exact fractions (frame rates), whatever this shows.
 
