@@ -10,7 +10,7 @@
 
 ifneq ($(TORCH_FOUND),)
 GPU_OBJS := $(patsubst $(ROOT)/src/gpu/%.cpp,$(BUILD)/gpu/%.o,$(wildcard $(ROOT)/src/gpu/*.cpp))
-GPU_CXXFLAGS := -std=c++23 -fPIC $(OUR_OPT) $(OUR_WARN) -I$(ROOT)/src $(JSON_INC) \
+GPU_CXXFLAGS := -std=c++23 -fPIC -ffp-contract=off $(OUR_OPT) $(OUR_WARN) -I$(ROOT)/src $(JSON_INC) \
                 -isystem $(TORCH_DIR)/include -isystem $(TORCH_DIR)/include/torch/csrc/api/include \
                 -DVSG_VERSION='"$(VSG_VERSION)"' -DVSG_TORCH_VERSION='"$(TORCH_VERSION)"'
 GPU_LINK := -L$(TORCH_DIR)/lib -Wl,-rpath,$(TORCH_DIR)/lib \

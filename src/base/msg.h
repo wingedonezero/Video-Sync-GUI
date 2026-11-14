@@ -24,6 +24,7 @@ enum class Msg : int {
     // 120: files
     FileUnreadable = 120,
     FileWriteFailed = 121,
+    SharedMemoryFailed = 122,
 
     // 200: processes and external tools
     ProcessStartFailed = 200,

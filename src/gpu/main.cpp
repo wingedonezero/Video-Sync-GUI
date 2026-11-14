@@ -2,11 +2,13 @@
 // sources that include its headers. The engine starts it for one task, reads
 // its messages (base/worker_protocol.h) and it exits when the task is done.
 //
-//   vsg-gpu info     torch's version, whether the GPU is usable, and a small
-//                    transform there and back on the GPU as a self check
+//   vsg-gpu info                  torch's version, whether the GPU is usable, and a
+//                                 small transform there and back on the GPU as a self check
+//   vsg-gpu correlate <request>   the delay between two pieces of audio, window by
+//                                 window (correlate.h)
 //
-// The real tasks (correlation, frame matching, OCR, source separation) are
-// added here as they are ported; each is one command.
+// The other tasks (frame matching, OCR, source separation) are added here as
+// they are ported; each is one command.
 
 #include <cstdlib>
 #include <cstring>
@@ -16,6 +18,7 @@
 #include <torch/torch.h>
 
 #include "base/worker_protocol.h"
+#include "gpu/correlate.h"
 
 namespace {
 
@@ -69,6 +72,7 @@ int main(int argc, char **argv) {
     }
     try {
         if (std::strcmp(argv[1], "info") == 0) return task_info();
+        if (std::strcmp(argv[1], "correlate") == 0 && argc == 3) return vsg::gpu::task_correlate(argv[2]);
         vsg::worker::send_error(std::string("unknown task ") + argv[1]);
         return 2;
     } catch (const std::exception &e) {

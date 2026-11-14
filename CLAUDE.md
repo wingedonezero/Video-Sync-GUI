@@ -66,10 +66,11 @@ src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
              passthrough cuts, the FLAC finisher
 src/mux/     the merge plan, mkvmerge's options for it, extraction
-src/gpu/     vsg-gpu: the only sources that include torch
+src/gpu/     vsg-gpu: the only sources that include torch (the correlation
+             of audio windows)
 src/base/    log, errors, message numbers, settings, exact types, processes,
-             file mapping, Python's text rules (pytext), correctly rounded
-             maths (crmath)
+             file mapping, shared memory, Python's text rules (pytext),
+             correctly rounded maths (crmath)
 libs/        every library, built from source (libs/README.md)
 mk/          the build rules
 tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference/
