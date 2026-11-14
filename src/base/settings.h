@@ -20,7 +20,8 @@
 
 namespace vsg {
 
-enum class SettingKind { Bool, Int, Choice, Text };
+// Number: a number that may have a fraction (10.0, -60.0, 0.5).
+enum class SettingKind { Bool, Int, Choice, Text, Number };
 
 // A setting as the settings view shows it.
 struct SettingDef {
@@ -31,6 +32,7 @@ struct SettingDef {
     std::vector<std::string_view> choices; // Choice
     std::string_view help;
     bool kept = false; // a value a front end keeps for itself (window size): not shown in the settings view
+    double low = 0, high = 0; // Number
 };
 
 class Settings {
@@ -54,6 +56,7 @@ class Settings {
     // a programming error and aborts.
     int64_t get_int(std::string_view name) const;
     bool get_bool(std::string_view name) const;
+    double get_number(std::string_view name) const;
     const std::string &get_text(std::string_view name) const;
 
     // Setting i's value in effect, as text.

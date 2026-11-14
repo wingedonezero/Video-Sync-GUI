@@ -22,8 +22,9 @@
 //                                    this worker may take, 0 to 1
 //
 // The result has one entry per method, in the order asked for, each with one
-// delay (milliseconds, positive: the second signal is later) and one
-// confidence (0 to 100) per window:
+// delay (milliseconds: what the second signal must be moved by to line up
+// with the first, so negative when its sound comes later) and one confidence
+// (0 to 100) per window:
 //
 //   {"type":"result","device":"cuda","runs":[{"method":"gcc_phat","delay_ms":[...],"confidence":[...]}, ...]}
 //

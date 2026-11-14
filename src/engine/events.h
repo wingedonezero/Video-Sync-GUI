@@ -12,6 +12,8 @@
 #include <variant>
 #include <vector>
 
+#include "analysis/delay_selection.h"
+#include "analysis/dense.h"
 #include "audio/finisher.h"
 #include "audio/frames.h"
 #include "audio/ogg_opus.h"
@@ -43,7 +45,7 @@ struct EventProgress {
 // One setting and its value in effect.                       (JSON "setting")
 struct EventSetting {
     std::string name; // group.key
-    std::string kind; // bool, int, choice, text
+    std::string kind; // bool, int, choice, text, number
     std::string value;
     std::string default_value;
     std::vector<std::string> choices;
@@ -157,6 +159,23 @@ struct EventDecoded {
     std::string sha256; // of the samples as 32-bit floats
 };
 
+// A correlation run over two audio streams.                    (JSON "correlation")
+struct EventCorrelation {
+    std::string ref_path, tgt_path;
+    int64_t ref_stream = 0, tgt_stream = 0; // among each file's audio streams
+    Samples ref_samples{0}, tgt_samples{0};
+    analysis::WindowPlan windows;
+    int64_t silent_windows = 0;
+    std::string device; // what the worker ran on ("cuda", "cpu"); empty when no window needed it
+    struct MethodRun {
+        std::string name;
+        std::vector<analysis::WindowResult> results; // one per window that was not silent
+    };
+    std::vector<MethodRun> methods; // the delay is chosen from the first
+    std::string delay_mode;
+    std::optional<analysis::DelayCalculation> delay; // empty: too few windows matched
+};
+
 // Everything a tool printed (tool-run).                      (JSON "tool_output")
 struct EventToolOutput {
     std::string output;
@@ -171,7 +190,7 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
-                 EventAudioCut, EventAudioFinish, EventDecoded,                 EventToolOutput, EventResult>;
+                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

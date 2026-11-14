@@ -1,6 +1,8 @@
 #include "engine/engine.h"
 
 #include <cerrno>
+#include <chrono>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -12,6 +14,10 @@
 #include "base/log.h"
 #include "base/process.h"
 #include "analysis/decode.h"
+#include "analysis/delay_selection.h"
+#include "analysis/dense.h"
+#include "analysis/filtering.h"
+#include "base/shared_block.h"
 #include "engine/gpu_worker.h"
 #include "media/hash.h"
 #include "media/probe.h"
@@ -32,6 +38,7 @@ std::string kind_text(SettingKind kind) {
     case SettingKind::Int: return "int";
     case SettingKind::Choice: return "choice";
     case SettingKind::Text: return "text";
+    case SettingKind::Number: return "number";
     }
     return "text";
 }
@@ -352,6 +359,171 @@ Status Engine::decode(const std::string &path, int64_t stream_index) {
     send(EventDecoded{path, stream_index, analysis::kDefaultSampleRate, Samples(static_cast<int64_t>(decoded->samples.size())),
                       sum.hex()});
     return finish("decode", Status::Ok);
+}
+
+Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const std::string &tgt_path, int64_t tgt_stream,
+                         const std::string &role) {
+    begin();
+    const auto failed = [this](const Error &error) {
+        log_error(error);
+        return finish("correlate", Status::Failed);
+    };
+    const auto log_notes = [](std::vector<analysis::Note> &notes) {
+        for (analysis::Note &note : notes) log_line({note.level, note.code, {}, std::move(note.text), false});
+    };
+    const int64_t rate = analysis::kDefaultSampleRate;
+
+    // Both streams as the correlation gets them, then the filter the settings name.
+    const bool use_soxr = settings_.get_bool("analysis.use_soxr");
+    auto ref = analysis::decode_audio(ref_path, ref_stream, rate, use_soxr, tool_path("ffmpeg", true), &cancel_);
+    if (!ref) return failed(ref.error());
+    log_notes(ref->log);
+    auto tgt = analysis::decode_audio(tgt_path, tgt_stream, rate, use_soxr, tool_path("ffmpeg", true), &cancel_);
+    if (!tgt) return failed(tgt.error());
+    log_notes(tgt->log);
+    analysis::FilterSettings filter;
+    filter.filtering_method = settings_.get_text("analysis.filtering_method");
+    filter.filter_bandpass_lowcut_hz = settings_.get_number("analysis.filter_bandpass_lowcut_hz");
+    filter.filter_bandpass_highcut_hz = settings_.get_number("analysis.filter_bandpass_highcut_hz");
+    filter.filter_bandpass_order = settings_.get_int("analysis.filter_bandpass_order");
+    filter.audio_bandlimit_hz = settings_.get_int("analysis.audio_bandlimit_hz");
+    filter.filter_lowpass_taps = settings_.get_int("analysis.filter_lowpass_taps");
+    std::vector<analysis::Note> filter_log = analysis::apply_filtering(ref->samples, tgt->samples, rate, filter);
+    log_notes(filter_log);
+
+    // The audio goes into shared memory, where the worker reads it without a
+    // copy; each block is gone when this command ends.
+    const auto share = [](std::vector<float> &samples, const char *label) -> Result<SharedBlock> {
+        auto block = SharedBlock::create(samples.size() * sizeof(float), label);
+        if (!block) return block;
+        if (!samples.empty()) std::memcpy(block->bytes().data(), samples.data(), samples.size() * sizeof(float));
+        std::vector<float>().swap(samples); // the decoded copy is no longer needed
+        return block;
+    };
+    auto ref_block = share(ref->samples, "vsg-correlate-ref");
+    if (!ref_block) return failed(ref_block.error());
+    auto tgt_block = share(tgt->samples, "vsg-correlate-tgt");
+    if (!tgt_block) return failed(tgt_block.error());
+    const std::span<const float> ref_pcm(reinterpret_cast<const float *>(ref_block->bytes().data()), ref_block->size() / sizeof(float));
+    const std::span<const float> tgt_pcm(reinterpret_cast<const float *>(tgt_block->bytes().data()), tgt_block->size() / sizeof(float));
+
+    analysis::CorrelationSettings settings;
+    settings.dense_window_s = settings_.get_number("analysis.dense_window_s");
+    settings.dense_hop_s = settings_.get_number("analysis.dense_hop_s");
+    settings.dense_silence_threshold_db = settings_.get_number("analysis.dense_silence_threshold_db");
+    settings.correlation_method = settings_.get_text("analysis.correlation_method");
+    settings.audio_peak_fit = settings_.get_bool("analysis.audio_peak_fit");
+    for (int m = 0; m < analysis::kMethodCount; m++)
+        settings.multi_corr[m] =
+            settings_.get_bool(std::string("analysis.multi_corr_") + analysis::method_id(static_cast<analysis::Method>(m)));
+    const double min_match = settings_.get_number("analysis.min_match_pct");
+
+    const auto started = std::chrono::steady_clock::now();
+    const auto seconds = [started] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); };
+    auto plan = analysis::plan_job(ref_pcm, tgt_pcm, rate, settings, /*source_separated=*/false,
+                                   settings_.get_bool("analysis.multi_correlation_enabled"),
+                                   settings_.get_number("analysis.scan_start_percentage"),
+                                   settings_.get_number("analysis.scan_end_percentage"));
+    if (!plan) return failed(plan.error());
+    log_notes(plan->log);
+    if (cancel_.load()) return finish("correlate", Status::Cancelled);
+
+    // The worker measures every window that is not silent, with every method.
+    const size_t active = plan->active.starts.size();
+    std::vector<analysis::MethodValues> values(plan->methods.size());
+    std::string device;
+    if (active > 0) {
+        nlohmann::json methods = nlohmann::json::array();
+        for (analysis::Method method : plan->methods) {
+            if (method != analysis::Method::Scc && method != analysis::Method::GccPhat)
+                return failed(Error{Msg::AnalysisMethodNotInWorker,
+                                    std::format("{} is not in the GPU worker yet", analysis::method_name(method))});
+            methods.push_back(analysis::method_id(method));
+        }
+        const std::string request =
+            nlohmann::json{{"rate", rate},
+                           {"window", plan->windows.window_samples},
+                           {"ref", {{"path", ref_block->path()}, {"samples", ref_pcm.size()}}},
+                           {"tgt", {{"path", tgt_block->path()}, {"samples", tgt_pcm.size()}}},
+                           {"starts", plan->active.starts},
+                           {"methods", methods},
+                           {"scc_peak_fit", plan->scc_peak_fit},
+                           {"memory_share", settings_.get_number("gpu.memory_share")}}
+                .dump();
+        auto request_block = SharedBlock::create(request.size(), "vsg-correlate-request");
+        if (!request_block) return failed(request_block.error());
+        std::memcpy(request_block->bytes().data(), request.data(), request.size());
+
+        bool valid = false;
+        const double worker_started = seconds();
+        double last_report = worker_started;
+        GpuWorkerCallbacks callbacks;
+        callbacks.on_progress = [&](double done) {
+            send(EventProgress{"correlate", done});
+            // As the Python app: a line every 5 s of a long run. Here it
+            // counts the windows the worker has to do, the silent ones
+            // having been set aside before it started.
+            if (const double now = seconds(); now - last_report > 5.0) {
+                last_report = now;
+                const analysis::Note line =
+                    analysis::dense_progress_line(static_cast<int64_t>(done * static_cast<double>(active)),
+                                                  static_cast<int64_t>(active), now - worker_started);
+                log_line({line.level, line.code, {}, line.text, false});
+            }
+        };
+        callbacks.on_result = [&](const std::string &text) {
+            const nlohmann::json result = nlohmann::json::parse(text, nullptr, false);
+            if (!result.is_object() || !result.contains("runs") || result["runs"].size() != values.size()) return;
+            device = result.value("device", "");
+            // (a value that is not a number arrives as null)
+            const auto numbers = [active](const nlohmann::json &list, std::vector<double> &out) {
+                if (!list.is_array() || list.size() != active) return false;
+                for (const nlohmann::json &v : list) {
+                    if (!v.is_number() && !v.is_null()) return false;
+                    out.push_back(v.is_null() ? std::nan("") : v.get<double>());
+                }
+                return true;
+            };
+            for (size_t m = 0; m < values.size(); m++)
+                if (!numbers(result["runs"][m].value("delay_ms", nlohmann::json()), values[m].delay_ms) ||
+                    !numbers(result["runs"][m].value("confidence", nlohmann::json()), values[m].confidence))
+                    return;
+            valid = true;
+        };
+        auto ran = run_gpu_worker({"correlate", request_block->path()}, static_cast<int>(settings_.get_int("gpu.device")), cancel_,
+                                  callbacks);
+        if (!ran) return failed(ran.error());
+        if (!valid) return failed(Error{Msg::AnalysisWorkerResultInvalid, "the GPU worker's result is not what was asked for"});
+    }
+
+    analysis::JobResult job = analysis::finish_job(*plan, values, min_match, seconds());
+    log_notes(job.log);
+
+    // One delay from the first method's windows.
+    analysis::DelaySettings delay_settings;
+    delay_settings.min_accepted_pct = settings_.get_number("analysis.min_accepted_pct");
+    delay_settings.first_stable_early_pct = settings_.get_number("analysis.first_stable_early_pct");
+    delay_settings.early_cluster_early_pct = settings_.get_number("analysis.early_cluster_early_pct");
+    delay_settings.early_cluster_min_presence_pct = settings_.get_number("analysis.early_cluster_min_presence_pct");
+    EventCorrelation event;
+    event.delay_mode = settings_.get_text("analysis.delay_selection_mode");
+    analysis::Selected selected = analysis::calculate_delay(job.by_method[0], delay_settings, event.delay_mode, role);
+    log_notes(selected.log);
+
+    event.ref_path = ref_path;
+    event.tgt_path = tgt_path;
+    event.ref_stream = ref_stream;
+    event.tgt_stream = tgt_stream;
+    event.ref_samples = Samples(static_cast<int64_t>(ref_pcm.size()));
+    event.tgt_samples = Samples(static_cast<int64_t>(tgt_pcm.size()));
+    event.windows = plan->windows;
+    event.silent_windows = plan->active.silent;
+    event.device = device;
+    for (size_t m = 0; m < plan->methods.size(); m++)
+        event.methods.push_back({analysis::method_name(plan->methods[m]), std::move(job.by_method[m])});
+    event.delay = selected.delay;
+    send(event);
+    return finish("correlate", event.delay ? Status::Ok : Status::Failed);
 }
 
 media::ToolLogOptions Engine::tool_log_options() const {

@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "analysis/note.h"
@@ -63,6 +64,22 @@ std::vector<float> fir_filter(std::span<const double> h, std::span<const float> 
 // When the filter cannot be made the samples are left as they are and the
 // log says why, as the Python app does.
 std::vector<Note> apply_lowpass(std::vector<float> &waveform, int64_t sample_rate, int64_t cutoff_hz, int64_t num_taps);
+
+// Which filter both signals get before they are correlated, from settings
+// (the Python app's names and defaults). Port of _apply_filtering in
+// python/vsg_core/orchestrator/steps/analysis_step.py.
+struct FilterSettings {
+    std::string filtering_method = "Dialogue Band-Pass Filter"; // or "Low-Pass Filter"; anything else: none
+    double filter_bandpass_lowcut_hz = 300.0;
+    double filter_bandpass_highcut_hz = 3400.0;
+    int64_t filter_bandpass_order = 5;
+    int64_t audio_bandlimit_hz = 0; // the low-pass filter's cutoff; 0: no filtering
+    int64_t filter_lowpass_taps = 101;
+};
+
+// Filters both in place and gives the log lines, the first signal's first.
+std::vector<Note> apply_filtering(std::vector<float> &ref, std::vector<float> &tgt, int64_t sample_rate,
+                                  const FilterSettings &settings);
 
 } // namespace vsg::analysis
 

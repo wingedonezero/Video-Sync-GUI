@@ -23,6 +23,8 @@ Cases:
            taken in order of the input samples (the native filter's definition; scipy sums through BLAS)
   fir_explicit   taps (bits) and 32-bit samples (hex) given outright -> the same
   apply_lowpass  the Python app's apply_lowpass: sample rate, cutoff in Hz, taps, samples -> SHA-256 and log
+  apply_filtering  the analysis step's _apply_filtering: the filter the settings name, on both signals -> the
+           SHA-256 of each and the log
 """
 
 from __future__ import annotations
@@ -46,6 +48,8 @@ sys.path.insert(0, str(ROOT / "tests" / "reference"))
 import filter_design as fd  # noqa: E402
 
 from vsg_core.analysis.correlation.filtering import apply_bandpass, apply_lowpass  # noqa: E402
+from vsg_core.models.settings import AppSettings  # noqa: E402
+from vsg_core.orchestrator.steps.analysis_step import _apply_filtering  # noqa: E402
 
 mpmath.mp.prec = 400
 
@@ -209,6 +213,37 @@ def main() -> None:
             out = as_f32(fd.fir_filter(fd.firwin_lowpass(taps, min(cutoff_hz, nyquist - 1) / nyquist, EXACT), x))
         cases.append({"op": "apply_lowpass", "sr": sr, "cutoff_hz": cutoff_hz, "taps": taps, "seed": seed, "count": count,
                       "out": [hashlib.sha256(out).hexdigest(), lines]})
+
+    # The filter the settings name, on both signals (48 kHz, as the app decodes).
+    for method, lowcut, highcut, order, cutoff_hz, taps, seed in [
+            ("Dialogue Band-Pass Filter", 300.0, 3400.0, 5, 0, 101, 60), ("Dialogue Band-Pass Filter", 80.0, 8000.0, 3, 8000, 101, 61),
+            ("Dialogue Band-Pass Filter", 3400.0, 300.0, 5, 0, 101, 62), ("Dialogue Band-Pass Filter", 300.0, 3400.0, 0, 0, 101, 63),
+            ("Low-Pass Filter", 300.0, 3400.0, 5, 8000, 101, 64), ("Low-Pass Filter", 300.0, 3400.0, 5, 0, 101, 65),
+            ("Low-Pass Filter", 300.0, 3400.0, 5, 4000, 31, 66), ("Low-Pass Filter", 300.0, 3400.0, 5, 8000, 0, 67),
+            ("None", 300.0, 3400.0, 5, 8000, 101, 68), ("", 300.0, 3400.0, 5, 8000, 101, 69),
+            ("Dialogue Band-Pass", 300.0, 3400.0, 5, 8000, 101, 70), ("low-pass filter", 300.0, 3400.0, 5, 8000, 101, 71)]:
+        settings = AppSettings().model_copy(update={
+            "filtering_method": method, "filter_bandpass_lowcut_hz": lowcut, "filter_bandpass_highcut_hz": highcut,
+            "filter_bandpass_order": order, "audio_bandlimit_hz": cutoff_hz, "filter_lowpass_taps": taps})
+        counts = (1500, 1200)
+        signals = [samples(seed, counts[0]), samples(seed + 1000, counts[1])]
+        lines = []
+        got = _apply_filtering(np.asarray(signals[0], dtype=np.float32), np.asarray(signals[1], dtype=np.float32), 48000,
+                               settings, lines.append)
+        refused = any("FILTER WARNING" in line for line in lines)
+        shas = []
+        for x, mine in zip(signals, got):
+            if method == "Dialogue Band-Pass Filter" and not refused:
+                b, a = fd.butter_bandpass(order, lowcut / 24000.0, highcut / 24000.0, EXACT) if order else ([1.0], [1.0])
+                out = filtered(b, a, x)
+            elif method == "Low-Pass Filter" and cutoff_hz > 0 and not refused:
+                out = as_f32(fd.fir_filter(fd.firwin_lowpass(taps, min(cutoff_hz, 23999.0) / 24000.0, EXACT), x))
+            else:  # nothing done, or refused: the samples as they were
+                assert mine.tobytes() == as_f32(x)
+                out = as_f32(x)
+            shas.append(hashlib.sha256(out).hexdigest())
+        cases.append({"op": "apply_filtering", "method": method, "lowcut": bits(lowcut), "highcut": bits(highcut), "order": order,
+                      "cutoff_hz": cutoff_hz, "taps": taps, "seed": seed, "counts": counts, "out": [shas, lines]})
 
     out_path = ROOT / "tests" / "data" / "filters.json"
     out_path.write_text('{"generated_by": "tests/reference/gen_filters.py", "scipy_same": ' +

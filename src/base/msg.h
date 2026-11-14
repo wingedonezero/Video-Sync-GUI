@@ -74,6 +74,8 @@ enum class Msg : int {
     AnalysisFilterInvalid = 706,
     AnalysisDecodeFailed = 707,
     AnalysisDecodeLooksLikeText = 708,
+    AnalysisMethodNotInWorker = 709,
+    AnalysisWorkerResultInvalid = 710,
 
     // 900: command line
     UsageError = 900,

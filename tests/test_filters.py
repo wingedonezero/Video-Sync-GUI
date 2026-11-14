@@ -39,6 +39,11 @@ def test_every_rule_has_cases():
     by_op = Counter(c["op"] for c in CASES)
     assert by_op["butter"] > 400 and by_op["lfilter"] >= 20 and by_op["apply"] >= 12
     assert by_op["firwin"] > 150 and by_op["fir"] >= 7 and by_op["apply_lowpass"] >= 12
+    # the filter chosen by settings: each kind, switched off, a name that is none, and a refusal of each filter
+    chosen = [c for c in CASES if c["op"] == "apply_filtering"]
+    assert len(chosen) == 12 and {c["method"] for c in chosen} >= {"None", "", "Low-Pass Filter", "Dialogue Band-Pass Filter"}
+    assert sum(any("FILTER WARNING" in line for line in c["out"][1]) for c in chosen) == 2
+    assert sum(c["out"][1] == [] for c in chosen) == 5
     low_refused = {c["out"]["error"] for c in CASES if c["op"] == "firwin" and isinstance(c["out"], dict)}
     assert low_refused == {"Invalid cutoff frequency: frequencies must be greater than 0 and less than fs/2.",
                            "Parameter Nx=0 is not a positive integer", "Parameter Nx=-5 is not a positive integer"}

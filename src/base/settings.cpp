@@ -2,6 +2,7 @@
 
 #include <cerrno>
 #include <charconv>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -11,6 +12,7 @@
 #include <tomlc17.h>
 
 #include "base/log.h"
+#include "base/pytext.h"
 
 namespace vsg {
 
@@ -51,10 +53,66 @@ const std::vector<SettingDef> &table() {
          "Do not let mkvmerge write track statistics tags.", false},
         {"mux", "disable_header_compression", SettingKind::Bool, "true", 0, 0, {},
          "Turn off mkvmerge's header compression for every track (players handle it badly).", false},
+        {"analysis", "correlation_method", SettingKind::Choice, "Phase Correlation (GCC-PHAT)", 0, 0,
+         {"Standard Correlation (SCC)", "Phase Correlation (GCC-PHAT)", "Onset Detection", "GCC-SCOT", "Whitened Cross-Correlation",
+          "Spectrogram Correlation"},
+         "How the delay between two audio tracks is measured, window by window.", false},
+        {"analysis", "audio_peak_fit", SettingKind::Bool, "false", 0, 0, {},
+         "Standard Correlation only: place the peak between two samples (a parabola through it and its neighbours).", false},
+        {"analysis", "multi_correlation_enabled", SettingKind::Bool, "false", 0, 0, {},
+         "Run every method switched on below and log how they compare. The delay is taken from the first of them.", false},
+        {"analysis", "multi_corr_scc", SettingKind::Bool, "true", 0, 0, {}, "Several methods: Standard Correlation (SCC).", false},
+        {"analysis", "multi_corr_gcc_phat", SettingKind::Bool, "true", 0, 0, {}, "Several methods: Phase Correlation (GCC-PHAT).",
+         false},
+        {"analysis", "multi_corr_onset", SettingKind::Bool, "false", 0, 0, {}, "Several methods: Onset Detection.", false},
+        {"analysis", "multi_corr_gcc_scot", SettingKind::Bool, "false", 0, 0, {}, "Several methods: GCC-SCOT.", false},
+        {"analysis", "multi_corr_gcc_whiten", SettingKind::Bool, "false", 0, 0, {}, "Several methods: Whitened Cross-Correlation.",
+         false},
+        {"analysis", "multi_corr_spectrogram", SettingKind::Bool, "false", 0, 0, {}, "Several methods: Spectrogram Correlation.",
+         false},
+        {"analysis", "dense_window_s", SettingKind::Number, "10.0", 0, 0, {},
+         "Length in seconds of each stretch of audio that is correlated.", false, 2.0, 60.0},
+        {"analysis", "dense_hop_s", SettingKind::Number, "2.0", 0, 0, {}, "Seconds from one window's start to the next one's.",
+         false, 0.5, 30.0},
+        {"analysis", "dense_silence_threshold_db", SettingKind::Number, "-60.0", 0, 0, {},
+         "A window in which either track is quieter than this (dB) is skipped as silence.", false, -120.0, 0.0},
+        {"analysis", "min_match_pct", SettingKind::Number, "10.0", 0, 0, {},
+         "A window counts when its match confidence is at least this (0 to 100).", false, 0.1, 100.0},
+        {"analysis", "scan_start_percentage", SettingKind::Number, "0.0", 0, 0, {},
+         "Where in the file the windows start, in percent of its length.", false, 0.0, 99.0},
+        {"analysis", "scan_end_percentage", SettingKind::Number, "100.0", 0, 0, {},
+         "Where in the file the windows end, in percent of its length.", false, 1.0, 100.0},
+        {"analysis", "filtering_method", SettingKind::Choice, "Dialogue Band-Pass Filter", 0, 0,
+         {"None", "Low-Pass Filter", "Dialogue Band-Pass Filter"}, "The filter put on both tracks before they are correlated.",
+         false},
+        {"analysis", "filter_bandpass_lowcut_hz", SettingKind::Number, "300.0", 0, 0, {},
+         "Dialogue band-pass: the lowest frequency kept (Hz).", false, 20.0, 10000.0},
+        {"analysis", "filter_bandpass_highcut_hz", SettingKind::Number, "3400.0", 0, 0, {},
+         "Dialogue band-pass: the highest frequency kept (Hz).", false, 100.0, 22000.0},
+        {"analysis", "filter_bandpass_order", SettingKind::Int, "5", 1, 10, {}, "Dialogue band-pass: how steep the filter is.",
+         false},
+        {"analysis", "audio_bandlimit_hz", SettingKind::Int, "0", 0, 22000, {},
+         "Low-pass filter: the highest frequency kept (Hz). 0: no filtering.", false},
+        {"analysis", "filter_lowpass_taps", SettingKind::Int, "101", 11, 501, {}, "Low-pass filter: its length in samples.", false},
+        {"analysis", "use_soxr", SettingKind::Bool, "false", 0, 0, {},
+         "Decode with the SoX resampler (needs an ffmpeg built with it).", false},
+        {"analysis", "delay_selection_mode", SettingKind::Choice, "Mode (Most Common)", 0, 0,
+         {"Mode (Most Common)", "Mode (Clustered)", "Mode (Early Cluster)", "First Stable", "Average"},
+         "How one delay is chosen from the windows' delays.", false},
+        {"analysis", "min_accepted_pct", SettingKind::Number, "5.0", 0, 0, {},
+         "At least this percent of the windows must count (and never fewer than 10) for a delay to be chosen.", false, 0.0, 100.0},
+        {"analysis", "first_stable_early_pct", SettingKind::Number, "15.0", 0, 0, {},
+         "First Stable: the share of the file's start, in percent, the delay is looked for in.", false, 5.0, 75.0},
+        {"analysis", "early_cluster_early_pct", SettingKind::Number, "15.0", 0, 0, {},
+         "Mode (Early Cluster): the share of the file's start, in percent, a cluster must be present in.", false, 5.0, 75.0},
+        {"analysis", "early_cluster_min_presence_pct", SettingKind::Number, "10.0", 0, 0, {},
+         "Mode (Early Cluster): the share of those early windows, in percent, a cluster must hold.", false, 1.0, 50.0},
         {"gpu", "device", SettingKind::Int, "0", 0, 15, {},
          "The GPU the worker uses (it becomes HIP_VISIBLE_DEVICES unless that is already set).\n"
          "On a machine with a discrete card and an integrated one, 0 is the discrete card.",
          false},
+        {"gpu", "memory_share", SettingKind::Number, "0.75", 0, 0, {},
+         "The most of the card's memory the worker may take, as a share of it (0.75 of a 16 GB card is 12 GB).", false, 0.05, 1.0},
         {"gui", "window_width", SettingKind::Int, "1100", 400, 16000, {}, "The main window's width.", true},
         {"gui", "window_height", SettingKind::Int, "700", 300, 16000, {}, "The main window's height.", true},
     };
@@ -76,8 +134,15 @@ std::string_view kind_name(SettingKind kind) {
     case SettingKind::Int: return "a whole number";
     case SettingKind::Choice: return "one of the choices";
     case SettingKind::Text: return "text";
+    case SettingKind::Number: return "a number";
     }
     return "";
+}
+
+// A number setting's text as a value; false when it is not a finite number.
+bool to_number(std::string_view raw, double &out) {
+    auto [end, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), out);
+    return ec == std::errc() && end == raw.data() + raw.size() && std::isfinite(out);
 }
 
 // The value as the program keeps it, or why it is not valid.
@@ -101,6 +166,15 @@ Result<std::string> checked(const SettingDef &d, std::string_view raw) {
             if (c == raw) return std::string(raw);
         return fail(Msg::SettingBadValue, std::format("{}: '{}' is not one of its choices", full_name(d), raw));
     case SettingKind::Text: return std::string(raw);
+    case SettingKind::Number: {
+        double v = 0;
+        if (!to_number(raw, v)) return fail(Msg::SettingBadValue, std::format("{}: '{}' is not a number", full_name(d), raw));
+        if (v < d.low || v > d.high)
+            return fail(Msg::SettingBadValue, std::format("{}: {} is outside {} to {}", full_name(d), py::repr_float(v),
+                                                          py::repr_float(d.low), py::repr_float(d.high)));
+        // kept in one form, with a fraction ("10.0"): the shortest text that gives the same number back
+        return py::repr_float(v);
+    }
     }
     return std::string(raw);
 }
@@ -125,7 +199,7 @@ std::string toml_string(std::string_view s) {
 }
 
 std::string toml_value(const SettingDef &d, const std::string &value) {
-    return (d.kind == SettingKind::Bool || d.kind == SettingKind::Int) ? value : toml_string(value);
+    return (d.kind == SettingKind::Bool || d.kind == SettingKind::Int || d.kind == SettingKind::Number) ? value : toml_string(value);
 }
 
 // A TOML value of the file as the text checked() takes; false when its type
@@ -144,6 +218,14 @@ bool as_text(const SettingDef &d, const toml_datum_t &v, std::string &out) {
     case SettingKind::Text:
         if (v.type != TOML_STRING) return false;
         out.assign(v.u.str.ptr, static_cast<size_t>(v.u.str.len));
+        return true;
+    case SettingKind::Number: // a whole number is a number too
+        if (v.type == TOML_INT64) {
+            out = std::to_string(v.u.int64);
+            return true;
+        }
+        if (v.type != TOML_FP64 || !std::isfinite(v.u.fp64)) return false;
+        out = py::repr_float(v.u.fp64);
         return true;
     }
     return false;
@@ -197,6 +279,7 @@ std::string Settings::render() const {
             out += '\n';
         }
         if (d.kind == SettingKind::Int) out += std::format("# range: {} to {}\n", d.min, d.max);
+        if (d.kind == SettingKind::Number) out += std::format("# range: {} to {}\n", py::repr_float(d.low), py::repr_float(d.high));
         out += std::format("# default: {}\n", toml_value(d, std::string(d.def)));
         out += std::format("{} = {}\n", d.key, toml_value(d, values_[i]));
     }
@@ -313,6 +396,12 @@ size_t must_find(std::string_view name, SettingKind kind) {
 
 int64_t Settings::get_int(std::string_view name) const {
     return std::stoll(values_[must_find(name, SettingKind::Int)]);
+}
+
+double Settings::get_number(std::string_view name) const {
+    double v = 0;
+    to_number(values_[must_find(name, SettingKind::Number)], v);
+    return v;
 }
 
 bool Settings::get_bool(std::string_view name) const { return values_[must_find(name, SettingKind::Bool)] == "true"; }

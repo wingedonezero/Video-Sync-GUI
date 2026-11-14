@@ -81,6 +81,12 @@ class Engine {
     // Decodes one audio stream of a file as the correlation gets it: mono,
     // 32-bit floats, 48 kHz. Reports how many samples and their checksum.
     Status decode(const std::string &path, int64_t stream_index);
+    // Measures the delay between one audio stream of each of two files, as
+    // the analysis does: both decoded and filtered, windows across the file
+    // correlated on the GPU, one delay chosen from them (all by the analysis
+    // settings). role names the second file in the log ("Source 2").
+    Status correlate(const std::string &ref_path, int64_t ref_stream, const std::string &tgt_path, int64_t tgt_stream,
+                     const std::string &role);
     // Runs any program through the tool runner, with the log settings in effect.
     Status tool_run(const std::vector<std::string> &argv);
 

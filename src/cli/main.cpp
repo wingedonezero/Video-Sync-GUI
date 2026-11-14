@@ -55,6 +55,11 @@ commands:
                              end, and check it against the source
   decode <file> [<stream>]   decode an audio stream as the correlation gets it (mono,
                              32-bit floats, 48 kHz): how many samples, their checksum
+  correlate <file> <other file>
+                             the delay of the second file's audio against the first's:
+                             both decoded and filtered, windows across the file correlated
+                             on the GPU, one delay chosen (the analysis settings;
+                             --ref-track, --tgt-track, --role)
   tool-run <program> [arguments]
                              run a program through the tool runner, logged as the app logs tools
   gpu-info                   start the GPU worker and report what it finds
@@ -64,8 +69,12 @@ options:
   --config <file>            the settings file (default: vsg.toml next to the program)
   --set group.key=value      a setting for this run only; may be given more than once
   --role <name>              track-list, extract, attachments: the source the file is
-                             ("Source 1", the default)
+                             ("Source 1", the default); correlate: the second file's
+                             name in the log ("Source 2")
   --tracks <id,id,...>       extract: only these track ids (default: every track)
+  --ref-track <n>            correlate: which audio stream of the first file (0, the
+                             default, is its first)
+  --tgt-track <n>            correlate: which audio stream of the second file
   --remove-dialnorm          audio-cut: also set AC-3 / E-AC-3 dialogue normalisation to none
   -v, --verbose              detail lines too
   -h, --help                 this text
@@ -233,6 +242,39 @@ json to_json(const vsg::EventDecoded &e) {
             {"sha256", e.sha256}};
 }
 
+json to_json(const vsg::EventCorrelation &e) {
+    json methods = json::array();
+    for (const vsg::EventCorrelation::MethodRun &run : e.methods) {
+        // one row per window: where it is (s), the delay in whole ms, the delay as measured, the confidence
+        // (null when it is not a number), accepted
+        json windows = json::array();
+        for (const vsg::analysis::WindowResult &r : run.results)
+            windows.push_back(json::array({r.start_s, r.delay.value, r.raw_delay_ms, r.match_pct, r.accepted}));
+        methods.push_back({{"name", run.name}, {"windows", std::move(windows)}});
+    }
+    json delay = nullptr;
+    if (e.delay)
+        delay = {{"rounded_ms", e.delay->rounded.value},
+                 {"raw_ms", e.delay->raw_ms},
+                 {"method", e.delay->selection_method},
+                 {"accepted_windows", e.delay->accepted_windows},
+                 {"total_windows", e.delay->total_windows}};
+    return {{"event", "correlation"},
+            {"ref", {{"path", e.ref_path}, {"stream", e.ref_stream}, {"samples", e.ref_samples.value}}},
+            {"tgt", {{"path", e.tgt_path}, {"stream", e.tgt_stream}, {"samples", e.tgt_samples.value}}},
+            {"rate", e.windows.rate},
+            {"window_samples", e.windows.window_samples},
+            {"hop_samples", e.windows.hop_samples},
+            {"scan_start", e.windows.scan_start},
+            {"scan_end", e.windows.scan_end},
+            {"total_windows", e.windows.total_positions},
+            {"silent_windows", e.silent_windows},
+            {"device", e.device},
+            {"methods", std::move(methods)},
+            {"delay_mode", e.delay_mode},
+            {"delay", std::move(delay)}};
+}
+
 json to_json(const vsg::EventTracks &e) {
     json tracks = json::array();
     for (const vsg::media::MkvTrack &t : e.info.tracks) {
@@ -344,6 +386,7 @@ const Command kCommands[] = {
     {"audio-cut", 4, 5, "audio-cut takes a kind, a delay in ms, the file, the file to write and, if wanted, the video's end in ns"},
     {"audio-finish", 3, 4, "audio-finish takes the file, a delay in ms, the FLAC to write and, if wanted, the video's end in ns"},
     {"decode", 1, 2, "decode takes a file and, if wanted, which audio stream (0 is the first)"},
+    {"correlate", 2, 2, "correlate takes two files"},
     {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
 };
 
@@ -369,6 +412,8 @@ int main(int argc, char **argv) {
     vsg::EngineOptions options;
     bool as_json = false;
     std::string role = "Source 1";
+    bool role_given = false;
+    int64_t ref_track = 0, tgt_track = 0;
     bool remove_dialnorm = false;
     std::optional<std::vector<int64_t>> track_ids;
     std::vector<std::string> words;
@@ -409,6 +454,13 @@ int main(int argc, char **argv) {
             const char *v = value("--role");
             if (!v) return 2;
             role = v;
+            role_given = true;
+        } else if (arg == "--ref-track" || arg == "--tgt-track") {
+            const char *v = value(arg == "--ref-track" ? "--ref-track" : "--tgt-track");
+            if (!v) return 2;
+            const auto index = vsg::py::to_int(v);
+            if (!index || *index < 0) return usage_error(std::string(arg) + " takes an audio stream's number, 0 for the first");
+            (arg == "--ref-track" ? ref_track : tgt_track) = *index;
         } else if (arg == "--tracks") {
             const char *v = value("--tracks");
             if (!v) return 2;
@@ -486,6 +538,7 @@ int main(int argc, char **argv) {
         if (!stream || *stream < 0) return usage_error(known->usage);
         status = engine.decode(args[0], *stream);
     }
+    if (command == "correlate") status = engine.correlate(args[0], ref_track, args[1], tgt_track, role_given ? role : "Source 2");
     if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;
 }

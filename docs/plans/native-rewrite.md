@@ -24,7 +24,7 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 782 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 794 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 | 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
@@ -33,12 +33,13 @@ Started 2026-11-13.
 | 4d. Ogg Opus (`src/audio/ogg_opus`) | `parse_ogg_opus` / `read_ogg_opus`, `build_ogg_opus` / `write_ogg_opus` (one packet per page, pre-skip and end granule set), `opus_packet_samples`, `ogg_crc`; `vsg audio-opus <file>`. **Same as the Python app on 8,293 crafted cases and on 65 real files** |
 | 4e. Passthrough cuts (`src/audio/passthrough`) | `cut_passthrough` for AC-3 / E-AC-3, TrueHD / MLP, DTS, AAC, MPEG audio (whole units, the first an entry unit), WAV (samples; RIFF and RF64) and Opus (samples, through pre-skip and end granule); `plan_frames`, `plan_samples`, `parse_wav_layout`, `wav_header`, `verify_frames`, `passthrough_kind`; the dialogue normalisation edit while cutting; every written file read again and checked; `vsg audio-cut <kind> <ms> <file> <out> [<video end ns>]` (`--remove-dialnorm`). **Same as the Python app on 7,280 crafted cases and on 282 cuts of 72 real files** |
 | 4f. FLAC finisher (`src/audio/flac_encode`, `flac_verify`, `finisher`) | `finish`: read the source's format (ffprobe), scan the decoded source for what the output must hold, encode with one ffmpeg run, decode the FLAC and check it (samples by SHA-256, the file's own sample total and MD5, format, channel layout); `build_filter_graph`, `build_encode_command`, `ExpectedScan`, `check_output`, `parse_streaminfo`, `canonical_bytes`; `media::stream_tool` (a tool's output handed on in pieces) and `media::Sha256` / `Md5` (FFmpeg's); `vsg audio-finish <file> <ms> <out.flac> [<video end ns>]`. **Same as the Python app on 1,255 crafted cases and on 76 runs over 38 real files** |
-| 5a. Delay selection (`src/analysis`) | `calculate_delay` (Mode (Most Common), Mode (Clustered), Mode (Early Cluster), First Stable, Average), `find_first_stable_segment_delay`; `py::sum` (Python's float sum). **Same as the Python app on 2,040 cases.** No command yet: it comes with the correlation run, and its settings need a new kind of setting (a number with a fraction) |
+| 5a. Delay selection (`src/analysis`) | `calculate_delay` (Mode (Most Common), Mode (Clustered), Mode (Early Cluster), First Stable, Average), `find_first_stable_segment_delay`; `py::sum` (Python's float sum). **Same as the Python app on 2,040 cases.** Run by `vsg correlate` since piece 5d |
 | 5b. The logic around a run (`src/analysis/tracks`, `global_shift`) | `select_audio_track`, `format_track_details`, `container_delay_info`, `calculate_delay_chain`, `find_actual_correlation_track_delay`, `normalize_lang`, `audio_stream_for`, `calculate_global_shift`, `apply_global_shift_to_delays`. **Same as the Python app on 2,723 cases.** No command yet (comes with the correlation run) |
 | Correctly rounded maths (`libs/core-math`, `src/base/crmath.h`) | `cr::sin`, `cos`, `tan`, `exp`, `log`, `log10`, `atan`, `hypot`: the double nearest the true value, the same on every machine. Checked against true values worked out to 400 bits on 12,944 values, 886 of them ones the system library gets wrong; the system library in their place fails 1,114 |
 | 5c (first half). The band-pass filter (`src/analysis/filtering`) | `butter_bandpass` (scipy's `butter` for a band), `lfilter`, `apply_bandpass`; `cr::pow` added to the correctly rounded functions. **Equal to the exact design on 485 cases**; scipy on this machine equals it on 375 of 436 settings |
 | 5c (second half). The low-pass filter and the decode (`src/analysis/filtering`, `decode`) | `firwin_lowpass` (scipy's `firwin`), `fir_filter`, `apply_lowpass`; `decode_command`, `DecodeSink`, `decode_audio`; `media::run_tool_bytes` (a tool with binary output, as the Python runner logs it); `vsg decode <file> [<stream>]`. **Low-pass equal to the exact design on 194 cases; decode same as the Python app on 142 cases and the same samples as ffmpeg run directly** |
 | 5d (first part). The GPU correlation, two methods (`src/gpu/correlate`, `src/base/shared_block`) | `vsg-gpu correlate <request>`: per window, the delay and the confidence of GCC-PHAT and SCC (with the optional peak fit), following the Python code operation by operation; a request names the audio, the window starts and the methods, and may cap the worker's share of the card's memory. `SharedBlock`: memory the app fills and the worker reads, with no file and no copy, freed by the system when the last user lets go. **Same 64-bit values as the Python app on 521 windows in the suite, 2,256 made-up and 1,408 real windows outside it, with torch 2.12.1 and 2.14.1 alike** |
+| 5d (second part). The correlation run over a file (`src/analysis/dense`, `src/base/npmath`), and `vsg correlate` | `plan_job` (which windows, which of them silent, which methods), `finish_job` (results, the log for one method and for several); `apply_filtering` (the filter by settings); `np::sum`, `mean`, `median`, `std` (numpy's way of adding up); `py::repr_float`. Settings: a number with a fraction as a new kind, and the 27 analysis settings a run reads, plus `gpu.memory_share`. `vsg correlate <file> <other file>`: decode, filter, windows, the worker with the audio in shared memory, the delay chosen. **The run without its GPU part same as the Python app on 154 runs (6,660 windows); whole runs on six real pairs (5,177 windows) the same to the last bit, with the delay chosen and every log line** |
 
 ### Not done, and known gaps in the skeleton
 
@@ -68,7 +69,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Piece | Python | Native | Cases | Result |
 |---|---|---|---|---|
 | mkvmerge options | `vsg_core/mux/options_builder.py` | `src/mux/options.cpp` | 344 plans: 44 written by hand (every delay rule, exact halves, blank and odd track names, missing file) and 300 random | tokens identical, options file byte-identical, per-track delay records identical; the 12 plans the Python app refuses are refused with the same message |
-| Python's text and number rules | `round`, `str.strip / split / splitlines`, `bytes.decode(errors="replace")`, `shlex.quote`, `int`, `pathlib`, `int / int` | `src/base/pytext.cpp` | 5,544 inputs (with `repr()` of a str and `sum()` of floats) | every answer identical (the first run found 33 that were not: `int()` with spaces around the number, and `pathlib` on an empty folder, `/` and `.`) |
+| Python's text and number rules | `round`, `str.strip / split / splitlines`, `bytes.decode(errors="replace")`, `shlex.quote`, `int`, `pathlib`, `int / int` | `src/base/pytext.cpp` | 5,887 inputs (with `repr()` of a str and of a float, and `sum()` of floats) | every answer identical (the first run found 33 that were not: `int()` with spaces around the number, and `pathlib` on an empty folder, `/` and `.`) |
 | Tool runner | `vsg_core/io/runner.py` (`CommandRunner.run`, text mode) | `src/media/run_tool.cpp` | 135 runs: 13 kinds of output (progress, carriage returns, odd line endings, bad bytes, 70,000-character lines, none) under 5 log settings, exit 0 and 3, plus stderr ordering, signals, quoting | log lines and returned text identical |
 | Track reading | `get_stream_info_with_delays` | `src/media/mkv_info.cpp` | 12 mkvmerge outputs, with every rounding case of the container delay for audio, video and subtitles | tracks, delays and log lines identical |
 | Extraction | `extract_tracks`, `extract_attachments` | `src/mux/extract.cpp` | 20 scenarios against stand-in tools: every codec's extension, chosen tracks, each kind of failure with its full report, A_MS/ACM through ffmpeg, font detection | returned records, log lines, the failure reports word for word, and the files written (names and sizes) identical |
@@ -85,8 +86,27 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Low-pass filter | `correlation/filtering.py` (`apply_lowpass`), which is `scipy.signal.firwin` and `lfilter` | `src/analysis/filtering.cpp` | 194 cases: taps for 163 settings (1 to 513 taps, cutoffs next to 0 and to Nyquist) and scipy's refusals; 9 filtered signals, 2 of them crafted so that the order of a sum shows; 15 runs of the Python app's own function with its log | taps equal to the exact design to the last bit; filtered samples identical; refusals and log lines word for word |
 | Audio decode | `correlation/decode.py` (`decode_audio`), `CommandRunner.run` with binary output | `src/analysis/decode.cpp`, `src/media/stream_tool.cpp` | 142 cases: ffmpeg's arguments for 4 decodes; 128 byte strings as ffmpeg's output (whole and part samples, text, silence, random bytes), fed to the native code in pieces of odd sizes; 10 tool runs for the runner's log. And `vsg decode` on a real file against ffmpeg run directly | samples (SHA-256), counts and every log line identical |
 | GPU correlation: GCC-PHAT, SCC | `correlation/gpu_correlation.py` (`bandpass_mask`, `extract_peak`, `scc_confidence`, `psr_confidence`), `methods/gcc_phat.py`, `methods/scc.py` | `src/gpu/correlate.cpp` | 521 windows of made-up signals in 7 requests (windows of 1,000 to 480,000 samples, 44.1 and 48 kHz, peak fit on and off): a copy later and earlier, a faint copy under noise at a ladder of levels, unrelated noise, the same signal, silence, a constant, a repeating wave, very quiet, clipped, inverted, a sample that is not a number or infinite. Reference made by the Python app on the GPU (torch 2.12.1, Radeon RX 7900 GRE). Needs the GPU; skipped without one | every delay and confidence the same 64-bit value |
+| The correlation run over a file | `correlation/dense.py` (`run_dense_correlation`, `_rms_db`; not its summary), `dense_runner.py`, `run.py` | `src/analysis/dense.cpp` | 154 runs with the methods' `find_delay` and the clock scripted (6,660 windows): every method by name and names that are none, several methods at once in every mix, silence in either signal, lengths around one window, scan ranges, windows and hops whose sample count is an exact half, delays on an exact half, confidences on the threshold and not a number, the progress line. 963 windows for the level and the silence check | results (every value's bits), the method chosen, every log line identical; the silence check as described under "Piece 5d" |
+| numpy's sums | `numpy.sum` (64 and 32 bit), `mean`, `median`, `std` | `src/base/npmath.cpp` | 90 lists of 0 to 1,337 values | every bit identical |
+| The filter by settings | `_apply_filtering` in `orchestrator/steps/analysis_step.py` | `src/analysis/filtering.cpp` (`apply_filtering`) | 12 settings: each filter, switched off, names that are none, a refusal of each | samples (the exact design's) and log lines identical |
 
 Things the comparison pinned down that are easy to get wrong:
+
+- **numpy does not add an array up from left to right.** Below 8 values it
+  does; up to 128 it keeps eight running sums; above that it halves the array
+  (on a multiple of 8) and adds the halves. A plain loop gives another last
+  digit in the level of a window on 428 of the 1,207 reference cases.
+  `np::sum` in `src/base/npmath` is that rule; `mean`, `median` and `std`
+  are built on it as numpy builds them.
+- **numpy's median of `-0.0` is `0.0`**: it takes the mean of the middle
+  one or two values, and its sums start from `0.0`. It shows in the log
+  (`+0.000ms median`).
+- **numpy 2 compares a 32-bit value with a Python number in 32 bits.**
+  `rms < 1e-12` in the silence check is a comparison with 1e-12 brought to
+  32 bits, which is a little less than 1e-12.
+- **A positive delay means the second track's sound comes earlier.** The
+  delay is what the track must be moved by: sound that is 100 ms late gives
+  -100.
 
 - **Rounding is Python's `round()`**: an exact half goes to the even
   neighbour (2.5 gives 2, -1001.5 gives -1002). Ordinary rounding fails the
@@ -397,6 +417,23 @@ a mistake or a doubtful choice. None is changed without a decision.
   file that is not a FLAC. The track is refused and the original kept.
 - **`vsg audio-finish` refuses a source whose sample rate reads as 0**
   before planning; the Python step goes on and fails at a later stage.
+- **The silence check takes its logarithm exactly.** The Python app works
+  out a window's level as `20 * log10(rms)` in 32-bit floats with numpy's
+  own `log10`, which on this machine is not the nearest 32-bit value for
+  more than half of all inputs (measured: 36,372 of 64,001) and differs
+  between CPUs. The native code takes the exact logarithm of the same 32-bit
+  rms (the rms itself is numpy's, bit for bit). The two answers differ only
+  for a window whose level is within a millionth of the threshold: 23 of
+  the 963 reference windows, all of them made to sit there.
+- **A window or a hop of no samples, a scan range that starts before the
+  audio, and sizes beyond 4e18 samples are refused.** The Python app divides
+  by zero for a hop of nothing, reads odd pieces of the audio for the other
+  two, and counts in unbounded whole numbers for the last.
+- **Several methods at once are measured in one worker run**, window by
+  window, where the Python app makes one pass over the file per method. The
+  values are the same; the "Done" line of every method shows the time of the
+  whole run, and the progress line counts the windows the worker has to do
+  (the silent ones are set aside before it starts).
 - **A run can be cancelled**, and a child process dies with the app.
 - **`vsg --json` writes plain ASCII**, every other character as a `\u`
   escape, so no character inside a record can split it into two lines.
@@ -427,7 +464,7 @@ the `gpu` correlation kernels. Its pieces, in the order proposed:
 | 5a | Delay selection | `delay_selection.py`, `types.py` | done |
 | 5b | The logic around a run: container delays, which audio track, the global shift, language codes | `container_delays.py`, `track_selection.py`, `global_shift.py`, `correlation/decode.py` (stream choice) | done |
 | 5c | Decoding to samples, and the filters (scipy's `butter`, `firwin`, `lfilter`, ported) | `correlation/decode.py`, `filtering.py` | done |
-| 5d | The correlation itself in `vsg-gpu`: SCC, GCC-PHAT, GCC-SCOT, whitened, onset, spectrogram (torchaudio's two transforms written out), and the dense run over a file | `correlation/methods/`, `gpu_correlation.py`, `dense.py` and its runners | SCC and GCC-PHAT done in the worker. Next: the dense run in the app (window schedule, silence check, rounding and acceptance, the worker started with the audio in a `SharedBlock`, `vsg correlate`), then the other four methods |
+| 5d | The correlation itself in `vsg-gpu`: SCC, GCC-PHAT, GCC-SCOT, whitened, onset, spectrogram (torchaudio's two transforms written out), and the dense run over a file | `correlation/methods/`, `gpu_correlation.py`, `dense.py` and its runners | SCC and GCC-PHAT done, with the run over a file and `vsg correlate`. Next: the other four methods in the worker |
 | 5e | What a run's results say: the summary, the clusters (scikit-learn's DBSCAN, ported), drift and stepping diagnosis, sync stability | `dense.py` (summary), `drift_detection.py`, `sync_stability.py` | |
 | 5f | VideoDiff | `videodiff.py` | |
 | 5g | Source separation (1,781 lines around the `audio-separator` package and its models) | `source_separation.py` | to discuss first |
@@ -531,6 +568,26 @@ method on each window (the window is sent to the card once).
   left behind or pile up while the app stays open. The worker opens it
   read-only by the app's handle (`/proc/<pid>/fd/<n>`); it also takes an
   ordinary file, which is how the tests and the comparisons feed it.
+- **The command** is `vsg correlate <file> <other file>` (`--ref-track`,
+  `--tgt-track`: which audio stream of each, counted from 0). Choosing the
+  track by language, the container delays and the Python step's
+  "[DECODE DEBUG]" lines belong to the analysis step and come with it. The
+  engine decodes and filters each track, copies it into its shared block and
+  frees the decoded copy, so one track is in memory twice only for the
+  moment of the copy.
+- **Whole runs compared on real files** (`Tests/native_port/gpu_correlate/
+  compare_run.py`): `vsg correlate` (release build, the worker on torch
+  2.14.1) against the Python app's own path (its `decode_audio` with the
+  same ffmpeg, `_apply_filtering`, `run_correlation_job` on the GPU with
+  torch 2.12.1, `calculate_delay`), on six pairs of Princess Resurrection
+  episode 1 with different settings: the defaults; SCC with the peak fit;
+  both methods at once with Mode (Clustered); no filter with Average; the
+  low-pass filter with 5 s windows every 1.5 s over 5 to 95 percent and
+  First Stable; SCC with Mode (Early Cluster) and a -45 dB threshold. 5,177
+  windows: every window's place, delay and confidence the same bits, the
+  same delay chosen, and every native log line one of Python's in the same
+  order. A 24 minute episode takes 11 s in the release build, 4.7 s of it
+  the silence check and the correlation.
 - **The memory cap** is torch's own setting (`PYTORCH_ALLOC_CONF`,
   `per_process_memory_fraction`), set by the worker from the request's
   `memory_share` before torch first touches the card; a value already in the
@@ -538,8 +595,8 @@ method on each window (the window is sent to the card once).
   with torch's out-of-memory error ("8.18 MiB allowed"), 0.75 runs. It is a
   share and not a size because reading the card's size needs the ROCm
   headers, which the torch package does not carry. The setting for it
-  (default 0.75, which is 12 GiB of this machine's 16) comes with the dense
-  run.
+  is `gpu.memory_share` (default 0.75, which is 12 GiB of this machine's
+  16).
 - **The torch question for these two methods is answered: 2.12.1 and 2.14.1
   give the same bits.** The worker was built against both
   (`Tests/native_port/gpu_correlate/build_worker.sh`) and compared with the

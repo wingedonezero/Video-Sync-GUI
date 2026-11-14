@@ -193,6 +193,25 @@ std::string text_of(const EventDecoded &e) {
                        e.samples.value, static_cast<double>(e.samples.value) / static_cast<double>(e.rate), e.sha256);
 }
 
+std::string text_of(const EventCorrelation &e) {
+    const double rate = static_cast<double>(e.windows.rate);
+    std::string out = std::format("{} (audio {}) against {} (audio {})\n  {} windows of {:.1f} s every {:.1f} s, {} of them silent", e.tgt_path,
+                                  e.tgt_stream, e.ref_path, e.ref_stream, e.windows.total_positions,
+                                  static_cast<double>(e.windows.window_samples) / rate,
+                                  static_cast<double>(e.windows.hop_samples) / rate, e.silent_windows);
+    for (const EventCorrelation::MethodRun &run : e.methods) {
+        int64_t accepted = 0;
+        for (const analysis::WindowResult &r : run.results) accepted += r.accepted ? 1 : 0;
+        out += std::format("\n  {}: {} of {} windows matched", run.name, accepted, run.results.size());
+    }
+    if (e.delay)
+        out += std::format("\n  delay: {:+d} ms (unrounded {:+.6f} ms; {}, from {} of {} windows)", e.delay->rounded.value,
+                           e.delay->raw_ms, e.delay->selection_method, e.delay->accepted_windows, e.delay->total_windows);
+    else
+        out += "\n  delay: none could be chosen (too few windows matched)";
+    return out;
+}
+
 std::string text_of(const EventToolOutput &e) { return e.output; }
 
 std::string text_of(const EventResult &e) {

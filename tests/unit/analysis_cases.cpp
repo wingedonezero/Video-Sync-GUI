@@ -230,6 +230,19 @@ json filter_case(const json &c) {
         const std::vector<float> out = fir_filter(*taps, samples_of(c["seed"], c["count"]));
         return json::array({sha_of(out), first_bytes(out)});
     }
+    if (op == "apply_filtering") {
+        FilterSettings settings;
+        settings.filtering_method = c["method"];
+        settings.filter_bandpass_lowcut_hz = from_bits(c["lowcut"]);
+        settings.filter_bandpass_highcut_hz = from_bits(c["highcut"]);
+        settings.filter_bandpass_order = c["order"];
+        settings.audio_bandlimit_hz = c["cutoff_hz"];
+        settings.filter_lowpass_taps = c["taps"];
+        const uint32_t seed = c["seed"];
+        std::vector<float> ref = samples_of(seed, c["counts"][0]), tgt = samples_of(seed + 1000, c["counts"][1]);
+        const std::vector<Note> log = apply_filtering(ref, tgt, 48000, settings);
+        return json::array({json::array({sha_of(ref), sha_of(tgt)}), texts(log)});
+    }
     if (op == "apply_lowpass") {
         std::vector<float> waveform = samples_of(c["seed"], c["count"]);
         const std::vector<Note> log = apply_lowpass(waveform, c["sr"], c["cutoff_hz"].get<int64_t>(), c["taps"].get<int64_t>());

@@ -24,7 +24,35 @@ DEFAULTS = {
     "mux.apply_dialog_norm_gain": "false",
     "mux.disable_track_statistics_tags": "false",
     "mux.disable_header_compression": "true",
+    "analysis.correlation_method": "Phase Correlation (GCC-PHAT)",
+    "analysis.audio_peak_fit": "false",
+    "analysis.multi_correlation_enabled": "false",
+    "analysis.multi_corr_scc": "true",
+    "analysis.multi_corr_gcc_phat": "true",
+    "analysis.multi_corr_onset": "false",
+    "analysis.multi_corr_gcc_scot": "false",
+    "analysis.multi_corr_gcc_whiten": "false",
+    "analysis.multi_corr_spectrogram": "false",
+    "analysis.dense_window_s": "10.0",
+    "analysis.dense_hop_s": "2.0",
+    "analysis.dense_silence_threshold_db": "-60.0",
+    "analysis.min_match_pct": "10.0",
+    "analysis.scan_start_percentage": "0.0",
+    "analysis.scan_end_percentage": "100.0",
+    "analysis.filtering_method": "Dialogue Band-Pass Filter",
+    "analysis.filter_bandpass_lowcut_hz": "300.0",
+    "analysis.filter_bandpass_highcut_hz": "3400.0",
+    "analysis.filter_bandpass_order": "5",
+    "analysis.audio_bandlimit_hz": "0",
+    "analysis.filter_lowpass_taps": "101",
+    "analysis.use_soxr": "false",
+    "analysis.delay_selection_mode": "Mode (Most Common)",
+    "analysis.min_accepted_pct": "5.0",
+    "analysis.first_stable_early_pct": "15.0",
+    "analysis.early_cluster_early_pct": "15.0",
+    "analysis.early_cluster_min_presence_pct": "10.0",
     "gpu.device": "0",
+    "gpu.memory_share": "0.75",
 }
 
 
@@ -106,6 +134,48 @@ def test_a_value_that_is_not_valid_is_reported_and_the_default_used(config):
     assert "tools.mkvmerge must be text" in bad
     assert values(run) == DEFAULTS
     assert config.with_suffix(".toml.bak").read_text() == original  # what was written is not lost
+
+
+def test_a_number_with_a_fraction_is_kept_in_one_form(config):
+    """A number setting takes a whole number or one with a fraction, from the
+    file or from --set, and is written back with a fraction."""
+    config.write_text("[analysis]\ndense_window_s = 12\ndense_hop_s = 0.5\nmin_match_pct = 1e1\n"
+                      "dense_silence_threshold_db = -45.25\n")
+    run = vsg(config, "settings")
+    assert run.code == 0 and not run.log(BAD_VALUE)
+    got = values(run)
+    assert (got["analysis.dense_window_s"], got["analysis.dense_hop_s"], got["analysis.min_match_pct"],
+            got["analysis.dense_silence_threshold_db"]) == ("12.0", "0.5", "10.0", "-45.25")
+    kept = tomllib.loads(config.read_text())["analysis"]
+    assert kept["dense_window_s"] == 12.0 and isinstance(kept["dense_window_s"], float)
+    assert kept["dense_silence_threshold_db"] == -45.25 and "# range: -120.0 to 0.0" in config.read_text()
+    kinds = {e["name"]: e["kind"] for e in run.of("setting")}
+    assert kinds["analysis.dense_window_s"] == "number" and kinds["analysis.filter_bandpass_order"] == "int"
+    for text, value in (("2", "2.0"), ("2.5", "2.5"), ("6e1", "60.0"), ("59.999999999999993", "59.99999999999999"), ("+3", None)):
+        run = vsg(config, "--set", f"analysis.dense_window_s={text}", "settings")
+        if value is None:
+            assert run.code == 1 and len(run.log(BAD_VALUE)) == 1
+        else:
+            assert values(run)["analysis.dense_window_s"] == value, text
+
+
+def test_a_number_that_is_not_valid_is_reported_and_the_default_used(config):
+    config.write_text('[analysis]\ndense_window_s = 1.5\ndense_hop_s = "2"\nmin_match_pct = nan\n'
+                      "scan_end_percentage = inf\nmin_accepted_pct = true\n[gpu]\nmemory_share = 1.01\n")
+    run = vsg(config, "settings")
+    assert run.code == 0
+    bad = " | ".join(e["text"] for e in run.log(BAD_VALUE))
+    assert len(run.log(BAD_VALUE)) == 6
+    assert "analysis.dense_window_s: 1.5 is outside 2.0 to 60.0" in bad
+    assert "gpu.memory_share: 1.01 is outside 0.05 to 1.0" in bad
+    for name in ("dense_hop_s", "min_match_pct", "scan_end_percentage", "min_accepted_pct"):
+        assert f"analysis.{name} must be a number" in bad
+    assert values(run) == DEFAULTS
+    for assignment in ("analysis.dense_window_s=ten", "analysis.dense_window_s=", "analysis.dense_window_s=nan",
+                       "analysis.dense_window_s=inf", "analysis.dense_window_s=10,5", "analysis.dense_window_s=0x10",
+                       "analysis.dense_window_s=61", "analysis.dense_window_s=1.9999999999999998"):
+        run = vsg(config, "--set", assignment, "settings")
+        assert run.code == 1 and len(run.log(BAD_VALUE)) == 1, assignment
 
 
 def test_a_file_that_cannot_be_parsed_is_left_alone(config):

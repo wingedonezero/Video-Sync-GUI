@@ -246,4 +246,21 @@ std::vector<Note> apply_lowpass(std::vector<float> &waveform, int64_t sample_rat
     return {};
 }
 
+std::vector<Note> apply_filtering(std::vector<float> &ref, std::vector<float> &tgt, int64_t sample_rate,
+                                  const FilterSettings &settings) {
+    std::vector<Note> log;
+    auto add = [&log](std::vector<Note> notes) { log.insert(log.end(), notes.begin(), notes.end()); };
+    if (settings.filtering_method == "Dialogue Band-Pass Filter") {
+        log.push_back({LogLevel::Info, Msg::None, "Applying Dialogue Band-Pass filter..."});
+        for (std::vector<float> *signal : {&ref, &tgt})
+            add(apply_bandpass(*signal, sample_rate, settings.filter_bandpass_lowcut_hz, settings.filter_bandpass_highcut_hz,
+                               settings.filter_bandpass_order));
+    } else if (settings.filtering_method == "Low-Pass Filter" && settings.audio_bandlimit_hz > 0) {
+        log.push_back({LogLevel::Info, Msg::None, std::format("Applying Low-Pass filter at {} Hz...", settings.audio_bandlimit_hz)});
+        for (std::vector<float> *signal : {&ref, &tgt})
+            add(apply_lowpass(*signal, sample_rate, settings.audio_bandlimit_hz, settings.filter_lowpass_taps));
+    }
+    return log;
+}
+
 } // namespace vsg::analysis
