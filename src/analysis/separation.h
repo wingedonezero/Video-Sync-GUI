@@ -14,7 +14,11 @@
 #define VSG_ANALYSIS_SEPARATION_H
 
 #include <cstdint>
+#include <string>
 #include <vector>
+
+#include "analysis/note.h"
+#include "base/error.h"
 
 namespace vsg::analysis {
 
@@ -32,6 +36,37 @@ struct SeparationWindow {
 // context given in samples. A track no longer than one window and one
 // context is done in one pass.
 std::vector<SeparationWindow> plan_separation(int64_t samples, int64_t window, int64_t context);
+
+// Which part of the audio a mode keeps, in the worker's words: "instrumental"
+// or "vocals". Empty: the mode ("none", or anything else) asks for no
+// separation.
+std::string separation_target(const std::string &mode);
+
+// How long separating one track may take: the setting for every five minutes
+// of its audio, two hours at most; a setting of 0 or less is two hours.
+// With the Python app's log line for it.
+struct SeparationTimeout {
+    int64_t seconds = 0;
+    std::vector<Note> log;
+};
+SeparationTimeout separation_timeout(int64_t samples, int64_t rate, int64_t timeout_seconds);
+
+// A model found in the model folder, ready for the worker.
+struct SeparationModel {
+    std::string weights; // the weights file
+};
+
+// The model a settings name stands for. For a Demucs model the name is that
+// of a short text file (htdemucs.yaml) which lists the model by a signature
+// ("models: ['955717e8']"); the weights are in "<signature>-<checksum>.th"
+// next to it, the checksum being the first digits of the file's SHA-256.
+// The checksum is verified, as the Python library does when it loads the
+// file: a damaged download is found here, not as a wrong delay later.
+//
+// SeparationModelMissing when the file or its weights are not there,
+// SeparationModelInvalid when they are not what they should be,
+// SeparationModelUnsupported for a kind of model the app cannot run.
+Result<SeparationModel> find_separation_model(const std::string &folder, const std::string &name);
 
 } // namespace vsg::analysis
 

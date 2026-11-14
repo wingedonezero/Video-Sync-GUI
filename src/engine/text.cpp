@@ -199,6 +199,10 @@ std::string text_of(const EventCorrelation &e) {
                                   e.tgt_stream, e.ref_path, e.ref_stream, e.windows.total_positions,
                                   static_cast<double>(e.windows.window_samples) / rate,
                                   static_cast<double>(e.windows.hop_samples) / rate, e.silent_windows);
+    if (e.separation)
+        out += e.separation->applied
+                   ? std::format("\n  both separated first: {} ({})", e.separation->mode, e.separation->model)
+                   : std::format("\n  separation ({}, {}) failed: both correlated as they are", e.separation->mode, e.separation->model);
     for (const EventCorrelation::MethodRun &run : e.methods) {
         int64_t accepted = 0;
         for (const analysis::WindowResult &r : run.results) accepted += r.accepted ? 1 : 0;

@@ -705,8 +705,16 @@ json videodiff_case(const json &c) {
 
 } // namespace
 
-// The cases of tests/data/separation_plan.json: the windows a track is separated in.
+// The cases of tests/data/separation_plan.json: the windows a track is
+// separated in, and the time its separation may take.
 json separation_case(const json &c) {
+    if (c["op"] == "timeout") {
+        const SeparationTimeout limit =
+            separation_timeout(c["samples"].get<int64_t>(), c["rate"].get<int64_t>(), c["timeout"].get<int64_t>());
+        json log = json::array();
+        for (const Note &note : limit.log) log.push_back(note.text);
+        return {{"seconds", limit.seconds}, {"log", log}};
+    }
     json out = json::array();
     for (const SeparationWindow &w : plan_separation(c["samples"].get<int64_t>(), c["window"].get<int64_t>(), c["context"].get<int64_t>()))
         out.push_back({w.start, w.end, w.from, w.to});

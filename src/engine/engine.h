@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <span>
 #include <vector>
 
 #include "base/settings.h"
@@ -84,9 +85,12 @@ class Engine {
     // Measures the delay between one audio stream of each of two files, as
     // the analysis does: both decoded and filtered, windows across the file
     // correlated on the GPU, one delay chosen from them (all by the analysis
-    // settings). role names the second file in the log ("Source 2").
+    // settings). role names the second file in the log ("Source 2"). With
+    // separate, and a separation mode set, both tracks are separated first
+    // (their voices kept, or everything but them) and the method and delay
+    // mode the settings give for separated pairs are used.
     Status correlate(const std::string &ref_path, int64_t ref_stream, const std::string &tgt_path, int64_t tgt_stream,
-                     const std::string &role);
+                     const std::string &role, bool separate = false);
     // Measures the delay of the second file's video against the first's from
     // the pictures themselves (VideoDiff): every frame of both reduced to a
     // fingerprint, the frames matched, the delay most matches agree on.
@@ -114,6 +118,12 @@ class Engine {
     mux::ExtractTools extract_tools() const;
     void send(const Event &event) const;
     Status finish(const std::string &command, Status status);
+    // Source separation of the two tracks of a pair, in place: both, or
+    // (when either fails, which is logged) neither. Returns whether it was done.
+    bool separate_pair(std::vector<float> &ref, std::vector<float> &tgt, int64_t rate, const std::string &target,
+                       const std::string &model_name, const std::string &role);
+    Result<std::vector<float>> separate_track(std::span<const float> pcm, int64_t rate, const std::string &target,
+                                              const std::string &folder, const std::string &weights);
 };
 
 } // namespace vsg

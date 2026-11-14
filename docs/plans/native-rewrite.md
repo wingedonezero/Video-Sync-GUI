@@ -45,6 +45,7 @@ Started 2026-11-13.
 | 5f. VideoDiff (`src/analysis/videodiff`, `src/base/nprandom`) | `dhash` (a frame's 64-bit fingerprint), `extract_frame_hashes` (ffmpeg, every frame or a sample), `match_frames`, `ransac_offset`, `detect_speed_drift`, `analyze_frames`, `probe_fps`; `np::Generator` (numpy's `default_rng(seed).integers`: SeedSequence, PCG64, its way of drawing a bounded number). `vsg videodiff <file> <other file>` and four settings. **Same as the Python app on 535 cases and on four whole runs over real files, with one rule made fixed (which of several equally near frames is matched); see "Piece 5f"** |
 | 5g (first part). Reading model weights (`src/gpu/checkpoint`) | `Checkpoint`: a file written by `torch.save` (a zip with nothing compressed, one pickle of protocol 2, one entry of numbers per tensor) read as it is, with no conversion step: the pickle as a tree of plain values, tensors copied out by name. `vsg-gpu weights <file>` lists a file's tensors and settings. **Every tensor of the seven installed separation models (1,097,161,752 numbers in 4,682 tensors) the same as `torch.load` gives, and the Demucs file's class and 62 settings** |
 | 5g (second part). Separation with an HTDemucs model, in the worker (`src/gpu/htdemucs`, `separate`, `src/analysis/separation`) | `HTDemucs` (the network, from the weights file's own settings, operation by operation as the Python model), `vsg-gpu separate <request>` (a mono signal's vocals, or everything but them: the model run twice with fixed shifts over overlapping segments, the stems lowered to a peak of 0.9, cut to 16 bits and averaged), `plan_separation` (the windows a long track is done in). **The network: every one of 37 stages the same bytes as the Python model on five blocks of audio. The whole separation: every window's stems and the answer the same bytes as the Python app's on real audio of 0.3 s to 640 s, both modes, with torch 2.12.1 and 2.14.1 alike; with two things held still in Python, the random shifts and the attention kernel: see "Piece 5g"** |
+| 5g (third part). Separation in `vsg correlate` (`src/analysis/separation`, `src/engine`) | `find_separation_model` (the model a settings name stands for, its weights file found and its checksum verified), `separation_timeout`, `separation_target`; the engine separates both tracks of a pair through the worker (audio in and out by shared memory, a time limit, cancel) and falls back to both tracks as they are when either fails. `vsg correlate --separate`, six settings (`source_separation_mode`, `_model`, `_model_dir`, `_timeout`, `correlation_method_source_separated`, `delay_selection_mode_source_separated`). **Whole runs on real files against the Python app: see "Piece 5g"** |
 
 ### Not done, and known gaps in the skeleton
 
@@ -575,6 +576,27 @@ a mistake or a doubtful choice. None is changed without a decision.
   The reference is the Python model with the kernel switched off
   (`torch.backends.cuda.enable_flash_sdp(False)` and
   `enable_mem_efficient_sdp(False)`). See "Piece 5g".
+- **What the log says about a separation** is the Python app's lines for
+  the work itself (mode, model, which pair, each track, the model folder,
+  the time limit, "Separation complete", both done, or which failed and
+  that both tracks are used as they are). Left out: its "DEBUG" lines, the
+  lines about its Python program and the `audio-separator` package, and
+  whatever the library prints. A failure's reason is a warning with a
+  message number and our own words.
+- **No setting for the separation device.** The Python app has
+  `source_separation_device` (auto, cpu, cuda, rocm, mps), but only "cpu"
+  ever changed anything, the app turns "cpu" back into "auto" when it
+  loads its settings, and its options window has no control for it. The
+  worker runs on the GPU the `gpu.device` setting names.
+- **The separation model's name has a default that exists**:
+  `htdemucs.yaml`. The Python app's is "default", which lets the library
+  pick (a Roformer it downloads when first used). The native app downloads
+  nothing: a model that is not in the model folder is a warning, and the
+  pair is correlated as it is.
+- **A separation model's weights are checked against the checksum in
+  their file name** before the worker starts, with a message that says the
+  file is damaged. The Python library makes the same check when it loads
+  the file and stops with a `ModelLoadingError`.
 - **A stem holding a number that is not finite** fails the separation
   (the worker says "not_finite"). The Python library cuts such numbers to
   16 bits all the same, which gives whatever the CPU makes of them.
@@ -761,9 +783,14 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 - **Order of work for 5g**: the weights reader (done); the HTDemucs
   network on torch C++, checked stage by stage against the Python model on
   the GPU (done); the way it is applied (steps 3 to 5 above) and the app's
-  windows (done, in the worker); the command, the settings (mode, model,
-  model folder, timeout) and the use from `vsg correlate`; then the
-  Roformer and its two kinds.
+  windows (done, in the worker); the settings (mode, model, model folder,
+  timeout, method and delay mode for separated pairs) and the use from
+  `vsg correlate --separate` (done); then the Roformer and its two kinds.
+  Still open for HTDemucs: the `.config/models/separation` folder is only
+  looked in, nothing puts models there yet (the setting can point at the
+  Python app's folder meanwhile); which pairs of a job are separated is
+  the analysis step's matter (the Python app keeps a switch per source in
+  the job layout, and separates Source 1 once for all its pairs).
 
 ##### What was built and found (HTDemucs, 2026-11-14)
 
@@ -819,6 +846,33 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   why: a window of digital silence, a window with no spread (in Python a
   check inside the model trips over the division by zero), a needed stem
   too quiet to be written. See "Python behaviour kept as it is", 21.
+- **How far apart two runs of the Python app are** (40 s of real audio,
+  the app as it is, run twice): 97 % of the "instrumental" answer's
+  samples differ, by up to 0.040 where the signal reaches 0.11, on average
+  by 28 steps of 1/65536; 75 % of the "vocals" answer's, by up to 0.012
+  where the signal reaches 0.38. The fixed version differs from either
+  run by the same amounts (it is one more run, with shifts that happen to
+  be 0 and 11,025). So nothing is lost by fixing them, and the answer
+  stops changing.
+- **Whole runs of `vsg correlate --separate` against the Python app**
+  (`Tests/native_port/separation/compare_run.py`; the release build on
+  torch 2.14.1 against the app's own path on 2.12.1: decode, the app's
+  `apply_source_separation` starting its worker script, filter, the
+  correlation job, delay selection; the worker script given three lines
+  that hold the shifts still and turn the attention kernel off), two whole
+  episodes with the installed model, each track 23.6 minutes in five
+  windows:
+
+  | Run | Windows | Delay | Python | Native |
+  |---|---|---|---|---|
+  | Blu-ray Japanese against the Blu-ray's English dub, "instrumental", the defaults for separated pairs (GCC-PHAT, Mode (Clustered)) | 655 | +4 ms | 218 s | 189 s |
+  | Blu-ray Japanese against the US DVD's Japanese, "vocals", SCC, Mode (Most Common) | 703 | +662 ms | 211 s | 187 s |
+
+  Every window's place, delay and confidence the same 64-bit values, the
+  delay chosen, the diagnosis and the stability record the same, and every
+  log line of the native run is one of the Python app's, in its order. The
+  lines only the Python app logs are its "DEBUG" lines, the library's
+  progress bars and the lines about its Python program.
 - **Thread count matters for the mean and the spread**: torch splits a
   long sum between its CPU threads. The Python worker runs with one
   thread (`OMP_NUM_THREADS=1`); the native worker sets one thread for
@@ -836,7 +890,23 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   silence limit; numbers a hair to either side of a 16-bit step; one and
   two samples; numbers that are not finite); 74 window plans out of the
   app's own loop.
-- **Broken on purpose, one rule at a time** (23 breaks): the silence
+- **The engine's side in the suite** (`tests/test_correlate_separated.py`,
+  the small model): a pair separated and correlated in both modes; the
+  method and delay mode for separated pairs; nothing separated unless the
+  pair asks and a mode is set; a track that cannot be separated (silent,
+  flat) leaving both as they were, with the numbers of the plain run; the
+  time limit; a track of 320 s done in two windows; the model list in five
+  spellings; a model missing, damaged (checksum), listing none or two, of
+  another kind, with two weights files, and the default folder.
+- **The engine's side broken on purpose** (15 breaks): the count of
+  five-minute pieces, "0 is two hours", the two-hour cap, when the time
+  line is logged, a mode not known as one, the checksum not checked, any
+  weights file taken, two listed models accepted, the method for
+  separated pairs not used, the delay mode for them not used, the pair's
+  own wish ignored, the first track kept separated when the second fails,
+  the window length doubled, the first track separated twice in place of
+  the second, the time limit not kept: each fails tests.
+- **The worker's side broken on purpose** (23 breaks): the silence
   limit, the cut towards zero, the channel average, the scale of the peak
   rule worked out in 64 bits, a wrong stem in the sum, a shift one sample
   off, the widening of a segment off by one, the trim, the triangle, the
@@ -854,9 +924,11 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   Python app has it; its weak results on real files are a matter for that
   rework, not this port.
 - **Nothing may be lost on the way: options, settings, features.** Checked
-  2026-11-14: the Python app has 164 settings; 54 are in the native app
-  under the same name and a few more under another (the log and mux
-  settings, the tool paths). The other 110 belong to pieces not ported yet
+  2026-11-14: the Python app has 164 settings; 60 are in the native app
+  under the same name (54 before source separation, which brought six;
+  its seventh, `source_separation_device`, is not carried: see
+  "Differences on purpose") and a few more under another (the log and mux
+  settings, the tool paths). The other 104 belong to pieces not ported yet
   (OCR 18, stepping correction 27, video-verified 13, subtitles 5,
   chapters, post-mux, paths), to the analysis step (`analysis_mode`,
   `analysis_lang_source1`, `analysis_lang_others`, `sync_mode`,

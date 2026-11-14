@@ -75,6 +75,12 @@ DEFAULTS = {
     "analysis.first_stable_early_pct": "15.0",
     "analysis.early_cluster_early_pct": "15.0",
     "analysis.early_cluster_min_presence_pct": "10.0",
+    "analysis.source_separation_mode": "none",
+    "analysis.source_separation_model": "htdemucs.yaml",
+    "analysis.source_separation_model_dir": "",
+    "analysis.source_separation_timeout": "900",
+    "analysis.correlation_method_source_separated": "Phase Correlation (GCC-PHAT)",
+    "analysis.delay_selection_mode_source_separated": "Mode (Clustered)",
     "gpu.device": "0",
     "gpu.memory_share": "0.75",
 }

@@ -59,7 +59,7 @@ commands:
                              the delay of the second file's audio against the first's:
                              both decoded and filtered, windows across the file correlated
                              on the GPU, one delay chosen (the analysis settings;
-                             --ref-track, --tgt-track, --role)
+                             --ref-track, --tgt-track, --role, --separate)
   videodiff <file> <other file>
                              the delay of the second file's video against the first's,
                              from the pictures: frames of both matched by fingerprint
@@ -78,6 +78,9 @@ options:
   --ref-track <n>            correlate: which audio stream of the first file (0, the
                              default, is its first)
   --tgt-track <n>            correlate: which audio stream of the second file
+  --separate                 correlate: first keep only the voices of both tracks, or
+                             everything but them, as analysis.source_separation_mode says
+                             (nothing is separated while that setting is "none")
   --remove-dialnorm          audio-cut: also set AC-3 / E-AC-3 dialogue normalisation to none
   -v, --verbose              detail lines too
   -h, --help                 this text
@@ -325,7 +328,10 @@ json to_json(const vsg::EventCorrelation &e) {
             }
         }
     }
+    json separation = nullptr;
+    if (e.separation) separation = {{"mode", e.separation->mode}, {"model", e.separation->model}, {"applied", e.separation->applied}};
     return {{"event", "correlation"},
+            {"separation", std::move(separation)},
             {"diagnosis", std::move(diagnosis)},
             {"stability", std::move(stability)},
             {"ref", {{"path", e.ref_path}, {"stream", e.ref_stream}, {"samples", e.ref_samples.value}}},
@@ -498,7 +504,7 @@ int main(int argc, char **argv) {
     std::string role = "Source 1";
     bool role_given = false;
     int64_t ref_track = 0, tgt_track = 0;
-    bool remove_dialnorm = false;
+    bool remove_dialnorm = false, separate = false;
     std::optional<std::vector<int64_t>> track_ids;
     std::vector<std::string> words;
 
@@ -534,6 +540,8 @@ int main(int argc, char **argv) {
             options.sets.emplace_back(v);
         } else if (arg == "--remove-dialnorm") {
             remove_dialnorm = true;
+        } else if (arg == "--separate") {
+            separate = true;
         } else if (arg == "--role") {
             const char *v = value("--role");
             if (!v) return 2;
@@ -622,7 +630,8 @@ int main(int argc, char **argv) {
         if (!stream || *stream < 0) return usage_error(known->usage);
         status = engine.decode(args[0], *stream);
     }
-    if (command == "correlate") status = engine.correlate(args[0], ref_track, args[1], tgt_track, role_given ? role : "Source 2");
+    if (command == "correlate")
+        status = engine.correlate(args[0], ref_track, args[1], tgt_track, role_given ? role : "Source 2", separate);
     if (command == "videodiff") status = engine.videodiff(args[0], args[1]);
     if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;

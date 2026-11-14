@@ -3,10 +3,13 @@
 #include <cerrno>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <mutex>
+#include <thread>
 
 #include <json.hpp>
 
@@ -17,6 +20,7 @@
 #include "analysis/delay_selection.h"
 #include "analysis/dense.h"
 #include "analysis/diagnosis.h"
+#include "analysis/separation.h"
 #include "analysis/sync_stability.h"
 #include "analysis/videodiff.h"
 #include "analysis/filtering.h"
@@ -364,8 +368,147 @@ Status Engine::decode(const std::string &path, int64_t stream_index) {
     return finish("decode", Status::Ok);
 }
 
+// One track through the GPU worker's separate task: the audio in one shared
+// block, the answer written by the worker into another.
+Result<std::vector<float>> Engine::separate_track(std::span<const float> pcm, int64_t rate, const std::string &target,
+                                                  const std::string &folder, const std::string &weights) {
+    const auto say = [](std::string text) { log_line({LogLevel::Info, Msg::None, {}, std::move(text), false}); };
+    const int64_t samples = static_cast<int64_t>(pcm.size());
+    say(std::format("[SOURCE SEPARATION] Model directory: {}", folder));
+    const analysis::SeparationTimeout limit =
+        analysis::separation_timeout(samples, rate, settings_.get_int("analysis.source_separation_timeout"));
+    for (const analysis::Note &note : limit.log) log_line({note.level, note.code, {}, note.text, false});
+    if (pcm.empty()) return fail(Msg::SeparationFailed, "there is no audio to separate");
+
+    auto in_block = SharedBlock::create(pcm.size_bytes(), "vsg-separate-in");
+    if (!in_block) return std::unexpected(in_block.error());
+    std::memcpy(in_block->bytes().data(), pcm.data(), pcm.size_bytes());
+    auto out_block = SharedBlock::create(pcm.size_bytes(), "vsg-separate-out");
+    if (!out_block) return std::unexpected(out_block.error());
+
+    nlohmann::json windows = nlohmann::json::array();
+    const std::vector<analysis::SeparationWindow> plan =
+        analysis::plan_separation(samples, analysis::kSeparationWindowSeconds * rate, analysis::kSeparationContextSeconds * rate);
+    for (const analysis::SeparationWindow &w : plan)
+        windows.push_back({{"start", w.start}, {"end", w.end}, {"from", w.from}, {"to", w.to}});
+    if (plan.size() > 1)
+        log_line({LogLevel::Detail, Msg::None, {},
+                  std::format("[SOURCE SEPARATION] In {} windows of {} s, each with {} s of the audio around it", plan.size(),
+                              analysis::kSeparationWindowSeconds, analysis::kSeparationContextSeconds),
+                  false});
+    const std::string request = nlohmann::json{{"weights", weights},
+                                               {"input", {{"path", in_block->path()}, {"samples", samples}}},
+                                               {"output", out_block->path()},
+                                               {"target", target},
+                                               {"windows", windows},
+                                               {"memory_share", settings_.get_number("gpu.memory_share")}}
+                                    .dump();
+    auto request_block = SharedBlock::create(request.size(), "vsg-separate-request");
+    if (!request_block) return std::unexpected(request_block.error());
+    std::memcpy(request_block->bytes().data(), request.data(), request.size());
+
+    bool valid = false;
+    std::string failure;
+    GpuWorkerCallbacks callbacks;
+    callbacks.on_progress = [&](double done) { send(EventProgress{"separate", done}); };
+    callbacks.on_result = [&](const std::string &text) {
+        const nlohmann::json result = nlohmann::json::parse(text, nullptr, false);
+        if (!result.is_object() || !result.contains("failed")) return;
+        valid = true;
+        const nlohmann::json &failed = result["failed"];
+        if (failed.is_null()) return;
+        if (!failed.is_object()) {
+            valid = false;
+            return;
+        }
+        // (the Python app's separation fails in the same cases, with the library's words)
+        const std::string reason = failed.value("reason", ""), stem = failed.value("stem", "");
+        const std::string where = std::format("window {} of {}", failed.value("window", int64_t{0}) + 1, plan.size());
+        if (reason == "silent_input")
+            failure = std::format("{} is silent: there is nothing to separate", where);
+        else if (reason == "flat_input")
+            failure = std::format("{} holds no sound, only one level", where);
+        else if (reason == "silent_stem")
+            failure = std::format("the model found no {} in {}", stem, where);
+        else if (reason == "not_finite")
+            failure = std::format("the model's {} for {} are not numbers", stem, where);
+        else
+            failure = std::format("{} could not be separated ({})", where, reason);
+    };
+
+    // The worker is stopped when the command is cancelled or its time is up.
+    std::atomic<bool> stop{false}, timed_out{false};
+    Result<void> ran;
+    {
+        std::mutex guard;
+        std::condition_variable wake;
+        bool done = false;
+        std::jthread watch([&] {
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(limit.seconds);
+            std::unique_lock lock(guard);
+            while (!done) {
+                if (cancel_.load()) {
+                    stop.store(true);
+                } else if (std::chrono::steady_clock::now() >= deadline) {
+                    timed_out.store(true);
+                    stop.store(true);
+                }
+                if (stop.load()) break;
+                wake.wait_for(lock, std::chrono::milliseconds(100));
+            }
+        });
+        ran = run_gpu_worker({"separate", request_block->path()}, static_cast<int>(settings_.get_int("gpu.device")), stop, callbacks);
+        {
+            const std::lock_guard lock(guard);
+            done = true;
+        }
+        wake.notify_all();
+    }
+    if (timed_out.load())
+        return fail(Msg::SeparationTimedOut,
+                    std::format("the separation was stopped after {} s (analysis.source_separation_timeout)", limit.seconds));
+    if (!ran) return std::unexpected(ran.error());
+    if (!valid) return fail(Msg::AnalysisWorkerResultInvalid, "the GPU worker's result is not what was asked for");
+    if (!failure.empty()) return fail(Msg::SeparationFailed, failure);
+
+    std::vector<float> separated(pcm.size());
+    std::memcpy(separated.data(), out_block->bytes().data(), pcm.size_bytes());
+    say(std::format("[SOURCE SEPARATION] Separation complete. Output length: {} samples", samples));
+    return separated;
+}
+
+// apply_source_separation in the Python app: both tracks, or neither.
+// Separated audio cannot be compared with audio as it was.
+bool Engine::separate_pair(std::vector<float> &ref, std::vector<float> &tgt, int64_t rate, const std::string &target,
+                           const std::string &model_name, const std::string &role) {
+    const auto say = [](std::string text) { log_line({LogLevel::Info, Msg::None, {}, std::move(text), false}); };
+    say(std::format("[SOURCE SEPARATION] Mode: {}", target));
+    say(std::format("[SOURCE SEPARATION] Model: {}", model_name));
+    say(std::format("[SOURCE SEPARATION] Applying to Source 1 vs {} comparison", role));
+    std::string folder = settings_.get_text("analysis.source_separation_model_dir");
+    if (folder.empty()) folder = program_dir() + "/.config/models/separation";
+    const auto gave_up = [&](const Error &error, const char *which) {
+        log_line({LogLevel::Warning, error.code, {}, error.text, false});
+        say(std::format("[SOURCE SEPARATION] {} separation failed, using original audio for both", which));
+        return false;
+    };
+
+    say("[SOURCE SEPARATION] Processing reference audio (Source 1)...");
+    const auto model = analysis::find_separation_model(folder, model_name);
+    if (!model) return gave_up(model.error(), "Reference");
+    auto ref_out = separate_track(ref, rate, target, folder, model->weights);
+    if (!ref_out) return gave_up(ref_out.error(), "Reference");
+    say(std::format("[SOURCE SEPARATION] Processing target audio ({})...", role));
+    auto tgt_out = separate_track(tgt, rate, target, folder, model->weights);
+    if (!tgt_out) return gave_up(tgt_out.error(), "Target");
+    say("[SOURCE SEPARATION] Both sources processed successfully");
+    ref = std::move(*ref_out);
+    tgt = std::move(*tgt_out);
+    return true;
+}
+
 Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const std::string &tgt_path, int64_t tgt_stream,
-                         const std::string &role) {
+                         const std::string &role, bool separate) {
     begin();
     const auto failed = [this](const Error &error) {
         log_error(error);
@@ -384,6 +527,20 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
     auto tgt = analysis::decode_audio(tgt_path, tgt_stream, rate, use_soxr, tool_path("ffmpeg", true), &cancel_);
     if (!tgt) return failed(tgt.error());
     log_notes(tgt->log);
+
+    // Source separation, for a pair that asks for it when a mode is set. The
+    // method and the delay mode for separated pairs are then used whether or
+    // not the separation itself worked, as in the Python app.
+    std::optional<EventCorrelation::Separation> separation;
+    const std::string separation_mode = settings_.get_text("analysis.source_separation_mode");
+    const std::string separation_target = separate ? analysis::separation_target(separation_mode) : std::string();
+    const bool source_separated = !separation_target.empty();
+    if (source_separated) {
+        separation = EventCorrelation::Separation{separation_mode, settings_.get_text("analysis.source_separation_model"), false};
+        separation->applied = separate_pair(ref->samples, tgt->samples, rate, separation_target, separation->model, role);
+        if (cancel_.load()) return finish("correlate", Status::Cancelled);
+    }
+
     analysis::FilterSettings filter;
     filter.filtering_method = settings_.get_text("analysis.filtering_method");
     filter.filter_bandpass_lowcut_hz = settings_.get_number("analysis.filter_bandpass_lowcut_hz");
@@ -415,6 +572,7 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
     settings.dense_hop_s = settings_.get_number("analysis.dense_hop_s");
     settings.dense_silence_threshold_db = settings_.get_number("analysis.dense_silence_threshold_db");
     settings.correlation_method = settings_.get_text("analysis.correlation_method");
+    settings.correlation_method_source_separated = settings_.get_text("analysis.correlation_method_source_separated");
     settings.audio_peak_fit = settings_.get_bool("analysis.audio_peak_fit");
     settings.dense_outlier_threshold_ms = settings_.get_number("analysis.dense_outlier_threshold_ms");
     settings.detection_dbscan_epsilon_ms = settings_.get_number("analysis.detection_dbscan_epsilon_ms");
@@ -426,7 +584,7 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
 
     const auto started = std::chrono::steady_clock::now();
     const auto seconds = [started] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); };
-    auto plan = analysis::plan_job(ref_pcm, tgt_pcm, rate, settings, /*source_separated=*/false,
+    auto plan = analysis::plan_job(ref_pcm, tgt_pcm, rate, settings, source_separated,
                                    settings_.get_bool("analysis.multi_correlation_enabled"),
                                    settings_.get_number("analysis.scan_start_percentage"),
                                    settings_.get_number("analysis.scan_end_percentage"));
@@ -547,7 +705,9 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
     delay_settings.first_stable_early_pct = settings_.get_number("analysis.first_stable_early_pct");
     delay_settings.early_cluster_early_pct = settings_.get_number("analysis.early_cluster_early_pct");
     delay_settings.early_cluster_min_presence_pct = settings_.get_number("analysis.early_cluster_min_presence_pct");
-    event.delay_mode = settings_.get_text("analysis.delay_selection_mode");
+    event.delay_mode =
+        settings_.get_text(source_separated ? "analysis.delay_selection_mode_source_separated" : "analysis.delay_selection_mode");
+    event.separation = separation;
     analysis::Selected selected = analysis::calculate_delay(job.by_method[0], delay_settings, event.delay_mode, role);
     log_notes(selected.log);
 

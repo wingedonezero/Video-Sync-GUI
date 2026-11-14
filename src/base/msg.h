@@ -79,6 +79,11 @@ enum class Msg : int {
     VideoDiffNoFrames = 720,
     VideoDiffTooFewMatches = 721,
     VideoDiffExtractWarning = 722,
+    SeparationModelMissing = 730,     // the model the settings name is not in the model folder
+    SeparationModelInvalid = 731,     // its files are not what they should be (damaged, or not understood)
+    SeparationModelUnsupported = 732, // a kind of model the app cannot run (yet)
+    SeparationFailed = 733,           // a track could not be separated; both tracks are then used as they are
+    SeparationTimedOut = 734,
 
     // 900: command line
     UsageError = 900,

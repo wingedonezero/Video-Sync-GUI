@@ -149,7 +149,7 @@ def test_windows_as_in_python():
     assert out.returncode == 0, out.stderr[-3000:]
     results = [json.loads(line) for line in out.stdout.split("\n") if line]
     assert len(results) == len(cases)
-    wrong = [f"{c['samples']} samples, window {c['window']}, context {c['context']}: ours {mine}, Python {c['out']}"
+    wrong = [f"{ {k: v for k, v in c.items() if k != 'out'} }: ours {mine}, Python {c['out']}"
              for c, mine in zip(cases, results) if mine != c["out"]]
     assert not wrong, f"{len(wrong)} of {len(cases)} differ:\n" + "\n".join(wrong[:6])
 
@@ -165,7 +165,13 @@ def test_every_rule_has_cases():
     assert max(len(c["windows"]) for c in DATA["runs"]) == 3
     # the windows: tracks done in one pass (too short to cut, or cutting turned off), in two windows, in many;
     # a context longer than the window
-    plans = json.loads(PLAN.read_text(encoding="utf-8"))["cases"]
+    cases = json.loads(PLAN.read_text(encoding="utf-8"))["cases"]
+    plans = [c for c in cases if c["op"] == "windows"]
     assert len(plans) == 74 and sum(len(c["out"]) == 1 for c in plans) == 39 and max(len(c["out"]) for c in plans) == 500
     assert sum(c["window"] == 0 for c in plans) == 8 and sum(c["context"] > c["window"] for c in plans) == 26
     assert {(c["samples"], len(c["out"])) for c in plans if (c["window"], c["context"]) == (2400, 120)} >= {(2520, 1), (2521, 2)}
+    # the time limit: the setting used as it is, multiplied by the track's length, capped at two hours, and two hours for 0 or less
+    limits = [c for c in cases if c["op"] == "timeout"]
+    assert len(limits) == 96 and len(cases) == 170
+    assert Counter(len(c["out"]["log"]) for c in limits) == {1: 72, 0: 24}
+    assert sum(c["out"]["seconds"] == 7200 for c in limits) == 59 and sum(c["out"]["seconds"] == c["timeout"] for c in limits) == 28

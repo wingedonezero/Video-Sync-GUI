@@ -12,7 +12,8 @@ Writes
   tests/data/separation.json    what the stems of a window become ("finish"),
                                 and whole separations with the small model
                                 ("runs")
-  tests/data/separation_plan.json   the windows a track is cut into
+  tests/data/separation_plan.json   the windows a track is cut into, and the
+                                time its separation may take
 
 What runs here is the app's worker script (run_separation and the functions
 under it, out of python/vsg_core/analysis/source_separation.py) and the
@@ -330,17 +331,49 @@ def run_cases(weights: str) -> list[dict]:
     return out
 
 
+def python_timeout(samples: int, rate: int, timeout_seconds: int) -> dict:
+    """The time separate_audio gives its worker for a track, and what it logs
+    about it: it is run up to the point where it starts the worker."""
+    import vsg_core.analysis.source_separation as module
+
+    class Reached(Exception):
+        pass
+
+    seen, lines = {}, []
+    real = module.subprocess.run
+
+    def run(command, **given):
+        if not str(command[1]).endswith("worker.py"):
+            return real(command, **given)
+        seen["timeout"] = given["timeout"]
+        raise Reached
+
+    module.subprocess.run = run
+    try:
+        module.separate_audio(np.zeros(samples, dtype=np.float32), rate, "vocals", "tiny.yaml", lines.append, "auto", timeout_seconds,
+                              str(MODEL_DIR), str(TMP))
+    finally:
+        module.subprocess.run = real
+    return {"seconds": seen["timeout"], "log": [line for line in lines if "timeout" in line.lower()]}
+
+
 def plan_cases() -> list[dict]:
     out = []
+    # the time a track's separation may take (the rate is 10 here: five minutes are 3,000 samples)
+    for samples in (0, 1, 2999, 3000, 3001, 5999, 6000, 6001, 9001, 24000, 24001, 100000):
+        for timeout in (-5, 0, 1, 7, 900, 3600, 7200, 9000):
+            out.append({"op": "timeout", "samples": samples, "rate": 10, "timeout": timeout, "out": python_timeout(samples, 10, timeout)})
     for window, context in [(30, 5), (7, 3), (10, 15), (1, 1), (0, 15)]:
         sizes = sorted({0, 1, 2, window - 1, window, window + 1, window + context - 1, window + context, window + context + 1,
                         2 * window - 1, 2 * window, 2 * window + 1, 2 * window + context, 2 * window + context + 1, 3 * window,
                         3 * window + 1, 10 * window + 3, 500} - {-1})
         for samples in sizes:
-            out.append({"samples": samples, "window": window, "context": context, "out": python_windows(samples, 1, window, context)})
+            out.append({"op": "windows", "samples": samples, "window": window, "context": context,
+                        "out": python_windows(samples, 1, window, context)})
     # the app's own numbers: five minutes and fifteen seconds at 48 kHz, lengths about the first cut (kept small: the rate is 8 here)
     for samples in (8 * 315, 8 * 315 + 1, 8 * 600, 8 * 600 + 1, 8 * 1500):
-        out.append({"samples": samples, "window": 8 * 300, "context": 8 * 15, "out": python_windows(samples, 8, 300, 15)})
+        out.append({"op": "windows", "samples": samples, "window": 8 * 300, "context": 8 * 15,
+                    "out": python_windows(samples, 8, 300, 15)})
     return out
 
 
@@ -357,7 +390,7 @@ def main() -> None:
     plan = plan_cases()
     (DATA / "separation_plan.json").write_text(json.dumps({"separation": True, "cases": plan}, separators=(",", ":")) + "\n", encoding="utf-8")
     shutil.rmtree(TMP, ignore_errors=True)
-    print(f"{len(finish)} stem sets, {len(runs)} runs with the small model ({weights}), {len(plan)} window plans")
+    print(f"{len(finish)} stem sets, {len(runs)} runs with the small model ({weights}), {len(plan)} cases of windows and time limits")
 
 
 if __name__ == "__main__":

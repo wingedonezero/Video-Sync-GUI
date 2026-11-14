@@ -63,8 +63,8 @@ src/analysis/  the audio decode and the filters before correlation, which
              run over a file (windows, silence, results, summary), groups
              of delays, the diagnosis of drift and stepping, sync stability,
              choosing a delay from a run's results, the global shift,
-             VideoDiff (the delay from the pictures), the windows a track
-             is separated in
+             VideoDiff (the delay from the pictures), source separation
+             (finding the model, the windows a track is done in)
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
              passthrough cuts, the FLAC finisher

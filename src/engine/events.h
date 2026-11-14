@@ -177,6 +177,13 @@ struct EventCorrelation {
     std::vector<MethodRun> methods; // the delay is chosen from the first
     std::string delay_mode;
     std::optional<analysis::DelayCalculation> delay; // empty: too few windows matched
+    // Source separation before the correlation; empty when the pair did not
+    // ask for it or no separation mode is set.
+    struct Separation {
+        std::string mode, model;
+        bool applied = false; // false: it failed, and both tracks were correlated as they are
+    };
+    std::optional<Separation> separation;
     // What the first method's results show: one delay, a drift, or steps
     // (its log lines are not kept here: they were logged).
     analysis::Diagnosis diagnosis;
