@@ -1112,6 +1112,38 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   under which name, comes with which piece, or dropped and why), and a
   test that fails when a Python setting is not in it.
 
+#### Piece 6b: frame timing, before it starts (2026-11-14)
+
+- **ffms2 is its own library, not part of FFmpeg**: it is written on top
+  of FFmpeg's libraries and keeps an index of a video (every frame's
+  position and time). It goes into `libs/`, built against our FFmpeg.
+- **6b needs ffms2 alone, not VapourSynth.** The Python app reaches ffms2
+  through VapourSynth (`core.ffms2.Source(source, cachefile, timecodes)`),
+  but for the frame table it only has the plugin build the index and write
+  the timecodes file; no frame is decoded. The plugin's steps are plain
+  calls of ffms2's own C interface (`FFMS_CreateIndexer`,
+  `FFMS_DoIndexing2` with `FFMS_IEH_CLEAR_TRACK`,
+  `FFMS_GetFirstIndexedTrackOfType`, `FFMS_WriteTimecodes`). VapourSynth
+  comes with 6d, where frames are read and resized.
+- **Tried on real files.** A small program calling that interface, built
+  from the commit the installed plugin was built from (`adf56fb`,
+  2025-12-23, "5.0-24") against our FFmpeg fork (9.0.2), wrote the same
+  timecodes file, byte for byte, as the Python app's plugin (the system's
+  FFmpeg 7.1) on six small files: two H.264 at 24000/1001 (1,546 and 4,795
+  frames) and four interlaced MPEG-2 at 30000/1001 (300, 300, 300 and 428
+  frames). Two files without video are refused by both. Not tried yet:
+  MP4 and M2TS, HEVC, VC-1, a soft-telecined DVD, whole episodes. Probe:
+  `~/Desktop/Makemkv/Tests/native_port/frame_table/`.
+- **The Python app's frame times are text with two decimals**: ffms2
+  writes each time as `%.02f` milliseconds and the app reads that file.
+  Whole milliseconds in MKV; in a container with finer times they are
+  rounded to 1/100 ms.
+- **Upstream**: the last numbered release is 5.0 (2024-05-28). The
+  installed plugin is master 24 commits after it; master today
+  (`3af2ef2`, 2026-04-27, calls itself 5.1.2, no release) is 8 commits
+  further, with changes in indexing, the track and the decoder's packet
+  search.
+
 #### Piece 6a: subtitle files, notes
 
 - **The encodings are the Encoding Standard's**, not Python's and not the
