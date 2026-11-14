@@ -21,6 +21,7 @@ double cr_log(double);
 double cr_log10(double);
 double cr_atan(double);
 double cr_hypot(double, double);
+double cr_pow(double, double);
 }
 
 namespace vsg::cr {
@@ -34,6 +35,8 @@ inline double log10(double x) { return cr_log10(x); }
 inline double atan(double x) { return cr_atan(x); }
 // sqrt(x*x + y*y) without the overflow or the loss of the plain formula.
 inline double hypot(double x, double y) { return cr_hypot(x, y); }
+// x to the power y.
+inline double pow(double x, double y) { return cr_pow(x, y); }
 
 } // namespace vsg::cr
 

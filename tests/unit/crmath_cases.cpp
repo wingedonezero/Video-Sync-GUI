@@ -43,6 +43,7 @@ int run_crmath_cases(const char *path) {
         else if (f == "log") y = cr::log(x);
         else if (f == "log10") y = cr::log10(x);
         else if (f == "atan") y = cr::atan(x);
+        else if (f == "pow") y = cr::pow(x, from_bits(c["y"]));
         else y = cr::hypot(x, from_bits(c["y"]));
         if (std::isnan(y))
             std::printf("nan\n");

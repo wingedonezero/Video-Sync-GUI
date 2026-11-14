@@ -8,6 +8,9 @@
 // tests/data/analysis_tracks.json (tests/test_analysis_tracks.py): the track
 // chosen for correlation, container delays, the delay chain, the global
 // shift; a case names one of the file's mkvmerge -J answers.
+//
+// tests/data/filters.json (tests/test_filters.py): the band-pass filter's
+// coefficients as bits, and filtered samples as the SHA-256 of their bytes.
 
 #include <bit>
 #include <cstdint>
@@ -22,8 +25,10 @@
 #include <json.hpp>
 
 #include "analysis/delay_selection.h"
+#include "analysis/filtering.h"
 #include "analysis/global_shift.h"
 #include "analysis/tracks.h"
+#include "media/hash.h"
 #include "media/mkv_info.h"
 
 namespace {
@@ -126,6 +131,52 @@ json tracks_case(const json &c, const json &files) {
                         texts(shift.log), std::move(new_delays), std::move(new_raws), texts(shifted.log)});
 }
 
+// Samples in [-1, 1) that 32-bit floats hold exactly, as samples() in tests/reference/gen_filters.py makes them.
+std::vector<float> samples_of(uint32_t seed, size_t count) {
+    uint32_t x = seed & 0x7FFFFFFF;
+    std::vector<float> out;
+    for (size_t i = 0; i < count; i++) {
+        x = (x * 1103515245u + 12345u) & 0x7FFFFFFF;
+        out.push_back(static_cast<float>(static_cast<int>((x >> 8) & 0xFFFF) - 32768) / 32768.0f);
+    }
+    return out;
+}
+
+std::string sha_of(const std::vector<float> &values) {
+    media::Sha256 sum;
+    sum.update({reinterpret_cast<const uint8_t *>(values.data()), values.size() * sizeof(float)});
+    return sum.hex();
+}
+
+// The cases of tests/data/filters.json.
+json filter_case(const json &c) {
+    const std::string op = c["op"];
+    if (op == "apply") {
+        std::vector<float> waveform = samples_of(c["seed"], c["count"]);
+        const std::vector<Note> log =
+            apply_bandpass(waveform, c["sr"], from_bits(c["lowcut"]), from_bits(c["highcut"]), c["order"].get<int64_t>());
+        return json::array({sha_of(waveform), texts(log)});
+    }
+    const auto filter = butter_bandpass(c["order"].get<int64_t>(), from_bits(c["low"]), from_bits(c["high"]));
+    if (!filter) return json{{"error", filter.error().text}};
+    if (op == "butter") {
+        json b = json::array(), a = json::array();
+        for (double v : filter->b) b.push_back(to_bits(v));
+        for (double v : filter->a) a.push_back(to_bits(v));
+        return json{{"b", std::move(b)}, {"a", std::move(a)}};
+    }
+    const std::vector<float> out = lfilter(*filter, samples_of(c["seed"], c["count"]));
+    std::string first;
+    for (size_t i = 0; i < std::min<size_t>(out.size(), 8); i++) {
+        char text[9];
+        uint32_t raw = std::bit_cast<uint32_t>(out[i]);
+        // the bytes as the file holds them (lowest first)
+        std::snprintf(text, sizeof text, "%02x%02x%02x%02x", raw & 255, (raw >> 8) & 255, (raw >> 16) & 255, raw >> 24);
+        first += text;
+    }
+    return json::array({sha_of(out), first});
+}
+
 json run(const json &c, const json &runs) {
     std::vector<WindowResult> results;
     double start = 5.0;
@@ -162,8 +213,11 @@ int run_analysis_cases(const char *path) {
         return 2;
     }
     const json data = json::parse(std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
-    const bool tracks = data.contains("files");
-    for (const json &c : data["cases"])
-        std::printf("%s\n", (tracks ? tracks_case(c, data["files"]) : run(c, data["runs"])).dump(-1, ' ', true).c_str());
+    for (const json &c : data["cases"]) {
+        const json out = data.contains("files") ? tracks_case(c, data["files"])
+                         : data.contains("runs") ? run(c, data["runs"])
+                                                 : filter_case(c);
+        std::printf("%s\n", out.dump(-1, ' ', true).c_str());
+    }
     return 0;
 }

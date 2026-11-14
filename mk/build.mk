@@ -46,7 +46,9 @@ else
 OUR_OPT  := -O2
 SANITIZE :=
 endif
-OUR_CXXFLAGS := -std=c++23 -fPIC $(OUR_OPT) $(SANITIZE) $(OUR_WARN) -I$(ROOT)/src \
+# -ffp-contract=off: a multiply and an add are never fused into one step, so
+# float arithmetic gives the same bits whatever CPU the build targets.
+OUR_CXXFLAGS := -std=c++23 -fPIC -ffp-contract=off $(OUR_OPT) $(SANITIZE) $(OUR_WARN) -I$(ROOT)/src \
                 -DVSG_VERSION='"$(VSG_VERSION)"'
 
 # A file holding the arguments a sub-build was configured with; rewritten

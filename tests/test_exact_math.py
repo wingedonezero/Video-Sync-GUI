@@ -31,9 +31,9 @@ def test_every_result_is_the_nearest_double_to_the_true_value():
 
 def test_the_values_include_ones_a_system_library_gets_wrong():
     per_function = Counter(c["f"] for c in CASES)
-    assert set(per_function) == {"sin", "cos", "tan", "exp", "log", "log10", "atan", "hypot"}
+    assert set(per_function) == {"sin", "cos", "tan", "exp", "log", "log10", "atan", "hypot", "pow"}
     assert min(per_function.values()) >= 1500
     hard = Counter(c["f"] for c in CASES if c.get("hard"))
-    for name in ("sin", "cos", "tan", "exp", "log", "log10", "atan"):
+    for name in ("sin", "cos", "tan", "exp", "log", "log10", "atan", "pow"):
         assert hard[name] >= 30 and hard[name] == LOADED["hard"][name], name
     assert sum(1 for c in CASES if c["out"] == "nan") >= 10

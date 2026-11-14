@@ -24,7 +24,7 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 766 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 768 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 | 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
@@ -36,6 +36,7 @@ Started 2026-11-13.
 | 5a. Delay selection (`src/analysis`) | `calculate_delay` (Mode (Most Common), Mode (Clustered), Mode (Early Cluster), First Stable, Average), `find_first_stable_segment_delay`; `py::sum` (Python's float sum). **Same as the Python app on 2,040 cases.** No command yet: it comes with the correlation run, and its settings need a new kind of setting (a number with a fraction) |
 | 5b. The logic around a run (`src/analysis/tracks`, `global_shift`) | `select_audio_track`, `format_track_details`, `container_delay_info`, `calculate_delay_chain`, `find_actual_correlation_track_delay`, `normalize_lang`, `audio_stream_for`, `calculate_global_shift`, `apply_global_shift_to_delays`. **Same as the Python app on 2,723 cases.** No command yet (comes with the correlation run) |
 | Correctly rounded maths (`libs/core-math`, `src/base/crmath.h`) | `cr::sin`, `cos`, `tan`, `exp`, `log`, `log10`, `atan`, `hypot`: the double nearest the true value, the same on every machine. Checked against true values worked out to 400 bits on 12,944 values, 886 of them ones the system library gets wrong; the system library in their place fails 1,114 |
+| 5c (first half). The band-pass filter (`src/analysis/filtering`) | `butter_bandpass` (scipy's `butter` for a band), `lfilter`, `apply_bandpass`; `cr::pow` added to the correctly rounded functions. **Equal to the exact design on 485 cases**; scipy on this machine equals it on 375 of 436 settings |
 
 ### Not done, and known gaps in the skeleton
 
@@ -78,6 +79,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | FLAC finisher | `audio_processing/encoder.py`, `verify.py`, `finisher.py`, `CommandRunner.stream_binary` | `src/audio/flac_encode.cpp`, `flac_verify.cpp`, `finisher.cpp`, `src/media/stream_tool.cpp` | 1,255 cases: 239 answers from ffprobe (as it writes them and odd ones), 192 filter graphs with their whole ffmpeg command, 428 scans of a decoded source (lengths and the SHA-256 the output must have; sources that end early, inside a take, inside a sample), 73 FLAC headers, 36 MD5 inputs, 12 failed tool runs (log lines and error), 204 layout answers, and 71 whole finisher runs against stand-in ffmpeg and ffprobe programs with every stage failing in turn | formats, graphs, commands, sums, problems and errors word for word identical |
 | Delay selection | `analysis/delay_selection.py` | `src/analysis/delay_selection.cpp` | 2,040 cases over 204 made-up runs (one delay with noise, a delay between two whole milliseconds, steps with a short or long first stretch, noise, outliers, too few accepted windows, ties), each in all five modes and one unknown mode with varied settings, plus the first-stable search alone with the early share overridden | the rounded delay, the raw delay to the last bit, the method, the counts and every log line identical |
 | The logic around a run | `analysis/track_selection.py`, `container_delays.py`, `global_shift.py`, language codes and stream choice of `correlation/decode.py` | `src/analysis/tracks.cpp`, `global_shift.cpp` | 2,723 cases over 77 mkvmerge answers (no audio, no video, several of each, every codec id, odd channel counts, names with quotes, delays on video and audio): 770 track choices, 385 stream choices, 154 container delay readings, 924 lookups of the track really used, 231 global shifts with the delays after them, 200 delay chains, 59 language codes | every value and every log line identical |
+| Band-pass filter | `correlation/filtering.py` (`apply_bandpass`), which is `scipy.signal.butter` and `lfilter` | `src/analysis/filtering.cpp` | 485 cases: coefficients for 436 settings (orders 0 to 20, five sample rates, random band edges, edges next to 0 and to Nyquist) and scipy's 15 kinds of refused input; 20 filtered signals; 14 runs of the Python app's own function with its log | coefficients equal to the exact design to the last bit; filtered samples identical (SHA-256); refusals and log lines word for word |
 
 Things the comparison pinned down that are easy to get wrong:
 
@@ -155,6 +157,24 @@ Things the comparison pinned down that are easy to get wrong:
   when no track index was given (17); a delay two sources share is counted
   once for the global shift (39); the global shift's raw value is taken
   from the raw delays, not from the rounded shift (64).
+- **scipy's filter design is plain arithmetic in a very particular order.**
+  `tests/reference/filter_design.py` is its sequence of steps written out,
+  and with the system's maths functions it gives scipy's coefficients bit
+  for bit on 4,000 of 4,000 settings (`Tests/native_port/analysis/validate_butter.py`),
+  provided numpy is run without its AVX-512 and AVX2 code. What it took:
+  a complex number divided by a real one goes through numpy's complex
+  division, which multiplies by the reciprocal (dividing instead fails 404
+  of the 485 cases); a polynomial's products are summed by kind, as the BLAS
+  dot product does, not term by term (393); the filter loop adds and
+  subtracts left to right (grouping it otherwise fails 12).
+- **The Python app's filter coefficients depend on the CPU in three ways**:
+  numpy's `tan` (AVX-512), numpy's complex multiplication and squaring (a
+  fused multiply-add where the CPU has one: with it on, 13% of 4,000
+  settings get different coefficients), and Python's own `math.hypot`
+  against the C library's (0.6% of pairs differ). The native design uses
+  correctly rounded functions and never fuses (`-ffp-contract=off`), so it
+  has one answer. With the system library's functions in place of the
+  correctly rounded ones 2 of the 485 cases fail.
 - **A preserved video track is dropped** from the output, as the Python app
   does (its builder only re-inserts preserved audio and subtitles).
 
@@ -382,7 +402,7 @@ the `gpu` correlation kernels. Its pieces, in the order proposed:
 |---|---|---|---|
 | 5a | Delay selection | `delay_selection.py`, `types.py` | done |
 | 5b | The logic around a run: container delays, which audio track, the global shift, language codes | `container_delays.py`, `track_selection.py`, `global_shift.py`, `correlation/decode.py` (stream choice) | done |
-| 5c | Decoding to samples, and the filters (scipy's `butter`, `firwin`, `lfilter`, ported) | `correlation/decode.py`, `filtering.py` | next |
+| 5c | Decoding to samples, and the filters (scipy's `butter`, `firwin`, `lfilter`, ported) | `correlation/decode.py`, `filtering.py` | band-pass done; left: the decode, and the low-pass (`firwin`, off by default) |
 | 5d | The correlation itself in `vsg-gpu`: SCC, GCC-PHAT, GCC-SCOT, whitened, onset, spectrogram (torchaudio's two transforms written out), and the dense run over a file | `correlation/methods/`, `gpu_correlation.py`, `dense.py` and its runners | |
 | 5e | What a run's results say: the summary, the clusters (scikit-learn's DBSCAN, ported), drift and stepping diagnosis, sync stability | `dense.py` (summary), `drift_detection.py`, `sync_stability.py` | |
 | 5f | VideoDiff | `videodiff.py` | |

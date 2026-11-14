@@ -23,7 +23,7 @@ JSON_INC := -isystem $(LIBS)/json
 # -frounding-math, as its own build
 # uses; no -march, so the app runs on any 64-bit PC (on one without fused
 # multiply-add these functions are slow, not wrong).
-COREMATH_FUNCS := sin cos tan exp log log10 atan hypot
+COREMATH_FUNCS := sin cos tan exp log log10 atan hypot pow
 COREMATH_OBJS  := $(foreach f,$(COREMATH_FUNCS),$(BUILD)/base/coremath/$(f).o)
 $(BUILD)/base/coremath/%.o:
 	@mkdir -p $(dir $@)

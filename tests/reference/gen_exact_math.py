@@ -1,5 +1,5 @@
 """Writes tests/data/exact_math.json: the true values of sin, cos, tan, exp,
-log, log10, atan and hypot, for src/base/crmath.h (CORE-MATH).
+log, log10, atan, hypot and pow, for src/base/crmath.h (CORE-MATH).
 
 Run it with a Python that has mpmath, from the repo root:
 
@@ -110,6 +110,27 @@ def main() -> None:
         x, y = math.ldexp(rng.uniform(-1, 1), e), math.ldexp(rng.uniform(-1, 1), e + rng.randint(-30, 30))
         truth = nearest(mpmath.sqrt(mpmath.mpf(x) ** 2 + mpmath.mpf(y) ** 2))
         cases.append({"f": "hypot", "x": bits(x), "y": bits(y), "out": bits(truth)})
+    # powers: whole ones (a filter's gain is a band width to the power of its order) and any
+    for x, y, want in ((2.0, 10.0, 1024.0), (0.0, 0.0, 1.0), (5.0, 0.0, 1.0), (-2.0, 3.0, -8.0), (-2.0, 0.5, NAN), (0.0, -1.0, INF),
+                       (INF, -1.0, 0.0), (NAN, 0.0, 1.0), (1.0, NAN, 1.0), (2.0, 1024.0, INF), (2.0, -1080.0, 0.0), (10.0, -2.0, 0.01)):
+        cases.append({"f": "pow", "x": bits(x), "y": bits(y), "out": bits(want)})
+    def powers(count):
+        for i in range(count):
+            x = [rng.uniform(0, 20), math.ldexp(rng.uniform(0.5, 1), rng.randint(-40, 40))][i % 2]
+            y = float(rng.randint(0, 12)) if i % 3 else rng.uniform(-6, 6)
+            yield x, y
+    for x, y in powers(1500):
+        cases.append({"f": "pow", "x": bits(x), "y": bits(y), "out": bits(nearest(mpmath.power(mpmath.mpf(x), mpmath.mpf(y))))})
+    hard = 0
+    for x, y in powers(400000):
+        truth = nearest(mpmath.power(mpmath.mpf(x), mpmath.mpf(y)))
+        if math.pow(x, y) != truth:
+            cases.append({"f": "pow", "x": bits(x), "y": bits(y), "out": bits(truth), "hard": True})
+            hard += 1
+            if hard == 150:
+                break
+    hard_found["pow"] = hard
+    print(f"pow: {hard} hard values", flush=True)
     out = ROOT / "tests" / "data" / "exact_math.json"
     out.write_text('{"generated_by": "tests/reference/gen_exact_math.py", "hard": ' + json.dumps(hard_found) + ', "cases": [\n' +
                    ",\n".join(json.dumps(c, separators=(",", ":")) for c in cases) + "\n]}\n", encoding="utf-8")

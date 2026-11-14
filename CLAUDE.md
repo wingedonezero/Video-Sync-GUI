@@ -59,8 +59,9 @@ src/engine/  commands, events, the GPU worker's launcher (later: jobs,
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing: the only module that includes FFmpeg
 src/analysis/  choosing a delay from a correlation run's results, which
-             audio track is correlated, container delays, the global shift
-             (later: decoding, filters, the diagnosis of drift and stepping)
+             audio track is correlated, container delays, the global shift,
+             the band-pass filter (later: decoding, the diagnosis of drift
+             and stepping)
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
              passthrough cuts, the FLAC finisher
@@ -110,6 +111,8 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   both.
 - **Processes go through `run_process`** (`src/base/process.h`): children die
   with the app, cancel is honoured, how a child ended is always reported.
+- **No fused multiply-add** (`-ffp-contract=off`): float arithmetic gives the
+  same bits whatever CPU the build targets.
 - **Warnings are errors** (`-Wall -Wextra -Wconversion -Wshadow -Werror`);
   the debug build runs with the address and undefined-behaviour sanitizers.
 - **The GUI is built with `QT_NO_KEYWORDS`:** write `Q_EMIT`, `Q_SIGNALS`,

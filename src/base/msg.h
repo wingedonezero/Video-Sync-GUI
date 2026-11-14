@@ -70,6 +70,7 @@ enum class Msg : int {
     AnalysisNoAudioTrack = 703,
     AnalysisTrackIndexInvalid = 704,
     AnalysisNoStreamInfo = 705,
+    AnalysisFilterInvalid = 706,
 
     // 900: command line
     UsageError = 900,
