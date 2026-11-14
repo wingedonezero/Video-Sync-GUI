@@ -85,6 +85,12 @@ enum class Msg : int {
     SeparationFailed = 733,           // a track could not be separated; both tracks are then used as they are
     SeparationTimedOut = 734,
 
+    // 800: subtitles
+    SubtitleFormatUnsupported = 800, // a file name's ending is none the app reads, or writes
+    SubtitleUnreadable = 801,        // the bytes cannot be read as text in the encoding found for them
+    SubtitleValueInvalid = 802,      // a number in a style or an event that is no number
+    SubtitleWriteFailed = 803,       // a time or a number that cannot be written, or a character the file's encoding has no bytes for
+
     // 900: command line
     UsageError = 900,
 };

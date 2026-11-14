@@ -199,6 +199,23 @@ struct EventVideoDiff {
     analysis::VideoDiffResult result;
 };
 
+// A subtitle file as read, and the file written from it if one was.  (JSON "subtitles")
+struct EventSubtitles {
+    std::string path;
+    std::string format;   // "ass", "ssa", "srt", "vtt"
+    std::string encoding; // the codec the file was read with, by Python's name for it
+    bool has_bom = false;
+    int64_t dialogue_lines = 0, comment_lines = 0;
+    std::vector<std::string> sections;                         // an ASS file's sections, in its order
+    std::vector<std::string> styles;                           // the styles it defines
+    std::vector<std::pair<std::string, int64_t>> style_counts; // dialogue lines per style, in order of first use
+    double first_ms = 0, last_ms = 0;                          // the earliest start and the latest end
+    std::vector<std::string> warnings;                         // what looks wrong with the lines
+    std::string written;                                       // the file written; empty when none was asked for
+    std::string rounding;                                      // how its times were rounded
+    int64_t written_bytes = 0;
+};
+
 // Everything a tool printed (tool-run).                      (JSON "tool_output")
 struct EventToolOutput {
     std::string output;
@@ -213,7 +230,8 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
-                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventToolOutput, EventResult>;
+                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventSubtitles, EventToolOutput,
+                 EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

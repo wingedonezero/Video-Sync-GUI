@@ -68,6 +68,8 @@ src/analysis/  the audio decode and the filters before correlation, which
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
              passthrough cuts, the FLAC finisher
+src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
+             reading and writing those files
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,

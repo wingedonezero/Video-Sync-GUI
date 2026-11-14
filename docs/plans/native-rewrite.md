@@ -46,6 +46,7 @@ Started 2026-11-13.
 | 5g (first part). Reading model weights (`src/gpu/checkpoint`) | `Checkpoint`: a file written by `torch.save` (a zip with nothing compressed, one pickle of protocol 2, one entry of numbers per tensor) read as it is, with no conversion step: the pickle as a tree of plain values, tensors copied out by name. `vsg-gpu weights <file>` lists a file's tensors and settings. **Every tensor of the seven installed separation models (1,097,161,752 numbers in 4,682 tensors) the same as `torch.load` gives, and the Demucs file's class and 62 settings** |
 | 5g (second part). Separation with an HTDemucs model, in the worker (`src/gpu/htdemucs`, `separate`, `src/analysis/separation`) | `HTDemucs` (the network, from the weights file's own settings, operation by operation as the Python model), `vsg-gpu separate <request>` (a mono signal's vocals, or everything but them: the model run twice with fixed shifts over overlapping segments, the stems lowered to a peak of 0.9, cut to 16 bits and averaged), `plan_separation` (the windows a long track is done in). **The network: every one of 37 stages the same bytes as the Python model on five blocks of audio. The whole separation: every window's stems and the answer the same bytes as the Python app's on real audio of 0.3 s to 640 s, both modes, with torch 2.12.1 and 2.14.1 alike; with two things held still in Python, the random shifts and the attention kernel: see "Piece 5g"** |
 | 5g (third part). Separation in `vsg correlate` (`src/analysis/separation`, `src/engine`) | `find_separation_model` (the model a settings name stands for, its weights file found and its checksum verified), `separation_timeout`, `separation_target`; the engine separates both tracks of a pair through the worker (audio in and out by shared memory, a time limit, cancel) and falls back to both tracks as they are when either fails. `vsg correlate --separate`, six settings (`source_separation_mode`, `_model`, `_model_dir`, `_timeout`, `correlation_method_source_separated`, `delay_selection_mode_source_separated`). **Whole runs on real files against the Python app: see "Piece 5g"** |
+| 6a. Subtitle data, ASS, SRT and WebVTT files (`src/subtitles`, `src/base/pycodecs`) | `subtitles::Data` (everything a file holds, kept so that it can be written again with nothing lost) with its plain operations (style counts, the timing range, checks, sort, remove, shift, repeats removed); `read_ass`, `read_srt`, `read_vtt`, `read_file`; `ass_bytes`, `srt_bytes`, `write_file` (the one rounding of times, to centiseconds or milliseconds); the tag conversions between SRT, WebVTT and ASS. `py::decode` and `py::encode` (Python's codecs), `py::to_float`, digits of every script. `vsg sub-info <file>`, `vsg sub-convert <file> <out>`. **Same as the Python app on 576 cases (377 files read, 1,216 written) and on 262 real files (192,256 lines read, 1,572 files written)**. Not in this piece: the JSON form of the data (`save_json`, `from_json`) and the per-line records of OCR, sync and stepping, which come with the pieces that fill them; rounding with a frame grid, which is 6b |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -131,6 +132,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | VideoDiff after the frames are read | `videodiff.py` (`_compute_dhash`, `_match_frames`, `_ransac_offset`, `_detect_speed_drift`, `_compute_confidence`, `run_native_videodiff`) | `src/analysis/videodiff.cpp` | 246 frames for the fingerprint (noise, blocks, smooth slopes, flat); 14 pairs of fingerprint lists for the matching; 83 whole analyses with the frame reading replaced by described fingerprints: shifts both ways, bits turned over, unrelated frames, still pictures, two offsets in one file, different speeds, exactly the counts and shares each confidence asks for, every error; 30 answers of ffprobe for the frame rate | results (every bit), logs and error texts identical to the Python app with numpy's sort made stable |
 | numpy's random whole numbers | `numpy.random.default_rng(seed).integers(0, n)` | `src/base/nprandom.cpp` | 162 sequences (12,960 numbers): 9 seeds from 0 to 2^64 - 1, 18 ranges from 1 to 2^63 - 1, among them ranges where a quarter to a half of the draws are thrown away | every number identical |
 | Python's text codecs and number reading | `open(path, encoding=...)` reading and writing for utf-8, utf-8-sig, utf-16, utf-16-le, utf-16-be, shift_jis, gbk, gb2312, big5, cp1252, latin1; `float()`, `int()` with digits of any script, `str.isdigit()`, `str.splitlines()`, `str.lower()` compared with ASCII | `src/base/pycodecs.cpp`, `pytext.cpp`, tables in `src/base/pytables.inc` generated from Python 3.13.5 (Unicode 15.1) by `tests/reference/gen_pytables.py` | 9,834 cases: every single byte and every pair of bytes of each legacy codec on its own, every character there is written in each of the eleven codecs, 6,429 texts read (each codec's own text by every codec, cut short, a byte knocked out, every form of byte order mark, lone surrogates, UTF-8 that is not), 1,804 written, 394 strings for `float()`, the digit value and `isdigit()` of every character | every answer identical |
+| Subtitle files | `subtitles/data.py` (the container, `from_format_line`, `to_format_values`, the plain operations), `parsers/ass_parser.py`, `parsers/srt_parser.py`, `writers/ass_writer.py`, `writers/srt_writer.py` | `src/subtitles/data.cpp`, `ass.cpp`, `srt.cpp`, `files.cpp` | 576 cases. 377 files: whole ASS files with every kind of section, each line ending, every codec of the readers' lists with an odd and an even count of bytes, every byte order mark, characters Python breaks lines on, sections in odd spellings, twice, unknown; 16 forms of [Script Info]; 30 style sections (Format lines short, reordered, doubled, American spelling, numbers in every form `float()` reads and refuses); 26 event sections; 40 ways of writing a time; fonts and graphics; 72 SRT and 29 WebVTT files (numbers, timing lines, blocks, spacing). 130 of them changed after reading: times at the edges of each rounding, the plain operations, a style's numbers, the encoding, the order of sections, the Format lines. Each written as ASS and as SRT with each rounding. 199 texts through the tag conversions and the time reader. Outside the suite: every subtitle file under the Tests folder (171 ASS, 90 SRT, 1 WebVTT) | everything read identical; every written file's bytes identical; the same files refused |
 | Model weights file | `torch.load` on a file written by `torch.save` | `src/gpu/checkpoint.cpp` | a small file with every kind of value the reader knows; outside the suite the seven installed models | every tensor's bytes and every setting identical |
 | HTDemucs, the network | `audio-separator`'s copy of Demucs: `demucs/htdemucs.py`, `hdemucs.py`, `demucs.py`, `transformer.py`, `spec.py` | `src/gpu/htdemucs.cpp` | outside the suite: 37 stages on 5 blocks with the installed model. In the suite: through the separation below. Needs the GPU | every stage the same bytes |
 | Separation with HTDemucs | the worker script in `analysis/source_separation.py` (`run_separation`, `_separate_file`, `load_wav_file`), `audio-separator`'s `demucs_separator.py`, `demucs/apply.py`, `common_separator.py` (`prepare_mix`, `write_audio_pydub`), `spec_utils.normalize` | `src/gpu/separate.cpp`, `src/analysis/separation.cpp` | 6 runs of a small made-up model in both modes; 20 sets of stems in both modes; 74 window plans. Outside the suite: the installed model on real audio of 0.3 s to 640 s. Reference made with the shifts fixed and the attention kernel off (see "Differences on purpose"). The runs need the GPU | every window's stems and the answer the same bytes; failures in the same cases; windows identical |
@@ -454,6 +456,63 @@ a mistake or a doubtful choice. None is changed without a decision.
     file (towards zero, by 32,767, read back over 32,768), and the two
     channels of a stem are averaged after the cut. Ported as it is: the
     answer's samples are whole 65,536ths.
+24. **An ASS file in an older encoding is read as nothing when its count
+    of bytes is even.** The reader tries codecs in order and takes the first
+    that reads every byte: UTF-8, then UTF-16 little endian, then
+    Shift-JIS, GBK, Big5, cp1252. Almost any even count of bytes is valid
+    UTF-16, so a Shift-JIS, GBK, Big5 or cp1252 file of even length is read
+    as UTF-16: nonsense characters, no section found, no styles, no lines,
+    and no error. With an odd count of bytes UTF-16 fails and the right
+    codec is reached. (Checked: the same Japanese file as Shift-JIS gives 4
+    lines at 223 bytes and 0 lines at 222.) The SRT reader's list has no
+    UTF-16 without a mark in it and is spared. Ported as it is.
+25. **A UTF-16 file with its byte order mark loses its beginning.** The
+    mark is kept as a character at the front of the text. In an ASS file
+    it stands before "[Script Info]", which is then not seen as a section:
+    its lines are kept only as loose lines, so nothing after can look up
+    the script's resolution or any other key. In an SRT file (little
+    endian) it stands before the first subtitle's number, and the first
+    subtitle is dropped. Ported as it is.
+26. **Every UTF-8 file is taken to have a byte order mark.** The first
+    codec tried is "UTF-8 with a mark, if any", it reads every UTF-8 file,
+    and the reader then records that the file had a mark. An ASS or SRT
+    file that had none is written back with one. Ported as it is.
+27. **An ASS time's fraction is read as a count of centiseconds**, however
+    many digits it has: "0:00:01.5" is 1.05 s and "0:00:01.500" is 6 s.
+    Aegisub always writes two digits; a file from a tool that writes three
+    gets wrong times. A time that cannot be read at all is 0, silently.
+    Ported as it is.
+28. **A number that is no number makes the whole file unreadable**: a
+    style's size of "12pt", a layer of "x", an empty margin, an SRT number
+    line of a digit `int()` cannot read (a superscript two). Python stops
+    with a ValueError and no file is read. Ported as it is (the native
+    error says which line).
+29. **Lines are cut at more than line ends.** Python's `splitlines()` also
+    breaks at a form feed, a vertical tab, the characters 0x1C to 0x1E,
+    0x85 and the Unicode line and paragraph separators. A dialogue line
+    holding one of them is cut in two there and the rest is dropped.
+    Ported as it is.
+30. **Any line in square brackets starts a section**, whatever section it
+    is in: such a line inside [Fonts] or an unknown section ends it.
+    A font or picture without a name loses its data, and so does data
+    before the first name line. Ported as it is.
+31. **Writing an ASS file changes it in small ways**: section names are
+    written in the usual spelling ("[events]" becomes "[Events]"; a styles
+    section keeps its own), "ScriptType: v4.00+" and "Collisions: Normal"
+    are added to a [Script Info] that lacks them, all comment lines of
+    [Script Info] are gathered where the first one stood, and a section
+    that appears twice is written once with both parts' lines. Ported as
+    it is.
+32. **An SRT font colour becomes an override with two backslashes**
+    ("{\\c&HBBGGRR&}" where "{\c&HBBGGRR&}" is meant): the replacement
+    text is given to the regular expression engine by a function, which
+    takes it as it is, while the other tags' replacements are given as
+    patterns, which halve their backslashes. The closing tag is right.
+    Any colour that is not "#" and six characters is dropped without a
+    word, named colours among them. Ported as it is.
+33. **`save()` rounds an SRT file's times down** when no rounding is named,
+    while `save_srt()` rounds to the nearest. Which one a step calls decides
+    the times. Ported as they are.
 
 ### Fixed here: the Python app is wrong
 
@@ -626,6 +685,16 @@ a mistake or a doubtful choice. None is changed without a decision.
   their file name** before the worker starts, with a message that says the
   file is damaged. The Python library makes the same check when it loads
   the file and stops with a `ModelLoadingError`.
+- **Whole numbers in a subtitle file are 64 bits wide.** Python's have no
+  limit: it reads a layer or a margin of 99999999999999999999, an SRT
+  subtitle of that number, an ASS time with that many hours. The native
+  reader refuses the file for the first two, and reads such a time as 0
+  (as it does any text that is no time). A time beyond 64 bits of
+  centiseconds or milliseconds, which Python would still write out, is
+  refused when writing.
+- **A subtitle file is written only in an encoding the reader can give**:
+  the eleven of its lists, by the names it uses. Python knows the same
+  codecs by many names and many more codecs.
 - **A stem holding a number that is not finite** fails the separation
   (the worker says "not_finite"). The Python library cuts such numbers to
   16 bits all the same, which gives whatever the CPU makes of them.

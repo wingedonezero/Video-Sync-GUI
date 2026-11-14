@@ -236,6 +236,27 @@ std::string text_of(const EventCorrelation &e) {
     return out;
 }
 
+// A subtitle's time (milliseconds with a fraction) as h:mm:ss.mmm; as the plain number when it is none a clock can show.
+std::string subtitle_time(double ms) {
+    if (!(ms >= 0 && ms < 3.6e12)) return std::format("{} ms", ms);
+    return clock_text(Ns(static_cast<int64_t>(ms) * 1'000'000));
+}
+
+std::string text_of(const EventSubtitles &e) {
+    std::string out = std::format("{}\n  {} read as {}{}: {} dialogue lines, {} comment lines", e.path, e.format, e.encoding,
+                                  e.has_bom ? " (marked)" : "", e.dialogue_lines, e.comment_lines);
+    if (e.dialogue_lines + e.comment_lines > 0)
+        out += std::format("\n  from {} to {}", subtitle_time(e.first_ms), subtitle_time(e.last_ms));
+    if (!e.sections.empty()) {
+        out += "\n  sections:";
+        for (const std::string &section : e.sections) out += " " + section;
+    }
+    for (const auto &[style, lines] : e.style_counts) out += std::format("\n  style {}: {} lines", style, lines);
+    for (const std::string &warning : e.warnings) out += "\n  " + warning;
+    if (!e.written.empty()) out += std::format("\n  written: {} ({} bytes, times rounded: {})", e.written, e.written_bytes, e.rounding);
+    return out;
+}
+
 std::string text_of(const EventVideoDiff &e) {
     const analysis::VideoDiffResult &r = e.result;
     std::string out = std::format("{} against {}\n  frames read: {} at {:.3f} fps, {} at {:.3f} fps\n  matched: {}, of which {} agree ({:.1f}%)",

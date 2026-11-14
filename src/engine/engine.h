@@ -95,6 +95,11 @@ class Engine {
     // the pictures themselves (VideoDiff): every frame of both reduced to a
     // fingerprint, the frames matched, the delay most matches agree on.
     Status videodiff(const std::string &ref_path, const std::string &tgt_path);
+    // Reads a subtitle file (.ass, .ssa, .srt, .vtt) and reports what it
+    // holds. With out, also writes it again as that name's ending says
+    // (.ass, .ssa, .srt), its times rounded as rounding says ("floor",
+    // "round", "ceil"; empty: "floor").
+    Status subtitles(const std::string &path, const std::string &out, const std::string &rounding);
     // Runs any program through the tool runner, with the log settings in effect.
     Status tool_run(const std::vector<std::string> &argv);
 

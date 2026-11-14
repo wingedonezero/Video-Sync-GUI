@@ -63,6 +63,10 @@ commands:
   videodiff <file> <other file>
                              the delay of the second file's video against the first's,
                              from the pictures: frames of both matched by fingerprint
+  sub-info <file>            a subtitle file (.ass, .ssa, .srt, .vtt): the encoding it was read
+                             with, its lines, styles and sections, what looks wrong
+  sub-convert <file> <out>   read a subtitle file and write it again as <out>'s ending
+                             says (.ass, .ssa, .srt); --rounding for its times
   tool-run <program> [arguments]
                              run a program through the tool runner, logged as the app logs tools
   gpu-info                   start the GPU worker and report what it finds
@@ -81,6 +85,8 @@ options:
   --separate                 correlate: first keep only the voices of both tracks, or
                              everything but them, as analysis.source_separation_mode says
                              (nothing is separated while that setting is "none")
+  --rounding <how>           sub-convert: floor (the default), round or ceil: how a time
+                             becomes centiseconds (ASS) or milliseconds (SRT)
   --remove-dialnorm          audio-cut: also set AC-3 / E-AC-3 dialogue normalisation to none
   -v, --verbose              detail lines too
   -h, --help                 this text
@@ -349,6 +355,23 @@ json to_json(const vsg::EventCorrelation &e) {
             {"delay", std::move(delay)}};
 }
 
+json to_json(const vsg::EventSubtitles &e) {
+    return {{"event", "subtitles"},
+            {"path", e.path},
+            {"format", e.format},
+            {"encoding", e.encoding},
+            {"has_bom", e.has_bom},
+            {"dialogue_lines", e.dialogue_lines},
+            {"comment_lines", e.comment_lines},
+            {"sections", e.sections},
+            {"styles", e.styles},
+            {"style_counts", e.style_counts},
+            {"first_ms", e.first_ms},
+            {"last_ms", e.last_ms},
+            {"warnings", e.warnings},
+            {"written", e.written.empty() ? json(nullptr) : json{{"path", e.written}, {"bytes", e.written_bytes}, {"rounding", e.rounding}}}};
+}
+
 json to_json(const vsg::EventVideoDiff &e) {
     const vsg::analysis::VideoDiffResult &r = e.result;
     return {{"event", "videodiff"},
@@ -477,6 +500,8 @@ const Command kCommands[] = {
     {"decode", 1, 2, "decode takes a file and, if wanted, which audio stream (0 is the first)"},
     {"correlate", 2, 2, "correlate takes two files"},
     {"videodiff", 2, 2, "videodiff takes two files"},
+    {"sub-info", 1, 1, "sub-info takes one subtitle file"},
+    {"sub-convert", 2, 2, "sub-convert takes a subtitle file and the file to write"},
     {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
 };
 
@@ -505,6 +530,7 @@ int main(int argc, char **argv) {
     bool role_given = false;
     int64_t ref_track = 0, tgt_track = 0;
     bool remove_dialnorm = false, separate = false;
+    std::string rounding;
     std::optional<std::vector<int64_t>> track_ids;
     std::vector<std::string> words;
 
@@ -542,6 +568,11 @@ int main(int argc, char **argv) {
             remove_dialnorm = true;
         } else if (arg == "--separate") {
             separate = true;
+        } else if (arg == "--rounding") {
+            const char *v = value("--rounding");
+            if (!v) return 2;
+            rounding = v;
+            if (rounding != "floor" && rounding != "round" && rounding != "ceil") return usage_error("--rounding takes floor, round or ceil");
         } else if (arg == "--role") {
             const char *v = value("--role");
             if (!v) return 2;
@@ -633,6 +664,8 @@ int main(int argc, char **argv) {
     if (command == "correlate")
         status = engine.correlate(args[0], ref_track, args[1], tgt_track, role_given ? role : "Source 2", separate);
     if (command == "videodiff") status = engine.videodiff(args[0], args[1]);
+    if (command == "sub-info") status = engine.subtitles(args[0], "", "");
+    if (command == "sub-convert") status = engine.subtitles(args[0], args[1], rounding);
     if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;
 }

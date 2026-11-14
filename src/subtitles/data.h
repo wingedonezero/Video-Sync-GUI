@@ -1,0 +1,146 @@
+// A subtitle track in memory: everything an ASS, SRT or WebVTT file holds,
+// kept so that the file can be written again with nothing lost. Port of the
+// Python app's python/vsg_core/subtitles/data.py (the container and its
+// plain operations; what sync, stepping and style changes do to it lives
+// with those pieces).
+//
+// A file is read once, changed by the steps of a job, and written once.
+// Times are kept as milliseconds with a fraction, as the Python app keeps
+// them (floats): the steps move them by amounts that are not whole
+// milliseconds, and the one rounding to what the file format can hold is
+// made when the file is written.
+
+#ifndef VSG_SUBTITLES_DATA_H
+#define VSG_SUBTITLES_DATA_H
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace vsg::subtitles {
+
+// A style of an ASS file, its 23 fields in the order of the usual Format line.
+struct Style {
+    std::string name;
+    std::string fontname = "Arial";
+    double fontsize = 48.0;
+    std::string primary_color = "&H00FFFFFF"; // &HAABBGGRR
+    std::string secondary_color = "&H000000FF";
+    std::string outline_color = "&H00000000";
+    std::string back_color = "&H00000000";
+    int64_t bold = 0; // -1: on, 0: off
+    int64_t italic = 0;
+    int64_t underline = 0;
+    int64_t strike_out = 0;
+    double scale_x = 100.0;
+    double scale_y = 100.0;
+    double spacing = 0.0;
+    double angle = 0.0;
+    int64_t border_style = 1; // 1: outline and shadow, 3: opaque box
+    double outline = 2.0;
+    double shadow = 2.0;
+    int64_t alignment = 2; // as on the number pad, 1 to 9
+    int64_t margin_l = 10;
+    int64_t margin_r = 10;
+    int64_t margin_v = 10;
+    int64_t encoding = 1;
+    std::optional<std::string> original_line; // the line it was read from
+};
+
+// One line of dialogue, or a comment line.
+struct Event {
+    double start_ms = 0.0;
+    double end_ms = 0.0;
+    std::string text;
+    std::string style = "Default";
+    int64_t layer = 0;
+    std::string name; // the Actor field
+    int64_t margin_l = 0;
+    int64_t margin_r = 0;
+    int64_t margin_v = 0;
+    std::string effect;
+    bool is_comment = false;
+    std::vector<int64_t> extradata_ids;   // Aegisub's extradata this line refers to
+    std::optional<int64_t> original_index; // its place in the file it was read from
+    std::optional<int64_t> srt_index;      // its number, when read from an SRT file
+    std::optional<std::string> original_line;
+
+    double duration_ms() const { return end_ms - start_ms; }
+};
+
+// A font or a picture carried inside an ASS file, as its lines of text.
+struct Embedded {
+    std::string name;
+    std::string data; // the lines, joined by "\n"
+};
+
+// One entry of [Script Info]: "Key: Value", or the section's comment lines,
+// which the Python app gathers into one entry at the place of the first.
+struct InfoEntry {
+    std::string key;
+    std::string value;
+    std::vector<std::string> comments;
+    bool is_comments = false;
+};
+
+struct Data {
+    std::string source_path;
+    std::string source_format = "ass"; // "ass", "ssa", "srt", "vtt"
+    std::string encoding = "utf-8";    // the codec the file was read with, by Python's name for it
+    bool has_bom = false;
+
+    std::vector<InfoEntry> script_info;                               // in the file's order
+    std::vector<std::pair<std::string, std::string>> aegisub_garbage; // [Aegisub Project Garbage], in order
+    std::vector<std::string> aegisub_extradata;                       // [Aegisub Extradata], its lines
+    // sections the app does not know, each with its lines as they were
+    std::vector<std::pair<std::string, std::vector<std::string>>> custom_sections;
+    std::vector<std::string> section_order; // the sections as the file had them
+    std::vector<std::string> header_lines;  // what stood before the first section
+
+    std::vector<Style> styles; // in order; a name appears once
+    std::vector<std::string> styles_format;
+    std::vector<Event> events;
+    std::vector<std::string> events_format;
+    std::vector<Embedded> fonts;
+    std::vector<Embedded> graphics;
+
+    Data(); // with the usual Format lines
+
+    // The style of that name, or nothing.
+    const Style *style(const std::string &name) const;
+    // styles[name] = style: replaces the one of that name where it stands, or adds it at the end.
+    void set_style(Style style);
+    // The value of a [Script Info] key, or nothing.
+    const std::string *info(const std::string &key) const;
+
+    // How many dialogue lines (comments left out) use each style, in the order the styles first appear.
+    std::vector<std::pair<std::string, int64_t>> style_counts() const;
+    // The earliest start and the latest end of all events; 0 and 0 without any.
+    std::pair<double, double> timing_range() const;
+    // What looks wrong: an end not after its start, a start before 0, a style that is not defined.
+    std::vector<std::string> validate() const;
+    // By start time, then by layer; lines equal in both keep their order.
+    void sort_events_by_time();
+    // Removes the events at these places (a place named twice removes two; one that is not there is passed over). Returns how many places were named.
+    int64_t remove_events(std::vector<int64_t> indices);
+    // Removes every event of that style; how many went.
+    int64_t remove_events_by_style(const std::string &style);
+    // Moves every event by that many milliseconds; no time goes below 0.
+    void shift_timing(double offset_ms);
+    // Removes events that repeat an earlier one's start, end and text; how many went.
+    int64_t remove_overlapping_events();
+};
+
+// An ASS time ("H:MM:SS.cc") in milliseconds; 0 for text that is not one.
+// As the Python app reads it: whatever follows the point is taken as a count
+// of centiseconds, so "0:00:01.5" is 1,050 ms and "0:00:01.500" is 6,000 ms.
+double parse_ass_time(const std::string &text);
+
+// A number as an ASS style holds it: "48" for 48.0, "48.5" for 48.5. Empty for a number that is not finite.
+std::optional<std::string> format_number(double value);
+
+} // namespace vsg::subtitles
+
+#endif

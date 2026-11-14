@@ -34,6 +34,7 @@
 #include "mux/extract.h"
 #include "mux/options.h"
 #include "mux/plan_json.h"
+#include "subtitles/files.h"
 
 namespace vsg {
 
@@ -742,6 +743,38 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
     event.delay = selected.delay;
     send(event);
     return finish("correlate", event.delay ? Status::Ok : Status::Failed);
+}
+
+Status Engine::subtitles(const std::string &path, const std::string &out, const std::string &rounding) {
+    begin();
+    auto data = subtitles::read_file(path);
+    if (!data) {
+        log_error(data.error());
+        return finish("subtitles", Status::Failed);
+    }
+    EventSubtitles event;
+    event.path = path;
+    event.format = data->source_format;
+    event.encoding = data->encoding;
+    event.has_bom = data->has_bom;
+    for (const subtitles::Event &line : data->events) (line.is_comment ? event.comment_lines : event.dialogue_lines)++;
+    event.sections = data->section_order;
+    for (const subtitles::Style &style : data->styles) event.styles.push_back(style.name);
+    event.style_counts = data->style_counts();
+    std::tie(event.first_ms, event.last_ms) = data->timing_range();
+    event.warnings = data->validate();
+    if (!out.empty()) {
+        if (const auto done = subtitles::write_file(*data, out, rounding); !done) {
+            log_error(done.error());
+            return finish("subtitles", Status::Failed);
+        }
+        std::error_code ignored;
+        event.written = out;
+        event.rounding = rounding.empty() ? "floor" : rounding;
+        event.written_bytes = static_cast<int64_t>(std::filesystem::file_size(out, ignored));
+    }
+    send(event);
+    return finish("subtitles", Status::Ok);
 }
 
 Status Engine::videodiff(const std::string &ref_path, const std::string &tgt_path) {
