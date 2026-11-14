@@ -19,15 +19,21 @@
 //    "methods": ["gcc_phat", "scc"], which methods to run on every window: scc, gcc_phat,
 //                                    gcc_scot, gcc_whiten, onset, spectrogram
 //    "scc_peak_fit": false,          SCC only: refine the peak between samples
-//    "memory_share": 0.75}           optional: the most of the card's memory
+//    "memory_share": 0.75,           optional: the most of the card's memory
 //                                    this worker may take, 0 to 1
+//    "float64": false}               optional, for measurements: every step in
+//                                    64-bit floats instead of 32-bit (the app
+//                                    never asks for it)
 //
 // The result has one entry per method, in the order asked for, each with one
 // delay (milliseconds: what the second signal must be moved by to line up
 // with the first, so negative when its sound comes later) and one confidence
 // (0 to 100) per window:
 //
-//   {"type":"result","device":"cuda","runs":[{"method":"gcc_phat","delay_ms":[...],"confidence":[...]}, ...]}
+//   {"type":"result","device":"cuda","runs":[{"method":"gcc_phat","delay_ms":[...],"confidence":[...],
+//                                                    "seconds":1.2}, ...]}
+//
+// "seconds" is the time the method took over all windows.
 //
 // A number that is not finite is sent as null.
 

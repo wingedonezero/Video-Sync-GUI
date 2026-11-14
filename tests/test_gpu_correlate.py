@@ -138,6 +138,33 @@ def test_every_rule_has_cases():
 
 
 @needs_gpu
+def test_the_64_bit_switch(tmp_path):
+    """Every step in 64-bit floats, for measurements (the app never asks for
+    it). No reference from the Python app is kept for it (that comparison is
+    made outside the suite); here: wherever the 32-bit run is certain of its
+    answer, the 64-bit run finds the same delay and is as certain."""
+    case = next(c for c in REQUESTS if c["window"] == 48000 and not c["scc_peak_fit"])
+    ref, tgt = gpu_signals.build(case["seed"], case["window"], case["kinds"])
+    fields = {"rate": case["rate"], "window": case["window"], "starts": case["starts"], "methods": PHASE + FEATURE}
+    code, messages = worker("correlate", write_request(tmp_path, {**fields, "float64": True}, ref, tgt))
+    assert code == 0, messages[-1:]
+    runs = {run["method"]: run for run in messages[-1]["runs"]}
+    assert list(runs) == PHASE + FEATURE and all(run["seconds"] > 0 for run in runs.values())
+    certain = 0
+    for method in ("gcc_phat", "gcc_scot", "gcc_whiten"):
+        for i, confidence in enumerate(case["runs"][method]["confidence"]):
+            if float.fromhex(confidence) == 100.0:
+                certain += 1
+                assert runs[method]["delay_ms"][i] == float.fromhex(case["runs"][method]["delay_ms"][i]), (method, i)
+                assert runs[method]["confidence"][i] == 100.0, (method, i)
+    assert certain == 111
+    # and it is another calculation: SCC's confidence is not the 32-bit one to the last digit
+    scc = [float.fromhex(v) for v in case["runs"]["scc"]["confidence"]]
+    apart = [abs(a - b) for a, b in zip(runs["scc"]["confidence"], scc) if a != b]
+    assert len(apart) > 40 and max(apart) < 1e-3
+
+
+@needs_gpu
 def test_a_bad_request_is_an_error(tmp_path):
     ref, tgt = gpu_signals.build("bad", 1000, ["later"])
     good = {"rate": 48000, "window": 1000, "starts": [0, 1000], "methods": ["gcc_phat"]}

@@ -24,7 +24,7 @@ Started 2026-11-13.
 | `src/cli` | `vsg`: `version`, `settings`, `tools`, `probe`, `gpu-info`; `--json`, `--config`, `--set`, `-v` |
 | `src/gpu` | `vsg-gpu info`: torch on the GPU with a self check |
 | `src/gui` | `vsg-gui`: the engine in its own thread, commands as buttons, events in a log view |
-| Tests | 795 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
+| Tests | 796 pytest tests: the layer rules, the settings file, the commands, unit checks, the comparisons with the Python app (see "Ported and matched"), and the real-tool checks. `./build.sh test` runs them against the debug build (one, the crash-handler test, needs a release build: `make MODE=release unit`, then `VSG_MODE=release python -m pytest tests`) |
 | 3a. mkvmerge options (`src/mux`) | `build_mkvmerge_options`: track order, per-track delay with its reason, language, name, flags; the options file text; `vsg mux-options <plan.json>`. **Same as the Python app on 344 plans** (see "Ported and matched") |
 | 3b. Tools, tracks, extraction | `src/base/pytext` (Python's text rules), `src/media/run_tool` (tool runner, the Python app's log format), `src/media/mkv_info` (`mkvmerge -J` with container delays), `src/mux/extract` (tracks and font attachments); `vsg tracks`, `vsg extract`, `vsg attachments`, `vsg tool-run`; `src/media/track_list` and `vsg track-list` (each track described in one line for the selection dialog) |
 | 4a. Sample arithmetic and edit plan (`src/audio`) | `ms_to_ns`, `ns_to_samples`, `bake_delay`, `end_cap_samples`, `plan_for_delay`, `EditPlan` with its checks, the output length of a plan, the tags of a finished file, `SourceFormat`; `vsg audio-delay <ms> <rate> [<video end ns>]`. **Same as the Python app on 9,029 cases** |
@@ -348,7 +348,9 @@ a mistake or a doubtful choice. None is changed without a decision.
     pair all three report the same median and confidence. (SCOT as the
     literature has it weighs by spectra averaged over several stretches of
     the signal, which is what would make it differ.) Ported as it is: the
-    three settings stay, and agree.
+    three settings stay, and agree. **The maintainer (2026-11-14): the two
+    were meant to do something different from GCC-PHAT; to be looked into
+    later.**
 16. **Spectrogram Correlation reports a delay of 0 with high confidence on
     files the other methods agree about.** On Princess Resurrection
     episode 1, Blu-ray against US DVD, the five other methods give +661.8
@@ -1044,10 +1046,55 @@ the 2.12.0 and older zips; what changed inside AOTriton between 0.11.2 and
      plan for piece 5d), with the same three numbers. **Measured for GCC-PHAT
      and SCC (2026-11-14): no difference at all** on 2,256 made-up and 1,408
      real windows; **and for the other four methods (2026-11-14): no
-     difference either** (see "Piece 5d"). Still to do: the 64-bit
-     comparison.
+     difference either** (see "Piece 5d").
+   - **The 64-bit comparison, measured 2026-11-14** (below).
    - The parts that must be exact stay whole numbers (samples, nanoseconds,
      frames) or exact fractions (frame rates), whatever this shows.
+
+   **What 64-bit floats change (measured 2026-11-14).** The worker has a
+   switch for measurements (`"float64": true` in a request; the app never
+   asks for it) that runs every step in 64-bit floats. It was first checked
+   against the Python app's own methods given 64-bit windows (its torch
+   steps then run in 64 bits too): of 60,508 values, 32-bit and 64-bit runs
+   together, 2 differ, both the SCC confidence of one window in the 64-bit
+   run, in the last digit. That is Python's `** 0.5`, which is one digit off
+   the true square root there (checked: with `math.sqrt` Python gives the
+   worker's value). Then 32 against 64 bits on three pairs of Princess
+   Resurrection episode 1, whole episodes, 2,161 windows per method
+   (`Tests/native_port/gpu_correlate/compare_precision.py`: Blu-ray against
+   US DVD, Japanese; Blu-ray Japanese against its English dub; US DVD
+   against an encode, unfiltered):
+
+   | Method | Windows whose delay differs | Largest change of a delay | Largest change of the confidence (of 100) | Time for 720 windows, 32 → 64 bit |
+   |---|---|---|---|---|
+   | GCC-PHAT | 0 of 2,161 | none | 0.0009 | 1.0 s → 1.4 s |
+   | GCC-SCOT | 0 | none | 0.0009 | 0.6 s → 1.1 s |
+   | Whitened | 0 | none | 0.0009 | 0.7 s → 1.2 s |
+   | SCC | 0 | none | 0.00003 | 0.4 s → 0.8 s |
+   | SCC with the peak fit | all (the far digits) | 0.0000017 ms | 0.00003 | 0.7 s → 1.1 s |
+   | Onset Detection | 0 | none | 1.4 | 0.6 s → 0.9 s |
+   | Spectrogram Correlation | 1 | 3,790 ms | 2.2 | 0.6 s → 1.2 s |
+
+   - No window's confidence crosses the 10 percent threshold either way, in
+     any method.
+   - The five methods that correlate the sound itself or its onsets find
+     the same peak in every window: the delay is the same whole number of
+     samples (of 512-sample slices for onset), so the delay chosen from
+     them is the same number, not a close one. 64-bit floats change
+     nothing there.
+   - With the peak fit, SCC's delay moves in its far digits: at most
+     0.0000017 ms, which is a twelve-thousandth of one sample.
+   - The confidence of the two feature methods moves most (they divide
+     the peak by the middle value of what is around it, which is small
+     and noisy), and Spectrogram Correlation changed its mind about one
+     window by 3.8 s: a window where two peaks were tied. That is the
+     method of item 16 under "Python behaviour kept as it is".
+   - 64-bit takes 1.4 to 1.9 times as long per method.
+   - **Reading:** for the delay, which is what the app uses, 32-bit and
+     64-bit give the same answer on these files; 64-bit would cost time
+     and buy a more exact confidence figure only. Neither is exact, 64-bit
+     has more digits. Proposed: stay on 32 bits, keep the switch in the
+     worker for measuring. The maintainer decides.
 
 ## Order of work
 

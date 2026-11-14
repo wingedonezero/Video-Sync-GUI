@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -239,10 +240,13 @@ Tensor mel_filter_bank(int64_t rate) {
     return torch::max(zero, torch::min(down_slopes, up_slopes));
 }
 
-FeatureTables make_feature_tables(int64_t rate, const torch::Device &device, bool with_mel) {
+// real: the float type of the run. The tables are always worked out in 32
+// bits, as torchaudio does; a 64-bit run gets those same values widened
+// (what torchaudio's own .double() gives).
+FeatureTables make_feature_tables(int64_t rate, const torch::Device &device, bool with_mel, torch::Dtype real) {
     FeatureTables tables;
-    tables.window = torch::hann_window(kFrame).to(device);
-    if (with_mel) tables.mel = mel_filter_bank(rate).to(device);
+    tables.window = torch::hann_window(kFrame).to(device).to(real);
+    if (with_mel) tables.mel = mel_filter_bank(rate).to(device).to(real);
     return tables;
 }
 
@@ -360,6 +364,7 @@ int task_correlate(const char *request_path) {
     const std::vector<int64_t> starts = request.at("starts").get<std::vector<int64_t>>();
     const std::vector<std::string> names = request.at("methods").get<std::vector<std::string>>();
     const bool scc_peak_fit = request.value("scc_peak_fit", false);
+    const torch::Dtype real = request.value("float64", false) ? torch::kFloat64 : torch::kFloat32;
     if (rate <= 0 || window <= 0 || ref_samples < 0 || tgt_samples < 0) throw std::runtime_error("the request's sizes are not valid");
     if (names.empty()) throw std::runtime_error("the request names no method");
     std::vector<Method> methods;
@@ -392,7 +397,7 @@ int task_correlate(const char *request_path) {
     // the tables of the feature methods, made once
     const bool onset = std::ranges::find(methods, Method::Onset) != methods.end();
     const bool mel = std::ranges::find(methods, Method::Spectrogram) != methods.end();
-    const FeatureTables tables = onset || mel ? make_feature_tables(rate, device, mel) : FeatureTables();
+    const FeatureTables tables = onset || mel ? make_feature_tables(rate, device, mel, real) : FeatureTables();
 
     auto find = [&](Method method, const Tensor &ref, const Tensor &tgt) {
         switch (method) {
@@ -407,12 +412,16 @@ int task_correlate(const char *request_path) {
     };
 
     std::vector<std::vector<double>> delays(methods.size()), confidences(methods.size());
+    std::vector<double> seconds(methods.size(), 0.0);
     const size_t report_every = std::max<size_t>(1, starts.size() / 100);
     for (size_t i = 0; i < starts.size(); i++) {
-        const Tensor ref = torch::from_blob(ref_pcm + starts[i], {window}, torch::kFloat32).to(device);
-        const Tensor tgt = torch::from_blob(tgt_pcm + starts[i], {window}, torch::kFloat32).to(device);
+        // (the samples are 32-bit; a 64-bit run widens them, which changes no value)
+        const Tensor ref = torch::from_blob(ref_pcm + starts[i], {window}, torch::kFloat32).to(device).to(real);
+        const Tensor tgt = torch::from_blob(tgt_pcm + starts[i], {window}, torch::kFloat32).to(device).to(real);
         for (size_t m = 0; m < methods.size(); m++) {
-            const Found found = find(methods[m], ref, tgt);
+            const auto began = std::chrono::steady_clock::now();
+            const Found found = find(methods[m], ref, tgt); // (ends by reading values off the card, so the time is whole)
+            seconds[m] += std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
             delays[m].push_back(found.delay_ms);
             confidences[m].push_back(found.confidence);
         }
@@ -424,7 +433,7 @@ int task_correlate(const char *request_path) {
         nlohmann::json delay_ms = nlohmann::json::array(), confidence = nlohmann::json::array();
         for (const double value : delays[m]) delay_ms.push_back(number(value));
         for (const double value : confidences[m]) confidence.push_back(number(value));
-        runs.push_back({{"method", names[m]}, {"delay_ms", delay_ms}, {"confidence", confidence}});
+        runs.push_back({{"method", names[m]}, {"delay_ms", delay_ms}, {"confidence", confidence}, {"seconds", seconds[m]}});
     }
     worker::send_result({{"device", on_gpu ? "cuda" : "cpu"}, {"runs", runs}});
     return 0;
