@@ -63,13 +63,15 @@ src/analysis/  the audio decode and the filters before correlation, which
              run over a file (windows, silence, results, summary), groups
              of delays, the diagnosis of drift and stepping, sync stability,
              choosing a delay from a run's results, the global shift,
-             VideoDiff (the delay from the pictures)
+             VideoDiff (the delay from the pictures), the windows a track
+             is separated in
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
              passthrough cuts, the FLAC finisher
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
-             of audio windows, reading model weights)
+             of audio windows, reading model weights, the HTDemucs network,
+             source separation with it)
 src/base/    log, errors, message numbers, settings, exact types, processes,
              file mapping, shared memory, Python's text rules (pytext),
              numpy's sums (npmath) and random numbers (nprandom), Python's
@@ -95,7 +97,7 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   plus events; both front ends then get it.
 - **`src/gpu` uses only header-only files of `src/base`** (it is built apart,
   without sanitizers, and links none of the other programs' object code; the
-  one library object it shares is CORE-MATH's log10, for `crmath.h`).
+  library objects it shares are CORE-MATH's log10 and log, for `crmath.h`).
 
 ### Code style
 

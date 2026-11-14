@@ -6,11 +6,17 @@
 //                                 small transform there and back on the GPU as a self check
 //   vsg-gpu correlate <request>   the delay between two pieces of audio, window by
 //                                 window (correlate.h)
+//   vsg-gpu separate <request>    the vocals of a piece of audio, or everything but them
+//                                 (separate.h)
+//   vsg-gpu htdemucs-forward <request>
+//                                 one pass of the HTDemucs network over a block of
+//                                 audio, with the value after every stage (htdemucs.h):
+//                                 for checking the network against the Python model
 //   vsg-gpu weights <file>        what a model's weights file holds (checkpoint.h):
 //                                 every tensor's name, type, shape and a checksum of
 //                                 its numbers, and everything else in it as it is
 //
-// The other tasks (frame matching, OCR, source separation) are added here as
+// The other tasks (frame matching, OCR) are added here as
 // they are ported; each is one command.
 
 #include <array>
@@ -18,6 +24,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -26,6 +35,8 @@
 #include "base/worker_protocol.h"
 #include "gpu/checkpoint.h"
 #include "gpu/correlate.h"
+#include "gpu/htdemucs.h"
+#include "gpu/separate.h"
 
 namespace {
 
@@ -130,6 +141,52 @@ nlohmann::json describe(const vsg::gpu::Checkpoint &file, const vsg::gpu::Value 
     return nullptr;
 }
 
+// The request (JSON in a file):
+//   {"weights": "...",              the model's weights file
+//    "input": "...", "channels": 2, "samples": N,   32-bit floats, channel after channel
+//    "output": "...",               where the stems are written: stem after stem, channel after channel
+//    "tap_dir": "..."}              optional: every stage's value is written there, one file each
+// The result names every stage with its shape and the checksum of its numbers.
+int task_htdemucs_forward(const char *request_path) {
+    std::ifstream in(request_path, std::ios::binary);
+    if (!in) throw std::runtime_error(std::string("cannot read the request ") + request_path);
+    const nlohmann::json request = nlohmann::json::parse(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
+    const int64_t channels = request.at("channels").get<int64_t>(), samples = request.at("samples").get<int64_t>();
+    if (request.contains("memory_share"))
+        ::setenv("PYTORCH_ALLOC_CONF", ("per_process_memory_fraction:" + std::to_string(request.at("memory_share").get<double>())).c_str(), 0);
+    torch::NoGradGuard no_grad;
+    const torch::Device device(torch::cuda::is_available() ? torch::kCUDA : torch::kCPU);
+    const vsg::gpu::Checkpoint file(request.at("weights").get<std::string>());
+    const vsg::gpu::HTDemucs model(file, device);
+    // For measurements only: the GPU library's own attention kernel, which the model turns off (htdemucs.cpp).
+    if (request.value("attention", "plain") == "kernel") {
+        at::globalContext().setSDPUseFlash(true);
+        at::globalContext().setSDPUseMemEfficient(true);
+    }
+    const vsg::gpu::Input input(request.at("input").get<std::string>(), static_cast<size_t>(channels * samples) * sizeof(float));
+    const torch::Tensor mix =
+        torch::from_blob(const_cast<void *>(input.data()), {1, channels, samples}, torch::kFloat32).to(device);
+    std::vector<std::pair<std::string, torch::Tensor>> taps;
+    const torch::Tensor out = model.forward(mix, &taps);
+    taps.emplace_back("output", out);
+
+    auto write = [](const std::string &path, const torch::Tensor &value) {
+        const torch::Tensor flat = value.to(torch::kCPU).contiguous();
+        std::ofstream written(path, std::ios::binary | std::ios::trunc);
+        written.write(static_cast<const char *>(flat.data_ptr()), static_cast<std::streamsize>(flat.nbytes()));
+        if (!written) throw std::runtime_error("cannot write " + path);
+    };
+    nlohmann::json stages = nlohmann::json::array();
+    for (const auto &[name, value] : taps) {
+        const torch::Tensor on_cpu = value.to(torch::kCPU);
+        stages.push_back({{"name", name}, {"shape", std::vector<int64_t>(on_cpu.sizes().begin(), on_cpu.sizes().end())}, {"checksum", checksum(on_cpu)}});
+        if (request.contains("tap_dir")) write(request.at("tap_dir").get<std::string>() + "/" + name + ".f32", on_cpu);
+    }
+    if (request.contains("output")) write(request.at("output").get<std::string>(), out);
+    vsg::worker::send_result({{"device", device.is_cuda() ? "cuda" : "cpu"}, {"sources", model.sources()}, {"stages", stages}});
+    return 0;
+}
+
 int task_weights(const char *path) {
     const vsg::gpu::Checkpoint file(path);
     nlohmann::json tensors = nlohmann::json::array();
@@ -150,6 +207,8 @@ int main(int argc, char **argv) {
         if (std::strcmp(argv[1], "info") == 0) return task_info();
         if (std::strcmp(argv[1], "correlate") == 0 && argc == 3) return vsg::gpu::task_correlate(argv[2]);
         if (std::strcmp(argv[1], "weights") == 0 && argc == 3) return task_weights(argv[2]);
+        if (std::strcmp(argv[1], "separate") == 0 && argc == 3) return vsg::gpu::task_separate(argv[2]);
+        if (std::strcmp(argv[1], "htdemucs-forward") == 0 && argc == 3) return task_htdemucs_forward(argv[2]);
         vsg::worker::send_error(std::string("unknown task ") + argv[1]);
         return 2;
     } catch (const std::exception &e) {

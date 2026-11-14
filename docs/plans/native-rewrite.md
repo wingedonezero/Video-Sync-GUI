@@ -44,6 +44,7 @@ Started 2026-11-13.
 | 5e. What a run's results say (`src/analysis/dbscan`, `dense_summary`, `diagnosis`, `sync_stability`, `src/base/pystats`) | `dbscan` (the groups of delays), `dense_summary` (the summary after a pass, with the groups and their transitions, now in the run's log), `diagnose_audio_issue` (one delay, PAL or linear drift, steps with each group's quality checks), `analyze_sync_stability` (over the run, or group by group for a stepped one); `pystats::mean` and `stdev` (Python's `statistics`, exact), `py::round_digits`. 20 more analysis settings. `vsg correlate` reports the kind of result and the stability record. **Same as the Python app on 1,442 cases, and twelve whole runs on real files with the summary, the diagnosis and the stability record the same** |
 | 5f. VideoDiff (`src/analysis/videodiff`, `src/base/nprandom`) | `dhash` (a frame's 64-bit fingerprint), `extract_frame_hashes` (ffmpeg, every frame or a sample), `match_frames`, `ransac_offset`, `detect_speed_drift`, `analyze_frames`, `probe_fps`; `np::Generator` (numpy's `default_rng(seed).integers`: SeedSequence, PCG64, its way of drawing a bounded number). `vsg videodiff <file> <other file>` and four settings. **Same as the Python app on 535 cases and on four whole runs over real files, with one rule made fixed (which of several equally near frames is matched); see "Piece 5f"** |
 | 5g (first part). Reading model weights (`src/gpu/checkpoint`) | `Checkpoint`: a file written by `torch.save` (a zip with nothing compressed, one pickle of protocol 2, one entry of numbers per tensor) read as it is, with no conversion step: the pickle as a tree of plain values, tensors copied out by name. `vsg-gpu weights <file>` lists a file's tensors and settings. **Every tensor of the seven installed separation models (1,097,161,752 numbers in 4,682 tensors) the same as `torch.load` gives, and the Demucs file's class and 62 settings** |
+| 5g (second part). Separation with an HTDemucs model, in the worker (`src/gpu/htdemucs`, `separate`, `src/analysis/separation`) | `HTDemucs` (the network, from the weights file's own settings, operation by operation as the Python model), `vsg-gpu separate <request>` (a mono signal's vocals, or everything but them: the model run twice with fixed shifts over overlapping segments, the stems lowered to a peak of 0.9, cut to 16 bits and averaged), `plan_separation` (the windows a long track is done in). **The network: every one of 37 stages the same bytes as the Python model on five blocks of audio. The whole separation: every window's stems and the answer the same bytes as the Python app's on real audio of 0.3 s to 640 s, both modes, with torch 2.12.1 and 2.14.1 alike; with two things held still in Python, the random shifts and the attention kernel: see "Piece 5g"** |
 
 ### Not done, and known gaps in the skeleton
 
@@ -100,6 +101,9 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Sync stability | `sync_stability.py` | `src/analysis/sync_stability.cpp` | 465 checks: off, too few windows, the run as a whole, stepped runs group by group, both outlier modes, thresholds of 0 and below | the record and every log line identical |
 | VideoDiff after the frames are read | `videodiff.py` (`_compute_dhash`, `_match_frames`, `_ransac_offset`, `_detect_speed_drift`, `_compute_confidence`, `run_native_videodiff`) | `src/analysis/videodiff.cpp` | 246 frames for the fingerprint (noise, blocks, smooth slopes, flat); 14 pairs of fingerprint lists for the matching; 83 whole analyses with the frame reading replaced by described fingerprints: shifts both ways, bits turned over, unrelated frames, still pictures, two offsets in one file, different speeds, exactly the counts and shares each confidence asks for, every error; 30 answers of ffprobe for the frame rate | results (every bit), logs and error texts identical to the Python app with numpy's sort made stable |
 | numpy's random whole numbers | `numpy.random.default_rng(seed).integers(0, n)` | `src/base/nprandom.cpp` | 162 sequences (12,960 numbers): 9 seeds from 0 to 2^64 - 1, 18 ranges from 1 to 2^63 - 1, among them ranges where a quarter to a half of the draws are thrown away | every number identical |
+| Model weights file | `torch.load` on a file written by `torch.save` | `src/gpu/checkpoint.cpp` | a small file with every kind of value the reader knows; outside the suite the seven installed models | every tensor's bytes and every setting identical |
+| HTDemucs, the network | `audio-separator`'s copy of Demucs: `demucs/htdemucs.py`, `hdemucs.py`, `demucs.py`, `transformer.py`, `spec.py` | `src/gpu/htdemucs.cpp` | outside the suite: 37 stages on 5 blocks with the installed model. In the suite: through the separation below. Needs the GPU | every stage the same bytes |
+| Separation with HTDemucs | the worker script in `analysis/source_separation.py` (`run_separation`, `_separate_file`, `load_wav_file`), `audio-separator`'s `demucs_separator.py`, `demucs/apply.py`, `common_separator.py` (`prepare_mix`, `write_audio_pydub`), `spec_utils.normalize` | `src/gpu/separate.cpp`, `src/analysis/separation.cpp` | 6 runs of a small made-up model in both modes; 20 sets of stems in both modes; 74 window plans. Outside the suite: the installed model on real audio of 0.3 s to 640 s. Reference made with the shifts fixed and the attention kernel off (see "Differences on purpose"). The runs need the GPU | every window's stems and the answer the same bytes; failures in the same cases; windows identical |
 
 Things the comparison pinned down that are easy to get wrong:
 
@@ -395,6 +399,31 @@ a mistake or a doubtful choice. None is changed without a decision.
     material with side data it would be the wrong rate. The same
     stand-in is used for any answer that is not two numbers. Ported as it
     is (`parse_probe_fps`), with ffprobe run the same way.
+20. **The separation model is given 48 kHz audio as if it were 44.1 kHz.**
+    HTDemucs was trained on 44.1 kHz. The app decodes to 48 kHz and tells
+    `audio-separator` that this is the rate to load at, so nothing is
+    resampled and the model sees every sound about 8 % lower and slower
+    than it is. Both tracks of a pair get the same treatment and the
+    answer is still at 48 kHz, so delays are not moved by it; what it costs
+    in how well vocals and music are told apart has not been measured.
+    Ported as it is.
+21. **One bad window undoes the whole separation, without a warning the
+    eye catches.** A track is separated in windows of five minutes. If one
+    window with its context is digital silence, the library refuses it
+    ("empty or not valid"); if a stem the answer needs peaks below
+    0.000001 in a window, the library does not write its file and the app
+    then fails to read it. Either way the separation of that track fails,
+    the app logs "... separation failed, using original audio for both"
+    and correlates the two tracks unseparated, with the method and the
+    delay mode chosen for separated audio. Ported as it is (the worker
+    reports which window and why).
+22. **A stem's level can step at a window's edge.** A stem that peaks
+    above 0.9 in a window is lowered to 0.9 in that window (with its
+    context) only; its neighbours keep their own level. Ported as it is.
+23. **The separated audio is cut to 16 bits** on its way through a WAV
+    file (towards zero, by 32,767, read back over 32,768), and the two
+    channels of a stem are averaged after the cut. Ported as it is: the
+    answer's samples are whole 65,536ths.
 
 ### Fixed here: the Python app is wrong
 
@@ -531,6 +560,24 @@ a mistake or a doubtful choice. None is changed without a decision.
   characters of the error output. ffprobe and ffmpeg are run through the
   tool runner, so their commands are logged; the Python app runs both
   directly and logs neither.
+- **Separation gives the same answer every time.** The Python library
+  runs the model twice on the mix moved by two amounts it draws at random
+  (`random.randint(0, 22050)` samples, no seed), so two runs of the Python
+  app on the same file give different separated audio. The native code
+  moves it by 0 and by 11,025 samples (the range cut in as many equal
+  steps as there are runs). The reference is the Python app with its two
+  draws replaced by these numbers. See "Piece 5g".
+- **Attention in the separation model is worked out with plain matrix
+  products**, not with the GPU library's own attention kernel, which
+  PyTorch picks by default. The kernel's last digits change from one
+  torch release to the next (2.12.1 and 2.14.1 differ from the first
+  attention layer on); the plain products give the same bytes in both.
+  The reference is the Python model with the kernel switched off
+  (`torch.backends.cuda.enable_flash_sdp(False)` and
+  `enable_mem_efficient_sdp(False)`). See "Piece 5g".
+- **A stem holding a number that is not finite** fails the separation
+  (the worker says "not_finite"). The Python library cuts such numbers to
+  16 bits all the same, which gives whatever the CPU makes of them.
 - **A run can be cancelled**, and a child process dies with the app.
 - **`vsg --json` writes plain ASCII**, every other character as a `\u`
   escape, so no character inside a record can split it into two lines.
@@ -707,14 +754,102 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
      averaged) and takes the vocals, or for "instrumental" adds up the
      three that are not vocals.
 - **The random shifts make the Python app's separation differ from run to
-  run**: `random.randint` without a seed. The native code will have to use
-  fixed ones; to be measured and put to the maintainer when that step is
-  reached, with what it changes in the delays found afterwards.
+  run**: `random.randint` without a seed. **Maintainer, 2026-11-14: that
+  should not be; separation must give the same result every time, like
+  the correlation.** The native code uses fixed shifts (see "Differences
+  on purpose").
 - **Order of work for 5g**: the weights reader (done); the HTDemucs
-  network on torch C++, checked layer by layer against the Python model on
-  the GPU; the way it is applied (steps 3 to 5 above) and the app's
-  windows; the command, the settings (mode, model, model folder, timeout)
-  and the use from `vsg correlate`; then the Roformer and its two kinds.
+  network on torch C++, checked stage by stage against the Python model on
+  the GPU (done); the way it is applied (steps 3 to 5 above) and the app's
+  windows (done, in the worker); the command, the settings (mode, model,
+  model folder, timeout) and the use from `vsg correlate`; then the
+  Roformer and its two kinds.
+
+##### What was built and found (HTDemucs, 2026-11-14)
+
+- **The network** (`src/gpu/htdemucs.cpp`) follows the Python model
+  (`demucs/htdemucs.py`, `hdemucs.py`, `demucs.py`, `transformer.py`,
+  `spec.py` in `audio-separator`'s copy) operation by operation, reading
+  its sizes from the weights file. Compared with the Python model on the
+  GPU stage by stage (`Tests/native_port/separation/compare_forward.py`):
+  the spectrogram, the four encoder layers of each branch, the transformer
+  after each of its five layers, the four decoder layers of each branch,
+  the way back from the spectrogram and the output, 37 stages in all, on
+  five blocks (real audio of a full segment, real audio shorter than one,
+  noise, 5,000 quiet samples, silence). Every stage the same bytes.
+- **`F::linear` of the C++ API is not Python's `F.linear`.** It multiplies
+  and then adds the bias as a step of its own; Python's calls
+  `torch.linear`, one operation, and the last digits differ (found in the
+  cross-attention layers, about 1e-6 apart). `torch::linear` is the same
+  function as Python's. Every linear step uses it.
+- **The GPU library's attention kernel changes between torch releases.**
+  Built against 2.12.1 the worker matched the Python model (2.12.1) on
+  every stage; built against 2.14.1, the pinned version, it differed from
+  the first attention layer on, by up to 8e-6 where the numbers reach 40.
+  The two releases carry different builds of that kernel (AOTriton 0.11.2
+  and 0.13.0). With attention worked out by plain matrix products
+  (PyTorch's own other path) the worker built against either release and
+  the Python model give the same bytes on all 37 stages of all five
+  blocks. The model therefore turns the kernel off (see "Differences on
+  purpose"); `vsg-gpu htdemucs-forward` can turn it back on for
+  measurements.
+- **How the model is applied** (`src/gpu/separate.cpp`) follows
+  `apply_model` and what surrounds it: mean and spread of the mix (torch's
+  own sums on the CPU, with one thread as the Python worker runs), the two
+  shifted runs, segments of the model's own length a quarter overlapping
+  (each widened to full length with the real audio around it), triangle
+  weights, the stems back at the mix's level, the peak rule, the cut to 16
+  bits, the channel average, the stem or the sum of three.
+- **Read from the code and confirmed by the bytes**: the stems' WAV files
+  are 32-bit (the input is a float WAV, so the library asks ffmpeg for
+  `pcm_s32le`) holding the 16-bit numbers in their upper half, and the app
+  divides by 2^31 - 1 in 32-bit floats, which is 2^31: a sample is its
+  16-bit number over 32,768, not over 32,767.
+- **Compared with the Python app on real audio**
+  (`Tests/native_port/separation/compare_separate.py`: the app's own worker
+  script with the installed model; Princess Resurrection episode 1,
+  Blu-ray, track 3, 48 kHz mono): 0.3 s (shorter than the shifts), 40 s,
+  30 s made loud (a stem above the peak), 315.5 s (two windows, the
+  second half a second long) and 640 s (three windows); "instrumental"
+  for all, "vocals" for the three short ones. Every window's four stems
+  as the model gave them and the final answer: the same bytes, with the
+  worker built against torch 2.12.1 and against 2.14.1. The 640 s took
+  the Python app 47.9 s and the worker 41.9 s.
+- **Where the Python app's separation fails, the worker fails** and says
+  why: a window of digital silence, a window with no spread (in Python a
+  check inside the model trips over the division by zero), a needed stem
+  too quiet to be written. See "Python behaviour kept as it is", 21.
+- **Thread count matters for the mean and the spread**: torch splits a
+  long sum between its CPU threads. The Python worker runs with one
+  thread (`OMP_NUM_THREADS=1`); the native worker sets one thread for
+  this task.
+- **In the suite** (`tests/test_gpu_separate.py`, reference by
+  `tests/reference/gen_separation.py`): a small HTDemucs with made-up
+  weights (`tests/data/separation_tiny/`, 1 MB, written the way the
+  library writes its own) run through the library and the app's worker
+  script on made-up signals, six runs in both modes (three windows, one
+  pass, shorter than a segment, shorter than the shifts, silence, a flat
+  signal), compared on the model's own 32-bit stems of every window and
+  on the answer; 20 sets of stems through the library's own stem writing
+  and the app's reading for the rules after the model (peaks at, just
+  above and just below 0.9; stems at, just above and just below the
+  silence limit; numbers a hair to either side of a 16-bit step; one and
+  two samples; numbers that are not finite); 74 window plans out of the
+  app's own loop.
+- **Broken on purpose, one rule at a time** (23 breaks): the silence
+  limit, the cut towards zero, the channel average, the scale of the peak
+  rule worked out in 64 bits, a wrong stem in the sum, a shift one sample
+  off, the widening of a segment off by one, the trim, the triangle, the
+  mean left out, the spread taken another way, both rules of the window
+  plan, and in the network the frequency embedding, sines and cosines
+  swapped, a side branch's scale, a cross-attention scale, the wrong
+  input to a cross layer, the spectrogram one column off, each of the two
+  position embeddings, and the attention kernel left on: each fails
+  tests. Two do not, and cannot: lowering a peak of exactly 0.9 is a
+  multiplication by 1, so "above" and "at or above" are the same rule;
+  and `F::linear` in place of `torch::linear` gives the same bytes at the
+  small model's sizes (it shows on the installed model, which is where it
+  was found).
 - **VideoDiff is to be reworked later** (maintainer): the port is as the
   Python app has it; its weak results on real files are a matter for that
   rework, not this port.

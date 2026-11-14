@@ -51,6 +51,7 @@
 #include "analysis/global_shift.h"
 #include "analysis/sync_stability.h"
 #include "analysis/tracks.h"
+#include "analysis/separation.h"
 #include "analysis/videodiff.h"
 #include "base/npmath.h"
 #include "base/nprandom.h"
@@ -704,6 +705,14 @@ json videodiff_case(const json &c) {
 
 } // namespace
 
+// The cases of tests/data/separation_plan.json: the windows a track is separated in.
+json separation_case(const json &c) {
+    json out = json::array();
+    for (const SeparationWindow &w : plan_separation(c["samples"].get<int64_t>(), c["window"].get<int64_t>(), c["context"].get<int64_t>()))
+        out.push_back({w.start, w.end, w.from, w.to});
+    return out;
+}
+
 int run_analysis_cases(const char *path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) {
@@ -713,7 +722,8 @@ int run_analysis_cases(const char *path) {
     const json data = json::parse(std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
     for (const json &c : data["cases"]) {
         // which reference file this is shows in a key only it has
-        const json out = data.contains("videodiff") ? videodiff_case(c)
+        const json out = data.contains("separation") ? separation_case(c)
+                         : data.contains("videodiff") ? videodiff_case(c)
                          : data.contains("files")   ? tracks_case(c, data["files"])
                          : data.contains("sklearn") ? run_analysis_case(c, data["runs"])
                          : data.contains("runs")    ? run(c, data["runs"])
