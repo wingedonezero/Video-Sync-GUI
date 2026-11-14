@@ -399,13 +399,43 @@ default filter (order 5, 300 to 3400 Hz at 48 kHz) has the same coefficients
 either way and filters 480,000 samples to the same bits; of 300 other
 settings, 1 gets different coefficients. (`Tests/native_port/analysis/filter_bits.py`,
 run with and without `NPY_DISABLE_CPU_FEATURES`.)
-Plan for 5c: the native filters use the system's maths library, and the
-reference is generated with numpy's AVX-512 code switched off, so "the same
-as the Python app" means the same as the Python app on a CPU without
-AVX-512, and the same as on this one for the default filter. The other way
-would be a library that always gives the correctly rounded value (the same
-on every machine, but then not the Python app's bits on any). To settle with
-open item 9.
+Measured next, at the maintainer's request (2026-11-14): the system's maths
+library (glibc 2.41) and numpy's two code paths against CORE-MATH, a library
+whose functions always give the correctly rounded value, and CORE-MATH
+itself against an independent calculation at 300 bits (mpmath).
+(`Tests/native_port/core_math_test/`: `check/mathcheck.c`,
+`check/compare_numpy.py`; CORE-MATH at commit 018fa97c of 2026-11-10.)
+
+| Function | CORE-MATH wrong (of 40,000, against 300 bits) | System library wrong (of 2,000,000) | numpy with AVX-512 wrong (of 200,000) | numpy without AVX-512 wrong (of 200,000) |
+|---|---|---|---|---|
+| `sin` | 0 | 0.14% | 0.13% | 0.13% |
+| `cos` | 0 | 0.14% | 0.14% | 0.14% |
+| `tan` | 0 | 0.25% | 0.39% | 0.24% |
+| `exp` | 0 | 0.08% | 4.60% | 0.09% |
+| `log` | 0 | 0.02% | 0.05% | 0.02% |
+| `log10` | 0 | 8.05% | 0.05% | 8.09% |
+| `atan` | 0 | 0.03% | 0.04% | 0.03% |
+
+"Wrong" is one step in the last place: not the double nearest the true value.
+
+- **CORE-MATH gave the nearest double every time**: 280,000 checks, none wrong.
+- **The system library is not always right**, and for `log10` it is off on 1
+  value in 12.
+- **The system library changes with the CPU.** With one CPU feature switched
+  off (`GLIBC_TUNABLES=glibc.cpu.hwcaps=-FMA,-FMA4`, as on a CPU without it)
+  the results of all seven functions change on some values (a different
+  checksum for each; the count of wrong values moves a little, `exp` from
+  1,614 to 1,979 of 2,000,000). Switching AVX off as well changes nothing more.
+- **numpy without AVX-512 is the system library**; with AVX-512 it is its own
+  code, better on `log10` and worse on `exp`.
+
+So neither "what the Python app gives" nor "what the system library gives" is
+one fixed answer for these functions: both depend on the CPU. Only the
+correctly rounded value is the same everywhere. To decide: vendor CORE-MATH
+(one C file per function, self-contained) in `libs/` and use it wherever the
+native app takes one of these functions on a value that matters, with the
+reference for those values computed at high precision instead of taken from
+numpy. Its speed against the system library is not measured yet.
 
 For 5d the torch question comes back (2.14.1 here, 2.12.1 in the Python
 app). Proposed: build `vsg-gpu` once against the 2.12.1 copy that is still in
