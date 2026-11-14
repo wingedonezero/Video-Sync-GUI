@@ -78,6 +78,7 @@ json run(const json &c) {
     if (op == "path_with_suffix") return hexed(py::path_with_suffix(in, arg));
     if (op == "path_join") return hexed(py::path_join(in, arg));
     if (op == "repr_str") return hexed(py::repr_str(in));
+    if (op == "repr_float") return hexed(py::repr_float(std::bit_cast<double>(std::stoull(in, nullptr, 16))));
     if (op == "sum") {
         // the values as 16 hex digits each; the sum the same way
         std::vector<double> values;

@@ -1,6 +1,9 @@
 #include "base/pytext.h"
 
 #include <cmath>
+#include <cstdlib>
+#include <format>
+#include <charconv>
 #include <cstdint>
 
 namespace vsg::py {
@@ -37,6 +40,35 @@ bool is_continuation(std::string_view bytes, size_t i, unsigned char low = 0x80,
 } // namespace
 
 int64_t round_half_even(double x) { return static_cast<int64_t>(std::nearbyint(x)); }
+
+std::string repr_float(double x) {
+    if (std::isnan(x)) return "nan";
+    if (std::isinf(x)) return x < 0 ? "-inf" : "inf";
+    // The shortest digits that read back as x, as d.ddde+XX.
+    char text[40];
+    const auto end = std::to_chars(text, text + sizeof text, x, std::chars_format::scientific).ptr;
+    std::string_view all(text, static_cast<size_t>(end - text));
+    std::string out;
+    if (all.front() == '-') out += '-', all.remove_prefix(1);
+    const size_t e = all.find('e');
+    std::string digits;
+    for (char c : all.substr(0, e))
+        if (c != '.') digits += c;
+    const int exponent = std::atoi(std::string(all.substr(e + 1)).c_str());
+    const int point = exponent + 1; // digits before the decimal point
+    if (point > 16 || point <= -4) {
+        out += digits[0];
+        if (digits.size() > 1) out += '.' + digits.substr(1);
+        out += std::format("e{}{:02d}", exponent < 0 ? '-' : '+', std::abs(exponent));
+    } else if (point <= 0) {
+        out += "0." + std::string(static_cast<size_t>(-point), '0') + digits;
+    } else if (static_cast<size_t>(point) >= digits.size()) {
+        out += digits + std::string(static_cast<size_t>(point) - digits.size(), '0') + ".0";
+    } else {
+        out += digits.substr(0, static_cast<size_t>(point)) + '.' + digits.substr(static_cast<size_t>(point));
+    }
+    return out;
+}
 
 double int_true_divide(__int128 a, int64_t b) {
     const bool negative = (a < 0) != (b < 0);

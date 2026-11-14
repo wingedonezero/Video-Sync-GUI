@@ -14,8 +14,13 @@
 //
 // tests/data/decode.json (tests/test_decode.py): ffmpeg's arguments for a
 // decode, what its bytes become, and the log of a tool run with binary output.
+//
+// tests/data/dense.json (tests/test_dense.py): numpy's sums, a window's level
+// and whether it is silent, and the correlation run over a file with the
+// worker's values scripted (the log, the chosen method, the results).
 
 #include <bit>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -30,9 +35,11 @@
 
 #include "analysis/decode.h"
 #include "analysis/delay_selection.h"
+#include "analysis/dense.h"
 #include "analysis/filtering.h"
 #include "analysis/global_shift.h"
 #include "analysis/tracks.h"
+#include "base/npmath.h"
 #include "media/hash.h"
 #include "media/mkv_info.h"
 #include "media/stream_tool.h"
@@ -273,6 +280,108 @@ json run(const json &c, const json &runs) {
     return json::array({std::move(delay), texts(selected.log), levels(selected.log)});
 }
 
+std::string to_bits32(float value) {
+    char text[9];
+    std::snprintf(text, sizeof text, "%08x", std::bit_cast<uint32_t>(value));
+    return text;
+}
+
+float from_bits32(const std::string &hex) { return std::bit_cast<float>(static_cast<uint32_t>(std::stoul(hex, nullptr, 16))); }
+
+// A signal described by the reference (gen_dense.py): sample i is
+// level * (h - 512) / 512, h a hash of i, with stretches at another level.
+std::vector<float> described_signal(const json &spec) {
+    const size_t n = spec["n"];
+    const int64_t seed = spec["seed"];
+    std::vector<float> out(n);
+    auto fill = [&](size_t first, size_t end, double level) {
+        for (size_t i = first; i < end && i < n; i++) {
+            const int64_t h = ((static_cast<int64_t>(i) * 2654435761 + seed) >> 7) % 1024 - 512;
+            out[i] = static_cast<float>(level * static_cast<double>(h) / 512.0);
+        }
+    };
+    fill(0, n, from_bits(spec["level"]));
+    for (const json &range : spec["ranges"]) fill(range[0], range[1], from_bits(range[2]));
+    return out;
+}
+
+std::vector<float> window_of(const json &spec) {
+    if (spec.contains("const")) return std::vector<float>(spec["n"].get<size_t>(), from_bits32(spec["const"]));
+    if (spec.contains("bytes")) {
+        const std::vector<uint8_t> raw = bytes_of(spec["bytes"]);
+        std::vector<float> out(raw.size() / 4);
+        std::memcpy(out.data(), raw.data(), out.size() * 4);
+        return out;
+    }
+    return described_signal(spec);
+}
+
+// The cases of tests/data/dense.json.
+json dense_case(const json &c) {
+    const std::string op = c["op"];
+    if (op == "np") {
+        std::vector<double> values;
+        std::vector<float> narrow;
+        for (const json &v : c["in"]) values.push_back(from_bits(v)), narrow.push_back(static_cast<float>(values.back()));
+        // (which of the many "not a number" values it is does not matter)
+        auto number = [](double v) { return std::isnan(v) ? std::string("nan") : to_bits(v); };
+        return json{{"mean", number(np::mean(values))},
+                    {"median", number(np::median(values))},
+                    {"std", number(np::std(values))},
+                    {"sum32", to_bits32(np::sum(std::span<const float>(narrow)))}};
+    }
+    if (op == "level") {
+        const std::vector<float> window = window_of(c["samples"]);
+        return json{{"rms", to_bits32(rms(window))}, {"silent", is_silent(window, from_bits(c["threshold"]))}};
+    }
+    // "job": plan, the scripted values in the worker's place, finish
+    CorrelationSettings settings;
+    settings.dense_window_s = from_bits(c["window_s"]);
+    settings.dense_hop_s = from_bits(c["hop_s"]);
+    settings.dense_silence_threshold_db = from_bits(c["threshold"]);
+    settings.correlation_method = c["method"];
+    settings.correlation_method_source_separated = c["method_separated"];
+    settings.audio_peak_fit = c["peak_fit"];
+    for (int m = 0; m < kMethodCount; m++) settings.multi_corr[m] = c["multi_flags"][static_cast<size_t>(m)];
+    const std::vector<float> ref = described_signal(c["ref"]), tgt = described_signal(c["tgt"]);
+    const auto plan = plan_job(ref, tgt, c["rate"].get<int64_t>(), settings, c["source_separated"], c["multi"],
+                               from_bits(c["start_pct"]), from_bits(c["end_pct"]));
+    if (!plan) return json{{"error", true}};
+    if (!c.contains("values")) return json{{"error", false}}; // the reference has no run to compare with
+    std::vector<MethodValues> values;
+    for (const json &given : c["values"]) {
+        MethodValues v;
+        for (const json &d : given[0]) v.delay_ms.push_back(from_bits(d));
+        for (const json &m : given[1]) v.confidence.push_back(from_bits(m));
+        values.push_back(std::move(v));
+    }
+    json out;
+    if (values.size() != plan->methods.size()) return json{{"error", "another number of methods"}};
+    for (const MethodValues &v : values)
+        if (v.delay_ms.size() != plan->active.starts.size()) return json{{"error", "another number of active windows"}};
+    const JobResult result = finish_job(*plan, values, from_bits(c["min_match"]), from_bits(c["elapsed"]));
+    std::vector<Note> log = plan->log;
+    if (!c["progress_done"].is_null())
+        log.push_back(dense_progress_line(c["progress_done"].get<int64_t>(), plan->windows.total_positions, from_bits(c["elapsed"])));
+    log.insert(log.end(), result.log.begin(), result.log.end());
+    out["log"] = texts(log);
+    out["selected"] = method_name(result.selected);
+    out["methods"] = json::array();
+    out["results"] = json::array();
+    bool has_scc = false;
+    for (size_t m = 0; m < plan->methods.size(); m++) {
+        has_scc = has_scc || plan->methods[m] == Method::Scc;
+        out["methods"].push_back(method_name(plan->methods[m]));
+        json rows = json::array();
+        for (const WindowResult &r : result.by_method[m])
+            rows.push_back(json::array({r.delay.value, to_bits(r.raw_delay_ms), to_bits(r.match_pct), to_bits(r.start_s), r.accepted}));
+        out["results"].push_back(std::move(rows));
+    }
+    // (the Python side only sees the peak fit when a window reached SCC)
+    if (has_scc && !plan->active.starts.empty()) out["scc_peak_fit"] = plan->scc_peak_fit;
+    return out;
+}
+
 } // namespace
 
 int run_analysis_cases(const char *path) {
@@ -283,9 +392,10 @@ int run_analysis_cases(const char *path) {
     }
     const json data = json::parse(std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
     for (const json &c : data["cases"]) {
-        const json out = data.contains("files") ? tracks_case(c, data["files"])
-                         : data.contains("runs") ? run(c, data["runs"])
-                                                 : filter_case(c);
+        const json out = data.contains("files")   ? tracks_case(c, data["files"])
+                         : data.contains("runs")  ? run(c, data["runs"])
+                         : data.contains("numpy") ? dense_case(c)
+                                                  : filter_case(c);
         std::printf("%s\n", out.dump(-1, ' ', true).c_str());
     }
     return 0;

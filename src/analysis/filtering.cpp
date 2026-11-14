@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/crmath.h"
+#include "base/npmath.h"
 
 namespace vsg::analysis {
 
@@ -184,30 +185,6 @@ std::vector<Note> apply_bandpass(std::vector<float> &waveform, int64_t sample_ra
     return {};
 }
 
-// numpy's sum of an array of floats: eight running sums for up to 128 values,
-// halves above that.
-static double pairwise_sum(std::span<const double> a) {
-    const size_t n = a.size();
-    if (n < 8) {
-        double total = 0.0;
-        for (double v : a) total += v;
-        return total;
-    }
-    if (n <= 128) {
-        double r[8];
-        for (size_t j = 0; j < 8; j++) r[j] = a[j];
-        size_t i = 8;
-        for (; i < n - (n % 8); i += 8)
-            for (size_t j = 0; j < 8; j++) r[j] += a[i + j];
-        double total = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]));
-        for (; i < n; i++) total += a[i];
-        return total;
-    }
-    size_t half = n / 2;
-    half -= half % 8;
-    return pairwise_sum(a.first(half)) + pairwise_sum(a.subspan(half));
-}
-
 Result<std::vector<double>> firwin_lowpass(int64_t numtaps, double cutoff) {
     if (cutoff <= 0 || cutoff >= 1) // (not-a-number passes, as in scipy, and gives not-a-number taps)
         return fail(Msg::AnalysisFilterInvalid,
@@ -237,7 +214,7 @@ Result<std::vector<double>> firwin_lowpass(int64_t numtaps, double cutoff) {
     }
     std::vector<double> scaled(n);
     for (size_t i = 0; i < n; i++) scaled[i] = h[i] * cr::cos(pi * m[i] * 0.0);
-    const double s = pairwise_sum(scaled);
+    const double s = np::sum(scaled); // numpy's sum, not a plain loop
     for (double &v : h) v /= s;
     return h;
 }

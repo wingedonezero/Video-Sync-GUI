@@ -32,6 +32,11 @@ double int_true_divide(__int128 a, int64_t b);
 // is not the plain left-to-right sum.
 double sum(std::span<const double> values);
 
+// repr() and str() of a float: the fewest digits that give the same value
+// back, always with a fraction ("10.0"), or with an exponent below 0.0001 and
+// from 1e16 up ("1e-05", "1e+16"); "inf", "-inf", "nan".
+std::string repr_float(double x);
+
 // repr() of a str: in single quotes, or double quotes when it holds a single
 // quote and no double one; a backslash, the quote in use, newline, carriage
 // return and tab escaped, other characters below space as \xNN.

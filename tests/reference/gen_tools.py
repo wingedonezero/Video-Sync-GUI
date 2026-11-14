@@ -175,6 +175,20 @@ def pytext_cases() -> list[dict]:
               "cr\rhere", "\x00\x01\x1f\x7f", " spaced ", "2 channels", "'", '"', "\\'", "a'b'c", 'a"b"c']:
         cases.append({"op": "repr_str", "in": hexed(t), "out": hexed(repr(t))})
 
+    # repr() of a float (the number as the hex of its 8 bytes): whole numbers, where the exponent form
+    # starts and ends, the shortest digits, the smallest and largest, and what is not a number
+    floats = random.Random(97)
+    values = [0.0, -0.0, 1.0, -1.0, 10.0, 2.0, 0.5, 0.1, 0.2, 0.30000000000000004, 1e-4, 0.00012345, 9.999e-5, 1e-5, 1.5e-5,
+              1e15, 1e16, 9999999999999998.0, 1.2345e16, 123456789012345680.0, 1e22, 1e23, 1.7976931348623157e308, 5e-324,
+              2.2250738585072014e-308, 100.0, 12345.678, 0.0075, 0.0125, 3.3, 1e100, 1e-100, 2.5, 1234567.0, 0.001,
+              float("inf"), float("-inf"), float("nan"), 4.35, 2.675, 1e21, 1e-7, 123456.7e-10]
+    for _ in range(300):
+        values.append(floats.choice([floats.uniform(-1e3, 1e3), floats.uniform(-1, 1) * 10 ** floats.randint(-320, 308),
+                                     float(floats.randint(-10**17, 10**17)), round(floats.uniform(0, 100), floats.randint(0, 6)),
+                                     struct.unpack(">d", floats.randbytes(8))[0]]))
+    for v in values:
+        cases.append({"op": "repr_float", "in": hexed(struct.pack(">d", v).hex()), "out": hexed(repr(v))})
+
     # int / int: one rounding of the exact quotient. The numbers are written
     # in decimal, the float as the hex of its 8 bytes. Halves between two
     # floats (2**53 + 1 over 1, and over powers of two), quotients just above
