@@ -563,7 +563,7 @@ the `gpu` correlation kernels. Its pieces, in the order proposed:
 | 5d | The correlation itself in `vsg-gpu`: SCC, GCC-PHAT, GCC-SCOT, whitened, onset, spectrogram (torchaudio's two transforms written out), and the dense run over a file | `correlation/methods/`, `gpu_correlation.py`, `dense.py` and its runners | done |
 | 5e | What a run's results say: the summary, the clusters (scikit-learn's DBSCAN, ported), drift and stepping diagnosis, sync stability | `dense.py` (summary), `drift_detection.py`, `sync_stability.py` | done |
 | 5f | VideoDiff | `videodiff.py` | done |
-| 5g | Source separation (1,781 lines around the `audio-separator` package and its models) | `source_separation.py` | to discuss first |
+| 5g | Source separation (1,781 lines around the `audio-separator` package and its models) | `source_separation.py` | under discussion: see "Piece 5g" |
 
 Found before starting 5c (2026-11-14): **the Python app's own maths depends on
 the CPU in the last bit.** On a CPU with AVX-512 (this one) numpy uses its
@@ -646,6 +646,48 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   filter, a `log10` per window of a run) any of these speeds is far below
   anything that could be noticed: a thousand calls at the slowest figure is
   2 ms. It would only matter in a loop over every sample.
+
+#### Piece 5g: source separation, what the maintainer has said so far (2026-11-14)
+
+- **Only the installed models count for now.** They are in
+  `<deployed app>/.config/audio_separator_models`, seven models of three
+  families:
+
+  | Family | Files |
+  |---|---|
+  | Demucs v4 (HTDemucs) | `htdemucs.yaml` with `955717e8-8726e21a.th` (the one the settings name today, mode "instrumental") |
+  | BS-Roformer | `model_bs_roformer_ep_368_sdr_12.9628.ckpt`, `bs_roformer_vocals_revive_v3e_unwa.ckpt`, `bs_roformer_instrumental_resurrection_unwa.ckpt`, each with its `.yaml` |
+  | MelBand Roformer | `mel_band_roformer_kim_ft2_unwa.ckpt`, `mel_band_roformer_kim_ft2_bleedless_unwa.ckpt`, `mel_band_roformer_instrumental_bleedless_v3_gabox.ckpt`, with two `.yaml` |
+
+  That is two network designs to write on torch C++ (Demucs; the Roformer,
+  whose two kinds differ in how the spectrum is cut into bands), the way
+  `audio-separator` runs each (about 5,500 lines of Python there: loading
+  and normalising the audio, chunks with overlap, the stems), and reading
+  the weight files, which are PyTorch's own zip-and-pickle format.
+- **The model folders are to be put in order with this piece.** Today the
+  Python app has two: `.config/` (settings backups, logs, reports, fonts,
+  OCR dictionaries, and the separation and ISC models) and `models/` (ISC,
+  OCR, Silero VAD, SSCD). The maintainer leans to one config folder with
+  the models inside it. The native app's config and data folders have not
+  been discussed yet: to settle before 5g starts.
+- **VideoDiff is to be reworked later** (maintainer): the port is as the
+  Python app has it; its weak results on real files are a matter for that
+  rework, not this port.
+- **Nothing may be lost on the way: options, settings, features.** Checked
+  2026-11-14: the Python app has 164 settings; 54 are in the native app
+  under the same name and a few more under another (the log and mux
+  settings, the tool paths). The other 110 belong to pieces not ported yet
+  (OCR 18, stepping correction 27, video-verified 13, subtitles 5,
+  chapters, post-mux, paths), to the analysis step (`analysis_mode`,
+  `analysis_lang_source1`, `analysis_lang_others`, `sync_mode`,
+  `stepping_enabled`), or are switches of the Python implementation with
+  nothing to switch here (`correlation_run_in_subprocess`,
+  `audio_decode_native`, `ocr_run_in_subprocess`,
+  `video_verified_run_in_subprocess`; `videodiff_path`,
+  `videodiff_error_min`, `videodiff_error_max` are read by no code).
+  Proposed: a table of every Python setting with where it went (ported
+  under which name, comes with which piece, or dropped and why), and a
+  test that fails when a Python setting is not in it.
 
 #### Piece 5f: VideoDiff, and the one rule that had to be fixed
 
