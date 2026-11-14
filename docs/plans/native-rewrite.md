@@ -435,7 +435,36 @@ correctly rounded value is the same everywhere. To decide: vendor CORE-MATH
 (one C file per function, self-contained) in `libs/` and use it wherever the
 native app takes one of these functions on a value that matters, with the
 reference for those values computed at high precision instead of taken from
-numpy. Its speed against the system library is not measured yet.
+numpy.
+
+Speed, measured the same day (`check/mathspeed.c`, `check/numpyspeed.py`;
+nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
+
+| Function | System library | CORE-MATH, built for any PC | CORE-MATH, built for this CPU | numpy with AVX-512 | numpy without |
+|---|---|---|---|---|---|
+| `sin` | 12.1 | 8.2 | 4.5 | 14.4 | 14.1 |
+| `cos` | 12.8 | 8.2 | 4.5 | 14.4 | 14.9 |
+| `tan` | 15.7 | 52.2 | 21.0 | 3.5 | 17.6 |
+| `exp` | 4.4 | 4.7 | 2.8 | 0.7 | 4.9 |
+| `log` | 2.7 | 9.9 | 3.0 | 0.7 | 2.2 |
+| `log10` | 4.9 | 12.7 | 3.2 | 0.8 | 5.2 |
+| `atan` | 11.8 | 8.8 | 7.1 | 0.8 | 12.0 |
+
+- Built for this CPU, CORE-MATH is as fast as the system library or faster,
+  except `tan` (a third slower). Built for any PC it is up to 3.7 times
+  slower on `tan`, `log` and `log10`, because the fused multiply-add it leans
+  on becomes a call into the system library instead of one instruction.
+- On a CPU with no fused multiply-add at all (before about 2013) that call
+  is done in software: 100 to 2,200 ns per call (mimicked with
+  `GLIBC_TUNABLES=glibc.cpu.hwcaps=-FMA,-FMA4`). Still correct, only slow.
+- numpy's AVX-512 code is the fastest by far (eight values at a time), which
+  is what it gives up accuracy for.
+- Both CORE-MATH builds give the same answers (compared on 2,000,000 values
+  per function).
+- For what the app does with these functions on the CPU (a `tan` or two per
+  filter, a `log10` per window of a run) any of these speeds is far below
+  anything that could be noticed: a thousand calls at the slowest figure is
+  2 ms. It would only matter in a loop over every sample.
 
 For 5d the torch question comes back (2.14.1 here, 2.12.1 in the Python
 app). Proposed: build `vsg-gpu` once against the 2.12.1 copy that is still in
