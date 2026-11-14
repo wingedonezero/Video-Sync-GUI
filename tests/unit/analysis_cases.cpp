@@ -4,18 +4,27 @@
 // tests/data/delay_selection.json (tests/test_delay_selection.py): the delay
 // chosen from a run's window results, with the raw value as the hex of its 8
 // bytes, and every log line.
+//
+// tests/data/analysis_tracks.json (tests/test_analysis_tracks.py): the track
+// chosen for correlation, container delays, the delay chain, the global
+// shift; a case names one of the file's mkvmerge -J answers.
 
 #include <bit>
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include <json.hpp>
 
 #include "analysis/delay_selection.h"
+#include "analysis/global_shift.h"
+#include "analysis/tracks.h"
+#include "media/mkv_info.h"
 
 namespace {
 
@@ -39,6 +48,82 @@ json levels(const std::vector<Note> &notes) {
     json out = json::array();
     for (const Note &note : notes) out.push_back(json::array({static_cast<int>(note.level), static_cast<int>(note.code)}));
     return out;
+}
+
+double from_bits(const std::string &hex) { return std::bit_cast<double>(std::stoull(hex, nullptr, 16)); }
+
+std::string text_or_empty(const json &value) { return value.is_null() ? std::string() : value.get<std::string>(); }
+
+std::optional<int64_t> whole_or_none(const json &value) {
+    return value.is_null() ? std::nullopt : std::optional(value.get<int64_t>());
+}
+
+// The cases of tests/data/analysis_tracks.json.
+json tracks_case(const json &c, const json &files) {
+    const std::string op = c["op"];
+    if (op == "lang") {
+        const auto lang = normalize_lang(text_or_empty(c["lang"]));
+        return lang ? json(*lang) : json(nullptr);
+    }
+    if (op == "chain") {
+        const DelayChain chain = calculate_delay_chain(Ms(c["rounded"].get<int64_t>()), from_bits(c["raw"]),
+                                                       Ms(c["container"].get<int64_t>()), c["key"].get<std::string>());
+        return json::array({chain.final_delay.value, to_bits(chain.final_raw_ms), texts(chain.log)});
+    }
+    media::MkvInfo info;
+    const bool has_file = !c["file"].is_null();
+    if (has_file) {
+        auto parsed = media::parse_mkv_info(files[c["file"].get<size_t>()].get<std::string>());
+        if (!parsed) return json{{"error", parsed.error().text}};
+        info = std::move(*parsed);
+    }
+    std::vector<media::MkvTrack> audio;
+    for (const media::MkvTrack &track : info.tracks)
+        if (track.type == "audio") audio.push_back(track);
+    if (op == "stream") {
+        const auto stream = audio_stream_for(info, text_or_empty(c["lang"]));
+        return stream ? json::array({stream->first, stream->second}) : json(nullptr);
+    }
+    if (op == "select") {
+        const TrackChoice choice = select_audio_track(audio, text_or_empty(c["language"]), whole_or_none(c["index"]),
+                                                      c["label"].get<std::string>());
+        json track = nullptr;
+        if (choice.track)
+            track = json::array({choice.track->track_id, choice.track->track_index, choice.track->selected_by,
+                                 choice.track->language, choice.track->codec, choice.track->channels,
+                                 choice.track->formatted_name});
+        json details = json::array();
+        for (size_t i = 0; i < audio.size(); i++) details.push_back(format_track_details(audio[i], i));
+        return json::array({std::move(track), texts(choice.log), std::move(details)});
+    }
+    const ContainerDelays container = container_delay_info(info, op == "container" ? c["label"].get<std::string>() : "Source 1");
+    if (op == "container") {
+        json delays = json::array();
+        for (const auto &[id, delay] : container.info.audio_delays) delays.push_back(json::array({id, delay.value}));
+        return json::array({json::array({container.info.video_delay.value, std::move(delays), 0}), texts(container.log)});
+    }
+    if (op == "actual") {
+        const TrackDelay found = find_actual_correlation_track_delay(container.info, has_file ? &info : nullptr,
+                                                                    whole_or_none(c["track"]), text_or_empty(c["lang"]),
+                                                                    Ms(c["default"].get<int64_t>()));
+        return json::array({found.delay.value, texts(found.log)});
+    }
+    // "shift"
+    std::map<std::string, Ms> delays;
+    std::map<std::string, double> raws;
+    for (const auto &[source, delay] : c["delays"].items()) delays[source] = Ms(delay.get<int64_t>());
+    for (const auto &[source, raw] : c["raws"].items()) raws[source] = from_bits(raw);
+    std::vector<LayoutItem> layout;
+    for (const json &item : c["layout"]) layout.push_back({item["source"], item["type"]});
+    const GlobalShift shift =
+        calculate_global_shift(delays, raws, layout, has_file ? &container.info : nullptr, c["required"].get<bool>());
+    const ShiftedDelays shifted = apply_global_shift_to_delays(delays, raws, shift);
+    json new_delays = json::object(), new_raws = json::object();
+    for (const auto &[source, delay] : shifted.delays) new_delays[source] = delay.value;
+    for (const auto &[source, raw] : shifted.raw_delays) new_raws[source] = to_bits(raw);
+    return json::array({json::array({shift.shift.value, to_bits(shift.raw_shift_ms), shift.most_negative.value,
+                                     to_bits(shift.most_negative_raw_ms), shift.applied}),
+                        texts(shift.log), std::move(new_delays), std::move(new_raws), texts(shifted.log)});
 }
 
 json run(const json &c, const json &runs) {
@@ -77,6 +162,8 @@ int run_analysis_cases(const char *path) {
         return 2;
     }
     const json data = json::parse(std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
-    for (const json &c : data["cases"]) std::printf("%s\n", run(c, data["runs"]).dump(-1, ' ', true).c_str());
+    const bool tracks = data.contains("files");
+    for (const json &c : data["cases"])
+        std::printf("%s\n", (tracks ? tracks_case(c, data["files"]) : run(c, data["runs"])).dump(-1, ' ', true).c_str());
     return 0;
 }

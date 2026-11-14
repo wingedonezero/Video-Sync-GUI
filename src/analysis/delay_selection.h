@@ -21,8 +21,7 @@
 #include <string_view>
 #include <vector>
 
-#include "base/log.h"
-#include "base/msg.h"
+#include "analysis/note.h"
 #include "base/types.h"
 
 namespace vsg::analysis {
@@ -51,13 +50,6 @@ struct DelaySettings {
     double first_stable_early_pct = 15.0;
     double early_cluster_early_pct = 15.0;
     double early_cluster_min_presence_pct = 10.0;
-};
-
-// A line for the log, with its level and, for a warning or an error, its number.
-struct Note {
-    LogLevel level = LogLevel::Info;
-    Msg code = Msg::None;
-    std::string text;
 };
 
 // The delay that rules the early part of the file: the most common rounded

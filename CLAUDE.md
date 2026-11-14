@@ -58,8 +58,9 @@ src/engine/  commands, events, the GPU worker's launcher (later: jobs,
              orchestrator, steps)
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing: the only module that includes FFmpeg
-src/analysis/  choosing a delay from a correlation run's results (later:
-             decoding, filters, the diagnosis of drift and stepping)
+src/analysis/  choosing a delay from a correlation run's results, which
+             audio track is correlated, container delays, the global shift
+             (later: decoding, filters, the diagnosis of drift and stepping)
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
              passthrough cuts, the FLAC finisher

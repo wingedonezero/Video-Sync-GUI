@@ -67,6 +67,9 @@ enum class Msg : int {
     AnalysisTooFewWindows = 700,
     AnalysisSelectionFallback = 701,
     AnalysisInputInvalid = 702,
+    AnalysisNoAudioTrack = 703,
+    AnalysisTrackIndexInvalid = 704,
+    AnalysisNoStreamInfo = 705,
 
     // 900: command line
     UsageError = 900,
