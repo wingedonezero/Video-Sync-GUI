@@ -387,6 +387,26 @@ the `gpu` correlation kernels. Its pieces, in the order proposed:
 | 5f | VideoDiff | `videodiff.py` | |
 | 5g | Source separation (1,781 lines around the `audio-separator` package and its models) | `source_separation.py` | to discuss first |
 
+Found before starting 5c (2026-11-14): **the Python app's own maths depends on
+the CPU in the last bit.** On a CPU with AVX-512 (this one) numpy uses its
+own vector code for some functions, and it does not always give the same
+last bit as the system's maths library, which numpy uses on other CPUs and
+which C++ uses. Measured here, numpy against the system library on 200,000
+values each: `tan` differs on 0.5% of them, `exp` on 4.6%, `log10` on 5.1%;
+`sin`, `cos`, `sqrt` and the complex `exp` and `sqrt` never.
+For the band-pass filter (`scipy.signal.butter`, which takes a `tan`): the
+default filter (order 5, 300 to 3400 Hz at 48 kHz) has the same coefficients
+either way and filters 480,000 samples to the same bits; of 300 other
+settings, 1 gets different coefficients. (`Tests/native_port/analysis/filter_bits.py`,
+run with and without `NPY_DISABLE_CPU_FEATURES`.)
+Plan for 5c: the native filters use the system's maths library, and the
+reference is generated with numpy's AVX-512 code switched off, so "the same
+as the Python app" means the same as the Python app on a CPU without
+AVX-512, and the same as on this one for the default filter. The other way
+would be a library that always gives the correctly rounded value (the same
+on every machine, but then not the Python app's bits on any). To settle with
+open item 9.
+
 For 5d the torch question comes back (2.14.1 here, 2.12.1 in the Python
 app). Proposed: build `vsg-gpu` once against the 2.12.1 copy that is still in
 `/opt/libtorch` and require the same bits as the Python app there, which
