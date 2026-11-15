@@ -51,6 +51,7 @@ Started 2026-11-13.
 | 6c (first part). Moving a track, and saving it on its frames (`src/subtitles/sync`, `duration_audit`, the writers) | `apply_delay_to_events` (one delay, or an exact frame shift, each line's move recorded on it), `build_frame_shift` (when a verified frame match becomes an exact shift; the formula as the stand-in), `time_based_sync`; `ass_bytes` / `srt_bytes` / `write_file` with a frame grid (every line rounded so that it stays on its frame); `clamp_events_to_video_end`, `audit_subtitle_duration`; the records a track carries (`SyncRecord`, `SteppingRecord`, `OperationRecord`). `vsg sub-convert` with `--delay`, `--frames-of` and `--index-folder`. **Same as the Python app on 255 cases** |
 | 6c (second part). The style operations (`src/subtitles/style_ops`) | `rescale_geometry` (a script mapped onto another video's picture by displayed shape, in exact fractions), `scale_override_tags` (every position, size, clip and drawing of a line's tags, `\\t()` blocks inside out), `scale_drawing`, `scale_effect`, `apply_rescale`; `apply_style_patch`, `apply_font_replacement`, `apply_size_multiplier`, `apply_style_filter`; `qt_color_to_ass`, `ass_color_to_qt`. `vsg sub-convert` with `--rescale`, `--target-sar`, `--source-dar`, `--source-size`, `--font-scale`. **Same as the Python app on 655 cases**. Not here: the `StyleEngine` class of `style_engine.py`, which is the style editor's working copy of a file and comes with the GUI |
 | 6c (third part). Stepping, the JSON form, the diagnostics (`src/subtitles/stepping`, `json_form`, `diagnostics`) | `apply_stepping` (a track's lines moved by an audio edit list, judged by a line's start, middle or longest stretch); `json_text`, `save_json` (a track as the JSON document the Python app saves beside its output: what sync did to each line, the operations applied); `raw_ass_timestamps`, `timestamp_precision`, `parse_ass_time_text` (an ASS file's times as written, for the log). **Same as the Python app on 166 cases; the JSON documents byte for byte** |
+| 6d (first part). A video's pictures (`src/media/frames`, `libs/zimg`) | `FrameReader` (a video opened with its ffms2 index; frame n as 8-bit RGB planes, in any order; the clip's frame count, size and rate; a frame's time; what the decoder says of it), made of ffms2 called as its VapourSynth plugin calls it and zimg called with the settings VapourSynth's `resize.Bicubic(format=RGB24, matrix_in_s="170m")` builds. No VapourSynth. `vsg-unit frames`. **Byte-identical to the Python app's `open_clip` on 2,536 frames of 104 videos made for the rules, and on 852 frames of six real files, in both builds** |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -145,6 +146,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Text encodings (not a port: the Encoding Standard, with a browser as the reference) | https://encoding.spec.whatwg.org/ : the decoders for the 38 encodings it names (UTF-8, UTF-16LE/BE, gb18030 and GBK, Big5, EUC-JP, ISO-2022-JP, Shift_JIS, EUC-KR and 28 single-byte ones), and the 228 names they go by | `src/base/encoding.cpp`, written from the standard's text; tables built from `libs/encoding` by `mk/gen_encoding_tables.cpp` | 100 cases (`tests/data/encoding.json`, made in Chrome 156 by `tests/reference/gen_encoding.js`): in each encoding every single byte and every pair of bytes, and 20,000 random byte strings; every four-byte sequence of gb18030; every three-byte sequence of EUC-JP; every pair of bytes after each ISO-2022-JP escape (327,674 texts); 21 single texts (the four places where the browser leaves the standard's text, and ISO-2022-JP escape sequences in a row); all 228 names in every spelling | every sweep's digest identical; in the four places the standard's text is followed (see "Piece 6a") |
 | A video's frame index | what the Python app gets from VapourSynth's ffms2 plugin in `frame_utils/frame_table.py` (`build_frame_table`) and `video_reader.py` (the index file's name) | `src/media/frame_index.cpp`, ffms2 itself through its C interface (`libs/ffms2`) | in the suite: six clips made by our ffmpeg (MPEG-2 and MPEG-4, with B-frames, in Matroska, MP4 and MPEG-TS, at 24000/1001, 30000/1001 and 25), the truth being each file's own packets as ffprobe lists them; an index used again, a file that is no index, another video's index, a file without video, a folder that is not there; 48 index names. Outside the suite: 10 real files against the Python app's plugin (a WEB episode, two Blu-ray, two DVD, a 480p encode, four short ones) | every frame's time the packets' own; the timecodes byte for byte the Python app's on all 240,746 frames; the same names |
 | Frame grids and rounding | `frame_utils/frame_clock.py`, `frame_table.py` (`FrameTable`, `FrameShift`, `frame_at`, `check_timeline`, `parse_timecodes_v2`), `surgical_rounding.py`, `frame_grids.py` (`matched_frame_range`, the notes of `source1_frame_table`, `format_clock`) | `src/subtitles/frame_grid.cpp`, `surgical_rounding.cpp`; `src/base/pystats.cpp` (`fsum`, `fmean`, `median`) | 1,444 cases (`tests/data/frame_timing.json`). 39 timelines made by the rules real files follow: constant rates kept in whole milliseconds (a half rounded up, or cut), times to a hundredth of a millisecond, soft telecine, a start at 66 and 83 ms, holes, a last frame stamped late, a clock that creeps, a jump of 2 and 5 ms, 2 and 3 frames, times given out of order, and five that are no frame list. 11 clocks. Each asked about 300 times around its frames (on them, half a millisecond and a hundredth off, cut, rounded, between, before the first, past the last, where the next frame would be). 266 frame shifts (13 offsets from -500 to 500 frames, an end before, inside and past the frames or none, frame by frame or not, tables and clocks on either side: 76,496 times moved), 32 rounding runs (12 grids and 4 clocks at both precisions: 12,412 single times, 6,978 lines), 900 matches of two timelines (every reason to refuse, tails, creep), 18 timecode files, 123 lists through the exact sum | every answer identical: every float bit for bit, every log line |
+| A video's pictures as RGB | `sync_mode_plugins/video_verified/sliding_core.py` (`open_clip`, and the `_AbsoluteTime` it reads): VapourSynth's ffms2 plugin, then `resize.Bicubic(format=vs.RGB24, matrix_in_s="170m")` | `src/media/frames.cpp`: ffms2 itself as the plugin calls it (`libs/ffms2/src/vapoursynth/vapoursource4.cpp`), zimg (`libs/zimg`) as VapourSynth R73's `vsresize.cpp` calls it | 104 videos made by our ffmpeg (`tests/data/frames.json`): 12 matrices marked or not, at three sizes, three of them also with the transfer or primaries they need; limited, full and unmarked range, MJPEG's full range; four chroma positions; transfer and primaries marked; 8 to 16 bits; 4:2:0, 4:2:2, 4:4:4, 4:4:0, 4:1:1, 4:1:0; with alpha; grey; planar and packed RGB; RGB and grey marked limited range; grey with alpha (which ffms2 turns into 4:2:0); odd sizes, 2x2; frames marked interlaced, top or bottom first, in MPEG-2 and FFV1; Matroska, MP4, MPEG-TS; B-frames; holes; a late start. Each video's frames in order, backwards, anywhere, and two that are not there. Outside the suite: six real files (WEB, two Blu-ray, a 480p encode, a DVD, 10-bit HEVC), 142 frames each | all 2,536 frames' RGB bytes, times and markings identical; the same 376 refusals (seven videos whose markings zimg will not convert, and frames that are not there); all 852 real frames identical |
 | Video properties | `frame_utils/video_properties.py` | `src/media/video_properties.cpp` | 2,376 cases (`tests/data/video_properties.json`): ffprobe and mediainfo replaced by stand-ins that print what the case says. 18 kinds of video with each of 24 answers of mediainfo (not installed, failed, interlaced, soft telecine, variable without pulldown, progressive, blank values, original rates of 25, 59.94, 0, below 0, infinite, not a number, odd spacing, another key only); 77 odd answers of ffprobe (every field missing, empty, "N/A", a word, spaces; rates of 0/0, three parts, infinite; the edges of the 1 % rule and of the soft-telecine rule; every DVD size; no streams, no JSON, a failure) with three of mediainfo; 81 through the frame-rate reader; 1,632 pairs compared. Outside the suite: 11 real files through `vsg video-props` and the Python app, both with our ffprobe and the installed mediainfo | every property, every log line, the three command lines identical; where a value cannot be read the log line is the same up to the reason |
 | Moving a track, saving with a frame grid, lines past the video's end | `sync_utils.py`, `sync_mode_plugins/time_based.py`, `operations/duration_audit.py`, the `clock` path of `writers/ass_writer.py` and `srt_writer.py`, the per-line and per-operation records of `data.py` | `src/subtitles/sync.cpp`, `duration_audit.cpp`, `ass.cpp`, `srt.cpp` | 255 cases (`tests/data/subtitle_sync.json`): 53 tracks moved (8 delays; 17 frame shifts between tables, a table and a clock, with an end, frame by frame; the formula's own shift), 92 decisions whether a frame shift is made (every condition before frame times are read, Source 1's or the source's times unreadable with and without a formula, 18 matches of two timelines), 48 time-based syncs (both ways, 0, 1 and 25 lines), 18 tracks each written as ASS and as SRT with each rounding and one of 8 grids or none (108 files), 44 tracks against a video's end (11 durations, lines around the end to the hundredth of a millisecond, texts of every length) | every time bit for bit, every record, log line and warning, every written file's bytes |
 | Style operations | `operations/style_ops.py`; `qt_color_to_ass` and `ass_color_to_qt` of `style_engine.py` | `src/subtitles/style_ops.cpp` | 655 cases (`tests/data/style_ops.json`): 456 geometries (12 PlayRes sizes, 8 targets, 7 display aspects, 7 pixel aspects, LayoutRes, the source's size, scaled borders or not); 945 texts' override tags scaled under 7 geometries (every tag kind, `\\t()` with times, nested, without its closing parenthesis; rectangle and vector clips; drawings after `\\p`; numbers in every form `float()` reads; braces that do not match); 23 drawings under 5 scales; 23 scroll and banner effects under 7 geometries; 125 whole files rescaled and written (20 forms of [Script Info]: no resolution, half of one, one that is no number, LayoutRes whole, half and bad, ScaledBorderAndShadow in each spelling; 10 targets with and without the source's aspect and size); 9 style patches, 9 font replacements, 16 size multipliers, 20 style filters, each written; 37 colours both ways | every float bit for bit, every text, log line, record and written file's bytes; the same files refused |
@@ -583,6 +585,39 @@ a mistake or a doubtful choice. None is changed without a decision.
 46. **The track processor accepts a size multiplier only from 0.5 to 3**
     (outside it logs a warning and does nothing), though the operation
     itself takes 0.1 to 10. To keep in mind for the job's step.
+47. **A video that names no matrix is turned into RGB as BT.601, whatever
+    its size; one that names a matrix is turned with its own.** The Python
+    code asks for `matrix_in_s="170m"`, and VapourSynth lets the video's own
+    marking win over that. So an unmarked 1080p Blu-ray (which is BT.709 by
+    every convention) is converted as BT.601, while a WEB copy of the same
+    episode marked BT.709 is converted as BT.709: the two are compared in
+    slightly different colours. Of the three HD files among the six real
+    ones tried, two name no matrix (a Blu-ray remux and a 10-bit HEVC encode).
+48. **A frame the decoder marks interlaced is converted as two fields**,
+    its chroma brought to full size inside each field; an unmarked frame is
+    converted whole. The marking is the decoder's per frame, not what the
+    content is: a progressive picture coded as interlaced gets the field
+    treatment, and frames of one video can differ.
+49. **A video whose colour marking zimg will not convert gives no frame at
+    all**: BT.2020 constant luminance, ICtCp or chroma-derived matrices
+    with no transfer named, the RGB "matrix" on a YUV picture, a YUV
+    matrix on an RGB picture. In the Python app the read raises, the
+    matcher logs "BACKEND ERROR" for every position and the audio delay is
+    used. Here `read_rgb` fails with message 306 for the same frames.
+50. **A subsampled picture with an odd width or height loses its last
+    column or row** (the ffms2 plugin crops the clip to what the format
+    can hold): 97x65 in 4:2:0 is read as 96x64.
+51. **Pictures in a pixel format that is not planar are converted by ffms2
+    first, to the nearest planar one it finds**, and that can be a
+    surprising one: grey with alpha becomes 4:2:0 YUV. Kept, since the
+    frames come out the same as the Python app's.
+52. **The RGB a frame becomes depends on the CPU.** zimg chooses its code
+    when it runs (VapourSynth asks for "the best, 512-bit allowed"), and
+    its AVX-512, AVX2 and plain code do not round every value alike: with
+    the choice forced to AVX2, 6 of the first 93 test videos had a frame
+    with other bytes; with plain code, 18. The Python app has the same
+    property. The reference and the real-file comparison were made on this
+    machine (Ryzen 9 9900X, AVX-512); the test skips on a CPU without it.
 
 ### Fixed here: the Python app is wrong
 
@@ -1282,6 +1317,51 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
 
+#### Piece 6d, first part: the frame reader, notes (2026-11-14)
+
+- **zimg 3.0.6 was chosen** (maintainer: "yes, download it"), the newest
+  release; the Python app's VapourSynth loads the system's 3.0.5. Built
+  from source with the flags of its own `Makefile.am`, 3.0.6 gave the same
+  852 real frames as 3.0.5 before it went into `libs/`.
+- **The output format is asked of ffms2 exactly as the plugin asks**
+  (`FFMS_SetOutputFormatV2` with every planar format in this machine's
+  byte order, then with the one ffms2 picked). After that ffms2 reports
+  the stream's colour markings, not each frame's, and turns MJPEG's
+  "full-range" pixel formats into the plain ones with the range marked
+  full. A first test program that skipped this call still matched the six
+  real files; the made videos (MJPEG, packed RGB, grey with alpha) need it.
+- **zimg wants every row to start on a 64-byte boundary** when its
+  512-bit code runs. The planes are copied into such buffers on the way in
+  and out, as VapourSynth's own frames are laid out.
+- **zimg's bicubic, given no parameters, is b=0, c=0.5** (Catmull-Rom):
+  forcing those two numbers changed nothing, forcing 1/3 and 1/3 changed
+  65 videos.
+- **The index is the frame table's** (`read_frame_index`): one function
+  now opens a video for both, so a job indexes a video once.
+- **71 rules broken on purpose, one at a time**; 61 make a test fail. The
+  other 10 change no frame, and why: a palette format is refused by the
+  next check anyway; no decoder hands out a big-endian format; asking
+  ffms2 a second time for the one format matters only if a video's format
+  changed midway; there is no planar format with two components; the time
+  formula with the division done first gives the same number (every time
+  base's numerator is a multiple of 1000); ffms2 itself refuses the frame
+  one past the end; where the chroma sits means nothing without
+  subsampling; Catmull-Rom is zimg's default; converting 8-bit RGB to
+  itself is a copy; a conversion kept from an earlier frame is never the
+  wrong one because a video's markings do not change within whole
+  pictures or within fields. Four gaps the first pass showed were closed
+  with eleven more videos (RGB and grey marked limited; matrices that
+  convert only with a transfer or primaries named).
+- **Not tried, for want of a way to make them**: float pictures (our
+  ffmpeg cannot write one), a video whose size or format changes midway
+  (ffms2 scales every later frame to the first one's size, with swscale;
+  here the same calls are made, untested).
+- **Still to do in 6d**: the matcher's CPU side, the descriptors in the
+  GPU worker (frames go to it as these RGB planes), the command, the frame
+  audit; BestSource against ffms2 on VC-1, M2TS and TS (no such file was
+  found); whether the visual check (`visual_verify.py`) is ported now or
+  set aside.
+
 #### Piece 6c: time-based sync and the operations, notes
 
 - **In parts**, because it is about 4,400 lines of Python: (1) moving a
@@ -1293,6 +1373,15 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   `track_processor.py` once the job's own parts are taken out (those come
   with the job), the stepping operation, the JSON form of a track,
   checkpoint selection, the timestamp diagnostics.
+- **The last row of an interlaced picture with an odd height is black
+  here.** Converted as two fields of half the height, such a picture has
+  one row that neither field writes. VapourSynth hands on whatever its
+  memory held there, so the Python app's row changes from run to run; a
+  frame read here is the same every time. (Only 4:4:4, 4:2:2 or grey
+  pictures can have an odd height.)
+- **A frame's time comes from the index, without decoding the frame.** The
+  Python code fetches the frame to read its `_AbsoluteTime`; the number is
+  the same (it is the plugin's own formula on the index's values).
 - **A sync mode is a function here**, not a plugin looked up by name: the
   step that runs a job picks one. The Python registry has two entries.
 - **An operation's parameters and details** are a dictionary in the
@@ -1688,7 +1777,7 @@ the C++ torch package carries the same GPU libraries.
 | Settings | A TOML file written by the program, as in Disc-Remuxer: every setting with its help, new settings added at their default, dead ones removed (both logged), written as a new file then swapped in, previous file kept as `.bak`. One-time import of `settings.json` with a report of what did not carry over |
 | OpenCV | Built in `libs/` (core and image-processing modules only) |
 | Frame source | ffms2 (its master of 2026-04-27, in `libs/`), called through its own C interface, not through VapourSynth. BestSource was measured beside it on five whole files: the same pictures and times, a first open of 4 to 81 s against under a second (maintainer, 2026-11-14: ffms2 for now, it can be swapped later) |
-| VapourSynth | Kept, newer version (R73 installed, R82 upstream on 2026-11-01), plugins built in |
+| VapourSynth | Not needed by the app (found 2026-11-14, piece 6d): its two uses, `ffms2.Source` and `resize.Bicubic`, are ffms2's own interface and zimg, and those give the Python app's frames byte for byte. (Before: "kept, newer version, plugins built in". The Tests harness's `vivtc` and `bwdif` are not the app's.) |
 | Text encodings | The Encoding Standard (WHATWG): its published tables in `libs/encoding`, its decoders written out in `src/base/encoding`. Finding a subtitle file's encoding: byte order mark, UTF-16's zero bytes, UTF-8, else uchardet (in `libs/`), the order Subtitle Edit uses (maintainer, 2026-11-14: a real standard, not what Python happened to give; no word lists) |
 | Spell check | enchant with hunspell under it, both in `libs/` (maintainer, 2026-11-14: enchant can use other spell-check libraries when they are present, and the Python app has been using it through pyenchant) |
 | Repo layout | Python app in `python/`; native tree at the root: `src/`, `libs/`, `mk/`, `build.sh` |
@@ -1795,7 +1884,7 @@ sanitizers in the debug build.
 |---|---|---|
 | PySide6 | GUI (QtCore, QtGui, QtWidgets only) | Qt 6, host's |
 | torch | correlation, VAD, frame matching, OCR | torch C++, shared folder |
-| VapourSynth | `ffms2.Source`, `resize.Bicubic`; the Tests harness also uses `vivtc` (VFM, VDecimate), `bwdif`, `std.*` | VapourSynth core + plugins in `libs/` |
+| VapourSynth | `ffms2.Source`, `resize.Bicubic`; the Tests harness also uses `vivtc` (VFM, VDecimate), `bwdif`, `std.*` | ffms2 and zimg in `libs/`, called directly (`src/media/frames`); no VapourSynth |
 | PyAV | subtitle editor preview | the FFmpeg fork's libraries |
 | opencv-python | colour convert, threshold, median blur, contours, drawing, one resize | OpenCV in `libs/` |
 | lxml | chapter XML | a small XML library |
@@ -2115,7 +2204,7 @@ his own. Each piece uses only pieces already checked.
    | 6a | Subtitle data, the ASS and SRT parsers and writers | `subtitles/data.py`, `parsers/`, `writers/` (2,800) | none |
    | 6b | Frame timing: the real frame table, exact rounding, video properties | `frame_utils/frame_table.py`, `frame_clock.py`, `surgical_rounding.py`, `video_properties.py`, `frame_grids.py` (2,100) | ffms2 |
    | 6c | Time-based sync, the operations (style, rescale, duration checks), the edit plan, the track processor | `sync_mode_plugins/time_based.py`, `sync_dispatcher.py`, `operations/`, `edit_plan.py`, `track_processor.py`, `style_engine.py` (5,800) | none |
-   | 6d | Video-verified sync: frame reading, pHash, SSCD mixup in the GPU worker, the sliding matcher, the frame audit | `sync_mode_plugins/video_verified/`, `frame_utils/frame_hashing.py`, `frame_audit.py`, `visual_verify.py` (5,900) | zimg (proposed; see "Piece 6d"). Not OpenCV, not VapourSynth: ffms2 and zimg give the Python app's pixels byte for byte |
+   | 6d | Video-verified sync: frame reading, pHash, SSCD mixup in the GPU worker, the sliding matcher, the frame audit | `sync_mode_plugins/video_verified/`, `frame_utils/frame_hashing.py`, `frame_audit.py`, `visual_verify.py` (5,900) | zimg. Not OpenCV, not VapourSynth: ffms2 and zimg give the Python app's pixels byte for byte |
    | 6e | Image subtitles: the VobSub and PGS parsers and their timing | `ocr/parsers/`, `operations/vobsub_timing.py`, `pgs_timing.py`, `bitmap_audit.py` (3,800) | none |
    | 6f | OCR: PaddleOCR-VL 1.5 in the GPU worker, clean-up, dictionaries, the ASS output | the rest of `ocr/` (10,500) | enchant, hunspell, fonts |
 

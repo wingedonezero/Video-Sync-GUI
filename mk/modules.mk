@@ -5,7 +5,8 @@
 #   base    libc, the C++ library, tomlc17 (settings file), JSON, the Encoding
 #           Standard's tables (made into C++ at build time)
 #   media   base + FFmpeg (the only module here with FFmpeg's include path), ffms2
-#           (the index of a video's frames, built on FFmpeg), JSON (mkvmerge -J)
+#           (the index of a video's frames, built on FFmpeg), zimg (a decoded
+#           picture into RGB), JSON (mkvmerge -J)
 #   audio   base, media: the edit plan, exact sample arithmetic, cuts, the FLAC
 #           finisher
 #   analysis  base, media: delay selection (later: decode, filters, the
@@ -52,8 +53,8 @@ $(BUILD)/base/tomlc17.o: $(LIBS)/tomlc17/tomlc17.c
 $(eval $(call our_module,base,-isystem $(LIBS)/tomlc17 $(JSON_INC) -I$(BUILD)/gen,$(ENCODING_TABLES)))
 
 # ---- media ----
-media_EXTRA := $(FFMS2_OBJS)
-$(eval $(call our_module,media,-isystem $(FFMPEG)/include $(FFMS2_INC) $(JSON_INC),$(BUILD)/ffmpeg/.installed))
+media_EXTRA := $(FFMS2_OBJS) $(ZIMG_OBJS)
+$(eval $(call our_module,media,-isystem $(FFMPEG)/include $(FFMS2_INC) $(ZIMG_INC) $(JSON_INC),$(BUILD)/ffmpeg/.installed))
 
 # ---- audio ----
 $(eval $(call our_module,audio,$(JSON_INC),))

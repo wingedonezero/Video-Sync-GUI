@@ -41,6 +41,7 @@ enum class Msg : int {
     MkvInfoInvalid = 303,
     FrameIndexFailed = 304,    // a video's frames could not be indexed (unreadable, no video track, cannot be decoded)
     FrameIndexCancelled = 305,
+    FrameReadFailed = 306,     // one picture of a video could not be given (not decoded, a pixel format or colour marking that cannot be turned into RGB)
 
     // 400: GPU worker
     GpuWorkerMissing = 400,

@@ -36,6 +36,8 @@
 //   vsg-unit opus-file <file>     a real Ogg Opus file read and written again
 //   vsg-unit frame-index <video> <index file> [<timecodes out>]
 //                                 a video's frame index (media_cases.cpp)
+//   vsg-unit frames <video> <index file> <frame numbers file>
+//                                 a video's pictures as RGB (media_cases.cpp)
 //   vsg-unit hold-child <file>    starts a long-running child through the
 //                                 process runner, writing the child's pid to
 //                                 <file>, and waits: tests/test_process.py
@@ -80,6 +82,7 @@ int dump_frame_file(const char *family, const char *path); // audio_cases.cpp
 int dialnorm_file(const char *path);                       // audio_cases.cpp
 int opus_file(const char *path);                           // audio_cases.cpp
 int frame_index_file(const char *video, const char *index_path, const char *timecodes_out); // media_cases.cpp
+int frames_file(const char *video, const char *index_path, const char *numbers_path);              // media_cases.cpp
 int run_video_props_cases(const char *path);                                               // media_cases.cpp
 
 int main(int argc, char **argv) {
@@ -98,6 +101,7 @@ int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "dialnorm-file") == 0) return dialnorm_file(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "opus-file") == 0) return opus_file(argv[2]);
     if ((argc == 4 || argc == 5) && std::strcmp(argv[1], "frame-index") == 0) return frame_index_file(argv[2], argv[3], argc == 5 ? argv[4] : nullptr);
+    if (argc == 5 && std::strcmp(argv[1], "frames") == 0) return frames_file(argv[2], argv[3], argv[4]);
     if (argc == 3 && std::strcmp(argv[1], "hold-child") == 0) {
         std::string script = std::string("echo $$ > '") + argv[2] + "'; exec sleep 300";
         auto status = vsg::run_process({"/bin/sh", "-c", script}, {});

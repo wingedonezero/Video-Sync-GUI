@@ -18,6 +18,8 @@
 
 #include "base/pytext.h"
 #include "media/frame_index.h"
+#include "media/frames.h"
+#include "media/hash.h"
 #include "media/video_properties.h"
 
 int frame_index_file(const char *video, const char *index_path, const char *timecodes_out) {
@@ -49,6 +51,46 @@ int frame_index_file(const char *video, const char *index_path, const char *time
                              {"first_times", first}}
                                 .dump()
                                 .c_str());
+    return 0;
+}
+
+// `vsg-unit frames <video> <index file> <frame numbers file>`: a video's
+// pictures as RGB through src/media/frames.h. The first line is the clip (its
+// frame count, size, rate, pixel format); then one line per frame number of
+// the file: the SHA-256 of its R, G and B planes, its time, what the decoder
+// said of it; or the message number when it cannot be given.
+// tests/test_frames.py compares with what the Python app's open_clip gave.
+int frames_file(const char *video, const char *index_path, const char *numbers_path) {
+    using nlohmann::json;
+    auto reader = vsg::media::FrameReader::open(video, index_path);
+    if (!reader) {
+        std::printf("%s\n", json{{"fails", vsg::number(reader.error().code)}, {"text", reader.error().text}}.dump().c_str());
+        return 0;
+    }
+    std::printf("%s\n", json{{"frames", reader->frames()},
+                             {"width", reader->width()},
+                             {"height", reader->height()},
+                             {"fps", {reader->fps().num(), reader->fps().den()}},
+                             {"pixel_format", reader->pixel_format()}}
+                                .dump()
+                                .c_str());
+    std::ifstream numbers(numbers_path);
+    vsg::media::RgbFrame frame;
+    for (int64_t n; numbers >> n;) {
+        const auto marks = reader->read_rgb(n, frame);
+        if (!marks) {
+            std::printf("%s\n", json{{"n", n}, {"fails", vsg::number(marks.error().code)}, {"text", marks.error().text}}.dump().c_str());
+            continue;
+        }
+        vsg::media::Sha256 sum;
+        sum.update(frame.planes);
+        std::printf("%s\n", json{{"n", n},
+                                 {"sha256", sum.hex()},
+                                 {"time", std::format("{:016x}", std::bit_cast<uint64_t>(reader->time_s(n)))},
+                                 {"marks", {marks->matrix, marks->transfer, marks->primaries, marks->range, marks->chroma_location, marks->field_based}}}
+                                .dump()
+                                .c_str());
+    }
     return 0;
 }
 

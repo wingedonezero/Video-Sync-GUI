@@ -57,9 +57,10 @@ src/cli/     command line          -+ and events
 src/engine/  commands, events, the GPU worker's launcher (later: jobs,
              orchestrator, steps)
 src/media/   probing, the tool runner (text, and output streamed in pieces),
-             mkvmerge -J, hashing, a video's frame index (ffms2) and its
-             properties (ffprobe, mediainfo): the only module that includes
-             FFmpeg and ffms2
+             mkvmerge -J, hashing, a video's frame index (ffms2), its
+             pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
+             it) and its properties (ffprobe, mediainfo): the only module
+             that includes FFmpeg, ffms2 and zimg
 src/analysis/  the audio decode and the filters before correlation, which
              audio track is correlated, container delays, the correlation
              run over a file (windows, silence, results, summary), groups
@@ -104,8 +105,8 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   JSON header excepted, for worker messages). A step
   only decides which module calls to make and in what order. If code could be
   run by the command line without a job, it belongs in a module.
-- **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg and ffms2 only in
-  `src/media`, uchardet only in `src/subtitles`.**
+- **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg, ffms2 and zimg
+  only in `src/media`, uchardet only in `src/subtitles`.**
 - **Front ends never reach past the engine.** New behaviour is an engine call
   plus events; both front ends then get it.
 - **`src/gpu` uses only header-only files of `src/base`** (it is built apart,

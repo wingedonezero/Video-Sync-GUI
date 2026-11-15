@@ -12,6 +12,7 @@
 #include <ffms.h>
 
 #include "base/pytext.h"
+#include "media/ffms_source.h"
 #include "media/hash.h"
 
 namespace vsg::media {
@@ -30,10 +31,8 @@ void start_ffms2() {
     });
 }
 
-struct ErrorText {
-    char buffer[1024] = {};
-    FFMS_ErrorInfo info{FFMS_ERROR_SUCCESS, FFMS_ERROR_SUCCESS, sizeof(buffer), buffer};
-};
+using detail::ErrorText;
+using detail::OpenedVideo;
 
 int FFMS_CC stop_when_cancelled(int64_t, int64_t, void *cancel) {
     return static_cast<const std::atomic<bool> *>(cancel)->load() ? 1 : 0;
@@ -51,9 +50,10 @@ using IndexPtr = std::unique_ptr<FFMS_Index, IndexDeleter>;
 
 // One go at what the plugin's Source() does. `stale` is set when the index
 // file was there and was not used.
-Result<FrameIndex> read_once(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel, bool &stale) {
+Result<OpenedVideo> open_once(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel, int threads, bool &stale) {
     ErrorText e;
-    FrameIndex out;
+    OpenedVideo opened;
+    FrameIndex &out = opened.index;
     IndexPtr index;
     if (exists(index_path)) {
         index.reset(FFMS_ReadIndex(index_path.c_str(), &e.info));
@@ -87,11 +87,10 @@ Result<FrameIndex> read_once(const std::string &video, const std::string &index_
     // The video is opened as the plugin opens it: a video that cannot be
     // decoded gives no frame times in the Python app, and none here. This is
     // also where ffms2 refuses an index that belongs to another video.
-    FFMS_VideoSource *source = FFMS_CreateVideoSource(video.c_str(), out.track, index.get(), 1, FFMS_SEEK_NORMAL, &e.info);
-    if (!source) return fail(Msg::FrameIndexFailed, std::format("{} cannot be opened: {}", video, e.buffer));
-    out.source_frames = FFMS_GetVideoProperties(source)->NumFrames;
-    FFMS_DestroyVideoSource(source);
-    return out;
+    opened.source.reset(FFMS_CreateVideoSource(video.c_str(), out.track, index.get(), threads, FFMS_SEEK_NORMAL, &e.info));
+    if (!opened.source) return fail(Msg::FrameIndexFailed, std::format("{} cannot be opened: {}", video, e.buffer));
+    out.source_frames = FFMS_GetVideoProperties(opened.source.get())->NumFrames;
+    return opened;
 }
 
 // pathlib: Path(path).parent.name
@@ -104,12 +103,13 @@ std::string parent_name(std::string_view path) {
 
 } // namespace
 
-Result<FrameIndex> read_frame_index(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel) {
+Result<detail::OpenedVideo> detail::open_indexed_video(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel,
+                                                       int threads) {
     start_ffms2();
     bool stale = false;
-    Result<FrameIndex> first = read_once(video, index_path, cancel, stale);
+    Result<OpenedVideo> first = open_once(video, index_path, cancel, threads, stale);
     if (first || first.error().code == Msg::FrameIndexCancelled) {
-        if (first) first->rebuilt = stale;
+        if (first) first->index.rebuilt = stale;
         return first;
     }
     // An index file that was read and then proved of no use (it is another
@@ -118,9 +118,15 @@ Result<FrameIndex> read_frame_index(const std::string &video, const std::string 
     if (!exists(index_path)) return first;
     std::remove(index_path.c_str());
     bool unused = false;
-    Result<FrameIndex> second = read_once(video, index_path, cancel, unused);
-    if (second) second->rebuilt = true;
+    Result<OpenedVideo> second = open_once(video, index_path, cancel, threads, unused);
+    if (second) second->index.rebuilt = true;
     return second;
+}
+
+Result<FrameIndex> read_frame_index(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel) {
+    Result<detail::OpenedVideo> opened = detail::open_indexed_video(video, index_path, cancel, 1);
+    if (!opened) return std::unexpected(opened.error());
+    return std::move(opened->index);
 }
 
 std::vector<double> frame_times_ms(const FrameIndex &index) {

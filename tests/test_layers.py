@@ -42,6 +42,7 @@ LIBRARIES = {
     "Qt": (re.compile(r"^(Q[A-Z]\w*$|Qt\w*/)"), {"gui"}),
     "FFmpeg": (re.compile(r"^(libav[a-z]*|libsw[a-z]*|libpostproc)/"), {"media"}),
     "ffms2": (re.compile(r"^ffms(compat)?\.h$"), {"media"}),
+    "zimg": (re.compile(r"^zimg(\+\+)?\.h(pp)?$"), {"media"}),
     "uchardet": (re.compile(r"^uchardet\.h$"), {"subtitles"}),
     # the Encoding Standard's tables, generated at build time from libs/encoding
     "encoding tables": (re.compile(r"^encoding_tables\.inc$"), {"base"}),

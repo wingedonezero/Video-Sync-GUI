@@ -21,7 +21,7 @@ programs: the maintainer's MKVToolNix-Mod, installed system-wide.
 | Library | Changed from upstream | What our changes are |
 |---|---|---|
 | `ffmpeg/` | **yes**: it is the maintainer's fork, taken whole | the fork's changes (strict decoding errors for TrueHD / DTS-HD, and the rest of its commits); none of ours on top |
-| `zlib/`, `tomlc17/`, `json/`, `core-math/`, `uchardet/`, `encoding/`, `ffms2/` | no | none |
+| `zlib/`, `tomlc17/`, `json/`, `core-math/`, `uchardet/`, `encoding/`, `ffms2/`, `zimg/` | no | none |
 
 ## The releases
 
@@ -34,9 +34,10 @@ programs: the maintainer's MKVToolNix-Mod, installed system-wide.
 | `core-math/` | CORE-MATH at commit `018fa97cbdacf59924b899a9dfa422d532cb2bb7` (2026-11-10; the project has no numbered releases) | https://gitlab.inria.fr/core-math/core-math: `src/binary64/<function>/<function>.c` for sin, cos, tan, exp, log, log10, atan, hypot, pow (log and log10 with their `dint.h`; pow with `pow.h`, `dint.h`, `qint.h`), and `LICENSE` | taken with git from that commit (git checks every file against the commit); sha256 of each file in the commit messages of `9d8dae92` and `b13c3d46` (pow); every function checked against the true value worked out to 400 bits on 14,606 values (`tests/test_exact_math.py`) |
 | `uchardet/` | uchardet 0.0.8 (2022-12-08) | https://www.freedesktop.org/software/uchardet/releases/uchardet-0.0.8.tar.xz | tarball sha256 `e97a60cfc00a1c147a674b097bb1422abd9fa78a2d9ce3f3fdcc2e78a34ac5f0` (= the hash published beside it) |
 | `ffms2/` | ffms2 at commit `3af2ef2ae47bc30b64597c9e419e5b19c4bda7d8` (2026-04-27; the source calls itself 5.1.2; the last numbered release is 5.0 of 2024-05-28, and the plugin the Python app runs is from 24 commits after that) | https://github.com/FFMS/ffms2/archive/3af2ef2ae47bc30b64597c9e419e5b19c4bda7d8.tar.gz | tarball sha256 `fb7ae3d336d1f49e2a7fade721833778fc312d31fb9f3c811eaf81cc4a170517`; built against our FFmpeg, it gives the same frame times as the Python app's plugin on every real file tried, and every frame it hands out is the picture a straight decode by `ffmpeg` gives (docs/plans/native-rewrite.md, "Piece 6b") |
+| `zimg/` | zimg 3.0.6 (2025-08-15) | https://github.com/sekrit-twc/zimg/archive/refs/tags/release-3.0.6.tar.gz (the tag's source as GitHub packs it; the project publishes no other archive). Its `test/extra/googletest` is an empty folder: a submodule only its own tests use | tarball sha256 `be89390f13a5c9b2388ce0f44a5e89364a20c1c57ce46d382b1fcc3967057577` (computed here; upstream publishes none). Checked by what it does: built from this source it gives the same RGB frames as the system's zimg 3.0.5 under the Python app's VapourSynth on six real videos (852 frames) |
 | `encoding/` | the Encoding Standard's index files (each dated 2024-09-18 in its own header) and `encodings.json`, as published on 2026-11-14. These are data, not code: which bytes are which character in each encoding, and the names each encoding goes by | https://encoding.spec.whatwg.org/ (`index-<name>.txt`, `encodings.json`) | `sha256sum * \| sha256sum` in the folder gives `3ca9d4e74ff475c733d86dee4274bfbf44d3658f7a210df048f079519a3bcc23`; each index file carries its own identifier and date in its header; the decoders built from them give the same text as Chrome's on every sweep of `tests/test_encoding.py` |
 
-zlib, tomlc17 and json were the newest release of each on 2026-11-13; CORE-MATH's commit, uchardet's release, the standard's files and ffms2's commit were the newest on 2026-11-14.
+zlib, tomlc17 and json were the newest release of each on 2026-11-13; CORE-MATH's commit, uchardet's release, the standard's files, ffms2's commit and zimg's release were the newest on 2026-11-14.
 
 ## How each is built and used
 
@@ -47,6 +48,7 @@ zlib, tomlc17 and json were the newest release of each on 2026-11-13; CORE-MATH'
 | `tomlc17/` | `mk/modules.mk`: one `.c` file into `libvsg-base.a` | `src/base/settings.cpp` reads the settings file with it |
 | `json/` | header only | `src/cli` (the `--json` rendering), `src/engine` and `src/gpu` (worker messages) |
 | `ffms2/` | `mk/ffms2.mk`: the `.cpp` files of its `src/core` compiled directly into `libvsg-media.a`, against our FFmpeg and zlib (not its VapourSynth and AviSynth plugins, nor its `ffmsindex` program) | `src/media/frame_index.cpp`: the index of a video's frames (where each is, when it is shown); later the frames themselves, for the video matcher |
+| `zimg/` | `mk/zimg.mk`: the `.cpp` files of its `src/zimg` compiled directly into `libvsg-media.a`, file by file with the flags its own `Makefile.am` gives on a 64-bit PC (each file named after an instruction set compiled for that set; zimg picks among them when it runs). Not its ARM files, test program or examples | `src/media/frames.cpp`: a decoded picture into 8-bit RGB, with the settings VapourSynth's resize hands it, so the frames the video matcher compares are the Python app's |
 | `uchardet/` | `mk/uchardet.mk`: its `.cpp` files (the ones its own CMakeLists lists, without the command line tool) compiled directly into `libvsg-subtitles.a` | `src/subtitles/detect.cpp` asks it what encoding a subtitle file is in, when the file has no byte order mark and is not UTF-8 |
 | `encoding/` | `mk/modules.mk`: `mk/gen_encoding_tables.cpp` (a small program built and run by the build) turns the files into `build/<mode>/gen/encoding_tables.inc`, compiled into `libvsg-base.a`. No table is in the repo as C++ | `src/base/encoding.cpp`: the standard's decoders (38 encodings, 228 names) |
 | `core-math/` | `mk/modules.mk`: one `.c` file per function into `libvsg-base.a` (GNU C, `-frounding-math`, no `-march`) | `src/base/crmath.h`: correctly rounded sin, cos, tan, exp, log, log10, atan, hypot, pow, for values whose last digit matters (filter design first) |
@@ -54,11 +56,11 @@ zlib, tomlc17 and json were the newest release of each on 2026-11-13; CORE-MATH'
 ## Still to come (the second batch)
 
 Added when the first module that needs each one is ported: OpenCV (core and
-image-processing modules), VapourSynth with its plugins (vivtc, bwdif), if the
-video matcher turns out to need it (frame times come from ffms2 itself),
-libass with FreeType / HarfBuzz / FriBidi (then FFmpeg is rebuilt with
+image-processing modules, for OCR), libass with FreeType / HarfBuzz / FriBidi (then FFmpeg is rebuilt with
 libass and the subtitle filter), enchant, hunspell and its dictionaries, PCRE2. See
-`docs/plans/native-rewrite.md`.
+`docs/plans/native-rewrite.md`. VapourSynth is not on the list: the two things the
+Python app uses it for (a video's frames, and turning them into RGB) are ffms2's
+own interface and zimg here.
 
 ## Adding or updating a library
 
