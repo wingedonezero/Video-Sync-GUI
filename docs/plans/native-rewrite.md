@@ -52,6 +52,7 @@ Started 2026-11-13.
 | 6c (second part). The style operations (`src/subtitles/style_ops`) | `rescale_geometry` (a script mapped onto another video's picture by displayed shape, in exact fractions), `scale_override_tags` (every position, size, clip and drawing of a line's tags, `\\t()` blocks inside out), `scale_drawing`, `scale_effect`, `apply_rescale`; `apply_style_patch`, `apply_font_replacement`, `apply_size_multiplier`, `apply_style_filter`; `qt_color_to_ass`, `ass_color_to_qt`. `vsg sub-convert` with `--rescale`, `--target-sar`, `--source-dar`, `--source-size`, `--font-scale`. **Same as the Python app on 655 cases**. Not here: the `StyleEngine` class of `style_engine.py`, which is the style editor's working copy of a file and comes with the GUI |
 | 6c (third part). Stepping, the JSON form, the diagnostics (`src/subtitles/stepping`, `json_form`, `diagnostics`) | `apply_stepping` (a track's lines moved by an audio edit list, judged by a line's start, middle or longest stretch); `json_text`, `save_json` (a track as the JSON document the Python app saves beside its output: what sync did to each line, the operations applied); `raw_ass_timestamps`, `timestamp_precision`, `parse_ass_time_text` (an ASS file's times as written, for the log). **Same as the Python app on 166 cases; the JSON documents byte for byte** |
 | 6d (first part). A video's pictures (`src/media/frames`, `libs/zimg`) | `FrameReader` (a video opened with its ffms2 index; frame n as 8-bit RGB planes, in any order; the clip's frame count, size and rate; a frame's time; what the decoder says of it), made of ffms2 called as its VapourSynth plugin calls it and zimg called with the settings VapourSynth's `resize.Bicubic(format=RGB24, matrix_in_s="170m")` builds. No VapourSynth. `vsg-unit frames`. **Byte-identical to the Python app's `open_clip` on 2,536 frames of 104 videos made for the rules, and on 852 frames of six real files, in both builds** |
+| 6d (second part). The frame matcher, all but the frames (`src/analysis/frame_match`) | `match_frames` (the places, the windows, the scores at every shift, each place's answer by the matched frames' real times, the vote, the confidence, the log, the report file), `probe_timeline`, `cosine_slide`, `score_gradient`, `cross_check` and `wants_cross_check` (a second backend as a check on the first), `frame_match_skip` (which sources are not matched). The videos and the descriptors come in through functions, so it runs without a video or a GPU. `vsg-unit frame-match`. **Same as the Python app on 134 made-up pairs of videos (every number to the last bit, every log line, 16 report files byte for byte) and on 329 cases of its parts** |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -159,6 +160,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | A video's frame index | what the Python app gets from VapourSynth's ffms2 plugin in `frame_utils/frame_table.py` (`build_frame_table`) and `video_reader.py` (the index file's name) | `src/media/frame_index.cpp`, ffms2 itself through its C interface (`libs/ffms2`) | in the suite: six clips made by our ffmpeg (MPEG-2 and MPEG-4, with B-frames, in Matroska, MP4 and MPEG-TS, at 24000/1001, 30000/1001 and 25), the truth being each file's own packets as ffprobe lists them; an index used again, a file that is no index, another video's index, a file without video, a folder that is not there; 48 index names. Outside the suite: 10 real files against the Python app's plugin (a WEB episode, two Blu-ray, two DVD, a 480p encode, four short ones) | every frame's time the packets' own; the timecodes byte for byte the Python app's on all 240,746 frames; the same names |
 | Frame grids and rounding | `frame_utils/frame_clock.py`, `frame_table.py` (`FrameTable`, `FrameShift`, `frame_at`, `check_timeline`, `parse_timecodes_v2`), `surgical_rounding.py`, `frame_grids.py` (`matched_frame_range`, the notes of `source1_frame_table`, `format_clock`) | `src/subtitles/frame_grid.cpp`, `surgical_rounding.cpp`; `src/base/pystats.cpp` (`fsum`, `fmean`, `median`) | 1,444 cases (`tests/data/frame_timing.json`). 39 timelines made by the rules real files follow: constant rates kept in whole milliseconds (a half rounded up, or cut), times to a hundredth of a millisecond, soft telecine, a start at 66 and 83 ms, holes, a last frame stamped late, a clock that creeps, a jump of 2 and 5 ms, 2 and 3 frames, times given out of order, and five that are no frame list. 11 clocks. Each asked about 300 times around its frames (on them, half a millisecond and a hundredth off, cut, rounded, between, before the first, past the last, where the next frame would be). 266 frame shifts (13 offsets from -500 to 500 frames, an end before, inside and past the frames or none, frame by frame or not, tables and clocks on either side: 76,496 times moved), 32 rounding runs (12 grids and 4 clocks at both precisions: 12,412 single times, 6,978 lines), 900 matches of two timelines (every reason to refuse, tails, creep), 18 timecode files, 123 lists through the exact sum | every answer identical: every float bit for bit, every log line |
 | A video's pictures as RGB | `sync_mode_plugins/video_verified/sliding_core.py` (`open_clip`, and the `_AbsoluteTime` it reads): VapourSynth's ffms2 plugin, then `resize.Bicubic(format=vs.RGB24, matrix_in_s="170m")` | `src/media/frames.cpp`: ffms2 itself as the plugin calls it (`libs/ffms2/src/vapoursynth/vapoursource4.cpp`), zimg (`libs/zimg`) as VapourSynth R73's `vsresize.cpp` calls it | 104 videos made by our ffmpeg (`tests/data/frames.json`): 12 matrices marked or not, at three sizes, three of them also with the transfer or primaries they need; limited, full and unmarked range, MJPEG's full range; four chroma positions; transfer and primaries marked; 8 to 16 bits; 4:2:0, 4:2:2, 4:4:4, 4:4:0, 4:1:1, 4:1:0; with alpha; grey; planar and packed RGB; RGB and grey marked limited range; grey with alpha (which ffms2 turns into 4:2:0); odd sizes, 2x2; frames marked interlaced, top or bottom first, in MPEG-2 and FFV1; Matroska, MP4, MPEG-TS; B-frames; holes; a late start. Each video's frames in order, backwards, anywhere, and two that are not there. Outside the suite: six real files (WEB, two Blu-ray, a 480p encode, a DVD, 10-bit HEVC), 142 frames each | all 2,536 frames' RGB bytes, times and markings identical; the same 376 refusals (seven videos whose markings zimg will not convert, and frames that are not there); all 852 real frames identical |
+| The frame matcher of video-verified sync | `sync_mode_plugins/video_verified/sliding_matcher.py` (`calculate_sliding_offset`, the report), `sliding_core.py` (`probe_timeline_integrity`, `cosine_slide`, `compute_gradient`), `preprocessing.py` (the cross-check in `_calculate_offset_for_method`, the sources skipped in `run_per_source_preprocessing`) | `src/analysis/frame_match.cpp` | 134 pairs of made-up videos (`tests/data/frame_match.json`): shifts either way, noise up to unrelated pictures, places that disagree (ties, exactly 6, 7, 8 and 9 of 10), still pictures, 0 to 30 places, windows and slides of 0 to 5 s, five rates and rates 0.1 %, 1 % and just over 1 % apart, videos too short for a window, first frames at different times (whole, half and one and a half frames), times in whole milliseconds, holes in either timeline, times that cannot be read, a report asked for, a video that does not open, a model that is missing or does not load, places that fail; 30 seeded. The parts alone: 67 timelines checked, 62 pairs of descriptor windows (1 to 1,024 numbers a frame, 1 to 257 frames, rows of zeros, rows of unlike length, pairs exactly at the 0.5 threshold), 126 peaks, 20 cross-checks, 54 codec and content pairs | all identical: delays, every field of the result, 62 HIGH / 23 MEDIUM / 37 LOW and 12 fallbacks, the log, the reports |
 | Video properties | `frame_utils/video_properties.py` | `src/media/video_properties.cpp` | 2,376 cases (`tests/data/video_properties.json`): ffprobe and mediainfo replaced by stand-ins that print what the case says. 18 kinds of video with each of 24 answers of mediainfo (not installed, failed, interlaced, soft telecine, variable without pulldown, progressive, blank values, original rates of 25, 59.94, 0, below 0, infinite, not a number, odd spacing, another key only); 77 odd answers of ffprobe (every field missing, empty, "N/A", a word, spaces; rates of 0/0, three parts, infinite; the edges of the 1 % rule and of the soft-telecine rule; every DVD size; no streams, no JSON, a failure) with three of mediainfo; 81 through the frame-rate reader; 1,632 pairs compared. Outside the suite: 11 real files through `vsg video-props` and the Python app, both with our ffprobe and the installed mediainfo | every property, every log line, the three command lines identical; where a value cannot be read the log line is the same up to the reason |
 | Moving a track, saving with a frame grid, lines past the video's end | `sync_utils.py`, `sync_mode_plugins/time_based.py`, `operations/duration_audit.py`, the `clock` path of `writers/ass_writer.py` and `srt_writer.py`, the per-line and per-operation records of `data.py` | `src/subtitles/sync.cpp`, `duration_audit.cpp`, `ass.cpp`, `srt.cpp` | 255 cases (`tests/data/subtitle_sync.json`): 53 tracks moved (8 delays; 17 frame shifts between tables, a table and a clock, with an end, frame by frame; the formula's own shift), 92 decisions whether a frame shift is made (every condition before frame times are read, Source 1's or the source's times unreadable with and without a formula, 18 matches of two timelines), 48 time-based syncs (both ways, 0, 1 and 25 lines), 18 tracks each written as ASS and as SRT with each rounding and one of 8 grids or none (108 files), 44 tracks against a video's end (11 durations, lines around the end to the hundredth of a millisecond, texts of every length) | every time bit for bit, every record, log line and warning, every written file's bytes |
 | Style operations | `operations/style_ops.py`; `qt_color_to_ass` and `ass_color_to_qt` of `style_engine.py` | `src/subtitles/style_ops.cpp` | 655 cases (`tests/data/style_ops.json`): 456 geometries (12 PlayRes sizes, 8 targets, 7 display aspects, 7 pixel aspects, LayoutRes, the source's size, scaled borders or not); 945 texts' override tags scaled under 7 geometries (every tag kind, `\\t()` with times, nested, without its closing parenthesis; rectangle and vector clips; drawings after `\\p`; numbers in every form `float()` reads; braces that do not match); 23 drawings under 5 scales; 23 scroll and banner effects under 7 geometries; 125 whole files rescaled and written (20 forms of [Script Info]: no resolution, half of one, one that is no number, LayoutRes whole, half and bad, ScaledBorderAndShadow in each spelling; 10 targets with and without the source's aspect and size); 9 style patches, 9 font replacements, 16 size multipliers, 20 style filters, each written; 37 colours both ways | every float bit for bit, every text, log line, record and written file's bytes; the same files refused |
@@ -630,6 +632,41 @@ a mistake or a doubtful choice. None is changed without a decision.
     with other bytes; with plain code, 18. The Python app has the same
     property. The reference and the real-file comparison were made on this
     machine (Ryzen 9 9900X, AVX-512); the test skips on a CPU without it.
+53. **A match of LOW confidence is used like any other.** The matcher
+    grades its answer (HIGH: nine places in ten agree and the mean score is
+    0.98 or more; MEDIUM: seven in ten and 0.95; else LOW) and returns it
+    whatever the grade. Two unrelated videos gave "matched, -5 frames" on
+    the word of 2 places of 9 with a mean score of 0.06; a shift larger
+    than the slide range does the same. Only the final audit speaks up.
+54. **One hole in a timeline is reported as "INCONSISTENT divergence".**
+    Places before the hole need no correction and places after it need one
+    frame, so the corrections differ, which is what the warning tests for:
+    a file with a single missing frame slot gets it whenever places lie on
+    both sides, though every place then gave the same, right answer.
+55. **When the two videos' frame grids are half a frame apart the answer
+    flips between two frames.** A place's shift is its two matched frames'
+    time difference rounded to whole frames; at x.5 the last bit decides.
+    A source starting one and a half frames late gave 5 places -4 and 4
+    places -3: LOW confidence, from perfectly matching pictures.
+56. **A frame 0 whose time cannot be read counts as time 0**, so a late
+    start is then not seen and the search is not centred on it.
+57. **The rate test lets 23.976 against 24 through** (anything up to 1 %
+    apart). Such a pair matches picture for picture while the times drift,
+    so the places disagree.
+58. **A window of 0 seconds makes every place a "BACKEND ERROR"** (the
+    Python backends take the first frame number of an empty list); the
+    result is the fallback to the audio delay. The same text is logged
+    here.
+59. **`video_duration_ms` is taken and worked out but never used**: the
+    places are fractions of the frame count. Not an input here.
+60. **Among places that tie, the answer met first wins** (the earliest
+    place in the video).
+61. **Where the picture does not change, a place answers "as early as the
+    search goes".** Every shift of a still scene scores the same and the
+    first one tried is taken, which is the far end of the slide range
+    (-23 frames at ±1 s). Two videos of one still picture "matched" at
+    -23 frames, HIGH, 4 places of 4, mean score 1.0; a still stretch inside
+    a moving video turned 2 places of 9.
 
 ### Fixed here: the Python app is wrong
 
@@ -1329,6 +1366,37 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
 
+#### Piece 6d, second part: the matcher's CPU side, notes (2026-11-14)
+
+- **How the reference is made without a video.** A case describes two
+  made-up videos by rule: frame count, rate, each frame's time (a start,
+  holes, whole milliseconds, frames whose time cannot be read) and which
+  picture each frame shows (the picture of its time slot, moved by a
+  shift, with breaks). A frame's descriptor is a small formula on the
+  picture's number (whole-number hashing turned into 24-bit values, which
+  a 32-bit float holds exactly), plus the same kind of noise scaled by a
+  power of two. numpy and C++ therefore hold the same bits, and the Python
+  matcher runs its own `cosine_slide` on them. Only `open_clip` and the
+  backend's `score` are stood in for; the clock is too (0.25 s a reading),
+  so the times in the log agree.
+- **numpy's arithmetic in `cosine_slide` is in 32-bit floats**: a row's
+  squares and a pair's products are added by numpy's pairwise sum
+  (`np::sum` of floats), the mean of a shift's pair scores is the 32-bit
+  sum divided in 64 bits and cut back to 32. Adding left to right, or in
+  64 bits, was caught by the tests each time.
+- **103 rules broken on purpose, one at a time**; 102 make a test fail.
+  The one that does not: the mean of the places' scores added left to
+  right instead of numpy's way. The scores are 32-bit values, so their
+  sum in 64 bits is exact in any order. Seven gaps the first pass showed
+  were closed with 17 more cases (a vote of exactly 7 and of exactly 9 in
+  10; still pictures, where shifts tie; a pair score of exactly 0.5; a
+  late start with rates a hair apart; a one-frame video whose time cannot
+  be read).
+- **The result is a struct** (`FrameMatch`) with the Python dictionary's
+  fields; the unit runner writes it out under the dictionary's names for
+  the comparison. The grids' `MatchDetails` (piece 6b) is filled from it
+  by the engine.
+
 #### Piece 6d, first part: the frame reader, notes (2026-11-14)
 
 - **zimg 3.0.6 was chosen** (maintainer: "yes, download it"), the newest
@@ -1394,6 +1462,25 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 - **A frame's time comes from the index, without decoding the frame.** The
   Python code fetches the frame to read its `_AbsoluteTime`; the number is
   the same (it is the plugin's own formula on the index's values).
+- **The matcher is handed its two videos and its descriptors**; in the
+  Python app it opens the videos (VapourSynth) and loads a backend (torch)
+  itself. Here `match_frames` takes a function that opens both clips, and
+  a backend made of three functions (make ready, describe these frames,
+  clean up); the engine fills them with the frame reader and the GPU
+  worker, a test with made-up ones. The order of what happens, and of the
+  log, is the Python app's.
+- **A backend is asked for descriptors, not for scores.** The Python
+  backends return a place's scores; all but SSIM do so by calling
+  `cosine_slide` on descriptors, and that call is the matcher's here. SSIM
+  (not ported) scores pairs of pictures directly and would need its own
+  path.
+- **The matcher's warnings carry message numbers** (740 to 746); in the
+  Python app every line is plain text. The text is the same.
+- **The fallbacks "no VapourSynth" and "no torch" do not exist here**:
+  neither is needed to run the matcher. A GPU worker that cannot start
+  shows as the backend failing to load.
+- **A rate of 0 is "the video cannot be opened"**; the Python code would
+  divide by zero (ffms2 gives no such rate).
 - **A sync mode is a function here**, not a plugin looked up by name: the
   step that runs a job picks one. The Python registry has two entries.
 - **An operation's parameters and details** are a dictionary in the

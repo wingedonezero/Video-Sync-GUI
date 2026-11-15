@@ -87,6 +87,13 @@ enum class Msg : int {
     SeparationModelUnsupported = 732, // a kind of model the app cannot run (yet)
     SeparationFailed = 733,           // a track could not be separated; both tracks are then used as they are
     SeparationTimedOut = 734,
+    FrameMatchFallback = 740,       // the frames of two videos were not matched; the audio delay stands
+    FrameMatchPositionFailed = 741, // one place of the video could not be scored
+    FrameMatchPtsDelta = 742,       // the two videos' first frames are at different times; the match allows for it
+    FrameMatchTimeline = 743,       // a video's frame numbers and frame times part ways (holes), or its times cannot be read
+    FrameMatchCrossCheck = 744,     // the second way of describing frames failed, or gives another answer
+    FrameMatchModelMissing = 745,   // the model that describes frames is not in the model folder
+    FrameMatchReportFailed = 746,   // the matcher's report could not be written
 
     // 800: subtitles
     SubtitleFormatUnsupported = 800, // a file name's ending is none the app reads, or writes
