@@ -21,6 +21,7 @@ DEFAULTS = {
     "tools.mkvpropedit": "",
     "tools.ffmpeg": "",
     "tools.ffprobe": "",
+    "tools.mediainfo": "",
     "mux.apply_dialog_norm_gain": "false",
     "mux.disable_track_statistics_tags": "false",
     "mux.disable_header_compression": "true",

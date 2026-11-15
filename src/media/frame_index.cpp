@@ -57,7 +57,6 @@ Result<FrameIndex> read_once(const std::string &video, const std::string &index_
     IndexPtr index;
     if (exists(index_path)) {
         index.reset(FFMS_ReadIndex(index_path.c_str(), &e.info));
-        if (index && FFMS_IndexBelongsToFile(index.get(), video.c_str(), &e.info) != FFMS_ERROR_SUCCESS) index.reset();
         stale = !index;
     }
     if (!index) {
@@ -86,7 +85,8 @@ Result<FrameIndex> read_once(const std::string &video, const std::string &index_
     for (int n = 0; n < frames; n++) out.pts.push_back(FFMS_GetFrameInfo(track, n)->PTS);
 
     // The video is opened as the plugin opens it: a video that cannot be
-    // decoded gives no frame times in the Python app, and none here.
+    // decoded gives no frame times in the Python app, and none here. This is
+    // also where ffms2 refuses an index that belongs to another video.
     FFMS_VideoSource *source = FFMS_CreateVideoSource(video.c_str(), out.track, index.get(), 1, FFMS_SEEK_NORMAL, &e.info);
     if (!source) return fail(Msg::FrameIndexFailed, std::format("{} cannot be opened: {}", video, e.buffer));
     out.source_frames = FFMS_GetVideoProperties(source)->NumFrames;
@@ -112,8 +112,9 @@ Result<FrameIndex> read_frame_index(const std::string &video, const std::string 
         if (first) first->rebuilt = stale;
         return first;
     }
-    // An index file that is there and of no use (old, damaged) is removed and
-    // the whole thing tried once more, as the Python app does.
+    // An index file that was read and then proved of no use (it is another
+    // video's) is removed and the whole thing tried once more, as the Python
+    // app does. (A file that is no index at all was replaced above already.)
     if (!exists(index_path)) return first;
     std::remove(index_path.c_str());
     bool unused = false;

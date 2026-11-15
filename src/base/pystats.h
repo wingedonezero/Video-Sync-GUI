@@ -21,6 +21,19 @@ double mean(std::span<const double> values);
 // Not a number for fewer than two values.
 double stdev(std::span<const double> values);
 
+// math.fsum(values): the true sum of the values, rounded once (a half to the
+// even neighbour). For finite values.
+double fsum(std::span<const double> values);
+
+// statistics.fmean(values): fsum(values) / len(values), so rounded twice,
+// unlike mean(). Not a number for no values.
+double fmean(std::span<const double> values);
+
+// statistics.median(values): the middle value of the sorted values, the
+// plain average of the two middle ones for an even count. Not a number for
+// no values.
+double median(std::span<const double> values);
+
 } // namespace vsg::pystats
 
 #endif

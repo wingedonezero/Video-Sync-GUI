@@ -13,8 +13,6 @@
 // first video track; open the video.
 //
 // Differences from the Python app, on purpose:
-//   * an index file that belongs to another video is not used (the plugin
-//     does not look when it is given the file's name): it is built again;
 //   * there is no fallback to the system's temporary folder for the index:
 //     the caller names the folder;
 //   * indexing can be cancelled.
@@ -45,7 +43,7 @@ struct FrameIndex {
     // the same.
     int64_t source_frames = 0;
     bool built = false;   // no index file was there: the video was indexed now
-    bool rebuilt = false; // one was there and could not be used
+    bool rebuilt = false; // one was there and could not be used (no index, or another video's)
 };
 
 // Reads the frame index of `video`, from `index_path` when that file holds a

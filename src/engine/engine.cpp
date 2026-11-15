@@ -16,6 +16,7 @@
 #include "base/crash.h"
 #include "base/log.h"
 #include "base/process.h"
+#include "base/pytext.h"
 #include "analysis/decode.h"
 #include "analysis/delay_selection.h"
 #include "analysis/dense.h"
@@ -31,10 +32,13 @@
 #include "media/mkv_info.h"
 #include "media/run_tool.h"
 #include "media/tools.h"
+#include "media/frame_index.h"
+#include "media/video_properties.h"
 #include "mux/extract.h"
 #include "mux/options.h"
 #include "mux/plan_json.h"
 #include "subtitles/files.h"
+#include "subtitles/frame_grid.h"
 
 namespace vsg {
 
@@ -856,6 +860,75 @@ std::string Engine::tool_path(const std::string &name, bool bundled) const {
         if (std::filesystem::exists(beside, ec)) return beside;
     }
     return name;
+}
+
+std::string Engine::mediainfo_path() const {
+    const std::string &configured = settings_.get_text("tools.mediainfo");
+    return find_program(configured.empty() ? "mediainfo" : configured);
+}
+
+Status Engine::video_properties(const std::string &path, const std::string &other) {
+    begin();
+    const std::string ffprobe = tool_path("ffprobe", true), mediainfo = mediainfo_path();
+    bool read = true;
+    const auto detect = [&](const std::string &video) {
+        media::VideoProperties props = media::detect_video_properties(video, ffprobe, mediainfo, tool_log_options(), &cancel_);
+        // (the Python app goes on with its stand-in values; the command says when nothing was read)
+        if (props.detection_source == "fallback") read = false;
+        send(EventVideoProperties{video, props, media::frame_clock_rate(props)});
+        return props;
+    };
+    const media::VideoProperties first = detect(path);
+    if (!other.empty() && !cancel_) {
+        const media::VideoProperties second = detect(other);
+        std::vector<std::string> lines;
+        media::VideoComparison result = media::compare_video_properties(first, second, lines);
+        for (const std::string &line : lines) log_text(LogLevel::Info, "{}", line);
+        send(EventVideoComparison{path, other, std::move(result)});
+    }
+    if (cancel_) return finish("video-props", Status::Cancelled);
+    return finish("video-props", read ? Status::Ok : Status::Failed);
+}
+
+Status Engine::frame_table(const std::string &path, const std::string &index_folder) {
+    begin();
+    const auto failed = [&](const Error &error) {
+        log_error(error);
+        return finish("frame-table", error.code == Msg::FrameIndexCancelled ? Status::Cancelled : Status::Failed);
+    };
+    const auto index_file = media::frame_index_path(path, index_folder);
+    if (!index_file) return failed(index_file.error());
+    const std::string name = py::path_name(path);
+    log_text(LogLevel::Info, "[FrameGrid] Reading frame timestamps of {} (ffms2 index)...", name);
+    const auto index = media::read_frame_index(path, *index_file, &cancel_);
+    if (!index) return failed(index.error());
+    const auto table = subtitles::frame_table_of(*index);
+    if (!table) return failed(table.error());
+    log_text(LogLevel::Info, "[FrameGrid] {}: {}", name, table->label());
+
+    // The constant-rate formula the video may be given, to see whether it gives the real times.
+    const media::VideoProperties props = media::detect_video_properties(path, tool_path("ffprobe", true), mediainfo_path(), tool_log_options(), &cancel_);
+    if (cancel_) return finish("frame-table", Status::Cancelled);
+    EventFrameTable event;
+    event.path = path;
+    event.index_file = *index_file;
+    event.built = index->built;
+    event.rebuilt = index->rebuilt;
+    event.frames = table->size();
+    event.label = table->label();
+    event.nominal_frame_ms = table->nominal_frame_ms();
+    event.last_ms = table->times_ms().back();
+    const subtitles::TimelineCheck timeline = subtitles::check_timeline(*table);
+    event.first_ms = timeline.first_frame_ms;
+    event.regular_max_ms = timeline.regular_max_ms;
+    event.gaps = timeline.gaps;
+    event.clock = media::frame_clock_rate(props);
+    const std::optional<subtitles::FrameClock> clock = event.clock ? std::optional(subtitles::FrameClock(event.clock->first, event.clock->second)) : std::nullopt;
+    event.notes = subtitles::timeline_notes(*table, clock ? &*clock : nullptr);
+    for (const subtitles::FrameGridNote &note : event.notes)
+        log_text(note.warning ? LogLevel::Warning : LogLevel::Info, "[FrameGrid] {}{}", note.warning ? "⚠ " : "", note.message);
+    send(event);
+    return finish("frame-table", Status::Ok);
 }
 
 mux::ExtractTools Engine::extract_tools() const {

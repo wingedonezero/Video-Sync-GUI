@@ -10,6 +10,10 @@
 //                                 (subtitles_cases.cpp)
 //   vsg-unit encoding <cases.json>  the Encoding Standard's decoders against a
 //                                 browser's (encoding_cases.cpp)
+//   vsg-unit frame-timing <cases.json>  frame grids, rounding that keeps a
+//                                 time on its frame (frame_cases.cpp)
+//   vsg-unit video-props <cases.json>  what a video is, from what ffprobe and
+//                                 mediainfo printed (media_cases.cpp)
 //   vsg-unit analysis <cases.json>
 //                                 runs the analysis module on reference cases
 //                                 (analysis_cases.cpp)
@@ -59,11 +63,13 @@ int run_analysis_cases(const char *path); // analysis_cases.cpp
 int run_crmath_cases(const char *path);   // crmath_cases.cpp
 int run_subtitles_cases(const char *path); // subtitles_cases.cpp
 int run_encoding_cases(const char *path);  // encoding_cases.cpp
+int run_frame_cases(const char *path);     // frame_cases.cpp
 int run_audio_cases(const char *path, const char *work); // audio_cases.cpp
 int dump_frame_file(const char *family, const char *path); // audio_cases.cpp
 int dialnorm_file(const char *path);                       // audio_cases.cpp
 int opus_file(const char *path);                           // audio_cases.cpp
 int frame_index_file(const char *video, const char *index_path, const char *timecodes_out); // media_cases.cpp
+int run_video_props_cases(const char *path);                                               // media_cases.cpp
 
 int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "pytext") == 0) return run_pytext_cases(argv[2]);
@@ -71,6 +77,8 @@ int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "crmath") == 0) return run_crmath_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "subtitles") == 0) return run_subtitles_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "encoding") == 0) return run_encoding_cases(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "frame-timing") == 0) return run_frame_cases(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "video-props") == 0) return run_video_props_cases(argv[2]);
     if ((argc == 3 || argc == 4) && std::strcmp(argv[1], "audio") == 0) return run_audio_cases(argv[2], argc == 4 ? argv[3] : nullptr);
     if (argc == 4 && std::strcmp(argv[1], "frames-file") == 0) return dump_frame_file(argv[2], argv[3]);
     if (argc == 3 && std::strcmp(argv[1], "dialnorm-file") == 0) return dialnorm_file(argv[2]);

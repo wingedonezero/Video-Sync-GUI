@@ -57,7 +57,9 @@ src/cli/     command line          -+ and events
 src/engine/  commands, events, the GPU worker's launcher (later: jobs,
              orchestrator, steps)
 src/media/   probing, the tool runner (text, and output streamed in pieces),
-             mkvmerge -J, hashing: the only module that includes FFmpeg
+             mkvmerge -J, hashing, a video's frame index (ffms2) and its
+             properties (ffprobe, mediainfo): the only module that includes
+             FFmpeg and ffms2
 src/analysis/  the audio decode and the filters before correlation, which
              audio track is correlated, container delays, the correlation
              run over a file (windows, silence, results, summary), groups
@@ -70,7 +72,9 @@ src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              passthrough cuts, the FLAC finisher
 src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              reading and writing those files, finding a file's encoding
-             (the only module that includes uchardet)
+             (the only module that includes uchardet), frame grids (the real
+             time of every frame, the constant-rate formula), exact moves by
+             whole frames, rounding that keeps a time on its frame
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
@@ -97,8 +101,8 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   JSON header excepted, for worker messages). A step
   only decides which module calls to make and in what order. If code could be
   run by the command line without a job, it belongs in a module.
-- **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg only in `src/media`,
-  uchardet only in `src/subtitles`.**
+- **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg and ffms2 only in
+  `src/media`, uchardet only in `src/subtitles`.**
 - **Front ends never reach past the engine.** New behaviour is an engine call
   plus events; both front ends then get it.
 - **`src/gpu` uses only header-only files of `src/base`** (it is built apart,

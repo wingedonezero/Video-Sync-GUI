@@ -45,6 +45,10 @@ const std::vector<SettingDef> &table() {
          "Path of the ffmpeg program. Empty: ours, next to the app; failing that, the one found on PATH.", false},
         {"tools", "ffprobe", SettingKind::Text, "", 0, 0, {},
          "Path of the ffprobe program. Empty: ours, next to the app; failing that, the one found on PATH.", false},
+        {"tools", "mediainfo", SettingKind::Text, "", 0, 0, {},
+         "Path of the mediainfo program. Empty: the one found on PATH. Without it, whether an MPEG-2 video\n"
+         "(a DVD) is interlaced or soft-telecined is judged from ffprobe alone, which is less sure.",
+         false},
         {"mux", "apply_dialog_norm_gain", SettingKind::Bool, "false", 0, 0, {},
          "Have mkvmerge remove the dialog normalization gain of AC-3 and E-AC-3 tracks\n"
          "(not applied to a track the app already handled, or to E-AC-3 Atmos).",

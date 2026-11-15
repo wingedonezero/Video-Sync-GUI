@@ -67,6 +67,14 @@ commands:
                              with, its lines, styles and sections, what looks wrong
   sub-convert <file> <out>   read a subtitle file and write it again as <out>'s ending
                              says (.ass, .ssa, .srt); --rounding for its times
+  video-props <video> [<other video>]
+                             what a video is: frame rate, interlaced or soft-telecined,
+                             a DVD or not (ffprobe, and mediainfo when installed); with a
+                             second video, how the two compare
+  frame-table <video> <index folder>
+                             the real time of every frame, from the video's ffms2 index
+                             (kept in the folder): a first frame not at 0, holes, and
+                             whether a constant frame rate gives the same times
   tool-run <program> [arguments]
                              run a program through the tool runner, logged as the app logs tools
   gpu-info                   start the GPU worker and report what it finds
@@ -375,6 +383,80 @@ json to_json(const vsg::EventSubtitles &e) {
             {"written", e.written.empty() ? json(nullptr) : json{{"path", e.written}, {"bytes", e.written_bytes}, {"rounding", e.rounding}}}};
 }
 
+json fraction(const std::optional<std::pair<int64_t, int64_t>> &f) { return f ? json{f->first, f->second} : json(nullptr); }
+template <class T> json or_null(const std::optional<T> &value) { return value ? json(*value) : json(nullptr); }
+
+json to_json(const vsg::EventVideoProperties &e) {
+    const vsg::media::VideoProperties &p = e.props;
+    json mediainfo = nullptr;
+    if (p.mediainfo)
+        mediainfo = {{"fps", or_null(p.mediainfo->fps)},
+                     {"fps_mode", or_null(p.mediainfo->fps_mode)},
+                     {"scan_type", or_null(p.mediainfo->scan_type)},
+                     {"scan_order", or_null(p.mediainfo->scan_order)},
+                     {"original_fps", or_null(p.mediainfo->original_fps)},
+                     {"codec", or_null(p.mediainfo->codec)}};
+    return {{"event", "video_properties"},
+            {"path", e.path},
+            {"fps", p.fps},
+            {"fps_fraction", {p.fps_fraction.first, p.fps_fraction.second}},
+            {"original_fps", or_null(p.original_fps)},
+            {"original_fps_fraction", fraction(p.original_fps_fraction)},
+            {"is_vfr", p.is_vfr},
+            {"is_soft_telecine", p.is_soft_telecine},
+            {"interlaced", p.interlaced},
+            {"field_order", p.field_order},
+            {"scan_type", p.scan_type},
+            {"content_type", p.content_type},
+            {"is_sd", p.is_sd},
+            {"is_dvd", p.is_dvd},
+            {"duration_ms", p.duration_ms},
+            {"frame_count", p.frame_count},
+            {"width", p.width},
+            {"height", p.height},
+            {"detection_source", p.detection_source},
+            {"codec_name", or_null(p.codec_name)},
+            {"detection_confidence", or_null(p.detection_confidence)},
+            {"mediainfo", std::move(mediainfo)},
+            {"clock", fraction(e.clock)}};
+}
+
+json to_json(const vsg::EventVideoComparison &e) {
+    const vsg::media::VideoComparison &r = e.result;
+    return {{"event", "video_comparison"},
+            {"source", e.source_path},
+            {"target", e.target_path},
+            {"strategy", r.strategy},
+            {"pair_type", r.pair_type},
+            {"fps_match", r.fps_match},
+            {"fps_ratio", r.fps_ratio},
+            {"content_type_match", r.content_type_match},
+            {"needs_scaling", r.needs_scaling},
+            {"scale_factor", r.scale_factor},
+            {"warnings", r.warnings},
+            {"detection_confidence", r.detection_confidence}};
+}
+
+json to_json(const vsg::EventFrameTable &e) {
+    json gaps = json::array(), notes = json::array();
+    for (const auto &gap : e.gaps) gaps.push_back({{"frame", gap.frame}, {"before_ms", gap.before_ms}, {"after_ms", gap.after_ms}});
+    for (const auto &note : e.notes) notes.push_back({{"severity", note.warning ? "warning" : "info"}, {"message", note.message}});
+    return {{"event", "frame_table"},
+            {"path", e.path},
+            {"index_file", e.index_file},
+            {"built", e.built},
+            {"rebuilt", e.rebuilt},
+            {"frames", e.frames},
+            {"label", e.label},
+            {"nominal_frame_ms", e.nominal_frame_ms},
+            {"first_ms", e.first_ms},
+            {"last_ms", e.last_ms},
+            {"regular_max_ms", e.regular_max_ms},
+            {"gaps", std::move(gaps)},
+            {"clock", fraction(e.clock)},
+            {"notes", std::move(notes)}};
+}
+
 json to_json(const vsg::EventVideoDiff &e) {
     const vsg::analysis::VideoDiffResult &r = e.result;
     return {{"event", "videodiff"},
@@ -505,6 +587,8 @@ const Command kCommands[] = {
     {"videodiff", 2, 2, "videodiff takes two files"},
     {"sub-info", 1, 1, "sub-info takes one subtitle file"},
     {"sub-convert", 2, 2, "sub-convert takes a subtitle file and the file to write"},
+    {"video-props", 1, 2, "video-props takes a video and, if wanted, a second to compare it with"},
+    {"frame-table", 2, 2, "frame-table takes a video and the folder its index is kept in"},
     {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
 };
 
@@ -669,6 +753,8 @@ int main(int argc, char **argv) {
     if (command == "videodiff") status = engine.videodiff(args[0], args[1]);
     if (command == "sub-info") status = engine.subtitles(args[0], "", "");
     if (command == "sub-convert") status = engine.subtitles(args[0], args[1], rounding);
+    if (command == "video-props") status = engine.video_properties(args[0], args.size() > 1 ? args[1] : "");
+    if (command == "frame-table") status = engine.frame_table(args[0], args[1]);
     if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;
 }

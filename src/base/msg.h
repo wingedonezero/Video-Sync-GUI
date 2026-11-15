@@ -94,6 +94,7 @@ enum class Msg : int {
     SubtitleWriteFailed = 803,       // a time or a number that cannot be written, or the file cannot be written
     SubtitleEncodingGuessed = 804,   // the file is neither marked nor UTF-8: its encoding is the detector's judgement, or the stand-in
     SubtitleBytesReplaced = 805,     // bytes that are no text in the file's encoding were replaced
+    FrameTimesInvalid = 806,         // a video's frame times are no frame list (fewer than two, two at one time, not as many as frames)
 
     // 900: command line
     UsageError = 900,

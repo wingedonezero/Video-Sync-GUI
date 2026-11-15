@@ -274,4 +274,54 @@ double stdev(std::span<const double> values) {
     return rounded(as_whole, lost, static_cast<int64_t>(s.exponent) - up / 2, false);
 }
 
+double fsum(std::span<const double> values) {
+    // CPython's math.fsum (Shewchuk): the running sum kept as parts that do
+    // not overlap, so nothing is lost until the one rounding at the end.
+    std::vector<double> partials;
+    for (double x : values) {
+        size_t kept = 0;
+        for (double y : partials) {
+            if (std::fabs(x) < std::fabs(y)) std::swap(x, y);
+            const double hi = x + y;
+            const double lo = y - (hi - x);
+            if (lo != 0.0) partials[kept++] = lo;
+            x = hi;
+        }
+        partials.resize(kept);
+        if (x != 0.0) partials.push_back(x); // (a sum of nothing but zeros is +0.0, whatever their signs)
+    }
+    double hi = 0.0;
+    size_t n = partials.size();
+    if (n > 0) {
+        hi = partials[--n];
+        double lo = 0.0;
+        while (n > 0) {
+            const double x = hi, y = partials[--n];
+            hi = x + y;
+            lo = y - (hi - x);
+            if (lo != 0.0) break;
+        }
+        // a sum exactly half way between two doubles: the parts below decide which
+        if (n > 0 && ((lo < 0.0 && partials[n - 1] < 0.0) || (lo > 0.0 && partials[n - 1] > 0.0))) {
+            const double y = lo * 2.0;
+            const double x = hi + y;
+            if (y == x - hi) hi = x;
+        }
+    }
+    return hi;
+}
+
+double fmean(std::span<const double> values) {
+    if (values.empty()) return std::numeric_limits<double>::quiet_NaN();
+    return fsum(values) / static_cast<double>(values.size());
+}
+
+double median(std::span<const double> values) {
+    if (values.empty()) return std::numeric_limits<double>::quiet_NaN();
+    std::vector<double> sorted(values.begin(), values.end());
+    std::sort(sorted.begin(), sorted.end());
+    const size_t n = sorted.size();
+    return n % 2 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+}
+
 } // namespace vsg::pystats

@@ -47,6 +47,7 @@ Started 2026-11-13.
 | 5g (second part). Separation with an HTDemucs model, in the worker (`src/gpu/htdemucs`, `separate`, `src/analysis/separation`) | `HTDemucs` (the network, from the weights file's own settings, operation by operation as the Python model), `vsg-gpu separate <request>` (a mono signal's vocals, or everything but them: the model run twice with fixed shifts over overlapping segments, the stems lowered to a peak of 0.9, cut to 16 bits and averaged), `plan_separation` (the windows a long track is done in). **The network: every one of 37 stages the same bytes as the Python model on five blocks of audio. The whole separation: every window's stems and the answer the same bytes as the Python app's on real audio of 0.3 s to 640 s, both modes, with torch 2.12.1 and 2.14.1 alike; with two things held still in Python, the random shifts and the attention kernel: see "Piece 5g"** |
 | 5g (third part). Separation in `vsg correlate` (`src/analysis/separation`, `src/engine`) | `find_separation_model` (the model a settings name stands for, its weights file found and its checksum verified), `separation_timeout`, `separation_target`; the engine separates both tracks of a pair through the worker (audio in and out by shared memory, a time limit, cancel) and falls back to both tracks as they are when either fails. `vsg correlate --separate`, six settings (`source_separation_mode`, `_model`, `_model_dir`, `_timeout`, `correlation_method_source_separated`, `delay_selection_mode_source_separated`). **Whole runs on real files against the Python app: see "Piece 5g"** |
 | 6a. Subtitle data, ASS, SRT and WebVTT files (`src/subtitles`, `src/base/encoding`) | `subtitles::Data` (everything a file holds, kept so that it can be written again with nothing lost) with its plain operations (style counts, the timing range, checks, sort, remove, shift, repeats removed); `read_ass`, `read_srt`, `read_vtt`, `read_file`; `ass_bytes`, `srt_bytes`, `write_file` (the one rounding of times, to centiseconds or milliseconds); the tag conversions between SRT, WebVTT and ASS. `decode_file` (what encoding a file is in: a byte order mark, UTF-16 by its zero bytes, UTF-8, else uchardet's judgement), `enc::decode` (the Encoding Standard's decoders, tables built from the standard's published files), `py::to_float`, digits of every script. `vsg sub-info <file>`, `vsg sub-convert <file> <out>`. **Same as the Python app on 628 cases (408 files read, 1,300 written) and on 262 real files (192,256 lines read, 1,572 files written); the decoders the same as a browser's on 79 sweeps of all 38 encodings and 21 single texts**. How the encoding is found is not the Python app's: see "Fixed here". Not in this piece: the JSON form of the data (`save_json`, `from_json`) and the per-line records of OCR, sync and stepping, which come with the pieces that fill them; rounding with a frame grid, which is 6b |
+| 6b. Frame timing (`src/media/frame_index`, `video_properties`, `src/subtitles/frame_grid`, `surgical_rounding`, `libs/ffms2`) | `read_frame_index` (a video's ffms2 index read or built: every frame's time), `frame_times_ms`, `frame_index_name`; `FrameTable` (the real time of every frame), `FrameClock` (the constant-rate formula in whole numbers), `frame_at`, `FrameShift` (an exact move by whole frames, or frame by frame when a clock creeps), `check_timeline`, `timeline_notes`, `matched_frame_range` (whether two real timelines bear out a frame offset); `surgical_round_single` / `_event` / `_batch` (rounding that keeps a time on its frame); `video_properties`, `video_fps`, `compare_video_properties`, `frame_clock_rate` (from what ffprobe and mediainfo print); `pystats::fsum`, `fmean`, `median`. `vsg frame-table <video> <index folder>`, `vsg video-props <video> [<other>]`. **Same as the Python app on 1,444 cases of frame grids and rounding and 2,376 of video properties; the frame times of 10 real files (240,746 frames) and the properties of 11 identical to the Python app's**. Not in this piece: `build_frame_shift` and `apply_delay_to_events` (with 6c, where a line's sync record is), the parts of `frame_grids.py` that keep a job's tables (with the job), reading frames (6d) |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -133,6 +134,9 @@ neither Python's app nor its environment; only regenerating a reference does.
 | numpy's random whole numbers | `numpy.random.default_rng(seed).integers(0, n)` | `src/base/nprandom.cpp` | 162 sequences (12,960 numbers): 9 seeds from 0 to 2^64 - 1, 18 ranges from 1 to 2^63 - 1, among them ranges where a quarter to a half of the draws are thrown away | every number identical |
 | Python's number reading | `float()`, `int()` with digits of any script, `str.isdigit()`, `str.splitlines()`, `str.lower()` compared with ASCII | `src/base/pytext.cpp`, digit tables in `src/base/pytables.inc` generated from Python 3.13.5 (Unicode 15.1) by `tests/reference/gen_pytables.py` | 1,585 cases (`tests/data/pytext_numbers.json`): 394 strings for `float()`, the digit value and `isdigit()` of every character | every answer identical |
 | Text encodings (not a port: the Encoding Standard, with a browser as the reference) | https://encoding.spec.whatwg.org/ : the decoders for the 38 encodings it names (UTF-8, UTF-16LE/BE, gb18030 and GBK, Big5, EUC-JP, ISO-2022-JP, Shift_JIS, EUC-KR and 28 single-byte ones), and the 228 names they go by | `src/base/encoding.cpp`, written from the standard's text; tables built from `libs/encoding` by `mk/gen_encoding_tables.cpp` | 100 cases (`tests/data/encoding.json`, made in Chrome 156 by `tests/reference/gen_encoding.js`): in each encoding every single byte and every pair of bytes, and 20,000 random byte strings; every four-byte sequence of gb18030; every three-byte sequence of EUC-JP; every pair of bytes after each ISO-2022-JP escape (327,674 texts); 21 single texts (the four places where the browser leaves the standard's text, and ISO-2022-JP escape sequences in a row); all 228 names in every spelling | every sweep's digest identical; in the four places the standard's text is followed (see "Piece 6a") |
+| A video's frame index | what the Python app gets from VapourSynth's ffms2 plugin in `frame_utils/frame_table.py` (`build_frame_table`) and `video_reader.py` (the index file's name) | `src/media/frame_index.cpp`, ffms2 itself through its C interface (`libs/ffms2`) | in the suite: six clips made by our ffmpeg (MPEG-2 and MPEG-4, with B-frames, in Matroska, MP4 and MPEG-TS, at 24000/1001, 30000/1001 and 25), the truth being each file's own packets as ffprobe lists them; an index used again, a file that is no index, another video's index, a file without video, a folder that is not there; 48 index names. Outside the suite: 10 real files against the Python app's plugin (a WEB episode, two Blu-ray, two DVD, a 480p encode, four short ones) | every frame's time the packets' own; the timecodes byte for byte the Python app's on all 240,746 frames; the same names |
+| Frame grids and rounding | `frame_utils/frame_clock.py`, `frame_table.py` (`FrameTable`, `FrameShift`, `frame_at`, `check_timeline`, `parse_timecodes_v2`), `surgical_rounding.py`, `frame_grids.py` (`matched_frame_range`, the notes of `source1_frame_table`, `format_clock`) | `src/subtitles/frame_grid.cpp`, `surgical_rounding.cpp`; `src/base/pystats.cpp` (`fsum`, `fmean`, `median`) | 1,444 cases (`tests/data/frame_timing.json`). 39 timelines made by the rules real files follow: constant rates kept in whole milliseconds (a half rounded up, or cut), times to a hundredth of a millisecond, soft telecine, a start at 66 and 83 ms, holes, a last frame stamped late, a clock that creeps, a jump of 2 and 5 ms, 2 and 3 frames, times given out of order, and five that are no frame list. 11 clocks. Each asked about 300 times around its frames (on them, half a millisecond and a hundredth off, cut, rounded, between, before the first, past the last, where the next frame would be). 266 frame shifts (13 offsets from -500 to 500 frames, an end before, inside and past the frames or none, frame by frame or not, tables and clocks on either side: 76,496 times moved), 32 rounding runs (12 grids and 4 clocks at both precisions: 12,412 single times, 6,978 lines), 900 matches of two timelines (every reason to refuse, tails, creep), 18 timecode files, 123 lists through the exact sum | every answer identical: every float bit for bit, every log line |
+| Video properties | `frame_utils/video_properties.py` | `src/media/video_properties.cpp` | 2,376 cases (`tests/data/video_properties.json`): ffprobe and mediainfo replaced by stand-ins that print what the case says. 18 kinds of video with each of 24 answers of mediainfo (not installed, failed, interlaced, soft telecine, variable without pulldown, progressive, blank values, original rates of 25, 59.94, 0, below 0, infinite, not a number, odd spacing, another key only); 77 odd answers of ffprobe (every field missing, empty, "N/A", a word, spaces; rates of 0/0, three parts, infinite; the edges of the 1 % rule and of the soft-telecine rule; every DVD size; no streams, no JSON, a failure) with three of mediainfo; 81 through the frame-rate reader; 1,632 pairs compared. Outside the suite: 11 real files through `vsg video-props` and the Python app, both with our ffprobe and the installed mediainfo | every property, every log line, the three command lines identical; where a value cannot be read the log line is the same up to the reason |
 | Subtitle files | `subtitles/data.py` (the container, `from_format_line`, `to_format_values`, the plain operations), `parsers/ass_parser.py`, `parsers/srt_parser.py`, `writers/ass_writer.py`, `writers/srt_writer.py` | `src/subtitles/data.cpp`, `ass.cpp`, `srt.cpp`, `files.cpp`, `detect.cpp` | 628 cases. 429 files: whole ASS files with every kind of section, each line ending, characters Python breaks lines on, sections in odd spellings, twice, unknown; 16 forms of [Script Info]; 30 style sections (Format lines short, reordered, doubled, American spelling, numbers in every form `float()` reads and refuses); 26 event sections; 40 ways of writing a time; fonts and graphics; SRT and WebVTT files (numbers, timing lines, blocks, spacing). 119 of the files are not UTF-8: lines of dialogue in 14 languages, as ASS and as SRT, in 21 older encodings (100 files), UTF-16 and UTF-32 with a mark (15), UTF-16 without (4). For each of those the expected answer is the Python app's for the same text as UTF-8. 116 files changed after reading: times at the edges of each rounding, the plain operations, a style's numbers, the mark, the order of sections, the Format lines. Each written as ASS and as SRT with each rounding. 199 texts through the tag conversions and the time reader. Outside the suite: every subtitle file under the Tests folder (171 ASS, 90 SRT, 1 WebVTT; all UTF-8, 230 with a mark and 32 without) | everything read identical; every written file's bytes identical; the same files refused; every file's encoding found the way its case says (281 as UTF-8, 20 by a mark, 4 by UTF-16's zero bytes, 100 by the detector, each the right one) |
 | Model weights file | `torch.load` on a file written by `torch.save` | `src/gpu/checkpoint.cpp` | a small file with every kind of value the reader knows; outside the suite the seven installed models | every tensor's bytes and every setting identical |
 | HTDemucs, the network | `audio-separator`'s copy of Demucs: `demucs/htdemucs.py`, `hdemucs.py`, `demucs.py`, `transformer.py`, `spec.py` | `src/gpu/htdemucs.cpp` | outside the suite: 37 stages on 5 blocks with the installed model. In the suite: through the separation below. Needs the GPU | every stage the same bytes |
@@ -507,6 +511,42 @@ a mistake or a doubtful choice. None is changed without a decision.
 33. **`save()` rounds an SRT file's times down** when no rounding is named,
     while `save_srt()` rounds to the nearest. Which one a step calls decides
     the times. Ported as they are.
+34. **A frame's time is a text of two decimals.** ffms2 writes each time
+    of its "timecodes" file as `%.02f` milliseconds and the Python app reads
+    that file. Nothing is lost in Matroska (whole milliseconds); in MP4 or
+    M2TS, whose times are finer, a frame at 41.7083 ms is at 41.71. The
+    index's exact times are kept beside them (`FrameIndex::pts` and the
+    time base) for when the choice is looked at. Ported as it is.
+35. **In a video of fewer than 200 frames no hole is ever reported.** A
+    frame length counts as part of the cadence when 1 % of the frames have
+    it, at least one frame; below 200 frames that is every length there
+    is, the hole's own included. (Seen on a three-second test clip with
+    five frames taken out; the same hole in a ten-second clip is reported.)
+    No real episode is that short. Ported as it is.
+36. **The frame rate in a frame table's label is the average of the frame
+    lengths as stored**, whole milliseconds in Matroska: 72 frames of
+    24000/1001 are "~23.978 fps". It is for the log only. Ported as it is.
+37. **Soft telecine is never doubted.** When mediainfo reports a variable
+    rate with pulldown, the Python app means to lower its confidence to
+    "medium" if ffprobe sees the video as interlaced at a constant rate.
+    The flag it checks for that was set from mediainfo's own answer a few
+    lines before, so the check never objects and the confidence is always
+    "high". Ported as it is (the line it would log is in the native code
+    and is as unreachable there).
+38. **"Reverse PAL" looks the wrong way.** A source 4 to 5 % faster than
+    the target is PAL speedup. The reverse test asks whether 1 / ratio is
+    between 0.95 and 0.96, which is the same side again (a ratio of 1.0417
+    to 1.0526): it only ever catches a ratio from 1.05 to 1.0526, and a
+    film-rate source against a 25 fps target (ratio 0.959) is not seen as
+    either. Ported as it is.
+39. **A file ffprobe finds no video in is given a video's values**: 23.976
+    frames a second (24000/1001), 1920 x 1080, progressive, and so the
+    exact constant-rate frame grid of 24000/1001. The same for a file
+    that cannot be read. The values are the same natively; `vsg
+    video-props` ends as failed when nothing was read.
+40. **A rate ffprobe prints without a slash is kept as thousandths, cut**:
+    "23.976" is 23976/1000, and the rate of a variable-rate video is its
+    average times 1000 cut to a whole number over 1000. Ported as it is.
 
 ### Fixed here: the Python app is wrong
 
@@ -772,6 +812,20 @@ subtitle tools use and with published tables; the Python app is unchanged).
 - **A run can be cancelled**, and a child process dies with the app.
 - **`vsg --json` writes plain ASCII**, every other character as a `\u`
   escape, so no character inside a record can split it into two lines.
+- **The frame index is kept where the caller says**: there is no fallback
+  to the system's temporary folder.
+- **ffprobe and mediainfo are run through the tool runner** for a video's
+  properties: their command lines are in the log, they can be cancelled,
+  and they have no time limit of their own (the Python app gave up after
+  10, 15 and 30 seconds). mediainfo's place can be set
+  (`tools.mediainfo`).
+- **Where a video's property cannot be read**, the log line ends in our
+  description of the fault, not Python's. What is returned is the same
+  for every answer ffprobe can give; JSON of a shape it never writes (a
+  number where it writes text) is refused at that field.
+- **Of mediainfo's answer only the six fields asked for are kept.** The
+  Python app keeps a line with any other key too, and uses none; whether
+  there was any line at all, which it does go by, is kept.
 
 ### Next
 
@@ -1112,7 +1166,7 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   under which name, comes with which piece, or dropped and why), and a
   test that fails when a Python setting is not in it.
 
-#### Piece 6b: frame timing, before it starts (2026-11-14)
+#### Piece 6b: frame timing, notes
 
 - **ffms2 is its own library, not part of FFmpeg**: it is written on top
   of FFmpeg's libraries and keeps an index of a video (every frame's
@@ -1169,6 +1223,52 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   programs and scripts are in
   `~/Desktop/Makemkv/Tests/native_port/source_filters/` (`run_file.sh
   <name> <video>` runs one file through all three).
+
+- **The library chosen: ffms2, today's master** (maintainer, 2026-11-14:
+  "for now use ffms2, we can swap it out later"; not the older commit the
+  installed plugin was built from). The app reaches it only through
+  `src/media/frame_index`, so swapping it touches one file. BestSource is
+  to be looked at again in 6d, where frames are fetched by jumping: on
+  VC-1, M2TS and TS files, which were not at hand.
+- **ffms2 turns FFmpeg's log off for the whole program** when it starts
+  (`av_log_set_level(AV_LOG_QUIET)`). The app's own FFmpeg messages must
+  keep coming, so the level is put back right after.
+- **What the matcher found is a struct here** (`MatchDetails`), with the
+  fields the grids read. The Python code takes a dictionary and checks
+  each value's type as it goes; the native matcher will only ever fill
+  the struct, so those checks have nothing to check.
+- **Where the pieces went**: reading the index and the video's properties
+  in `src/media` (the only module that includes FFmpeg and ffms2, and the
+  one that runs tools); the grids, the shift and the rounding in
+  `src/subtitles`, which builds a `FrameTable` from media's index. The
+  functions of `frame_grids.py` that keep one table per video for a job
+  and gather its notes come with the job; `sync_utils.py` comes with 6c.
+- **Broken on purpose, 169 rules.** Frame grids, rounding, the exact sum
+  and the index's name (82): 79 failed tests as they were, 3 showed gaps
+  (next note). Video properties, the index on real files and the two
+  commands (87): 74 failed tests as they were; 7 showed gaps in the cases
+  and got them (no average rate given, a variable rate's fraction cut and
+  not rounded, MPEG-1 at a DVD size, a rate over 0, rates 0.1 % apart,
+  a ratio of 1.05, a time base that is not thousandths); 3 fail since the
+  index reader was cut back to the Python app's own flow (next note but
+  one). Three are no rules, because the edge cannot be reached: an average
+  of exactly 24 is never more than 1 % from a stream rate near 23.976; an
+  original rate of 0 is never kept; two confidences of the same rank are
+  the same word.
+- **Found by breaks that were not caught**, then given cases: a time
+  exactly where the next frame would be past the last one (no frame is
+  there); paired times that step by more than a millisecond between two
+  neighbours while drifting less than half a frame in all (no creep); a
+  sum exactly half way between two floats but for a part far below.
+- **Found by the tests' own first run**: the sum of nothing but negative
+  zeros is +0.0 in Python (`math.fsum`), and was -0.0.
+- **A check of mine that was no difference.** The first version asked
+  ffms2 whether an index file belongs to the video before using it, and
+  called that a difference from the Python app. Taking the check out
+  changed nothing any test could see: ffms2 itself refuses another
+  video's index when the video is opened, and the Python app's "remove
+  the index and try once more" then builds it again. The check is gone;
+  the flow is the Python app's.
 
 #### Piece 6a: subtitle files, notes
 
@@ -1384,6 +1484,7 @@ the C++ torch package carries the same GPU libraries.
 | mkvmerge / mkvextract / mkvpropedit | The globally installed MKVToolNix-Mod, run as programs |
 | Settings | A TOML file written by the program, as in Disc-Remuxer: every setting with its help, new settings added at their default, dead ones removed (both logged), written as a new file then swapped in, previous file kept as `.bak`. One-time import of `settings.json` with a report of what did not carry over |
 | OpenCV | Built in `libs/` (core and image-processing modules only) |
+| Frame source | ffms2 (its master of 2026-04-27, in `libs/`), called through its own C interface, not through VapourSynth. BestSource was measured beside it on five whole files: the same pictures and times, a first open of 4 to 81 s against under a second (maintainer, 2026-11-14: ffms2 for now, it can be swapped later) |
 | VapourSynth | Kept, newer version (R73 installed, R82 upstream on 2026-11-01), plugins built in |
 | Text encodings | The Encoding Standard (WHATWG): its published tables in `libs/encoding`, its decoders written out in `src/base/encoding`. Finding a subtitle file's encoding: byte order mark, UTF-16's zero bytes, UTF-8, else uchardet (in `libs/`), the order Subtitle Edit uses (maintainer, 2026-11-14: a real standard, not what Python happened to give; no word lists) |
 | Spell check | enchant with hunspell under it, both in `libs/` (maintainer, 2026-11-14: enchant can use other spell-check libraries when they are present, and the Python app has been using it through pyenchant) |
@@ -1809,9 +1910,9 @@ his own. Each piece uses only pieces already checked.
    | | Piece | Python (about, lines) | Libraries it brings |
    |---|---|---|---|
    | 6a | Subtitle data, the ASS and SRT parsers and writers | `subtitles/data.py`, `parsers/`, `writers/` (2,800) | none |
-   | 6b | Frame timing: the real frame table, exact rounding, video properties | `frame_utils/frame_table.py`, `frame_clock.py`, `surgical_rounding.py`, `video_properties.py`, `frame_grids.py` (2,100) | ffms2, VapourSynth |
+   | 6b | Frame timing: the real frame table, exact rounding, video properties | `frame_utils/frame_table.py`, `frame_clock.py`, `surgical_rounding.py`, `video_properties.py`, `frame_grids.py` (2,100) | ffms2 |
    | 6c | Time-based sync, the operations (style, rescale, duration checks), the edit plan, the track processor | `sync_mode_plugins/time_based.py`, `sync_dispatcher.py`, `operations/`, `edit_plan.py`, `track_processor.py`, `style_engine.py` (5,800) | none |
-   | 6d | Video-verified sync: frame reading, pHash, SSCD mixup in the GPU worker, the sliding matcher, the frame audit | `sync_mode_plugins/video_verified/`, `frame_utils/frame_hashing.py`, `frame_audit.py`, `visual_verify.py` (5,900) | OpenCV |
+   | 6d | Video-verified sync: frame reading, pHash, SSCD mixup in the GPU worker, the sliding matcher, the frame audit | `sync_mode_plugins/video_verified/`, `frame_utils/frame_hashing.py`, `frame_audit.py`, `visual_verify.py` (5,900) | OpenCV; VapourSynth only if reading and resizing frames needs it (frame times come from ffms2 itself) |
    | 6e | Image subtitles: the VobSub and PGS parsers and their timing | `ocr/parsers/`, `operations/vobsub_timing.py`, `pgs_timing.py`, `bitmap_audit.py` (3,800) | none |
    | 6f | OCR: PaddleOCR-VL 1.5 in the GPU worker, clean-up, dictionaries, the ASS output | the rest of `ocr/` (10,500) | enchant, hunspell, fonts |
 

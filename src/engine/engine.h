@@ -100,6 +100,15 @@ class Engine {
     // (.ass, .ssa, .srt), its times rounded as rounding says ("floor",
     // "round", "ceil"; empty: "floor").
     Status subtitles(const std::string &path, const std::string &out, const std::string &rounding);
+    // What a video is (frame rate, interlaced or soft-telecined, a DVD or
+    // not), from ffprobe and, when installed, mediainfo. With a second
+    // video, that one too and how the two compare.
+    Status video_properties(const std::string &path, const std::string &other);
+    // The real time of every frame of a video, from its ffms2 index (kept in
+    // index_folder under the video's own index name), with what the timeline
+    // shows: a first frame not at 0, holes, and whether the constant-rate
+    // formula gives the same times.
+    Status frame_table(const std::string &path, const std::string &index_folder);
     // Runs any program through the tool runner, with the log settings in effect.
     Status tool_run(const std::vector<std::string> &argv);
 
@@ -120,6 +129,8 @@ class Engine {
     media::ToolLogOptions tool_log_options() const;
     // Where a tool is: the setting, else ours next to the app (bundled), else its name for PATH.
     std::string tool_path(const std::string &name, bool bundled) const;
+    // mediainfo, which need not be installed: its path, or empty.
+    std::string mediainfo_path() const;
     mux::ExtractTools extract_tools() const;
     void send(const Event &event) const;
     Status finish(const std::string &command, Status status);

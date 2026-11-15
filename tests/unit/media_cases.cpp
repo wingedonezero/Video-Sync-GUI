@@ -5,14 +5,20 @@
 // "timecodes" file would hold them, so the file can be compared byte for
 // byte with the one the Python app's VapourSynth plugin writes.
 
+#include <bit>
+#include <cstdint>
 #include <cstdio>
 #include <format>
+#include <fstream>
+#include <iterator>
+#include <map>
 #include <string>
 
 #include <json.hpp>
 
 #include "base/pytext.h"
 #include "media/frame_index.h"
+#include "media/video_properties.h"
 
 int frame_index_file(const char *video, const char *index_path, const char *timecodes_out) {
     using nlohmann::json;
@@ -32,7 +38,9 @@ int frame_index_file(const char *video, const char *index_path, const char *time
     }
     json first = json::array();
     for (size_t i = 0; i < times.size() && i < 5; i++) first.push_back(vsg::py::repr_float(times[i]));
+    const auto named = vsg::media::frame_index_path(video, ".");
     std::printf("%s\n", json{{"track", index->track},
+                             {"index_name", named ? vsg::py::path_name(*named) : std::string()},
                              {"frames", index->pts.size()},
                              {"source_frames", index->source_frames},
                              {"time_base", {index->time_base_num, index->time_base_den}},
@@ -41,5 +49,113 @@ int frame_index_file(const char *video, const char *index_path, const char *time
                              {"first_times", first}}
                                 .dump()
                                 .c_str());
+    return 0;
+}
+
+// `vsg-unit video-props <cases.json>`: src/media/video_properties.h on the
+// cases of tests/data/video_properties.json (what ffprobe and mediainfo
+// printed, as text), one JSON value per line; the first line is the three
+// command lines. tests/test_video_properties.py compares with the Python app.
+
+namespace {
+
+using nlohmann::json;
+using vsg::media::MediaInfoProps;
+using vsg::media::ToolAnswer;
+using vsg::media::VideoProperties;
+
+std::string bits(double x) {
+    if (x != x) return "nan";
+    char text[17];
+    std::snprintf(text, sizeof text, "%016llx", static_cast<unsigned long long>(std::bit_cast<uint64_t>(x)));
+    return text;
+}
+
+ToolAnswer answer_of(const json &said) {
+    if (said.is_null()) return {false, std::nullopt};
+    const bool found = said.value("found", true);
+    if (!found || said["code"].get<int>() != 0) return {found, std::nullopt};
+    return {true, said["stdout"].get<std::string>()};
+}
+
+json optional_bits(const std::optional<double> &x) { return x ? json(bits(*x)) : json(nullptr); }
+json optional_text(const std::optional<std::string> &x) { return x ? json(*x) : json(nullptr); }
+json fraction(const std::pair<int64_t, int64_t> &f) { return {f.first, f.second}; }
+
+json dump(const VideoProperties &p) {
+    json mediainfo = nullptr;
+    if (p.mediainfo) {
+        const MediaInfoProps &m = *p.mediainfo;
+        mediainfo = {{"mi_fps", optional_bits(m.fps)},           {"mi_fps_mode", optional_text(m.fps_mode)},
+                     {"mi_scan_type", optional_text(m.scan_type)}, {"mi_scan_order", optional_text(m.scan_order)},
+                     {"mi_original_fps", optional_bits(m.original_fps)}, {"mi_codec", optional_text(m.codec)}};
+    }
+    return {{"fps", bits(p.fps)},
+            {"fps_fraction", fraction(p.fps_fraction)},
+            {"original_fps", optional_bits(p.original_fps)},
+            {"original_fps_fraction", p.original_fps_fraction ? fraction(*p.original_fps_fraction) : json(nullptr)},
+            {"is_vfr", p.is_vfr},
+            {"is_soft_telecine", p.is_soft_telecine},
+            {"interlaced", p.interlaced},
+            {"field_order", p.field_order},
+            {"scan_type", p.scan_type},
+            {"content_type", p.content_type},
+            {"is_sd", p.is_sd},
+            {"is_dvd", p.is_dvd},
+            {"duration_ms", bits(p.duration_ms)},
+            {"frame_count", p.frame_count},
+            {"width", p.width},
+            {"height", p.height},
+            {"detection_source", p.detection_source},
+            {"codec_name", optional_text(p.codec_name)},
+            {"detection_confidence", optional_text(p.detection_confidence)},
+            {"mediainfo", mediainfo}};
+}
+
+// A line that says the app gave up on a value: kept up to where the reason
+// starts (the reason's wording is Python's own there, and ours here).
+std::vector<std::string> comparable(std::vector<std::string> lines) {
+    for (std::string &line : lines)
+        for (const char *prefix : {"[VideoProps] WARNING: Detection failed: ", "[FPS Detection] WARNING: FPS detection failed: "})
+            if (line.starts_with(prefix)) line = prefix;
+    return lines;
+}
+
+} // namespace
+
+int run_video_props_cases(const char *path) {
+    std::ifstream in(path);
+    const json file = json::parse(std::string(std::istreambuf_iterator<char>(in), {}));
+    const json &commands = file["commands"];
+    const auto video = [&](const char *which) { return commands[which].back().get<std::string>(); };
+    std::printf("%s\n", json{{"ffprobe", vsg::media::video_properties_command("ffprobe", video("ffprobe"))},
+                             {"mediainfo", vsg::media::mediainfo_command("mediainfo", video("mediainfo"))},
+                             {"ffprobe fps", vsg::media::video_fps_command("ffprobe", video("ffprobe fps"))}}
+                                .dump()
+                                .c_str());
+    std::map<std::string, VideoProperties> kept;
+    for (const json &c : file["cases"]) {
+        const std::string op = c["op"];
+        json out;
+        std::vector<std::string> log;
+        if (op == "props") {
+            const VideoProperties props =
+                vsg::media::video_properties(c["name"].get<std::string>(), answer_of(c["ffprobe"]), [&] { return answer_of(c["mediainfo"]); }, log);
+            const auto clock = vsg::media::frame_clock_rate(props);
+            kept[c["label"].get<std::string>()] = props;
+            out = {{"props", dump(props)}, {"log", comparable(log)}, {"clock", clock ? fraction(*clock) : json(nullptr)}};
+        } else if (op == "fps") {
+            const double fps = vsg::media::video_fps(c["name"].get<std::string>(), answer_of(c["ffprobe"]), log);
+            out = {{"fps", bits(fps)}, {"log", comparable(log)}};
+        } else if (op == "compare") {
+            const vsg::media::VideoComparison r =
+                vsg::media::compare_video_properties(kept.at(c["source"].get<std::string>()), kept.at(c["target"].get<std::string>()), log);
+            out = {{"result",
+                    {r.strategy, r.pair_type, r.fps_match, bits(r.fps_ratio), r.content_type_match, r.needs_scaling, bits(r.scale_factor), r.warnings,
+                     r.detection_confidence}},
+                   {"log", log}};
+        }
+        std::printf("%s\n", out.dump().c_str());
+    }
     return 0;
 }

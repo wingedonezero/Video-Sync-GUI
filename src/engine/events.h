@@ -27,8 +27,10 @@
 #include "media/mkv_info.h"
 #include "media/tools.h"
 #include "media/track_list.h"
+#include "media/video_properties.h"
 #include "mux/extract.h"
 #include "mux/options.h"
+#include "subtitles/frame_grid.h"
 
 namespace vsg {
 
@@ -219,6 +221,34 @@ struct EventSubtitles {
     int64_t written_bytes = 0;
 };
 
+// What a video is.                                            (JSON "video_properties")
+struct EventVideoProperties {
+    std::string path;
+    media::VideoProperties props;
+    std::optional<std::pair<int64_t, int64_t>> clock; // the rate of the exact constant-rate grid it may be given
+};
+
+// How two videos compare.                                     (JSON "video_comparison")
+struct EventVideoComparison {
+    std::string source_path, target_path;
+    media::VideoComparison result;
+};
+
+// The real time of every frame of a video.                    (JSON "frame_table")
+struct EventFrameTable {
+    std::string path;
+    std::string index_file;
+    bool built = false, rebuilt = false; // the index was made now; one was there and was no good
+    int64_t frames = 0;
+    std::string label;
+    double nominal_frame_ms = 0; // the average frame length, holes left out
+    double first_ms = 0, last_ms = 0;
+    double regular_max_ms = 0; // the longest frame length that is part of the cadence
+    std::vector<subtitles::TimelineGap> gaps;
+    std::optional<std::pair<int64_t, int64_t>> clock; // the constant-rate formula the times were compared with
+    std::vector<subtitles::FrameGridNote> notes;
+};
+
 // Everything a tool printed (tool-run).                      (JSON "tool_output")
 struct EventToolOutput {
     std::string output;
@@ -233,8 +263,8 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
-                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventSubtitles, EventToolOutput,
-                 EventResult>;
+                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventSubtitles, EventVideoProperties,
+                 EventVideoComparison, EventFrameTable, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

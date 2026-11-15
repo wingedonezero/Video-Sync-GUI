@@ -257,6 +257,37 @@ std::string text_of(const EventSubtitles &e) {
     return out;
 }
 
+std::string text_of(const EventVideoProperties &e) {
+    const media::VideoProperties &p = e.props;
+    std::string out = std::format("{}\n  {} {}x{}, {:.3f} fps ({}/{}){}", e.path, p.codec_name.value_or("?"), p.width, p.height, p.fps, p.fps_fraction.first,
+                                  p.fps_fraction.second, p.is_vfr ? ", variable" : "");
+    if (p.original_fps) out += std::format(", the stream's own rate {:.3f}", *p.original_fps);
+    out += std::format("\n  {}{}{} (confidence: {}); field order {}", p.content_type, p.is_dvd ? ", a DVD" : "", p.is_soft_telecine ? ", soft telecine" : "",
+                       p.detection_confidence.value_or("none"), p.field_order);
+    out += std::format("\n  {} long, about {} frames; read from: {}", subtitle_time(p.duration_ms), p.frame_count, p.detection_source);
+    out += e.clock ? std::format("\n  exact constant-rate frame grid: {}/{}", e.clock->first, e.clock->second)
+                   : std::string("\n  no constant-rate frame grid (its real frame times are used)");
+    return out;
+}
+
+std::string text_of(const EventVideoComparison &e) {
+    const media::VideoComparison &r = e.result;
+    std::string out = std::format("{} against {}\n  {}: {} (confidence: {})\n  frame rates {}, ratio {:.6f}", e.source_path, e.target_path, r.pair_type,
+                                  r.strategy, r.detection_confidence, r.fps_match ? "match" : "differ", r.fps_ratio);
+    if (r.needs_scaling) out += std::format(", scale by {:.6f}", r.scale_factor);
+    for (const std::string &warning : r.warnings) out += "\n  " + warning;
+    return out;
+}
+
+std::string text_of(const EventFrameTable &e) {
+    std::string out = std::format("{}\n  {}\n  first frame at {}, last at {}; index {}: {}", e.path, e.label, subtitle_time(e.first_ms), subtitle_time(e.last_ms),
+                                  e.rebuilt ? "built again" : e.built ? "built" : "read", e.index_file);
+    for (const subtitles::TimelineGap &gap : e.gaps)
+        out += std::format("\n  gap of {:.0f} ms before frame {} (at {})", gap.jump_ms(), gap.frame, subtitle_time(gap.before_ms));
+    for (const subtitles::FrameGridNote &note : e.notes) out += std::format("\n  {}{}", note.warning ? "warning: " : "", note.message);
+    return out;
+}
+
 std::string text_of(const EventVideoDiff &e) {
     const analysis::VideoDiffResult &r = e.result;
     std::string out = std::format("{} against {}\n  frames read: {} at {:.3f} fps, {} at {:.3f} fps\n  matched: {}, of which {} agree ({:.1f}%)",
