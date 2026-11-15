@@ -86,6 +86,18 @@ first, so the rewrite is nearly whole, then come back to these.
   track, with its own JSON form), `subtitles/checkpoint_selection.py`
   (97 lines), and reading a track back from its JSON form
   (`SubtitleData.from_json` and the `from_dict` methods). Not ported.
+- **The visual check of video-verified sync** (maintainer, 2026-11-14:
+  "add those to the list"): `frame_utils/visual_verify.py` (1,152 lines),
+  a report that is off unless `video_verified_visual_verify` is set. It
+  reads raw frames across the whole video and compares their luma; when
+  the two videos differ in size it resizes with Pillow's Lanczos. Not
+  ported.
+- **BestSource against ffms2 on VC-1, M2TS and TS files**: no such file
+  was found under the Makemkv folder. Until one is tried, ffms2 stays the
+  only frame library measured on those.
+- **`frame_utils/frame_hashing.py`** (398 lines, pHash and SSIM on the CPU
+  with `imagehash` and Pillow): nothing in the Python app calls it. Not
+  ported.
 
 ### Not done, and known gaps in the skeleton
 
@@ -1359,8 +1371,8 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 - **Still to do in 6d**: the matcher's CPU side, the descriptors in the
   GPU worker (frames go to it as these RGB planes), the command, the frame
   audit; BestSource against ffms2 on VC-1, M2TS and TS (no such file was
-  found); whether the visual check (`visual_verify.py`) is ported now or
-  set aside.
+  found, and the visual check (`visual_verify.py`) are set aside: see
+  "Set aside for later".
 
 #### Piece 6c: time-based sync and the operations, notes
 
