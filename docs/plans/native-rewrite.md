@@ -1220,6 +1220,68 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   under which name, comes with which piece, or dropped and why), and a
   test that fails when a Python setting is not in it.
 
+#### Piece 6d: video-verified sync, what was read and measured before the port (2026-11-14)
+
+- **What the Python code is** (5,938 lines): the matcher
+  (`sliding_matcher.py`, `sliding_core.py`), six ways to describe a frame
+  (`backends/`: ISC, SSCD mixup, SSCD large, pHash, dHash, SSIM), the step
+  that runs it once per source (`preprocessing.py`), the sync mode
+  (`plugin.py`), the frame audit (`frame_audit.py`), the visual check
+  (`visual_verify.py`, a report that is off unless
+  `video_verified_visual_verify` is set), the subprocess entry
+  (`sliding_subprocess.py`; here the GPU worker), and
+  `frame_utils/frame_hashing.py`.
+- **`frame_hashing.py` is called by nothing** (398 lines; only
+  `frame_utils/__init__.py` names its functions). It is the only user of
+  `imagehash`, and with `visual_verify.py` the only user of Pillow. Not
+  ported unless the maintainer says so. Nothing in this piece uses OpenCV.
+- **How the Python app gets a frame's pixels.** `core.ffms2.Source(video,
+  cachefile)` gives the decoded picture in the video's own format (the
+  plugin asks ffms2 for no conversion when the format is planar and in the
+  machine's byte order), then
+  `core.resize.Bicubic(clip, format=vs.RGB24, matrix_in_s="170m")` turns it
+  into 8-bit RGB. That resize is the zimg library called with settings
+  VapourSynth builds per frame (`vsresize.cpp`, R73, read for this):
+  bicubic for the chroma with zimg's default parameters, no dither, full
+  range RGB out, CPU type "auto, 512-bit allowed"; from the frame, as the
+  ffms2 plugin sets them: chroma position, range (limited when the video
+  does not say), matrix, transfer and primaries. **The frame's own matrix
+  wins over `170m`**: `170m` is only used when the video does not say. A
+  frame the decoder marks interlaced is converted as two fields, each
+  half the height.
+- **Measured: ffms2 and zimg alone give the Python app's pixels.** A test
+  program (`Tests/native_port/frames/rgb_probe.cpp`: ffms2's own interface
+  at the commit in `libs/`, our FFmpeg, the system's zimg 3.0.5, which is
+  the one the Python app's VapourSynth loads) against the Python app's own
+  `open_clip` (`python_side.py`), on six real files, 142 frames each (30
+  in a row, 60 anywhere, 8 places walked backwards, the first and last
+  two): **all 852 RGB frames byte-identical.** The files: 1080p H.264 WEB
+  (matrix given), 1080p H.264 BD remux (no matrix given), 1440x1080
+  10-bit HEVC, 720x480 H.264 marked interlaced (the two-field path),
+  720x480 H.264 progressive, 720x480 MPEG-2 DVD. So frame reading needs
+  no VapourSynth.
+- **What the times and the rate are.** A frame's `_AbsoluteTime` in the
+  plugin is `((time base num / 1000) * pts) / time base den` in doubles,
+  from the index: no decoding needed here (the Python code fetches the
+  frame to read it). `clip.fps` is ffms2's `FPSNumerator /
+  FPSDenominator`, reduced.
+- **Which sources are matched.** MPEG-2 or MPEG-1 video, and anything
+  whose content type is "interlaced", is not matched: the audio delay is
+  used. Rates more than 1 % apart are not matched either.
+- **The descriptors are made on the GPU, the scoring on the CPU.** Both
+  pHash and SSCD mixup put the RGB planes on the GPU as float32 / 255 and
+  resize there (`F.interpolate`, bilinear): pHash to 128x128 (hash size
+  32), then luma, a DCT by matrix products, the low 32x32, a bit per
+  number above the median of all but the first; SSCD to 320x320, ImageNet
+  mean and deviation, the TorchScript model. `cosine_slide` and all that
+  follows (the best slide, the real time difference of the matched pair,
+  the vote, the confidence) is numpy and plain Python.
+- **The model file is on this machine** (the deployed app's
+  `models/sscd/sscd_disc_mixup.torchscript.pt`); nothing to fetch for it.
+- **zimg releases**: 3.0.5 (2023-06, the system's) and 3.0.6 (2025-08:
+  two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
+  or TS file was found to try BestSource against ffms2 on.
+
 #### Piece 6c: time-based sync and the operations, notes
 
 - **In parts**, because it is about 4,400 lines of Python: (1) moving a
@@ -2053,7 +2115,7 @@ his own. Each piece uses only pieces already checked.
    | 6a | Subtitle data, the ASS and SRT parsers and writers | `subtitles/data.py`, `parsers/`, `writers/` (2,800) | none |
    | 6b | Frame timing: the real frame table, exact rounding, video properties | `frame_utils/frame_table.py`, `frame_clock.py`, `surgical_rounding.py`, `video_properties.py`, `frame_grids.py` (2,100) | ffms2 |
    | 6c | Time-based sync, the operations (style, rescale, duration checks), the edit plan, the track processor | `sync_mode_plugins/time_based.py`, `sync_dispatcher.py`, `operations/`, `edit_plan.py`, `track_processor.py`, `style_engine.py` (5,800) | none |
-   | 6d | Video-verified sync: frame reading, pHash, SSCD mixup in the GPU worker, the sliding matcher, the frame audit | `sync_mode_plugins/video_verified/`, `frame_utils/frame_hashing.py`, `frame_audit.py`, `visual_verify.py` (5,900) | OpenCV; VapourSynth only if reading and resizing frames needs it (frame times come from ffms2 itself) |
+   | 6d | Video-verified sync: frame reading, pHash, SSCD mixup in the GPU worker, the sliding matcher, the frame audit | `sync_mode_plugins/video_verified/`, `frame_utils/frame_hashing.py`, `frame_audit.py`, `visual_verify.py` (5,900) | zimg (proposed; see "Piece 6d"). Not OpenCV, not VapourSynth: ffms2 and zimg give the Python app's pixels byte for byte |
    | 6e | Image subtitles: the VobSub and PGS parsers and their timing | `ocr/parsers/`, `operations/vobsub_timing.py`, `pgs_timing.py`, `bitmap_audit.py` (3,800) | none |
    | 6f | OCR: PaddleOCR-VL 1.5 in the GPU worker, clean-up, dictionaries, the ASS output | the rest of `ocr/` (10,500) | enchant, hunspell, fonts |
 
