@@ -49,6 +49,7 @@ Started 2026-11-13.
 | 6a. Subtitle data, ASS, SRT and WebVTT files (`src/subtitles`, `src/base/encoding`) | `subtitles::Data` (everything a file holds, kept so that it can be written again with nothing lost) with its plain operations (style counts, the timing range, checks, sort, remove, shift, repeats removed); `read_ass`, `read_srt`, `read_vtt`, `read_file`; `ass_bytes`, `srt_bytes`, `write_file` (the one rounding of times, to centiseconds or milliseconds); the tag conversions between SRT, WebVTT and ASS. `decode_file` (what encoding a file is in: a byte order mark, UTF-16 by its zero bytes, UTF-8, else uchardet's judgement), `enc::decode` (the Encoding Standard's decoders, tables built from the standard's published files), `py::to_float`, digits of every script. `vsg sub-info <file>`, `vsg sub-convert <file> <out>`. **Same as the Python app on 628 cases (408 files read, 1,300 written) and on 262 real files (192,256 lines read, 1,572 files written); the decoders the same as a browser's on 79 sweeps of all 38 encodings and 21 single texts**. How the encoding is found is not the Python app's: see "Fixed here". Not in this piece: the JSON form of the data (`save_json`, `from_json`) and the per-line records of OCR, sync and stepping, which come with the pieces that fill them; rounding with a frame grid, which is 6b |
 | 6b. Frame timing (`src/media/frame_index`, `video_properties`, `src/subtitles/frame_grid`, `surgical_rounding`, `libs/ffms2`) | `read_frame_index` (a video's ffms2 index read or built: every frame's time), `frame_times_ms`, `frame_index_name`; `FrameTable` (the real time of every frame), `FrameClock` (the constant-rate formula in whole numbers), `frame_at`, `FrameShift` (an exact move by whole frames, or frame by frame when a clock creeps), `check_timeline`, `timeline_notes`, `matched_frame_range` (whether two real timelines bear out a frame offset); `surgical_round_single` / `_event` / `_batch` (rounding that keeps a time on its frame); `video_properties`, `video_fps`, `compare_video_properties`, `frame_clock_rate` (from what ffprobe and mediainfo print); `pystats::fsum`, `fmean`, `median`. `vsg frame-table <video> <index folder>`, `vsg video-props <video> [<other>]`. **Same as the Python app on 1,444 cases of frame grids and rounding and 2,376 of video properties; the frame times of 10 real files (240,746 frames) and the properties of 11 identical to the Python app's**. Not in this piece: `build_frame_shift` and `apply_delay_to_events` (with 6c, where a line's sync record is), the parts of `frame_grids.py` that keep a job's tables (with the job), reading frames (6d) |
 | 6c (first part). Moving a track, and saving it on its frames (`src/subtitles/sync`, `duration_audit`, the writers) | `apply_delay_to_events` (one delay, or an exact frame shift, each line's move recorded on it), `build_frame_shift` (when a verified frame match becomes an exact shift; the formula as the stand-in), `time_based_sync`; `ass_bytes` / `srt_bytes` / `write_file` with a frame grid (every line rounded so that it stays on its frame); `clamp_events_to_video_end`, `audit_subtitle_duration`; the records a track carries (`SyncRecord`, `SteppingRecord`, `OperationRecord`). `vsg sub-convert` with `--delay`, `--frames-of` and `--index-folder`. **Same as the Python app on 255 cases** |
+| 6c (second part). The style operations (`src/subtitles/style_ops`) | `rescale_geometry` (a script mapped onto another video's picture by displayed shape, in exact fractions), `scale_override_tags` (every position, size, clip and drawing of a line's tags, `\\t()` blocks inside out), `scale_drawing`, `scale_effect`, `apply_rescale`; `apply_style_patch`, `apply_font_replacement`, `apply_size_multiplier`, `apply_style_filter`; `qt_color_to_ass`, `ass_color_to_qt`. `vsg sub-convert` with `--rescale`, `--target-sar`, `--source-dar`, `--source-size`, `--font-scale`. **Same as the Python app on 655 cases**. Not here: the `StyleEngine` class of `style_engine.py`, which is the style editor's working copy of a file and comes with the GUI |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -139,6 +140,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Frame grids and rounding | `frame_utils/frame_clock.py`, `frame_table.py` (`FrameTable`, `FrameShift`, `frame_at`, `check_timeline`, `parse_timecodes_v2`), `surgical_rounding.py`, `frame_grids.py` (`matched_frame_range`, the notes of `source1_frame_table`, `format_clock`) | `src/subtitles/frame_grid.cpp`, `surgical_rounding.cpp`; `src/base/pystats.cpp` (`fsum`, `fmean`, `median`) | 1,444 cases (`tests/data/frame_timing.json`). 39 timelines made by the rules real files follow: constant rates kept in whole milliseconds (a half rounded up, or cut), times to a hundredth of a millisecond, soft telecine, a start at 66 and 83 ms, holes, a last frame stamped late, a clock that creeps, a jump of 2 and 5 ms, 2 and 3 frames, times given out of order, and five that are no frame list. 11 clocks. Each asked about 300 times around its frames (on them, half a millisecond and a hundredth off, cut, rounded, between, before the first, past the last, where the next frame would be). 266 frame shifts (13 offsets from -500 to 500 frames, an end before, inside and past the frames or none, frame by frame or not, tables and clocks on either side: 76,496 times moved), 32 rounding runs (12 grids and 4 clocks at both precisions: 12,412 single times, 6,978 lines), 900 matches of two timelines (every reason to refuse, tails, creep), 18 timecode files, 123 lists through the exact sum | every answer identical: every float bit for bit, every log line |
 | Video properties | `frame_utils/video_properties.py` | `src/media/video_properties.cpp` | 2,376 cases (`tests/data/video_properties.json`): ffprobe and mediainfo replaced by stand-ins that print what the case says. 18 kinds of video with each of 24 answers of mediainfo (not installed, failed, interlaced, soft telecine, variable without pulldown, progressive, blank values, original rates of 25, 59.94, 0, below 0, infinite, not a number, odd spacing, another key only); 77 odd answers of ffprobe (every field missing, empty, "N/A", a word, spaces; rates of 0/0, three parts, infinite; the edges of the 1 % rule and of the soft-telecine rule; every DVD size; no streams, no JSON, a failure) with three of mediainfo; 81 through the frame-rate reader; 1,632 pairs compared. Outside the suite: 11 real files through `vsg video-props` and the Python app, both with our ffprobe and the installed mediainfo | every property, every log line, the three command lines identical; where a value cannot be read the log line is the same up to the reason |
 | Moving a track, saving with a frame grid, lines past the video's end | `sync_utils.py`, `sync_mode_plugins/time_based.py`, `operations/duration_audit.py`, the `clock` path of `writers/ass_writer.py` and `srt_writer.py`, the per-line and per-operation records of `data.py` | `src/subtitles/sync.cpp`, `duration_audit.cpp`, `ass.cpp`, `srt.cpp` | 255 cases (`tests/data/subtitle_sync.json`): 53 tracks moved (8 delays; 17 frame shifts between tables, a table and a clock, with an end, frame by frame; the formula's own shift), 92 decisions whether a frame shift is made (every condition before frame times are read, Source 1's or the source's times unreadable with and without a formula, 18 matches of two timelines), 48 time-based syncs (both ways, 0, 1 and 25 lines), 18 tracks each written as ASS and as SRT with each rounding and one of 8 grids or none (108 files), 44 tracks against a video's end (11 durations, lines around the end to the hundredth of a millisecond, texts of every length) | every time bit for bit, every record, log line and warning, every written file's bytes |
+| Style operations | `operations/style_ops.py`; `qt_color_to_ass` and `ass_color_to_qt` of `style_engine.py` | `src/subtitles/style_ops.cpp` | 655 cases (`tests/data/style_ops.json`): 456 geometries (12 PlayRes sizes, 8 targets, 7 display aspects, 7 pixel aspects, LayoutRes, the source's size, scaled borders or not); 945 texts' override tags scaled under 7 geometries (every tag kind, `\\t()` with times, nested, without its closing parenthesis; rectangle and vector clips; drawings after `\\p`; numbers in every form `float()` reads; braces that do not match); 23 drawings under 5 scales; 23 scroll and banner effects under 7 geometries; 125 whole files rescaled and written (20 forms of [Script Info]: no resolution, half of one, one that is no number, LayoutRes whole, half and bad, ScaledBorderAndShadow in each spelling; 10 targets with and without the source's aspect and size); 9 style patches, 9 font replacements, 16 size multipliers, 20 style filters, each written; 37 colours both ways | every float bit for bit, every text, log line, record and written file's bytes; the same files refused |
 | Subtitle files | `subtitles/data.py` (the container, `from_format_line`, `to_format_values`, the plain operations), `parsers/ass_parser.py`, `parsers/srt_parser.py`, `writers/ass_writer.py`, `writers/srt_writer.py` | `src/subtitles/data.cpp`, `ass.cpp`, `srt.cpp`, `files.cpp`, `detect.cpp` | 628 cases. 429 files: whole ASS files with every kind of section, each line ending, characters Python breaks lines on, sections in odd spellings, twice, unknown; 16 forms of [Script Info]; 30 style sections (Format lines short, reordered, doubled, American spelling, numbers in every form `float()` reads and refuses); 26 event sections; 40 ways of writing a time; fonts and graphics; SRT and WebVTT files (numbers, timing lines, blocks, spacing). 119 of the files are not UTF-8: lines of dialogue in 14 languages, as ASS and as SRT, in 21 older encodings (100 files), UTF-16 and UTF-32 with a mark (15), UTF-16 without (4). For each of those the expected answer is the Python app's for the same text as UTF-8. 116 files changed after reading: times at the edges of each rounding, the plain operations, a style's numbers, the mark, the order of sections, the Format lines. Each written as ASS and as SRT with each rounding. 199 texts through the tag conversions and the time reader. Outside the suite: every subtitle file under the Tests folder (171 ASS, 90 SRT, 1 WebVTT; all UTF-8, 230 with a mark and 32 without) | everything read identical; every written file's bytes identical; the same files refused; every file's encoding found the way its case says (281 as UTF-8, 20 by a mark, 4 by UTF-16's zero bytes, 100 by the detector, each the right one) |
 | Model weights file | `torch.load` on a file written by `torch.save` | `src/gpu/checkpoint.cpp` | a small file with every kind of value the reader knows; outside the suite the seven installed models | every tensor's bytes and every setting identical |
 | HTDemucs, the network | `audio-separator`'s copy of Demucs: `demucs/htdemucs.py`, `hdemucs.py`, `demucs.py`, `transformer.py`, `spec.py` | `src/gpu/htdemucs.cpp` | outside the suite: 37 stages on 5 blocks with the installed model. In the suite: through the separation below. Needs the GPU | every stage the same bytes |
@@ -549,6 +551,17 @@ a mistake or a doubtful choice. None is changed without a decision.
 40. **A rate ffprobe prints without a slash is kept as thousandths, cut**:
     "23.976" is 23976/1000, and the rate of a variable-rate video is its
     average times 1000 cut to a whole number over 1000. Ported as it is.
+41. **A style patch's field names are mapped before dashes become
+    underscores**: "Font-Size" becomes "font_size", which is no field
+    ("fontsize" is, and "font_size" is only known as a name to map from),
+    so it is reported as unknown. "primary-color" works. Ported as it is.
+42. **A style filter's mode is "include" or anything else**: "INCLUDE" or
+    "keep" drop the named styles. Ported as it is.
+43. **A rescale tidies what it rewrites**: the times of a `\t()` lose the
+    spaces before the tags ("\t(0, 500 , \fs40)" becomes
+    "\t(0, 500,\fs40)"), a tag's arguments lose the spaces around them,
+    and a number written in another script's digits comes back in ASCII
+    digits. Ported as it is.
 
 ### Fixed here: the Python app is wrong
 
@@ -825,6 +838,24 @@ subtitle tools use and with published tables; the Python app is unchanged).
   description of the fault, not Python's. What is returned is the same
   for every answer ffprobe can give; JSON of a shape it never writes (a
   number where it writes text) is refused at that field.
+- **A style patch's value must be of its field's kind**: a text for a
+  font or a colour, a number for a size, a whole number for a margin (a
+  truth value for bold, italic, underline and strike-out). The Python app
+  stores whatever it is given, a number in a font's place included, and
+  then cannot write the file (checked: a TypeError in its ASS writer). A
+  value of the wrong kind is refused with a warning in the log and the
+  rest of the patch is applied; so is a colour that is no hex number
+  (the Python app stops there), and a name that is no field of a style.
+- **A rescale to a size or an aspect that is not above 0 fails**
+  (message 802); the Python app divides by zero. A PlayRes that is no
+  whole number fails the same way, where the Python app stops with a
+  ValueError.
+- **The styles a filter reports as found and as missing are in
+  alphabetical order.** The Python app lists them from sets, in an order
+  that changes from run to run.
+- **The colour conversions are matched for ASCII text.** A colour holding
+  any other character is refused; the Python app's answer for one
+  depends on its Unicode case rules, and no colour is written so.
 - **Of mediainfo's answer only the six fields asked for are kept.** The
   Python app keeps a line with any other key too, and uses none; whether
   there was any line at all, which it does go by, is kept.
@@ -1196,6 +1227,27 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   rewording so that they compile). Two showed gaps and got cases: a line
   of no length exactly at the video's end, and a line ending exactly at
   the video's end (which is not past it).
+- **Part 2, the style operations.** The fractions of the rescale
+  geometry are exact, as Python's `Fraction` is (whole numbers of 128
+  bits, far more than a video size needs), and become floats once, at the
+  end. The override tags are read by a scanner written out from the
+  Python code's regular expressions, with Python's meaning of a digit
+  (of any script) and of a number (`float()`).
+- **Part 2 broken on purpose, 96 rules**: 89 failed tests as they were
+  (3 after rewording so that they compile). Six showed gaps and got
+  cases: a script whose glyphs change shape though nothing moves is not
+  "already at the target"; a `\clip` of three parts ending in a drawing
+  is no vector clip; a third number of `\pos` is left alone; the spaces
+  around a tag's arguments are trimmed; a shown line whose effect starts
+  like a karaoke template's is scaled all the same; a field name written
+  with a dash. One is no rule: counting the parentheses inside a `\t()`
+  cannot change what comes out, because what follows an early closing
+  parenthesis is scaled the same way outside the block as inside it.
+- **Seen on the command's own test**: a 1280x720 script that does not say
+  ScaledBorderAndShadow, moved to 1920x1080, keeps its outline of 2 and
+  gets LayoutRes 1280x720. Its borders are in the video's pixels, and
+  the LayoutRes keeps them (and `\blur`) the same size against the text.
+  That is the Python app's rule (and Aegisub's), not an accident.
 
 #### Piece 6b: frame timing, notes
 

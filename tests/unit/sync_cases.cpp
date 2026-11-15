@@ -17,6 +17,7 @@
 #include "subtitles/duration_audit.h"
 #include "subtitles/files.h"
 #include "subtitles/sync.h"
+#include "values.h"
 
 namespace {
 
@@ -83,19 +84,7 @@ json after(const std::vector<Event> &events) {
     return out;
 }
 
-json fields(const Fields &all) {
-    json out = json::array();
-    for (const auto &[key, value] : all)
-        out.push_back({key, std::visit(
-                                [](const auto &v) -> json {
-                                    if constexpr (std::is_same_v<std::decay_t<decltype(v)>, double>)
-                                        return bits(v);
-                                    else
-                                        return v;
-                                },
-                                value)});
-    return out;
-}
+json fields(const Fields &all) { return unit::fields_json(all); }
 
 json stats(const SurgicalStats &s) {
     return {s.total_events,        s.total_timing_points, s.starts_adjusted,           s.ends_adjusted,               s.ends_coordinated,

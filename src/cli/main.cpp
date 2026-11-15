@@ -96,6 +96,12 @@ options:
   --rounding <how>           sub-convert: floor (the default), round or ceil: how a time
                              becomes centiseconds (ASS) or milliseconds (SRT)
   --delay <ms>               sub-convert: move every line by this many milliseconds first
+  --rescale <W>x<H>          sub-convert: move the script onto a video of this stored size
+                             (positions, sizes, clips and drawings with it); with
+  --target-sar <a>:<b>       the shape of that video's pixels (1:1 when not given),
+  --source-dar <a>:<b>       the display aspect of the video the script was made for and
+  --source-size <W>x<H>      that video's stored size, when they are known
+  --font-scale <x>           sub-convert: every style's font size times this (0.1 to 10)
   --frames-of <video>        sub-convert: the video the lines are shown on; its real frame
   --index-folder <folder>    times (its index kept in the folder) keep every line on its
                              frame when the times are rounded
@@ -386,6 +392,12 @@ json to_json(const vsg::EventSubtitles &e) {
             {"warnings", e.warnings},
             {"written", e.written.empty() ? json(nullptr) : json{{"path", e.written}, {"bytes", e.written_bytes}, {"rounding", e.rounding}}},
             {"delay_ms", e.delay_ms ? json(*e.delay_ms) : json(nullptr)},
+            {"operations", [&] {
+                 json all = json::array();
+                 for (const auto &done : e.operations)
+                     all.push_back({{"operation", done.operation}, {"summary", done.summary}, {"events", done.events_affected}, {"styles", done.styles_affected}});
+                 return all;
+             }()},
             {"lines_moved", e.lines_moved},
             {"frame_grid", e.frame_grid.empty() ? json(nullptr) : json(e.frame_grid)},
             {"surgical", e.frame_grid.empty() ? json(nullptr)
@@ -683,6 +695,30 @@ int main(int argc, char **argv) {
             const auto read = std::from_chars(v, end, delay);
             if (read.ec != std::errc() || read.ptr != end) return usage_error("--delay takes a number of milliseconds");
             subtitle_work.delay_ms = delay;
+        } else if (arg == "--rescale" || arg == "--source-size" || arg == "--target-sar" || arg == "--source-dar") {
+            // two whole numbers above 0: a size as 1920x1080, an aspect as 16:9
+            const std::string name(arg);
+            const char *v = value(name.c_str());
+            if (!v) return 2;
+            const std::string_view text = v;
+            const size_t at = text.find(name == "--rescale" || name == "--source-size" ? 'x' : ':');
+            const auto first = at == std::string_view::npos ? std::nullopt : vsg::py::to_int(text.substr(0, at));
+            const auto second = at == std::string_view::npos ? std::nullopt : vsg::py::to_int(text.substr(at + 1));
+            if (!first || !second || *first <= 0 || *second <= 0)
+                return usage_error(name == "--rescale" || name == "--source-size" ? "a size is written as 1920x1080" : "an aspect is written as 16:9");
+            const std::pair<int64_t, int64_t> pair{*first, *second};
+            if (name == "--rescale") subtitle_work.rescale_to = pair;
+            if (name == "--source-size") subtitle_work.source_size = pair;
+            if (name == "--target-sar") subtitle_work.target_sar = pair;
+            if (name == "--source-dar") subtitle_work.source_dar = pair;
+        } else if (arg == "--font-scale") {
+            const char *v = value("--font-scale");
+            if (!v) return 2;
+            double scale = 0;
+            const char *end = v + std::strlen(v);
+            const auto read = std::from_chars(v, end, scale);
+            if (read.ec != std::errc() || read.ptr != end) return usage_error("--font-scale takes a number");
+            subtitle_work.size_multiplier = scale;
         } else if (arg == "--frames-of" || arg == "--index-folder") {
             const char *v = value(arg == "--frames-of" ? "--frames-of" : "--index-folder");
             if (!v) return 2;

@@ -110,6 +110,15 @@ class Engine {
         std::optional<double> delay_ms;
         std::string frames_of;
         std::string index_folder;
+        // Moves the script onto another video's picture: the target's stored
+        // size, the shape of its pixels, and what is known of the video the
+        // script was made for (its display aspect, its stored size).
+        std::optional<std::pair<int64_t, int64_t>> rescale_to;
+        std::pair<int64_t, int64_t> target_sar{1, 1};
+        std::optional<std::pair<int64_t, int64_t>> source_dar;
+        std::optional<std::pair<int64_t, int64_t>> source_size;
+        // Every style's font size times this.
+        std::optional<double> size_multiplier;
     };
     Status subtitles(const std::string &path, const std::string &out, const SubtitleWork &work);
     // What a video is (frame rate, interlaced or soft-telecined, a DVD or

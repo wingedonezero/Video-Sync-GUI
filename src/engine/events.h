@@ -222,6 +222,12 @@ struct EventSubtitles {
     int64_t written_bytes = 0;
     std::optional<double> delay_ms;                            // the delay its lines were moved by, when one was asked for
     int64_t lines_moved = 0;
+    // what was done to the track on the way (a rescale, a size change), in order
+    struct Operation {
+        std::string operation, summary;
+        int64_t events_affected = 0, styles_affected = 0;
+    };
+    std::vector<Operation> operations;
     std::string frame_grid;                                    // the frame grid the file was written with (its label); empty: none
     subtitles::SurgicalStats surgical;                         // what writing with that grid did
 };

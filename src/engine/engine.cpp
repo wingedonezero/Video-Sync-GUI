@@ -39,6 +39,7 @@
 #include "mux/plan_json.h"
 #include "subtitles/files.h"
 #include "subtitles/frame_grid.h"
+#include "subtitles/style_ops.h"
 #include "subtitles/sync.h"
 
 namespace vsg {
@@ -788,6 +789,31 @@ Status Engine::subtitles(const std::string &path, const std::string &out, const 
         for (const std::string &line : lines) log_text(LogLevel::Info, "{}", line);
         event.delay_ms = work.delay_ms;
         event.lines_moved = moved.events_affected;
+    }
+    // The style operations, in the order a job applies them: the rescale, then the size multiplier.
+    const auto note = [&](const subtitles::OperationResult &done, const std::vector<std::string> &lines) {
+        for (const std::string &line : lines) log_text(LogLevel::Info, "{}", line);
+        event.operations.push_back({done.operation, done.success ? done.summary : done.error.value_or(""), done.events_affected, done.styles_affected});
+    };
+    if (work.rescale_to) {
+        std::vector<std::string> lines;
+        const auto ratio = [](const std::pair<int64_t, int64_t> &r) { return subtitles::Ratio{r.first, r.second}; };
+        const auto done = subtitles::apply_rescale(*data, *work.rescale_to, lines, work.source_dar ? std::optional(ratio(*work.source_dar)) : std::nullopt,
+                                                   ratio(work.target_sar), work.source_size);
+        if (!done) {
+            log_error(done.error());
+            return finish("subtitles", Status::Failed);
+        }
+        note(*done, lines);
+    }
+    if (work.size_multiplier) {
+        std::vector<std::string> lines;
+        const subtitles::OperationResult done = subtitles::apply_size_multiplier(*data, *work.size_multiplier, lines);
+        note(done, lines);
+        if (!done.success) {
+            log_msg(Msg::SubtitleValueInvalid, LogLevel::Error, "{}", done.error.value_or("the size multiplier cannot be applied"));
+            return finish("subtitles", Status::Failed);
+        }
     }
     // The frame times of the video the lines are shown on, for writing.
     std::optional<subtitles::FrameTable> grid;

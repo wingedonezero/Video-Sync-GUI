@@ -44,6 +44,18 @@ void Data::set_style(Style style) {
     styles.push_back(std::move(style));
 }
 
+void Data::set_info(const std::string &key, std::string value) {
+    for (InfoEntry &entry : script_info)
+        if (!entry.is_comments && entry.key == key) {
+            entry.value = std::move(value);
+            return;
+        }
+    InfoEntry entry;
+    entry.key = key;
+    entry.value = std::move(value);
+    script_info.push_back(std::move(entry));
+}
+
 const std::string *Data::info(const std::string &key) const {
     for (const InfoEntry &entry : script_info)
         if (!entry.is_comments && entry.key == key) return &entry.value;

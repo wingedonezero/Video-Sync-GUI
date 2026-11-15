@@ -41,11 +41,18 @@ struct SteppingRecord {
     double adjustment_ms = 0.0;
 };
 
-// A named value of an operation's record or result (the Python app keeps
-// these in dictionaries): nothing, a truth value, a whole number, a number,
-// a text.
-using Value = std::variant<std::nullptr_t, bool, int64_t, double, std::string>;
+// A value of an operation's record or result (the Python app keeps these in
+// dictionaries): nothing, a truth value, a whole number, a number, a text, a
+// list of values, or named values in the order they were given.
+struct Value;
+using ValueList = std::vector<Value>;
 using Fields = std::vector<std::pair<std::string, Value>>;
+struct Value : std::variant<std::nullptr_t, bool, int64_t, double, std::string, ValueList, Fields> {
+    using variant::variant;
+    // (a text given as a literal is a text, not a truth value)
+    Value(const char *text) : variant(std::string(text)) {}
+    Value(int whole) : variant(static_cast<int64_t>(whole)) {}
+};
 
 // One operation applied to a track, kept with the track.
 struct OperationRecord {
@@ -174,6 +181,8 @@ struct Data {
     void set_style(Style style);
     // The value of a [Script Info] key, or nothing.
     const std::string *info(const std::string &key) const;
+    // script_info[key] = value: replaces the value where the key stands, or adds the key at the end.
+    void set_info(const std::string &key, std::string value);
 
     // How many dialogue lines (comments left out) use each style, in the order the styles first appear.
     std::vector<std::pair<std::string, int64_t>> style_counts() const;

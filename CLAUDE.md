@@ -74,7 +74,10 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              reading and writing those files, finding a file's encoding
              (the only module that includes uchardet), frame grids (the real
              time of every frame, the constant-rate formula), exact moves by
-             whole frames, rounding that keeps a time on its frame
+             whole frames, rounding that keeps a time on its frame, moving a
+             track by a delay (time-based sync), lines past the video's end,
+             the style operations (rescale to another picture, style
+             patches, fonts, sizes, the style filter)
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,

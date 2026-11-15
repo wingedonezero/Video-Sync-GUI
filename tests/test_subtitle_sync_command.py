@@ -89,3 +89,50 @@ def test_what_cannot_be_done(config, video, tmp_path):
     subprocess.run([str(FFMPEG), "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1", "-c:a", "ac3", str(sound)], check=True)
     run = vsg(config, "--frames-of", str(sound), "--index-folder", str(tmp_path), "sub-convert", str(source), str(tmp_path / "x.ass"))
     assert run.status == "failed" and run.log(304) and not (tmp_path / "x.ass").exists()
+
+
+def styled(play_res: str) -> str:
+    return ASS.replace("ScriptType: v4.00+\n", "ScriptType: v4.00+\n" + play_res).replace(",,one", ",,{\\pos(640,360)\\fs30}one")
+
+
+def test_a_script_moved_onto_another_picture(config, tmp_path):
+    """1280x720 to 1920x1080 is 1.5 times: the position, the font sizes and the margins with it. The script
+    does not say ScaledBorderAndShadow, so its outline and shadow are in the video's pixels: they stay 2, and
+    the script gets LayoutRes 1280x720, which keeps them (and blur) the same size against the text."""
+    source, out = tmp_path / "in.ass", tmp_path / "out.ass"
+    source.write_text(styled("PlayResX: 1280\nPlayResY: 720\n"))
+    run = vsg(config, "--rescale", "1920x1080", "sub-convert", str(source), str(out))
+    assert run.status == "ok", run.events[-3:]
+    found = run.one("subtitles")
+    assert found["operations"] == [{"operation": "rescale", "summary": "Rescaled from 1280x720 to 1920x1080", "events": 1, "styles": 1}]
+    written = out.read_bytes().decode("utf-8-sig")
+    assert "PlayResX: 1920\r\nPlayResY: 1080\r\nLayoutResX: 1280\r\nLayoutResY: 720\r\n" in written and "{\\pos(960,540)\\fs45}one" in written
+    assert "Style: Default,Arial,72,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,15,15,15,1" in written
+    assert ("[Rescale] 1280x720 (no source video, PlayRes taken as square pixels) -> 1920x1080 (square pixels): x 1.5000, y 1.5000, same picture shape, "
+            "no bars, LayoutRes 1280x720") in [e["text"] for e in run.of("log")]
+    # then every font size times 1.5 again, and onto a 16:9 DVD's pixels: bars need none, the text gets narrower
+    run = vsg(config, "--rescale", "720x480", "--target-sar", "32:27", "--source-dar", "16:9", "--font-scale", "1.5", "sub-convert", str(source), str(out))
+    found = run.one("subtitles")
+    assert [done["operation"] for done in found["operations"]] == ["rescale", "size_multiplier"]
+    written = out.read_bytes().decode("utf-8-sig")
+    assert "PlayResX: 720\r\nPlayResY: 480\r\nLayoutResX: 1080\r\nLayoutResY: 720\r\n" in written
+    # 48 * 480/720 = 32, times 1.5 = 48; ScaleX 100 * 27/32 = 84.375; margins 10 * 720/1280 and 10 * 480/720, rounded
+    assert "Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,84.375,100,0,0,1,2,2,2,6,6,7,1" in written
+    # a script with no resolution only gets one
+    source.write_text(styled(""))
+    run = vsg(config, "--rescale", "1920x1080", "sub-convert", str(source), str(out))
+    assert run.one("subtitles")["operations"][0]["summary"] == "Set resolution to 1920x1080"
+    assert "{\\pos(640,360)\\fs30}one" in out.read_bytes().decode("utf-8-sig")
+
+
+def test_a_rescale_that_cannot_be_done(config, tmp_path):
+    source, out = tmp_path / "in.ass", tmp_path / "out.ass"
+    source.write_text(styled("PlayResX: wide\nPlayResY: 720\n"))
+    run = vsg(config, "--rescale", "1920x1080", "sub-convert", str(source), str(out))
+    assert run.code == 1 and run.status == "failed" and run.log(802) and not out.exists()
+    source.write_text(styled("PlayResX: 1280\nPlayResY: 720\n"))
+    run = vsg(config, "--font-scale", "50", "sub-convert", str(source), str(out))
+    assert run.status == "failed" and "out of range" in run.log(802)[0]["text"] and not out.exists()
+    for args in (("--rescale", "1920"), ("--rescale", "0x1080"), ("--rescale", "1920x-1"), ("--target-sar", "32x27"), ("--source-dar", "16:0"), ("--font-scale", "big"),
+                 ("--source-size", "720:480")):
+        assert vsg(config, *args, "sub-convert", str(source), str(out)).code == 2, args
