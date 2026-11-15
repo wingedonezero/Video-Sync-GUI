@@ -79,6 +79,12 @@ first, so the rewrite is nearly whole, then come back to these.
   behaviour kept as it is", 20 to 22).
 - **Putting models into `.config/models/`**: the folder is looked in, but
   nothing fills it yet.
+- **Three things of the subtitle code that nothing in the Python app
+  calls** (maintainer, 2026-11-14: "come back to those later"): the edit
+  plan (`subtitles/edit_plan.py`, 874 lines: a saved list of edits to a
+  track, with its own JSON form), `subtitles/checkpoint_selection.py`
+  (97 lines), and reading a track back from its JSON form
+  (`SubtitleData.from_json` and the `from_dict` methods). Not ported.
 
 ### Not done, and known gaps in the skeleton
 
@@ -1281,8 +1287,8 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 - **The diagnostics read the file as every subtitle file is read** (the
   encoding found by `detect.h`); the Python code has its own short list
   of codecs to try, which gives the same text for a UTF-8 file.
-- **Not ported, because nothing in the Python app uses them** (for the
-  maintainer to decide): `edit_plan.py` (874 lines: a saved list of edits
+- **Not ported, because nothing in the Python app uses them** (set aside
+  for later by the maintainer): `edit_plan.py` (874 lines: a saved list of edits
   to a track, with its JSON form; exported by the package, called by
   neither the pipeline nor the GUI), `checkpoint_selection.py` (97 lines,
   no caller), `SubtitleData.from_json` and the `from_dict` methods (the
