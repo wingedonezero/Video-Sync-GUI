@@ -17,6 +17,9 @@
 //                                 the video's end (sync_cases.cpp)
 //   vsg-unit style-ops <cases.json>  rescale, style patches, fonts, sizes,
 //                                 the style filter (style_cases.cpp)
+//   vsg-unit track-extras <cases.json>  the stepping adjustment of a track, its
+//                                 JSON form, the timestamp diagnostics
+//                                 (extras_cases.cpp)
 //   vsg-unit video-props <cases.json>  what a video is, from what ffprobe and
 //                                 mediainfo printed (media_cases.cpp)
 //   vsg-unit analysis <cases.json>
@@ -71,6 +74,7 @@ int run_encoding_cases(const char *path);  // encoding_cases.cpp
 int run_frame_cases(const char *path);     // frame_cases.cpp
 int run_sync_cases(const char *path);      // sync_cases.cpp
 int run_style_cases(const char *path);     // style_cases.cpp
+int run_extras_cases(const char *path);    // extras_cases.cpp
 int run_audio_cases(const char *path, const char *work); // audio_cases.cpp
 int dump_frame_file(const char *family, const char *path); // audio_cases.cpp
 int dialnorm_file(const char *path);                       // audio_cases.cpp
@@ -87,6 +91,7 @@ int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "frame-timing") == 0) return run_frame_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "subtitle-sync") == 0) return run_sync_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "style-ops") == 0) return run_style_cases(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "track-extras") == 0) return run_extras_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "video-props") == 0) return run_video_props_cases(argv[2]);
     if ((argc == 3 || argc == 4) && std::strcmp(argv[1], "audio") == 0) return run_audio_cases(argv[2], argc == 4 ? argv[3] : nullptr);
     if (argc == 4 && std::strcmp(argv[1], "frames-file") == 0) return dump_frame_file(argv[2], argv[3]);
