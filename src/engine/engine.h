@@ -100,6 +100,18 @@ class Engine {
     // (.ass, .ssa, .srt), its times rounded as rounding says ("floor",
     // "round", "ceil"; empty: "floor").
     Status subtitles(const std::string &path, const std::string &out, const std::string &rounding);
+    // The same with more done on the way. delay_ms: every line is moved by
+    // it first (time-based sync with the delay put into the lines).
+    // frames_of: a video the lines are shown on; its real frame times (its
+    // index kept in index_folder) are used when writing, so that rounding
+    // moves no line onto another frame.
+    struct SubtitleWork {
+        std::string rounding;
+        std::optional<double> delay_ms;
+        std::string frames_of;
+        std::string index_folder;
+    };
+    Status subtitles(const std::string &path, const std::string &out, const SubtitleWork &work);
     // What a video is (frame rate, interlaced or soft-telecined, a DVD or
     // not), from ffprobe and, when installed, mediainfo. With a second
     // video, that one too and how the two compare.

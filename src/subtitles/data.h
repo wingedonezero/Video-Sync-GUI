@@ -17,9 +17,56 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace vsg::subtitles {
+
+// What sync did to one line: where it was before, how far each end moved.
+struct SyncRecord {
+    double original_start_ms = 0.0;
+    double original_end_ms = 0.0;
+    double start_adjustment_ms = 0.0;
+    double end_adjustment_ms = 0.0;
+    bool snapped_to_frame = false;           // the move came from frame alignment
+    std::optional<int64_t> target_frame_start; // the frame, when one is known
+    std::optional<int64_t> target_frame_end;
+};
+
+// What stepping correction did to one line.
+struct SteppingRecord {
+    double original_start_ms = 0.0;
+    double original_end_ms = 0.0;
+    std::optional<int64_t> segment_index; // which segment of the edit list it fell into
+    double adjustment_ms = 0.0;
+};
+
+// A named value of an operation's record or result (the Python app keeps
+// these in dictionaries): nothing, a truth value, a whole number, a number,
+// a text.
+using Value = std::variant<std::nullptr_t, bool, int64_t, double, std::string>;
+using Fields = std::vector<std::pair<std::string, Value>>;
+
+// One operation applied to a track, kept with the track.
+struct OperationRecord {
+    std::string operation; // "sync", "stepping", "style_patch", ...
+    std::string timestamp; // when, as the system's clock had it (ISO 8601)
+    Fields parameters;
+    int64_t events_affected = 0;
+    int64_t styles_affected = 0;
+    std::string summary;
+};
+
+// What applying an operation gave.
+struct OperationResult {
+    bool success = false;
+    std::string operation;
+    int64_t events_affected = 0;
+    int64_t styles_affected = 0;
+    std::string summary;
+    Fields details;
+    std::optional<std::string> error;
+};
 
 // A style of an ASS file, its 23 fields in the order of the usual Format line.
 struct Style {
@@ -66,6 +113,9 @@ struct Event {
     std::optional<int64_t> original_index; // its place in the file it was read from
     std::optional<int64_t> srt_index;      // its number, when read from an SRT file
     std::optional<std::string> original_line;
+    // Filled by the steps that move the line:
+    std::optional<SyncRecord> sync;
+    std::optional<SteppingRecord> stepping;
 
     double duration_ms() const { return end_ms - start_ms; }
 };
@@ -114,6 +164,7 @@ struct Data {
     std::vector<std::string> events_format;
     std::vector<Embedded> fonts;
     std::vector<Embedded> graphics;
+    std::vector<OperationRecord> operations; // what was done to the track, in order
 
     Data(); // with the usual Format lines
 

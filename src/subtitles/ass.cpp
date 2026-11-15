@@ -378,16 +378,30 @@ std::optional<std::string> ass_time(double ms, const std::string &mode) {
     return std::format("{}:{:02d}:{:02d}.{:02d}", total_minutes / 60, total_minutes % 60, total_seconds % 60, total_cs % 100);
 }
 
-bool write_events(const Data &data, std::vector<std::string> &lines, const std::string &mode) {
+// A time already rounded to a centisecond, in milliseconds, as "H:MM:SS.cc".
+std::string ass_time_rounded(int64_t cs_ms) {
+    const int64_t total_cs = std::max<int64_t>(cs_ms >= 0 ? cs_ms / 10 : -((-cs_ms + 9) / 10), 0);
+    const int64_t total_seconds = total_cs / 100, total_minutes = total_seconds / 60;
+    return std::format("{}:{:02d}:{:02d}.{:02d}", total_minutes / 60, total_minutes % 60, total_seconds % 60, total_cs % 100);
+}
+
+bool write_events(const Data &data, std::vector<std::string> &lines, const std::string &mode, const SurgicalBatch *surgical) {
     lines.push_back("[Events]");
     lines.push_back("Format: " + internal::join(data.events_format, ", "));
     std::vector<std::string> fields;
     for (const std::string &field : data.events_format) fields.push_back(py::lower_for_compare(py::strip(field)));
-    for (const Event &event : data.events) {
+    for (size_t index = 0; index < data.events.size(); index++) {
+        const Event &event = data.events[index];
+        // a line rounded to stay on its frame (every line that is no comment, when there is a grid)
+        const SurgicalEvent *kept = nullptr;
+        if (surgical)
+            if (const auto found = surgical->results.find(static_cast<int64_t>(index)); found != surgical->results.end()) kept = &found->second;
         std::vector<std::string> values;
         for (const std::string &field : fields) {
             if (field == "layer") {
                 values.push_back(std::to_string(event.layer));
+            } else if ((field == "start" || field == "end") && kept) {
+                values.push_back(ass_time_rounded(field == "start" ? kept->start.centisecond_ms : kept->end.centisecond_ms));
             } else if (field == "start" || field == "end") {
                 const auto time = ass_time(field == "start" ? event.start_ms : event.end_ms, mode);
                 if (!time) return false;
@@ -506,11 +520,18 @@ Result<Data> read_ass(std::string_view bytes, const std::string &path) {
     return data;
 }
 
-Result<std::string> ass_bytes(const Data &data, const std::string &rounding) {
+Result<std::string> ass_bytes(const Data &data, const std::string &rounding, const FrameGrid *grid, SurgicalStats *stats) {
     const std::string mode = py::lower_for_compare(rounding.empty() ? "floor" : rounding);
     const auto cannot = [] {
         return fail(Msg::SubtitleWriteFailed, "a time or a style's number is not a number that can be written");
     };
+    std::optional<SurgicalBatch> batch;
+    if (grid) {
+        if (!internal::times_are_finite(data.events)) return cannot();
+        batch = surgical_round_batch(data.events, *grid, 10);
+        if (stats) *stats = batch->stats;
+    }
+    const SurgicalBatch *surgical = batch ? &*batch : nullptr;
     std::vector<std::string> lines = data.header_lines;
     static const std::vector<std::string> usual = {"[Script Info]", "[Aegisub Project Garbage]", "[V4+ Styles]", "[Events]",
                                                    "[Fonts]",       "[Graphics]",                "[Aegisub Extradata]"};
@@ -533,7 +554,7 @@ Result<std::string> ass_bytes(const Data &data, const std::string &rounding) {
             written.push_back("[v4+ styles]");
             written.push_back("[v4 styles]");
         } else if (lower == "[events]") {
-            if (!write_events(data, lines, mode)) return cannot();
+            if (!write_events(data, lines, mode, surgical)) return cannot();
             written.push_back(lower);
         } else if (lower == "[fonts]") {
             write_embedded(data.fonts, lines, "[Fonts]", "fontname: ");
@@ -559,7 +580,7 @@ Result<std::string> ass_bytes(const Data &data, const std::string &rounding) {
     if (!was_written("[v4+ styles]") && !was_written("[v4 styles]") && !data.styles.empty())
         if (!write_styles(data, lines, "[V4+ Styles]")) return cannot();
     if (!was_written("[events]") && !data.events.empty())
-        if (!write_events(data, lines, mode)) return cannot();
+        if (!write_events(data, lines, mode, surgical)) return cannot();
     if (!was_written("[fonts]")) write_embedded(data.fonts, lines, "[Fonts]", "fontname: ");
     if (!was_written("[graphics]")) write_embedded(data.graphics, lines, "[Graphics]", "filename: ");
     if (!was_written("[aegisub project garbage]")) write_garbage(data, lines);

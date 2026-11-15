@@ -77,6 +77,16 @@ inline std::string text_of(std::string_view bytes, Data &data) {
     return py::universal_newlines(file.text);
 }
 
+// Whether every line that is no comment has times surgical rounding can
+// work with (Python stops on a time that is not a finite number).
+inline bool times_are_finite(const std::vector<Event> &events) {
+    for (const Event &event : events)
+        if (!event.is_comment && !(std::isfinite(event.start_ms) && std::isfinite(event.end_ms) && std::fabs(event.start_ms) < 9.0e15 &&
+                                   std::fabs(event.end_ms) < 9.0e15))
+            return false;
+    return true;
+}
+
 } // namespace vsg::subtitles::internal
 
 #endif

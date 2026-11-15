@@ -348,14 +348,35 @@ std::string ass_text_to_srt(const std::string &text) {
     return py::utf8(out);
 }
 
-Result<std::string> srt_bytes(const Data &data, const std::string &rounding) {
+Result<std::string> srt_bytes(const Data &data, const std::string &rounding, const FrameGrid *grid, SurgicalStats *stats) {
     const std::string mode = py::lower_for_compare(rounding.empty() ? "round" : rounding);
+    std::optional<SurgicalBatch> surgical;
+    if (grid) {
+        if (!internal::times_are_finite(data.events)) return fail(Msg::SubtitleWriteFailed, "a time is not a number that can be written");
+        surgical = surgical_round_batch(data.events, *grid, 1);
+        if (stats) *stats = surgical->stats;
+    }
+    // a time already rounded to the millisecond
+    const auto rounded_time = [](int64_t ms) {
+        const int64_t total_ms = std::max<int64_t>(ms, 0);
+        const int64_t total_seconds = total_ms / 1000, total_minutes = total_seconds / 60;
+        return std::format("{:02d}:{:02d}:{:02d},{:03d}", total_minutes / 60, total_minutes % 60, total_seconds % 60, total_ms % 1000);
+    };
     std::string content;
     int64_t number = 0;
-    for (const Event &event : data.events) {
+    for (size_t index = 0; index < data.events.size(); index++) {
+        const Event &event = data.events[index];
         if (event.is_comment) continue;
         number++;
-        const auto start = srt_time(event.start_ms, mode), end = srt_time(event.end_ms, mode);
+        std::optional<std::string> start, end;
+        if (surgical) {
+            const SurgicalEvent &kept = surgical->results.at(static_cast<int64_t>(index));
+            start = rounded_time(kept.start.rounded_ms);
+            end = rounded_time(kept.end.rounded_ms);
+        } else {
+            start = srt_time(event.start_ms, mode);
+            end = srt_time(event.end_ms, mode);
+        }
         if (!start || !end) return fail(Msg::SubtitleWriteFailed, "a time is not a number that can be written");
         // (each of the four lines ends with "\n" but the last of the file, which is an empty line)
         if (number > 1) content += "\n";

@@ -95,6 +95,10 @@ options:
                              (nothing is separated while that setting is "none")
   --rounding <how>           sub-convert: floor (the default), round or ceil: how a time
                              becomes centiseconds (ASS) or milliseconds (SRT)
+  --delay <ms>               sub-convert: move every line by this many milliseconds first
+  --frames-of <video>        sub-convert: the video the lines are shown on; its real frame
+  --index-folder <folder>    times (its index kept in the folder) keep every line on its
+                             frame when the times are rounded
   --remove-dialnorm          audio-cut: also set AC-3 / E-AC-3 dialogue normalisation to none
   -v, --verbose              detail lines too
   -h, --help                 this text
@@ -380,7 +384,17 @@ json to_json(const vsg::EventSubtitles &e) {
             {"first_ms", e.first_ms},
             {"last_ms", e.last_ms},
             {"warnings", e.warnings},
-            {"written", e.written.empty() ? json(nullptr) : json{{"path", e.written}, {"bytes", e.written_bytes}, {"rounding", e.rounding}}}};
+            {"written", e.written.empty() ? json(nullptr) : json{{"path", e.written}, {"bytes", e.written_bytes}, {"rounding", e.rounding}}},
+            {"delay_ms", e.delay_ms ? json(*e.delay_ms) : json(nullptr)},
+            {"lines_moved", e.lines_moved},
+            {"frame_grid", e.frame_grid.empty() ? json(nullptr) : json(e.frame_grid)},
+            {"surgical", e.frame_grid.empty() ? json(nullptr)
+                                              : json{{"events", e.surgical.total_events},
+                                                     {"starts_adjusted", e.surgical.starts_adjusted},
+                                                     {"ends_adjusted", e.surgical.ends_adjusted},
+                                                     {"ends_coordinated", e.surgical.ends_coordinated},
+                                                     {"durations_preserved", e.surgical.durations_preserved},
+                                                     {"durations_changed", e.surgical.durations_changed}}}};
 }
 
 json fraction(const std::optional<std::pair<int64_t, int64_t>> &f) { return f ? json{f->first, f->second} : json(nullptr); }
@@ -618,6 +632,7 @@ int main(int argc, char **argv) {
     int64_t ref_track = 0, tgt_track = 0;
     bool remove_dialnorm = false, separate = false;
     std::string rounding;
+    vsg::Engine::SubtitleWork subtitle_work;
     std::optional<std::vector<int64_t>> track_ids;
     std::vector<std::string> words;
 
@@ -660,6 +675,18 @@ int main(int argc, char **argv) {
             if (!v) return 2;
             rounding = v;
             if (rounding != "floor" && rounding != "round" && rounding != "ceil") return usage_error("--rounding takes floor, round or ceil");
+        } else if (arg == "--delay") {
+            const char *v = value("--delay");
+            if (!v) return 2;
+            double delay = 0;
+            const char *end = v + std::strlen(v);
+            const auto read = std::from_chars(v, end, delay);
+            if (read.ec != std::errc() || read.ptr != end) return usage_error("--delay takes a number of milliseconds");
+            subtitle_work.delay_ms = delay;
+        } else if (arg == "--frames-of" || arg == "--index-folder") {
+            const char *v = value(arg == "--frames-of" ? "--frames-of" : "--index-folder");
+            if (!v) return 2;
+            (arg == "--frames-of" ? subtitle_work.frames_of : subtitle_work.index_folder) = v;
         } else if (arg == "--role") {
             const char *v = value("--role");
             if (!v) return 2;
@@ -752,7 +779,11 @@ int main(int argc, char **argv) {
         status = engine.correlate(args[0], ref_track, args[1], tgt_track, role_given ? role : "Source 2", separate);
     if (command == "videodiff") status = engine.videodiff(args[0], args[1]);
     if (command == "sub-info") status = engine.subtitles(args[0], "", "");
-    if (command == "sub-convert") status = engine.subtitles(args[0], args[1], rounding);
+    if (command == "sub-convert") {
+        if (subtitle_work.frames_of.empty() != subtitle_work.index_folder.empty()) return usage_error("--frames-of and --index-folder go together");
+        subtitle_work.rounding = rounding;
+        status = engine.subtitles(args[0], args[1], subtitle_work);
+    }
     if (command == "video-props") status = engine.video_properties(args[0], args.size() > 1 ? args[1] : "");
     if (command == "frame-table") status = engine.frame_table(args[0], args[1]);
     if (command == "tool-run") status = engine.tool_run(args);

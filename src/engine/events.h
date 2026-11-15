@@ -31,6 +31,7 @@
 #include "mux/extract.h"
 #include "mux/options.h"
 #include "subtitles/frame_grid.h"
+#include "subtitles/surgical_rounding.h"
 
 namespace vsg {
 
@@ -219,6 +220,10 @@ struct EventSubtitles {
     std::string written;                                       // the file written; empty when none was asked for
     std::string rounding;                                      // how its times were rounded
     int64_t written_bytes = 0;
+    std::optional<double> delay_ms;                            // the delay its lines were moved by, when one was asked for
+    int64_t lines_moved = 0;
+    std::string frame_grid;                                    // the frame grid the file was written with (its label); empty: none
+    subtitles::SurgicalStats surgical;                         // what writing with that grid did
 };
 
 // What a video is.                                            (JSON "video_properties")

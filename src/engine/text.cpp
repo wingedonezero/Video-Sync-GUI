@@ -253,7 +253,11 @@ std::string text_of(const EventSubtitles &e) {
     }
     for (const auto &[style, lines] : e.style_counts) out += std::format("\n  style {}: {} lines", style, lines);
     for (const std::string &warning : e.warnings) out += "\n  " + warning;
+    if (e.delay_ms) out += std::format("\n  {} lines moved by {:+.3f} ms", e.lines_moved, *e.delay_ms);
     if (!e.written.empty()) out += std::format("\n  written: {} ({} bytes, times rounded: {})", e.written, e.written_bytes, e.rounding);
+    if (!e.frame_grid.empty())
+        out += std::format("\n  kept on their frames by {}: {} starts and {} ends rounded up, {} lines changed in length", e.frame_grid,
+                           e.surgical.starts_adjusted, e.surgical.ends_adjusted, e.surgical.durations_changed);
     return out;
 }
 

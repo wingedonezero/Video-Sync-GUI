@@ -185,6 +185,7 @@ struct MatchDetails {
     std::optional<double> source_fps;
     std::optional<double> target_fps;
     std::optional<int64_t> compared_source_end;    // one past the last source frame any window compared
+    std::optional<int64_t> frame_offset;           // the offset in frames by the constant-rate formula (for when real times cannot be read)
 };
 
 struct MatchedFrames {

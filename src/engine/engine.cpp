@@ -39,6 +39,7 @@
 #include "mux/plan_json.h"
 #include "subtitles/files.h"
 #include "subtitles/frame_grid.h"
+#include "subtitles/sync.h"
 
 namespace vsg {
 
@@ -750,6 +751,13 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
 }
 
 Status Engine::subtitles(const std::string &path, const std::string &out, const std::string &rounding) {
+    SubtitleWork work;
+    work.rounding = rounding;
+    return subtitles(path, out, work);
+}
+
+Status Engine::subtitles(const std::string &path, const std::string &out, const SubtitleWork &work) {
+    const std::string &rounding = work.rounding;
     begin();
     auto data = subtitles::read_file(path);
     if (!data) {
@@ -774,6 +782,29 @@ Status Engine::subtitles(const std::string &path, const std::string &out, const 
     if (event.replaced > 0)
         log_msg(Msg::SubtitleBytesReplaced, LogLevel::Warning, "{}: {} places are not {} text and were replaced by U+FFFD", path,
                 event.replaced, event.encoding);
+    if (work.delay_ms) {
+        std::vector<std::string> lines;
+        const subtitles::OperationResult moved = subtitles::time_based_sync(*data, *work.delay_ms, true, lines);
+        for (const std::string &line : lines) log_text(LogLevel::Info, "{}", line);
+        event.delay_ms = work.delay_ms;
+        event.lines_moved = moved.events_affected;
+    }
+    // The frame times of the video the lines are shown on, for writing.
+    std::optional<subtitles::FrameTable> grid;
+    if (!work.frames_of.empty() && !out.empty()) {
+        const auto failed = [&](const Error &error) {
+            log_error(error);
+            return finish("subtitles", error.code == Msg::FrameIndexCancelled ? Status::Cancelled : Status::Failed);
+        };
+        const auto index_file = media::frame_index_path(work.frames_of, work.index_folder);
+        if (!index_file) return failed(index_file.error());
+        log_text(LogLevel::Info, "[FrameGrid] Reading frame timestamps of {} (ffms2 index)...", py::path_name(work.frames_of));
+        auto table = subtitles::read_frame_table(work.frames_of, *index_file, &cancel_);
+        if (!table) return failed(table.error());
+        log_text(LogLevel::Info, "[FrameGrid] {}: {}", py::path_name(work.frames_of), table->label());
+        event.frame_grid = table->label();
+        grid = std::move(*table);
+    }
     for (const subtitles::Event &line : data->events) (line.is_comment ? event.comment_lines : event.dialogue_lines)++;
     event.sections = data->section_order;
     for (const subtitles::Style &style : data->styles) event.styles.push_back(style.name);
@@ -781,7 +812,7 @@ Status Engine::subtitles(const std::string &path, const std::string &out, const 
     std::tie(event.first_ms, event.last_ms) = data->timing_range();
     event.warnings = data->validate();
     if (!out.empty()) {
-        if (const auto done = subtitles::write_file(*data, out, rounding); !done) {
+        if (const auto done = subtitles::write_file(*data, out, rounding, grid ? &*grid : nullptr, &event.surgical); !done) {
             log_error(done.error());
             return finish("subtitles", Status::Failed);
         }
