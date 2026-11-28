@@ -105,6 +105,16 @@ first, so the rewrite is nearly whole, then come back to these.
 - **`frame_utils/frame_hashing.py`** (398 lines, pHash and SSIM on the CPU
   with `imagehash` and Pillow): nothing in the Python app calls it. Not
   ported.
+- **How the OCR model is run: exact or fast** (maintainer, 2026-11-28:
+  "we'll come back to later", once it is understood how and why the two
+  differ and whether one is more correct). The worker runs the model the
+  repeatable way (plain attention, kernel tuning off); the Python app
+  runs it with the GPU library's fused attention kernel and tuning on,
+  which is faster (0.33 s against 0.45 s a DVD subtitle, 0.74 s against
+  1.29 s a 1080p one) and gave the same words on 60 real subtitles with
+  2 of 77 boxes off by a pixel or two ("Open items", 7; the notes of
+  6f's first part). Only the engine in use (`paddleocr-vl-native`) is
+  ported; the other three are not wanted for now.
 - **The end of a PGS subtitle that fades** (maintainer, 2026-11-28: "add
   it to the list for later to look at"): the end is taken from the next
   display set even when that set is only a palette update, so the end is
