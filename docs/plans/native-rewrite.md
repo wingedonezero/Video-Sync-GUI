@@ -1449,6 +1449,76 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
 
+#### Piece 6f: OCR, read and split into parts (2026-11-28)
+
+The Python OCR package was read whole (`python/vsg_core/subtitles/ocr/`,
+9,800 lines without the two parsers of 6e). What a track goes through,
+as the app is set up today (`paddleocr-vl-native` for VobSub and PGS,
+report and debug output on, font "Roboto Medium", colours kept for
+positioned PGS lines):
+
+1. the parser's full-frame picture of each subtitle (6e), laid on black,
+   goes to the model whole, never cropped, with the prompt "Spotting:";
+   the answer is lines of text, each with a box in thousandths of the frame;
+2. the pixels are checked against the boxes (clean, empty, nothing read,
+   pixels outside, bleed); nothing read but pixels there: asked again with
+   "OCR:"; each box is then shrunk to the pixels inside it;
+3. the lines are grouped: bottom, top, or positioned (VobSub by walking
+   the lines up from the bottom and down from the top, PGS by the disc's
+   own objects);
+4. each line's text is put through the fix-ups (garbage lines, the user's
+   replacement rules, Subtitle Edit's lists, the word lists and the spell
+   checker for unknown words);
+5. events are made (styles Default and Top, `\an4\pos` for positioned
+   lines, sized to their disc box by the font's widths, a colour tag),
+   repeats of one line across pictures are merged, and the report and
+   the debug folder are written.
+
+**Parts, in order:**
+
+| | Part | Python | Brings |
+|---|---|---|---|
+| 1 | The model in the GPU worker: the picture's way in, the network, the answer as text | `vlm_backends/paddleocr_vl_torch.py`, transformers' model and image processor | nothing new |
+| 2 | Lines from the answer, the pixel check, box shrinking, grouping, colours | `pipeline.py` (`_process_subtitles_vlm`), `_parse_spotting_output` | nothing new |
+| 3 | Events and styles, the OCR records of a track, merging, sizing to the disc box | `output.py`, `line_fit.py`, the OCR parts of `data.py`, `font_manager.py`'s scan | a font file's tables read by us |
+| 4 | Dictionaries and word lists: replacements, user words, names, romaji list, Subtitle Edit's files, the spell checker | `dictionaries.py`, `word_lists.py`, `subtitle_edit.py` (the files) | hunspell, PCRE2, an XML reader (to be proposed) |
+| 5 | The fix-ups | `postprocess.py`, `subtitle_edit.py` (the corrector, word splitting) | |
+| 6 | The report and the debug folder | `report.py`, `debug.py`, `annotator.py` | PNG writing |
+| 7 | `vsg ocr <track>`: the engine call, one worker for a track, settings, events; whole tracks against the Python app | `pipeline.py` (`process`), `__init__.py`, `unified_subprocess.py` | |
+
+Left for the job (piece 7): `wrapper.py` (the kept copy of the image
+track, the track's new codec, attaching the OCR font). Left for the GUI
+(piece 9): the dictionary editor's operations (add, remove, import,
+export), building the romaji list from JMdict (a download), and the
+style editor's preview OCR.
+
+**What the read showed:**
+
+- **The picture question** (maintainer, 2026-11-28): the Python pipeline
+  hands the model the whole frame (`sub_image.image`, laid on black by
+  `rgba_to_rgb_on_black`), and the native `ImageSubtitle::image()` gives
+  those same bytes (6e: 12,417 real subtitles). Part 1's test compares
+  the picture as it enters the model.
+- **Engines.** Four names are accepted: `paddleocr-vl-native` (in use),
+  `paddleocr-vl-2x` (the same model after a Pillow Lanczos upscale),
+  `paddleocr-vl` (a GGUF file run by llama.cpp; also what the style
+  editor's preview uses) and `qwen35-4b` (another model, through a path
+  the pipeline itself marks as incomplete). Part 1 ports the one in use.
+- **The model's numbers.** Python runs torch 2.12.1 with the fused
+  attention kernel and with torch's kernel auto-tuning on; both change
+  last digits, and with them now and then a box edge by 1 of 1000 (see
+  "torch package" and the PaddleOCR-VL findings). The reference for the
+  tests is therefore the same Python model with attention computed from
+  plain matrix products (transformers' "eager") and tuning off, which is
+  what the worker does, as it does for separation. How far the app's own
+  setup is from that is measured on real tracks in part 1.
+- **Unknown words come out of Python in no fixed order** (a `set` turned
+  into a list; the order changes from run to run). Compared as sets.
+- **The debug pictures are drawn with OpenCV** (boxes, labels in its
+  built-in font) and saved by Pillow. To be proposed in part 6.
+- **`preprocessing.py`, `region_detector.py` and `preview_subprocess.py`**
+  are reached only through the engines not in use or by nothing.
+
 #### Piece 6e, second part: moving an image track, notes (2026-11-28)
 
 - **Nothing of a picture is touched**: a VobSub track gets a new .idx
