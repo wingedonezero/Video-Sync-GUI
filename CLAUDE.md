@@ -85,6 +85,10 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              patches, fonts, sizes, the style filter), image subtitle
              tracks read into pictures and times (VobSub, PGS) and moved
              by a delay without touching a picture
+src/ocr/     an image subtitle track into text: the OCR model's answer
+             into lines and boxes, the lines checked against the picture's
+             pixels and grouped (the model runs in vsg-gpu; its answers
+             come in as functions)
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,

@@ -1,0 +1,129 @@
+// `vsg-unit ocr-reading <cases.json>`: runs src/ocr/reading.h on the tracks of
+// tests/data/ocr_reading.json (pictures made of rectangles, the model's
+// answers as written there) and prints what each track gave, one JSON object
+// per line. tests/test_ocr_reading.py compares that with what the Python
+// app's pipeline gave. A float is printed as its 8 bytes in hex.
+
+#include <cstdint>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <string>
+#include <vector>
+
+#include <json.hpp>
+
+#include "base/pytext.h"
+#include "ocr/reading.h"
+#include "values.h"
+
+namespace {
+
+using nlohmann::json;
+using namespace vsg::ocr;
+using unit::float_bits;
+using vsg::subtitles::RgbaImage;
+
+RgbaImage picture(int width, int height, const json &rects) {
+    RgbaImage image{width, height, std::vector<uint8_t>(static_cast<size_t>(width) * static_cast<size_t>(height) * 4, 0)};
+    for (const json &r : rects)
+        for (int y = std::max(r[1].get<int>(), 0); y < std::min(r[3].get<int>(), height); y++)
+            for (int x = std::max(r[0].get<int>(), 0); x < std::min(r[2].get<int>(), width); x++)
+                for (size_t c = 0; c < 4; c++) image.pixels[(static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)) * 4 + c] = r[4 + c].get<uint8_t>();
+    return image;
+}
+
+size_t count_of(const std::string &text, const std::string &piece) {
+    size_t count = 0;
+    for (size_t at = text.find(piece); at != std::string::npos; at = text.find(piece, at + piece.size())) count++;
+    return count;
+}
+
+std::string replaced(std::string text, const std::string &piece, const std::string &with) {
+    for (size_t at = text.find(piece); at != std::string::npos; at = text.find(piece, at + with.size())) text.replace(at, piece.size(), with);
+    return text;
+}
+
+json run(const json &track) {
+    const int width = track["width"], height = track["height"];
+    const bool pgs = track["pgs"];
+    const KeepColours keep{track["keep"][0], track["keep"][1], track["keep"][2]};
+    json calls = json::array();
+    // the reference script's stand-in for the fix-ups
+    const TextProcessor fixups = [&](const std::string &text, double confidence, const std::string &timestamp) -> vsg::Result<TextFix> {
+        calls.push_back({text, float_bits(confidence), timestamp});
+        if (text.find("BOOM") != std::string::npos) return vsg::fail(vsg::Msg::None, "the fix-ups failed");
+        TextFix fix;
+        if (const size_t n = count_of(text, "teh")) fix.fixes_applied.emplace_back("teh\xE2\x86\x92the", static_cast<int64_t>(n));
+        fix.text = replaced(text, "teh", "the");
+        if (fix.text.find("  ") != std::string::npos) {
+            fix.fixes_applied.emplace_back("two spaces", 1);
+            fix.text = replaced(fix.text, "  ", " ");
+        }
+        for (const std::string &word : vsg::py::split(fix.text))
+            if (word.starts_with("Zz")) fix.unknown_words.push_back(word);
+        fix.was_modified = fix.text != text;
+        return fix;
+    };
+
+    std::map<std::string, int64_t> verification = {{"clean", 0}, {"empty", 0}, {"paddle_empty", 0}, {"outside", 0}, {"bleed", 0}};
+    std::map<std::string, int64_t> grouping = {{"bot", 0}, {"top", 0}, {"pos", 0}};
+    json subs = json::array(), results = json::array();
+    for (const json &sub : track["subs"]) {
+        const RgbaImage image = picture(width, height, sub["rects"]);
+        std::vector<vsg::subtitles::PgsObject> objects;
+        if (!sub["objects"].is_null())
+            for (const json &o : sub["objects"]) objects.push_back({o[0], o[1], o[2], o[3]});
+        const auto canned = [](const json &answer) -> vsg::Result<std::string> {
+            if (answer.is_null() || answer.get<std::string>() == "!raise") return vsg::fail(vsg::Msg::None, "the model could not be asked");
+            return answer.get<std::string>();
+        };
+        const Recogniser recogniser{[&](const RgbaImage &) { return canned(sub["spotting"]); }, [&](const RgbaImage &) { return canned(sub["text_only"]); }};
+        const auto reading = read_picture(image, sub["objects"].is_null() ? nullptr : &objects, recogniser);
+        if (!reading) return {{"failed", reading.error().text}};
+
+        for (const PixelCheck &check : reading->checks) verification[check.status]++;
+        if (reading->recovered) verification["paddle_empty_recovered"]++;
+        json check = nullptr, lines = nullptr, groups = nullptr, object_zones = nullptr;
+        if (!reading->checks.empty()) {
+            check = json::array({json::array({"status", reading->checks.back().status})});
+            for (const auto &[key, value] : reading->checks.back().details) check.push_back({key, value});
+        }
+        if (!reading->lines.empty()) {
+            lines = json::array(), groups = json::array();
+            for (const Line &line : reading->lines) lines.push_back({line.line_id, {line.x1, line.y1, line.x2, line.y2}, line.text});
+            for (const Region &region : reading->regions) {
+                json ids = json::array();
+                for (const Line &line : region.lines) ids.push_back(line.line_id);
+                groups.push_back({region.zone, region.lines.size(), ids, {region.left_x(), region.top_y(), region.right_x(), region.bot_y()},
+                                  float_bits(vsg::py::round_digits(region.confidence, 3)), region.reasons});
+                grouping[region.zone]++;
+            }
+            if (!sub["objects"].is_null()) {
+                object_zones = json::array();
+                for (const auto &o : objects) object_zones.push_back({o.pgs_x, o.pgs_y, o.obj_w, o.obj_h, pgs_object_zone(o, width, height)});
+            }
+        }
+        subs.push_back({{"check", check}, {"lines", lines}, {"grouping", groups}, {"objects", object_zones}});
+
+        vsg::subtitles::ImageSubtitle subtitle;
+        subtitle.index = sub["index"];
+        subtitle.start_ms = sub["start_ms"];
+        subtitle.end_ms = sub["end_ms"];
+        subtitle.is_forced = sub["forced"];
+        for (const OcrResult &r : results_of(*reading, subtitle, image, pgs, keep, fixups))
+            results.push_back({r.index, float_bits(r.start_ms), float_bits(r.end_ms), r.text, float_bits(r.confidence), r.raw_ocr_text, r.fixes_applied, r.unknown_words,
+                               r.x, r.y, r.width, r.height, r.frame_width, r.frame_height, r.is_forced, r.subtitle_colors, r.dominant_color, r.zone, r.pos_x, r.pos_y});
+    }
+    return {{"subs", subs}, {"results", results}, {"verification_counts", verification}, {"grouping_counts", grouping}, {"fixup_calls", calls}};
+}
+
+} // namespace
+
+int run_ocr_cases(const char *path) {
+    std::ifstream in(path);
+    const json file = json::parse(std::string(std::istreambuf_iterator<char>(in), {}));
+    for (const json &track : file["tracks"]) std::printf("%s\n", run(track).dump().c_str());
+    return 0;
+}
