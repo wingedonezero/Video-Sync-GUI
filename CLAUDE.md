@@ -89,7 +89,8 @@ src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
              source separation with it, the descriptors of pictures for
-             the frame matcher: pHash and SSCD mixup)
+             the frame matcher: pHash and SSCD mixup, the OCR model:
+             PaddleOCR-VL from its safetensors and tokenizer files)
 src/base/    log, errors, message numbers, settings, exact types, processes,
              file mapping, shared memory, Python's text rules (pytext),
              text encodings (encoding: the Encoding Standard's decoders,

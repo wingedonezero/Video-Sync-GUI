@@ -13,6 +13,8 @@
 //   vsg-gpu describe-session <request>
 //                                 the same, batch after batch as they are asked for on
 //                                 standard input, the model made ready once
+//   vsg-gpu ocr <request>         the text of subtitle pictures, read by PaddleOCR-VL
+//                                 (paddle_ocr.h)
 //   vsg-gpu htdemucs-forward <request>
 //                                 one pass of the HTDemucs network over a block of
 //                                 audio, with the value after every stage (htdemucs.h):
@@ -21,8 +23,7 @@
 //                                 every tensor's name, type, shape and a checksum of
 //                                 its numbers, and everything else in it as it is
 //
-// The other tasks (OCR) are added here as they are ported; each is one
-// command.
+// Each task is one command.
 
 #include <array>
 #include <cstdio>
@@ -42,6 +43,7 @@
 #include "gpu/correlate.h"
 #include "gpu/describe.h"
 #include "gpu/htdemucs.h"
+#include "gpu/paddle_ocr.h"
 #include "gpu/separate.h"
 
 namespace {
@@ -216,6 +218,7 @@ int main(int argc, char **argv) {
         if (std::strcmp(argv[1], "separate") == 0 && argc == 3) return vsg::gpu::task_separate(argv[2]);
         if (std::strcmp(argv[1], "describe") == 0 && argc == 3) return vsg::gpu::task_describe(argv[2]);
         if (std::strcmp(argv[1], "describe-session") == 0 && argc == 3) return vsg::gpu::task_describe_session(argv[2]);
+        if (std::strcmp(argv[1], "ocr") == 0 && argc == 3) return vsg::gpu::task_ocr(argv[2]);
         if (std::strcmp(argv[1], "htdemucs-forward") == 0 && argc == 3) return task_htdemucs_forward(argv[2]);
         vsg::worker::send_error(std::string("unknown task ") + argv[1]);
         return 2;

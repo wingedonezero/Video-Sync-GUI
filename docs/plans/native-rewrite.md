@@ -58,6 +58,7 @@ Started 2026-11-13.
 | 6d (fifth part). The frame audit (`src/subtitles/frame_audit`) | `run_frame_audit` (for every line: would centisecond rounding move its start or end to another frame; what each rounding mode would do; what the frame-keeping rounding will correct), `frame_audit_report` and its file name, `frame_audit_summary` (the lines the sync step logs); `py::is_alnum`. **Same as the Python app on 38 cases (1,326 lines, 588 of them issues): every count and issue, the log, the report before and after the save's figures; and `str.isalnum()` for every character.** Piece 6d is complete but for what is set aside |
 | 6e (first part). Image subtitle tracks read (`src/subtitles/image_subs`, `vobsub`, `pgs`) | `parse_vobsub` (.idx and .sub: the index's lines, the packets, the control sequences, the run-length picture in the disc's colours, the end-time rules, the picture laid on the frame), `parse_pgs` (.sup: display sets, palettes and objects kept across an epoch, objects in pieces, crops, the picture composed on the frame, end times from the next set); `ImageSubtitle::image()` makes a subtitle's picture on demand. `vsg-unit image-subs`. **Same as the Python app's parsers on 56 small tracks written for the rules (159 subtitles, every picture byte for byte) and on 60 real tracks from discs (12,417 subtitles)** |
 | 6e (second part). Image subtitle tracks moved by a delay (`src/subtitles/bitmap_audit`, `vobsub_timing`, `pgs_timing`) | `shift_vobsub` (only the .idx's timestamp lines are rewritten; "delay:" lines go), `shift_pgs` (only the segments' times are rewritten); one whole-millisecond delay per track, rounded down or up by which keeps more starts and ends on their intended frame (`choose_uniform_delay`, `FrameMapping`); the sanity counts and the read-only record of where every start and end lands. `vsg-unit bitmap-timing`. **Same as the Python app's code on 1,117 cases (the new file byte for byte, 4,469 audited starts and ends) and on 30 real tracks from discs moved 12 ways each (360 runs)** |
+| 6f (first part). The OCR model in the GPU worker (`src/gpu/paddle_ocr`) | `vsg-gpu ocr`: PaddleOCR-VL 1.5 written on torch's own operations, reading `model.safetensors` and `tokenizer.json` as downloaded: the full frame laid on black, the image processor's sizing and 8-bit resize, the vision encoder, the projector, the language model with its cache, the answer a token at a time, the tokenizer's encoder (for the prompt) and decoder; both prompts ("Spotting:", "OCR:"). **Same as the Python backend on 21 frames of every size class, at every stage byte for byte, and on 60 real subtitles (40 VobSub, 20 PGS): every token** |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -176,6 +177,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | The frame audit | `frame_utils/frame_audit.py` (`run_frame_audit`, `write_audit_report`), and the summary lines logged after it in `sync_dispatcher.py` and `video_verified/plugin.py` | `src/subtitles/frame_audit.cpp` | 38 cases (`tests/data/frame_audit.json`): seven real-time grids and three constant-rate ones under each rounding mode, lines on, just off and between frames, comments, times before 0, lines of no length and backwards ones, text of 40 and 41 characters, with line breaks, in Japanese; no lines, only comments, nothing to report, an unknown mode, exact halves; job names with spaces, brackets, slashes, Japanese | all identical, the reports byte for byte |
 | VobSub and PGS tracks read into pictures and times | `ocr/parsers/base.py`, `vobsub.py` with `raw_vobsub.py` (the form the app uses: `detect_parser(raw=True)`), `pgs.py` | `src/subtitles/vobsub.cpp`, `pgs.cpp`, `image_subs.cpp` | 56 tracks written byte by byte by `tests/reference/gen_image_subs.py` (`tests/data/image_subs/`, 48 KiB): every run-length code of both formats, rows ending mid-byte, control sequences in chains and loops, a second area command, pictures on, over and beyond the frame, colours and alphas, every end-time rule, packets with stuffing, padding and other streams, an index with odd lines, other scripts' digits and bad bytes; display sets with one and two objects, forced, cropped, in pieces, incomplete, kept across sets and forgotten at an epoch start, palette updates, sets at one time, rubbish between segments, files cut short, files that are not there. Outside the suite: 30 VobSub and 30 PGS tracks from the OCR test sets | all identical: descriptions, warnings and errors, 159 subtitles; all 12,417 real subtitles |
 | An image track moved by a delay, and where it lands | `operations/bitmap_audit.py`, `vobsub_timing.py`, `pgs_timing.py` | `src/subtitles/bitmap_audit.cpp`, `vobsub_timing.cpp`, `pgs_timing.cpp` | `tests/reference/gen_bitmap_timing.py`: the tracks of `tests/data/image_subs/` and index texts made for the shifter (blank lines, "delay:" lines, odd spacing, CRLF, Latin-1 spaces, entries out of order, nothing at all), .sup data with decode times, times at the top of the 32 bits, short and palette-update segments; 17 delays (whole, fractional, a hair off a whole, negative past the first entries); no frame mapping and 13 mappings (verified frame offset, whole-frame delay with and without the exact rate, a delay from the audio; real-time grids with fine times, a late start, holes, a short target; the constant-rate formula); dropping on and off. Outside the suite: 15 VobSub and 15 PGS tracks from the OCR test sets, 12 delay and mapping combinations each, on a three-hour film grid and an NTSC one | all identical: 1,117 cases, 4,469 audited starts and ends; all 360 real runs (127,880 starts and ends audited) |
+| The OCR model: a picture to the model's answer | `ocr/vlm_backends/paddleocr_vl_torch.py` (engine `paddleocr-vl-native`), `annotator.py` (`rgba_to_rgb_on_black`), and transformers 5.17's `paddleocr_vl` model and image processor and the tokenizers package's BPE as `tokenizer.json` sets it up | `src/gpu/paddle_ocr.cpp` | `tests/reference/gen_ocr_model.py` (needs the GPU and the model): 21 full frames with text drawn on them, stored in the reference file: DVD, PAL, 720p and 1080p frames, one already on the model's grid, one under the lower size limit, one under 28 pixels high, one under 28 wide, a very wide one, odd sides; one and many lines, an empty frame, dots only, half-solid colour, letters outside ASCII, an answer of 486 tokens; both prompts. 20 token lists for the decoder (other scripts, byte runs that are and are not UTF-8, position and special tokens, numbers no piece has). Outside the suite: the first 40 subtitles of a VobSub track and 20 of a PGS track | all identical: the picture on black, the resized picture, the model's input numbers, the projector's output, the first step's scores (SHA-256 of the bytes), the prompt's and the answer's token ids, the text; all 60 real subtitles token for token |
 | Video properties | `frame_utils/video_properties.py` | `src/media/video_properties.cpp` | 2,376 cases (`tests/data/video_properties.json`): ffprobe and mediainfo replaced by stand-ins that print what the case says. 18 kinds of video with each of 24 answers of mediainfo (not installed, failed, interlaced, soft telecine, variable without pulldown, progressive, blank values, original rates of 25, 59.94, 0, below 0, infinite, not a number, odd spacing, another key only); 77 odd answers of ffprobe (every field missing, empty, "N/A", a word, spaces; rates of 0/0, three parts, infinite; the edges of the 1 % rule and of the soft-telecine rule; every DVD size; no streams, no JSON, a failure) with three of mediainfo; 81 through the frame-rate reader; 1,632 pairs compared. Outside the suite: 11 real files through `vsg video-props` and the Python app, both with our ffprobe and the installed mediainfo | every property, every log line, the three command lines identical; where a value cannot be read the log line is the same up to the reason |
 | Moving a track, saving with a frame grid, lines past the video's end | `sync_utils.py`, `sync_mode_plugins/time_based.py`, `operations/duration_audit.py`, the `clock` path of `writers/ass_writer.py` and `srt_writer.py`, the per-line and per-operation records of `data.py` | `src/subtitles/sync.cpp`, `duration_audit.cpp`, `ass.cpp`, `srt.cpp` | 255 cases (`tests/data/subtitle_sync.json`): 53 tracks moved (8 delays; 17 frame shifts between tables, a table and a clock, with an end, frame by frame; the formula's own shift), 92 decisions whether a frame shift is made (every condition before frame times are read, Source 1's or the source's times unreadable with and without a formula, 18 matches of two timelines), 48 time-based syncs (both ways, 0, 1 and 25 lines), 18 tracks each written as ASS and as SRT with each rounding and one of 8 grids or none (108 files), 44 tracks against a video's end (11 durations, lines around the end to the hundredth of a millisecond, texts of every length) | every time bit for bit, every record, log line and warning, every written file's bytes |
 | Style operations | `operations/style_ops.py`; `qt_color_to_ass` and `ass_color_to_qt` of `style_engine.py` | `src/subtitles/style_ops.cpp` | 655 cases (`tests/data/style_ops.json`): 456 geometries (12 PlayRes sizes, 8 targets, 7 display aspects, 7 pixel aspects, LayoutRes, the source's size, scaled borders or not); 945 texts' override tags scaled under 7 geometries (every tag kind, `\\t()` with times, nested, without its closing parenthesis; rectangle and vector clips; drawings after `\\p`; numbers in every form `float()` reads; braces that do not match); 23 drawings under 5 scales; 23 scroll and banner effects under 7 geometries; 125 whole files rescaled and written (20 forms of [Script Info]: no resolution, half of one, one that is no number, LayoutRes whole, half and bad, ScaledBorderAndShadow in each spelling; 10 targets with and without the source's aspect and size); 9 style patches, 9 font replacements, 16 size multipliers, 20 style filters, each written; 37 colours both ways | every float bit for bit, every text, log line, record and written file's bytes; the same files refused |
@@ -1047,6 +1049,23 @@ subtitle tools use and with published tables; the Python app is unchanged).
 - **Of mediainfo's answer only the six fields asked for are kept.** The
   Python app keeps a line with any other key too, and uses none; whether
   there was any line at all, which it does go by, is kept.
+- **The OCR model's arithmetic is not the Python app's in two places**,
+  as for separation: attention is computed from plain matrix products,
+  not by the GPU library's fused kernel, and torch's kernel auto-tuning
+  is off (the Python app turns it on, and its tuning file is written
+  wherever the app was started). Both change last digits only, and the
+  answer with them now and then. Measured against the Python backend as
+  the app runs it, on 60 real subtitles: the words of every line the
+  same; 2 of 77 boxes off, by 1 and 2 pixels (58 of 60 answers token for
+  token). The price is speed: 0.45 s a DVD subtitle against 0.33 s, and
+  1.29 s a 1080p subtitle against 0.74 s. Which way the app should run
+  is the maintainer's to decide ("Open items", 7).
+- **The OCR model needs the GPU**: without one the task fails with a
+  message. The Python backend has no other way either (it moves the
+  model to the card and stops when it cannot).
+- **The prompt's token numbers are built by the tokenizer's own rule**
+  from the model's `tokenizer.json`, not taken from a list; they are
+  compared with Python's for both prompts.
 
 ### Next
 
@@ -1448,6 +1467,39 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 - **zimg releases**: 3.0.5 (2023-06, the system's) and 3.0.6 (2025-08:
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
+
+#### Piece 6f, first part: the model in the worker, notes (2026-11-28)
+
+- **The picture question, answered by test**: the whole frame goes in.
+  The test hands the worker full RGBA frames and compares the picture as
+  it enters the model (laid on black) with Python's, by its bytes.
+- **torch 2.12 and 2.14 differ in one more call than was known**:
+  `softmax(x, dtype=float32)` of 16-bit numbers. torch 2.12 has a path of
+  its own for it that gives other last digits on long rows (the vision
+  encoder's 1,768 patches; not on the language model's 455); from 2.14
+  on it is the same as making the numbers 32-bit first. transformers'
+  plain attention makes exactly that call, so the reference script
+  changes that one line (cast, then softmax) and the worker does the
+  same: Python on 2.12.1 and the worker on 2.14.1 then agree in every
+  byte. Found by running each step of plain attention under both
+  versions (`Tests/native_port/ocr/attn_probe.cpp`); the worker built
+  against 2.12.1's libraries matched the unchanged Python line on all 76
+  stages, which showed the port itself was exact. (The earlier trial's
+  "attention by hand" took the softmax in 16-bit floats, which is why
+  it did not meet this.)
+- **`vsg-gpu ocr` takes a list of pictures in one run.** The form that
+  stays up for a whole track and answers picture by picture (as
+  `describe-session` does) comes with the engine call in part 7, with the
+  warm-up the Python pipeline does.
+- **`"taps": true`** writes every layer's value, for finding where a
+  difference begins (`Tests/native_port/ocr/taps_python.py`,
+  `taps_compare.py`).
+- **6 rules broken on purpose; all fail a test.** Whole suite, debug
+  build: 1,472 passed, 1 skipped.
+- **Not ported: the other three engines.** `paddleocr-vl-2x` (Pillow's
+  Lanczos upscale first), `paddleocr-vl` (the GGUF file through
+  llama.cpp) and `qwen35-4b`; and a frame whose sides are more than 200
+  to 1 is refused, as Python refuses it.
 
 #### Piece 6f: OCR, read and split into parts (2026-11-28)
 
@@ -2490,9 +2542,10 @@ the 2.12.0 and older zips; what changed inside AOTriton between 0.11.2 and
 
 ## Open items
 
-1. PaddleOCR-VL in C++: proven for the native engine on DVD-size frames (see
-   status below). Left: PGS frame sizes, the 2x engine, the tokenizer's encode
-   side, and the decision on GEMM auto-tuning.
+1. PaddleOCR-VL in C++: in the worker and matched for the native engine at
+   every frame size (6f, first part). Left: the 2x engine, and whether the
+   app runs the model with the fused attention kernel and kernel tuning
+   (item 7).
 2. Source separation: htdemucs is done; the other model families one at a
    time, later (see "Set aside for later"). The MDX models are ONNX files.
 3. ISC: export to a file or write the model.
@@ -2501,10 +2554,13 @@ the 2.12.0 and older zips; what changed inside AOTriton between 0.11.2 and
    port can be exact.
 6. Spell check: decided 2026-11-14, enchant with hunspell (see Decisions).
    On this machine every language the app asks for resolves to hunspell.
-7. GEMM auto-tuning (see the PaddleOCR-VL findings): proposed on, with the
-   choices file in a fixed folder next to the program, and a pinned file with
-   tuning off for tests. Untuned was about 20% slower. Decide when `gpu` is
-   built.
+7. How the OCR model is run (maintainer to decide; measured in 6f, first
+   part). Today: attention from plain matrix products and kernel tuning
+   off, which gives the same answer on every torch build and is what the
+   tests compare, at 0.45 s a DVD subtitle and 1.29 s a 1080p one. The
+   Python app's way (fused kernel, tuning on, a tuning file kept
+   somewhere fixed) is 0.33 s and 0.74 s, with the same words on the 60
+   real subtitles tried and 2 of 77 boxes off by a pixel or two.
 8. `CLAUDE.md` needs a C++ section (style, checks, layer rules), with the
    Python rules scoped to `python/`. Part of the skeleton step.
 9. Float precision in the correlation, to test once the native correlation
