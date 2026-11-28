@@ -39,6 +39,8 @@
 //   vsg-unit frames-raw <video> <index file> <first> <last> <out>
 //                                 a run of a video's pictures as RGB, to a
 //                                 file (media_cases.cpp)
+//   vsg-unit image-subs <file>    an image subtitle track, .idx/.sub or .sup
+//                                 (image_cases.cpp)
 //   vsg-unit frame-audit <cases.json>
 //                                 the frame audit of a moved track (audit_cases.cpp)
 //   vsg-unit frame-match <cases.json>
@@ -92,6 +94,7 @@ int opus_file(const char *path);                           // audio_cases.cpp
 int frame_index_file(const char *video, const char *index_path, const char *timecodes_out); // media_cases.cpp
 int run_match_cases(const char *path);     // match_cases.cpp
 int run_audit_cases(const char *path);     // audit_cases.cpp
+int image_subs_file(const char *path);     // image_cases.cpp
 int frames_raw(const char *video, const char *index_path, const char *first, const char *last, const char *out_path); // media_cases.cpp
 int frames_file(const char *video, const char *index_path, const char *numbers_path);              // media_cases.cpp
 int run_video_props_cases(const char *path);                                               // media_cases.cpp
@@ -114,6 +117,7 @@ int main(int argc, char **argv) {
     if ((argc == 4 || argc == 5) && std::strcmp(argv[1], "frame-index") == 0) return frame_index_file(argv[2], argv[3], argc == 5 ? argv[4] : nullptr);
     if (argc == 3 && std::strcmp(argv[1], "frame-match") == 0) return run_match_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "frame-audit") == 0) return run_audit_cases(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "image-subs") == 0) return image_subs_file(argv[2]);
     if (argc == 7 && std::strcmp(argv[1], "frames-raw") == 0) return frames_raw(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 5 && std::strcmp(argv[1], "frames") == 0) return frames_file(argv[2], argv[3], argv[4]);
     if (argc == 3 && std::strcmp(argv[1], "hold-child") == 0) {

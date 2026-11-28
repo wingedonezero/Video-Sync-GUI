@@ -56,6 +56,7 @@ Started 2026-11-13.
 | 6d (third part). The frame descriptors, in the worker (`src/gpu/describe`) | `vsg-gpu describe <request>`: a descriptor for each of a list of pictures (their R, G and B planes as bytes, from a file or shared memory), by `sscd_mixup` (the TorchScript model run as it is, 512 numbers) or `phash` (a cosine transform's low terms against their median, `hash_size`² numbers), following the two Python backends operation by operation and batch by batch. **Byte-identical to the Python app's backends on 2,015 descriptors of 21 made videos (85 calls) and on 1,600 descriptors of four real files, the frames read by the native reader** |
 | 6d (fourth part). The command (`Engine::video_verify`, `vsg video-verify`, `GpuSession`, `vsg-gpu describe-session`) | `vsg video-verify <source> <target> <index folder>`: both videos opened by the frame reader, a worker kept running for each backend's pass (the model made ready once, one request per batch of frames, the batches the Python backend's), the matcher, the second backend as a check; the `video_verified` settings; event `frame_match`. **Same as the Python app run for real (VapourSynth, its backends on the GPU) on 20 pairs of made videos: the delay, every field and score to the last bit, the log, the report** |
 | 6d (fifth part). The frame audit (`src/subtitles/frame_audit`) | `run_frame_audit` (for every line: would centisecond rounding move its start or end to another frame; what each rounding mode would do; what the frame-keeping rounding will correct), `frame_audit_report` and its file name, `frame_audit_summary` (the lines the sync step logs); `py::is_alnum`. **Same as the Python app on 38 cases (1,326 lines, 588 of them issues): every count and issue, the log, the report before and after the save's figures; and `str.isalnum()` for every character.** Piece 6d is complete but for what is set aside |
+| 6e (first part). Image subtitle tracks read (`src/subtitles/image_subs`, `vobsub`, `pgs`) | `parse_vobsub` (.idx and .sub: the index's lines, the packets, the control sequences, the run-length picture in the disc's colours, the end-time rules, the picture laid on the frame), `parse_pgs` (.sup: display sets, palettes and objects kept across an epoch, objects in pieces, crops, the picture composed on the frame, end times from the next set); `ImageSubtitle::image()` makes a subtitle's picture on demand. `vsg-unit image-subs`. **Same as the Python app's parsers on 56 small tracks written for the rules (159 subtitles, every picture byte for byte) and on 60 real tracks from discs (12,417 subtitles)** |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -167,6 +168,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Frame descriptors (pHash, SSCD mixup) | `sync_mode_plugins/video_verified/backends/phash.py` (`_dct_ii_matrix`, `load`, `_extract_descriptors`), `sscd_mixup.py` (`load`, `_extract_features`), run on the GPU with torch 2.12.1 | `src/gpu/describe.cpp` (torch 2.14.1), fed by `src/media/frames` | 21 videos made by our ffmpeg (`tests/data/frame_descriptors.json`): test cards from 16x16 to 1920x1080, wide, tall and square, 8 and 10 bit, a fractal, colour bars, a cellular pattern, noise, flat black, white, grey and red, frames marked interlaced; 85 calls as the matcher makes them (frames in a row, a batch size): both backends on every video, batches of 1 to 64, windows inside a video, a single frame, pHash sizes 4 to 64. Outside the suite: 100 frames in a row at two places of four real files (two 1080p, a 10-bit 1440x1080, a 480p), both backends | all 2,015 descriptors the same bytes; all 1,600 real ones too |
 | Video-verified sync's measurement, whole | `preprocessing.py` (`_calculate_offset_for_method`, `_run_sliding` without its subprocess) down through `sliding_matcher.py`, the backends and `open_clip`, run for real | `Engine::video_verify` (`src/engine/engine.cpp`) over `src/media/frames`, `GpuSession` and `vsg-gpu describe-session`, `src/analysis/frame_match` | 20 pairs from 12 videos made by our ffmpeg (`tests/data/video_verify.json`): the same video, either one starting later, a lossy target, a larger target, a 10-bit source, a late first frame, a hole in either timeline, another rate, 30-frame videos, unrelated pictures; SSCD with pHash as the check, each alone, pHash first; batches of 7, a hash of 8, 9 places; with a report | everything but the seconds a run took: 19 matches (HIGH, MEDIUM and LOW) and one fallback identical, 15 cross-checks, 2,645 log lines, the report |
 | The frame audit | `frame_utils/frame_audit.py` (`run_frame_audit`, `write_audit_report`), and the summary lines logged after it in `sync_dispatcher.py` and `video_verified/plugin.py` | `src/subtitles/frame_audit.cpp` | 38 cases (`tests/data/frame_audit.json`): seven real-time grids and three constant-rate ones under each rounding mode, lines on, just off and between frames, comments, times before 0, lines of no length and backwards ones, text of 40 and 41 characters, with line breaks, in Japanese; no lines, only comments, nothing to report, an unknown mode, exact halves; job names with spaces, brackets, slashes, Japanese | all identical, the reports byte for byte |
+| VobSub and PGS tracks read into pictures and times | `ocr/parsers/base.py`, `vobsub.py` with `raw_vobsub.py` (the form the app uses: `detect_parser(raw=True)`), `pgs.py` | `src/subtitles/vobsub.cpp`, `pgs.cpp`, `image_subs.cpp` | 56 tracks written byte by byte by `tests/reference/gen_image_subs.py` (`tests/data/image_subs/`, 48 KiB): every run-length code of both formats, rows ending mid-byte, control sequences in chains and loops, a second area command, pictures on, over and beyond the frame, colours and alphas, every end-time rule, packets with stuffing, padding and other streams, an index with odd lines, other scripts' digits and bad bytes; display sets with one and two objects, forced, cropped, in pieces, incomplete, kept across sets and forgotten at an epoch start, palette updates, sets at one time, rubbish between segments, files cut short, files that are not there. Outside the suite: 30 VobSub and 30 PGS tracks from the OCR test sets | all identical: descriptions, warnings and errors, 159 subtitles; all 12,417 real subtitles |
 | Video properties | `frame_utils/video_properties.py` | `src/media/video_properties.cpp` | 2,376 cases (`tests/data/video_properties.json`): ffprobe and mediainfo replaced by stand-ins that print what the case says. 18 kinds of video with each of 24 answers of mediainfo (not installed, failed, interlaced, soft telecine, variable without pulldown, progressive, blank values, original rates of 25, 59.94, 0, below 0, infinite, not a number, odd spacing, another key only); 77 odd answers of ffprobe (every field missing, empty, "N/A", a word, spaces; rates of 0/0, three parts, infinite; the edges of the 1 % rule and of the soft-telecine rule; every DVD size; no streams, no JSON, a failure) with three of mediainfo; 81 through the frame-rate reader; 1,632 pairs compared. Outside the suite: 11 real files through `vsg video-props` and the Python app, both with our ffprobe and the installed mediainfo | every property, every log line, the three command lines identical; where a value cannot be read the log line is the same up to the reason |
 | Moving a track, saving with a frame grid, lines past the video's end | `sync_utils.py`, `sync_mode_plugins/time_based.py`, `operations/duration_audit.py`, the `clock` path of `writers/ass_writer.py` and `srt_writer.py`, the per-line and per-operation records of `data.py` | `src/subtitles/sync.cpp`, `duration_audit.cpp`, `ass.cpp`, `srt.cpp` | 255 cases (`tests/data/subtitle_sync.json`): 53 tracks moved (8 delays; 17 frame shifts between tables, a table and a clock, with an end, frame by frame; the formula's own shift), 92 decisions whether a frame shift is made (every condition before frame times are read, Source 1's or the source's times unreadable with and without a formula, 18 matches of two timelines), 48 time-based syncs (both ways, 0, 1 and 25 lines), 18 tracks each written as ASS and as SRT with each rounding and one of 8 grids or none (108 files), 44 tracks against a video's end (11 durations, lines around the end to the hundredth of a millisecond, texts of every length) | every time bit for bit, every record, log line and warning, every written file's bytes |
 | Style operations | `operations/style_ops.py`; `qt_color_to_ass` and `ass_color_to_qt` of `style_engine.py` | `src/subtitles/style_ops.cpp` | 655 cases (`tests/data/style_ops.json`): 456 geometries (12 PlayRes sizes, 8 targets, 7 display aspects, 7 pixel aspects, LayoutRes, the source's size, scaled borders or not); 945 texts' override tags scaled under 7 geometries (every tag kind, `\\t()` with times, nested, without its closing parenthesis; rectangle and vector clips; drawings after `\\p`; numbers in every form `float()` reads; braces that do not match); 23 drawings under 5 scales; 23 scroll and banner effects under 7 geometries; 125 whole files rescaled and written (20 forms of [Script Info]: no resolution, half of one, one that is no number, LayoutRes whole, half and bad, ScaledBorderAndShadow in each spelling; 10 targets with and without the source's aspect and size); 9 style patches, 9 font replacements, 16 size multipliers, 20 style filters, each written; 37 colours both ways | every float bit for bit, every text, log line, record and written file's bytes; the same files refused |
@@ -688,6 +690,29 @@ a mistake or a doubtful choice. None is changed without a decision.
     black frames share one descriptor, all white ones another (black,
     white, grey and red each gave one, the same for every frame). A fade
     to black is then a still picture to the matcher (see 61).
+64. **A PGS subtitle ends at the next display set of a later time,
+    whatever that set is**, a palette update included. A palette update
+    changes the colours of what is on screen (a fade), it does not take
+    the subtitle away; but the parser neither draws such a set nor looks
+    past it, so a subtitle that fades ends when its fade begins. **To
+    look at with the maintainer: this may really be wrong** (the picture
+    is still shown during the fade).
+65. **PGS windows are read and used by nothing**: an object is not cut to
+    its window (it is cut to its crop, and to the frame).
+66. **PGS colours are converted as BT.709 and the values cut to whole
+    numbers** (not rounded); the limited range of Y is not stretched, so
+    white comes out as 235, not 255. A colour whose alpha is under 14 is
+    not drawn at all.
+67. **A VobSub subtitle's data is read on past its own end**: the reader
+    takes the packets that follow too, up to about 640 KB, and decodes
+    the first subtitle in what it took. Every subtitle stream's packets
+    (0x20 to 0x3F) are taken, so a .sub holding two languages would mix
+    them; so would its .idx, whose timestamp lines are all read whatever
+    "id:" they stand under. mkvextract writes one track to a file, where
+    neither matters.
+68. **A VobSub stop command with a delay of 0 counts as no stop time**,
+    and the made-up end rules then apply (the next start less 24 ms, or
+    three seconds for the last).
 
 ### Fixed here: the Python app is wrong
 
@@ -1387,6 +1412,24 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
 
+#### Piece 6e, first part: the two parsers, notes (2026-11-28)
+
+- **The test tracks are written by the reference script itself**, byte by
+  byte: our ffmpeg cannot make a VobSub or PGS track from text. They are
+  tiny (48 KiB in all) and each meets a rule on purpose; the real tracks
+  compared outside the suite are the check that real discs read the same.
+- **Python's reading of the index file is kept to the letter**: digits of
+  any script count as digits (`\d`, `int()`), a language id may be in any
+  script (`\w`), a palette colour is read as `int(text, 16)` reads it
+  (a sign, `0x`, underscores), bad bytes become U+FFFD, a line ends at
+  `\n`, `\r\n` or `\r`.
+- **12 rules broken on purpose; all fail a test.** One gap the first
+  pass showed (nothing checked that an epoch start forgets earlier objects
+  and colours) was closed with a case.
+- **Still to do in 6e**: the timing operations (`vobsub_timing.py`,
+  `pgs_timing.py`, `bitmap_audit.py`: moving an image track by a delay
+  without touching its pictures, and its frame audit).
+
 #### Piece 6d, fifth part: the frame audit, notes (2026-11-28)
 
 - **The audit changes nothing**; it is a count and a report. Which track
@@ -1597,6 +1640,15 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   whole match (frames, backend and matcher). Here the app reads the frames
   and runs the matcher; the worker only describes batches of pictures, and
   exits after the pass, which frees the card as the subprocess's exit does.
+- **A subtitle's picture is made when it is asked for.** The Python
+  parsers hand on every subtitle of a track as a whole frame of RGBA (8 MB
+  each at 1920x1080; numpy only fills the pages it writes). Here a
+  subtitle keeps the colour-numbered bitmaps it is made of and
+  `ImageSubtitle::image()` lays them on the frame; the bytes are the same.
+- **The black-on-white VobSub pictures are not ported** (`VobSubParser`'s
+  own `_decode_rle_image`): the app only ever asks for the disc's own
+  colours (`RawVobSubParser`). Nor are the PGS objects' separate pictures
+  kept for debugging (`pgs_raw_images`): a subtitle's parts are those.
 - **A sync mode is a function here**, not a plugin looked up by name: the
   step that runs a job picks one. The Python registry has two entries.
 - **An operation's parameters and details** are a dictionary in the
