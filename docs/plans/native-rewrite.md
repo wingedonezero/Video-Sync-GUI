@@ -103,6 +103,11 @@ first, so the rewrite is nearly whole, then come back to these.
 - **`frame_utils/frame_hashing.py`** (398 lines, pHash and SSIM on the CPU
   with `imagehash` and Pillow): nothing in the Python app calls it. Not
   ported.
+- **The end of a PGS subtitle that fades** (maintainer, 2026-11-28: "add
+  it to the list for later to look at"): the end is taken from the next
+  display set even when that set is only a palette update, so the end is
+  where the fade begins ("Python behaviour kept as it is", 64). Ported as
+  the Python app has it.
 
 ### Not done, and known gaps in the skeleton
 
@@ -694,9 +699,9 @@ a mistake or a doubtful choice. None is changed without a decision.
     whatever that set is**, a palette update included. A palette update
     changes the colours of what is on screen (a fade), it does not take
     the subtitle away; but the parser neither draws such a set nor looks
-    past it, so a subtitle that fades ends when its fade begins. **To
-    look at with the maintainer: this may really be wrong** (the picture
-    is still shown during the fade).
+    past it, so a subtitle that fades ends when its fade begins (the
+    picture is still shown during the fade). Kept as it is; on the list
+    to look at later ("Set aside for later").
 65. **PGS windows are read and used by nothing**: an object is not cut to
     its window (it is cut to its crop, and to the frame).
 66. **PGS colours are converted as BT.709 and the values cut to whole
@@ -1413,6 +1418,12 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   or TS file was found to try BestSource against ffms2 on.
 
 #### Piece 6e, first part: the two parsers, notes (2026-11-28)
+
+- **For image subtitles and OCR the Python app is matched as it is**
+  (maintainer, 2026-11-28): its VobSub, PGS and OCR behaviour was arrived
+  at over a long time and much of what looks odd in it is deliberate.
+  Differences are still listed; none is changed, and a concern goes on
+  the "Set aside for later" list instead of being raised as a fault.
 
 - **The test tracks are written by the reference script itself**, byte by
   byte: our ffmpeg cannot make a VobSub or PGS track from text. They are
