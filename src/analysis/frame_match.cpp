@@ -20,8 +20,13 @@ constexpr const char *kTag = "[SlidingVerified] ";
 
 struct Log {
     std::vector<Note> &notes;
-    void info(std::string text) const { notes.push_back({LogLevel::Info, Msg::None, kTag + std::move(text)}); }
-    void warn(Msg code, std::string text) const { notes.push_back({LogLevel::Warning, code, kTag + std::move(text)}); }
+    const std::function<void(const Note &)> &on_note;
+    void add(Note note) const {
+        if (on_note) on_note(note);
+        notes.push_back(std::move(note));
+    }
+    void info(std::string text) const { add({LogLevel::Info, Msg::None, kTag + std::move(text)}); }
+    void warn(Msg code, std::string text) const { add({LogLevel::Warning, code, kTag + std::move(text)}); }
 };
 
 double rate(const Rational &fps) { return static_cast<double>(fps.num()) / static_cast<double>(fps.den()); }
@@ -43,8 +48,8 @@ std::pair<int64_t, int64_t> most_common(const std::vector<int64_t> &values) {
     return *best;
 }
 
-FrameMatch fallback(const MatchInputs &inputs, std::string reason, std::string backend, std::string error = {}) {
-    FrameMatch match;
+FrameMatchResult fallback(const MatchInputs &inputs, std::string reason, std::string backend, std::string error = {}) {
+    FrameMatchResult match;
     match.final_offset_ms = inputs.total_delay_ms;
     match.reason = std::move(reason);
     match.backend = std::move(backend);
@@ -150,18 +155,18 @@ double score_gradient(std::span<const double> scores, int64_t best_pos) {
     return gradients.empty() ? 0.0 : np::mean(gradients);
 }
 
-FrameMatch unknown_backend(const MatchInputs &inputs, const std::string &backend_name, const std::string &error) {
-    FrameMatch match = fallback(inputs, "fallback-unknown-backend", backend_name, error);
-    Log{match.log}.warn(Msg::FrameMatchFallback, std::format("Unknown backend '{}': {}", backend_name, error));
+FrameMatchResult unknown_backend(const MatchInputs &inputs, const std::string &backend_name, const std::string &error) {
+    FrameMatchResult match = fallback(inputs, "fallback-unknown-backend", backend_name, error);
+    Log{match.log, inputs.on_note}.warn(Msg::FrameMatchFallback, std::format("Unknown backend '{}': {}", backend_name, error));
     return match;
 }
 
-FrameMatch match_frames(const MatchInputs &inputs, const MatchBackend &backend, const std::function<Result<MatchClips>()> &open, const Clock &clock) {
+FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &backend, const std::function<Result<MatchClips>()> &open, const Clock &clock) {
     const Clock now = clock ? clock : Clock([] { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); });
     std::vector<Note> notes;
-    const Log log{notes};
+    const Log log{notes, inputs.on_note};
     const auto give_up = [&](std::string reason, std::string error = {}) {
-        FrameMatch match = fallback(inputs, std::move(reason), backend.name, std::move(error));
+        FrameMatchResult match = fallback(inputs, std::move(reason), backend.name, std::move(error));
         match.log = std::move(notes);
         return match;
     };
@@ -256,7 +261,7 @@ FrameMatch match_frames(const MatchInputs &inputs, const MatchBackend &backend, 
         log.warn(Msg::FrameMatchFallback, std::format("WARNING: FPS mismatch ({:.3f} vs {:.3f}), ratio={:.4f}", src_fps, tgt_fps, fps_ratio));
         log.info("Cross-fps matching not yet supported in production");
         log.info("Falling back to audio correlation");
-        FrameMatch match = give_up("fallback-cross-fps");
+        FrameMatchResult match = give_up("fallback-cross-fps");
         match.source_fps = src_fps;
         match.target_fps = tgt_fps;
         return match;
@@ -478,7 +483,7 @@ FrameMatch match_frames(const MatchInputs &inputs, const MatchBackend &backend, 
     }
     log.info("─────────────────────────────────────");
 
-    FrameMatch match;
+    FrameMatchResult match;
     match.reason = "sliding-matched";
     match.backend = backend.name;
     match.backend_display_name = backend.display_name;
@@ -542,7 +547,7 @@ FrameMatch match_frames(const MatchInputs &inputs, const MatchBackend &backend, 
     return match;
 }
 
-std::string frame_match_report(const MatchInputs &inputs, const FrameMatch &match, double src_frame_dur_ms) {
+std::string frame_match_report(const MatchInputs &inputs, const FrameMatchResult &match, double src_frame_dur_ms) {
     std::vector<std::string> lines;
     const std::string heavy(80, '=');
     const std::string light(80, '-');
@@ -631,7 +636,7 @@ std::string frame_match_report(const MatchInputs &inputs, const FrameMatch &matc
     return text;
 }
 
-bool wants_cross_check(const FrameMatch &primary, const std::string &primary_backend, const std::string &cross_backend, std::vector<Note> &log) {
+bool wants_cross_check(const FrameMatchResult &primary, const std::string &primary_backend, const std::string &cross_backend, std::vector<Note> &log) {
     if (primary.reason.starts_with("fallback")) {
         log.push_back({LogLevel::Warning, Msg::FrameMatchFallback,
                        std::format("[VideoVerified] ⚠ Video verification FAILED ({}) — using audio-only correlation; skipping cross-check", primary.reason)});
@@ -642,7 +647,7 @@ bool wants_cross_check(const FrameMatch &primary, const std::string &primary_bac
     return true;
 }
 
-CrossCheck cross_check(const FrameMatch &primary, const FrameMatch &cross, const std::string &primary_backend, const std::string &cross_backend,
+CrossCheck cross_check(const FrameMatchResult &primary, const FrameMatchResult &cross, const std::string &primary_backend, const std::string &cross_backend,
                        int64_t tolerance_frames, std::vector<Note> &log) {
     CrossCheck out;
     out.backend = cross_backend;

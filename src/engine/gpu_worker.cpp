@@ -1,8 +1,10 @@
 #include "engine/gpu_worker.h"
 
+#include <cerrno>
 #include <cstdlib>
 #include <deque>
 
+#include <sys/socket.h>
 #include <unistd.h>
 
 #include <json.hpp>
@@ -24,8 +26,12 @@ LogLevel level_from(const std::string &name) {
 
 } // namespace
 
-Result<void> run_gpu_worker(const std::vector<std::string> &arguments, int device, const std::atomic<bool> &cancel,
-                            const GpuWorkerCallbacks &callbacks) {
+namespace {
+
+// Runs the worker and reads what it says until it ends. on_reply and on_stdin
+// are a session's; a single task leaves them empty.
+Result<void> run_worker(const std::vector<std::string> &arguments, int device, const std::atomic<bool> &cancel, const GpuWorkerCallbacks &callbacks,
+                        const std::function<void(const std::string &json)> &on_reply, const std::function<void(int fd)> &on_stdin) {
     std::string program = program_dir() + "/vsg-gpu";
     if (::access(program.c_str(), X_OK) != 0)
         return fail(Msg::GpuWorkerMissing,
@@ -38,6 +44,7 @@ Result<void> run_gpu_worker(const std::vector<std::string> &arguments, int devic
 
     ProcessOptions options;
     options.cancel = &cancel;
+    options.on_stdin = on_stdin;
     // An explicit HIP_VISIBLE_DEVICES in the environment wins over the setting.
     if (std::getenv("HIP_VISIBLE_DEVICES") == nullptr)
         options.env.emplace_back("HIP_VISIBLE_DEVICES", std::to_string(device));
@@ -60,6 +67,8 @@ Result<void> run_gpu_worker(const std::vector<std::string> &arguments, int devic
         } else if (type == "result") {
             got_result = true;
             if (callbacks.on_result) callbacks.on_result(message.dump());
+        } else if (type == "reply" && on_reply) {
+            on_reply(message.dump());
         } else if (type == "error") {
             failure = message.value("text", "the GPU worker reported a failure without a text");
         } else {
@@ -85,5 +94,86 @@ Result<void> run_gpu_worker(const std::vector<std::string> &arguments, int devic
     if (!got_result) return fail(Msg::GpuWorkerFailed, "GPU worker ended without a result");
     return {};
 }
+
+} // namespace
+
+Result<void> run_gpu_worker(const std::vector<std::string> &arguments, int device, const std::atomic<bool> &cancel,
+                            const GpuWorkerCallbacks &callbacks) {
+    return run_worker(arguments, device, cancel, callbacks, {}, {});
+}
+
+Result<std::unique_ptr<GpuSession>> GpuSession::start(const std::vector<std::string> &arguments, int device, const std::atomic<bool> &cancel,
+                                                      std::string *ready) {
+    std::unique_ptr<GpuSession> session(new GpuSession());
+    GpuSession *self = session.get();
+    self->reader_ = std::thread([self, arguments, device, &cancel] {
+        Result<void> outcome = run_worker(
+            arguments, device, cancel, {},
+            [self](const std::string &json) {
+                std::lock_guard lock(self->mutex_);
+                self->replies_.push_back(json);
+                self->changed_.notify_all();
+            },
+            [self](int fd) {
+                std::lock_guard lock(self->mutex_);
+                self->input_ = fd;
+            });
+        std::lock_guard lock(self->mutex_);
+        self->outcome_ = std::move(outcome);
+        self->ended_ = true;
+        self->changed_.notify_all();
+    });
+    // its first reply says the model is ready
+    std::unique_lock lock(self->mutex_);
+    self->changed_.wait(lock, [self] { return !self->replies_.empty() || self->ended_; });
+    if (self->replies_.empty()) {
+        Result<void> outcome = self->outcome_;
+        lock.unlock();
+        self->reader_.join();
+        if (!outcome) return std::unexpected(outcome.error());
+        return fail(Msg::GpuWorkerFailed, "GPU worker ended before it was ready");
+    }
+    if (ready) *ready = self->replies_.front();
+    self->replies_.pop_front();
+    lock.unlock();
+    return session;
+}
+
+Result<std::string> GpuSession::ask(const std::string &request) {
+    std::unique_lock lock(mutex_);
+    if (!ended_ && input_ >= 0) {
+        const std::string line = request + "\n";
+        size_t sent = 0;
+        while (sent < line.size()) {
+            const ssize_t n = ::send(input_, line.data() + sent, line.size() - sent, MSG_NOSIGNAL);
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0) break; // the worker is gone: how it ended is told below
+            sent += static_cast<size_t>(n);
+        }
+    }
+    changed_.wait(lock, [this] { return !replies_.empty() || ended_; });
+    if (replies_.empty()) {
+        if (!outcome_) return std::unexpected(outcome_.error());
+        return fail(Msg::GpuWorkerFailed, "GPU worker ended without answering");
+    }
+    std::string reply = std::move(replies_.front());
+    replies_.pop_front();
+    return reply;
+}
+
+void GpuSession::close_input() {
+    std::lock_guard lock(mutex_);
+    if (input_ >= 0) ::close(input_);
+    input_ = -1;
+}
+
+Result<void> GpuSession::finish() {
+    close_input();
+    if (reader_.joinable()) reader_.join();
+    std::lock_guard lock(mutex_);
+    return outcome_;
+}
+
+GpuSession::~GpuSession() { (void)finish(); }
 
 } // namespace vsg

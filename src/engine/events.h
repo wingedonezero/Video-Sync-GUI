@@ -16,6 +16,7 @@
 #include "analysis/dense.h"
 #include "analysis/diagnosis.h"
 #include "analysis/sync_stability.h"
+#include "analysis/frame_match.h"
 #include "analysis/videodiff.h"
 #include "audio/finisher.h"
 #include "audio/frames.h"
@@ -202,6 +203,16 @@ struct EventVideoDiff {
     analysis::VideoDiffResult result;
 };
 
+// How far one video's pictures are from another's (video-verified sync).  (JSON "frame_match")
+struct EventFrameMatch {
+    std::string source, target;
+    double total_delay_ms = 0, global_shift_ms = 0; // what was given: the audio delay, and the global shift in it
+    analysis::FrameMatchResult match;                     // the first backend's answer: the one that stands
+    // The second backend's, when one ran: its answer and how the two compare.
+    std::optional<analysis::FrameMatchResult> cross_match;
+    std::optional<analysis::CrossCheck> cross_check;
+};
+
 // A subtitle file as read, and the file written from it if one was.  (JSON "subtitles")
 struct EventSubtitles {
     std::string path;
@@ -274,7 +285,7 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
-                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventSubtitles, EventVideoProperties,
+                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventSubtitles, EventVideoProperties,
                  EventVideoComparison, EventFrameTable, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.

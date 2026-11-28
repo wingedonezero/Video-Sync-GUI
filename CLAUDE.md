@@ -54,7 +54,8 @@ only program that links torch.
 ```
 src/gui/     Qt front end          -+ both use only the engine's calls
 src/cli/     command line          -+ and events
-src/engine/  commands, events, the GPU worker's launcher (later: jobs,
+src/engine/  commands, events, the GPU worker's launcher (for one task, or
+             kept running for a task that takes many requests) (later: jobs,
              orchestrator, steps)
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing, a video's frame index (ffms2), its

@@ -10,6 +10,9 @@
 //                                 (separate.h)
 //   vsg-gpu describe <request>    a descriptor for each of a list of pictures, for the
 //                                 frame matcher of video-verified sync (describe.h)
+//   vsg-gpu describe-session <request>
+//                                 the same, batch after batch as they are asked for on
+//                                 standard input, the model made ready once
 //   vsg-gpu htdemucs-forward <request>
 //                                 one pass of the HTDemucs network over a block of
 //                                 audio, with the value after every stage (htdemucs.h):
@@ -212,6 +215,7 @@ int main(int argc, char **argv) {
         if (std::strcmp(argv[1], "weights") == 0 && argc == 3) return task_weights(argv[2]);
         if (std::strcmp(argv[1], "separate") == 0 && argc == 3) return vsg::gpu::task_separate(argv[2]);
         if (std::strcmp(argv[1], "describe") == 0 && argc == 3) return vsg::gpu::task_describe(argv[2]);
+        if (std::strcmp(argv[1], "describe-session") == 0 && argc == 3) return vsg::gpu::task_describe_session(argv[2]);
         if (std::strcmp(argv[1], "htdemucs-forward") == 0 && argc == 3) return task_htdemucs_forward(argv[2]);
         vsg::worker::send_error(std::string("unknown task ") + argv[1]);
         return 2;

@@ -25,6 +25,7 @@
 #include "analysis/sync_stability.h"
 #include "analysis/videodiff.h"
 #include "analysis/filtering.h"
+#include "analysis/frame_match.h"
 #include "base/shared_block.h"
 #include "engine/gpu_worker.h"
 #include "media/hash.h"
@@ -33,6 +34,7 @@
 #include "media/run_tool.h"
 #include "media/tools.h"
 #include "media/frame_index.h"
+#include "media/frames.h"
 #include "media/video_properties.h"
 #include "mux/extract.h"
 #include "mux/options.h"
@@ -1032,6 +1034,163 @@ Status Engine::attachments(const std::string &path, const std::string &out_dir, 
     }
     send(EventAttachments{std::move(*files)});
     return finish("attachments", Status::Ok);
+}
+
+Status Engine::video_verify(const VideoVerify &work) {
+    begin();
+    const int64_t batch_size = settings_.get_int("video_verified.batch_size");
+    const int64_t hash_size = settings_.get_int("video_verified.hash_size");
+
+    // One backend's whole pass over the two videos: the worker is started
+    // when the matcher asks for the backend to be made ready, answers every
+    // batch of every window, and is gone when the pass is over (which frees
+    // the card), as the Python app's subprocess is.
+    const auto run_pass = [&](const std::string &backend_name) -> analysis::FrameMatchResult {
+        analysis::MatchInputs inputs;
+        inputs.source_video = work.source;
+        inputs.target_video = work.target;
+        inputs.total_delay_ms = work.total_delay_ms;
+        inputs.global_shift_ms = work.global_shift_ms;
+        inputs.settings.video_verified_window_seconds = settings_.get_int("video_verified.window_seconds");
+        inputs.settings.video_verified_slide_range_seconds = settings_.get_int("video_verified.slide_range_seconds");
+        inputs.settings.video_verified_num_positions = settings_.get_int("video_verified.num_positions");
+        inputs.settings.video_verified_batch_size = batch_size;
+        inputs.debug_folder = work.report_folder;
+        inputs.source_key = work.source_key;
+        inputs.on_note = [](const analysis::Note &note) { log_line({note.level, note.code, {}, note.text, false}); };
+
+        // the two videos, kept open for the pass
+        std::optional<media::FrameReader> readers[2];
+        const auto open = [&]() -> Result<analysis::MatchClips> {
+            analysis::MatchClips clips;
+            for (const int which : {0, 1}) {
+                const std::string &video = which == 0 ? work.source : work.target;
+                const auto index_file = media::frame_index_path(video, work.index_folder);
+                if (!index_file) return std::unexpected(index_file.error());
+                auto reader = media::FrameReader::open(video, *index_file, &cancel_);
+                if (!reader) return std::unexpected(reader.error());
+                readers[which].emplace(std::move(*reader));
+                const media::FrameReader &opened = *readers[which];
+                analysis::MatchClip &clip = which == 0 ? clips.source : clips.target;
+                clip.frames = opened.frames();
+                clip.fps = opened.fps();
+                clip.width = opened.width();
+                clip.height = opened.height();
+                clip.start_pts_s = opened.frames() > 0 ? opened.time_s(0) : 0.0;
+                clip.time_s = [&opened](int64_t n) -> std::optional<double> {
+                    if (n < 0 || n >= opened.frames()) return std::nullopt;
+                    return opened.time_s(n);
+                };
+            }
+            return clips;
+        };
+
+        analysis::MatchBackend backend;
+        backend.name = backend_name;
+        backend.display_name = backend_name == "sscd_mixup" ? "SSCD disc_mixup" : "pHash (GPU)";
+        const int64_t dim = backend_name == "sscd_mixup" ? 512 : hash_size * hash_size;
+        std::optional<SharedBlock> frames_block, output_block, request_block;
+        std::unique_ptr<GpuSession> session;
+
+        backend.load = [&]() -> Result<void> {
+            nlohmann::json request = {{"backend", backend_name}, {"hash_size", hash_size}, {"memory_share", settings_.get_number("gpu.memory_share")}};
+            if (backend_name == "sscd_mixup") {
+                std::string folder = settings_.get_text("video_verified.model_dir");
+                if (folder.empty()) folder = program_dir() + "/.config/models/sscd";
+                const std::string model = folder + "/sscd_disc_mixup.torchscript.pt";
+                if (::access(model.c_str(), R_OK) != 0)
+                    return fail(Msg::FrameMatchModelMissing, std::format("SSCD disc_mixup weights not found at: {}", model));
+                request["model"] = model;
+            }
+            // a batch of pictures of the larger of the two videos, and its descriptors
+            size_t picture = 0;
+            for (const auto &reader : readers)
+                picture = std::max(picture, static_cast<size_t>(3) * static_cast<size_t>(reader->width()) * static_cast<size_t>(reader->height()));
+            auto frames = SharedBlock::create(picture * static_cast<size_t>(batch_size), "vsg-describe-frames");
+            if (!frames) return std::unexpected(frames.error());
+            auto output = SharedBlock::create(static_cast<size_t>(batch_size * dim) * sizeof(float), "vsg-describe-output");
+            if (!output) return std::unexpected(output.error());
+            frames_block.emplace(std::move(*frames));
+            output_block.emplace(std::move(*output));
+            request["frames"] = frames_block->path();
+            request["output"] = output_block->path();
+            const std::string text = request.dump();
+            auto block = SharedBlock::create(text.size(), "vsg-describe-request");
+            if (!block) return std::unexpected(block.error());
+            std::memcpy(block->bytes().data(), text.data(), text.size());
+            request_block.emplace(std::move(*block));
+            auto started = GpuSession::start({"describe-session", request_block->path()}, static_cast<int>(settings_.get_int("gpu.device")), cancel_);
+            if (!started) return std::unexpected(started.error());
+            session = std::move(*started);
+            return {};
+        };
+
+        // A window's frames, put through in batches as the Python backends
+        // form them: batch_size at a time in order, the rest at the end. (An
+        // SSCD descriptor's last bits depend on its picture's place in its
+        // batch, so the grouping is part of the answer.)
+        backend.describe = [&](bool target, std::span<const int64_t> frames) -> Result<analysis::FrameDescriptors> {
+            media::FrameReader &reader = *readers[target ? 1 : 0];
+            const size_t picture = static_cast<size_t>(3) * static_cast<size_t>(reader.width()) * static_cast<size_t>(reader.height());
+            analysis::FrameDescriptors out;
+            out.dim = dim;
+            out.values.reserve(frames.size() * static_cast<size_t>(dim));
+            media::RgbFrame rgb;
+            int64_t held = 0;
+            for (size_t i = 0; i < frames.size(); i++) {
+                if (cancel_) return fail(Msg::GpuWorkerFailed, "cancelled");
+                const auto read = reader.read_rgb(frames[i], rgb);
+                if (!read) return std::unexpected(read.error());
+                std::memcpy(frames_block->bytes().data() + static_cast<size_t>(held) * picture, rgb.planes.data(), picture);
+                held++;
+                if (held == batch_size || i + 1 == frames.size()) {
+                    const auto reply = session->ask(nlohmann::json{{"count", held}, {"width", reader.width()}, {"height", reader.height()}}.dump());
+                    if (!reply) return std::unexpected(reply.error());
+                    const auto *rows = reinterpret_cast<const float *>(output_block->bytes().data());
+                    out.values.insert(out.values.end(), rows, rows + held * dim);
+                    held = 0;
+                }
+            }
+            return out;
+        };
+        backend.cleanup = [&] {
+            if (!session) return;
+            if (const auto ended = session->finish(); !ended && !cancel_) log_error(ended.error());
+            session.reset();
+        };
+
+        analysis::FrameMatchResult match = analysis::match_frames(inputs, backend, open);
+        backend.cleanup(); // (a pass that fell back before its places never reached the matcher's own call)
+        return match;
+    };
+
+    const std::string primary_name = settings_.get_text("video_verified.backend");
+    const std::string cross_name = settings_.get_text("video_verified.cross_check_backend");
+    EventFrameMatch event;
+    event.source = work.source;
+    event.target = work.target;
+    event.total_delay_ms = work.total_delay_ms;
+    event.global_shift_ms = work.global_shift_ms;
+    event.match = run_pass(primary_name);
+    if (cancel_) return finish("video-verify", Status::Cancelled);
+
+    std::vector<analysis::Note> notes;
+    const auto tell = [&notes] {
+        for (const analysis::Note &note : notes) log_line({note.level, note.code, {}, note.text, false});
+        notes.clear();
+    };
+    const bool second = analysis::wants_cross_check(event.match, primary_name, cross_name, notes);
+    tell();
+    if (second) {
+        event.cross_match = run_pass(cross_name);
+        if (cancel_) return finish("video-verify", Status::Cancelled);
+        event.cross_check = analysis::cross_check(event.match, *event.cross_match, primary_name, cross_name,
+                                                  settings_.get_int("video_verified.cross_check_tolerance_frames"), notes);
+        tell();
+    }
+    const bool matched = event.match.matched();
+    send(event);
+    return finish("video-verify", matched ? Status::Ok : Status::Failed);
 }
 
 Status Engine::tool_run(const std::vector<std::string> &argv) {

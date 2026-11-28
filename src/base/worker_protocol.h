@@ -7,6 +7,10 @@
 //   {"type":"progress","done":0.25}                  how far the task is, 0 to 1
 //   {"type":"result", ...}                           the task's result; its fields are the task's own
 //   {"type":"error","text":"..."}                    the task failed; the worker then exits non-zero
+//   {"type":"reply", ...}                            a task that takes requests while it runs (one JSON
+//                                                    object per line on its standard input) answers each
+//                                                    with one of these, and sends one when it is ready
+//                                                    for the first; its result comes when the input ends
 //
 // Anything a worker or a library under it prints to standard error is not
 // part of the protocol: the engine logs it as detail lines of the worker.
@@ -36,6 +40,12 @@ inline void send_log(std::string_view level, std::string_view text) {
 inline void send_progress(double done) { send({{"type", "progress"}, {"done", done}}); }
 
 inline void send_error(std::string_view text) { send({{"type", "error"}, {"text", text}}); }
+
+// fields: the reply's own fields; "type" is added here.
+inline void send_reply(nlohmann::json fields) {
+    fields["type"] = "reply";
+    send(fields);
+}
 
 // fields: the task's own result fields; "type" is added here.
 inline void send_result(nlohmann::json fields) {

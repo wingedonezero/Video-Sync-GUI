@@ -42,6 +42,26 @@
 // The result:
 //
 //   {"type":"result","device":"cuda","dim":512,"count":N,"load_seconds":1.9,"seconds":0.8}
+//
+// A whole match asks for descriptors many times (two windows at every place
+// of the video), and the model should be made ready once for all of them:
+//
+//   vsg-gpu describe-session <request>
+//
+//   {"backend": ..., "model": ..., "hash_size": ..., "memory_share": ...,   as above
+//    "frames": "...",        a block the app fills with one batch of pictures at a time
+//    "output": "..."}        a block the worker fills with that batch's descriptors
+//
+// The worker says {"type":"reply","ready":true,"dim":512,...} when the model
+// is ready. Each line on its standard input is then one batch, already as
+// large as the app wants it (the app forms the batches, so that they are the
+// Python backend's):
+//
+//   {"count": 32, "width": W, "height": H}
+//
+// answered by {"type":"reply","count":32,"seconds":0.2} once the descriptors
+// are in the output block. When the input ends the worker sends its result
+// (how many batches and pictures it did) and exits.
 
 #ifndef VSG_GPU_DESCRIBE_H
 #define VSG_GPU_DESCRIBE_H
@@ -50,6 +70,7 @@ namespace vsg::gpu {
 
 // Returns the worker's exit code; throws on a bad request or a torch failure.
 int task_describe(const char *request_path);
+int task_describe_session(const char *request_path);
 
 } // namespace vsg::gpu
 

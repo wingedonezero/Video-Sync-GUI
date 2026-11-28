@@ -75,6 +75,12 @@ commands:
                              the real time of every frame, from the video's ffms2 index
                              (kept in the folder): a first frame not at 0, holes, and
                              whether a constant frame rate gives the same times
+  video-verify <source video> <target video> <index folder>
+                             how far the source's pictures are from the target's, in whole
+                             frames: the delay for the source's subtitles (video-verified
+                             sync; the video_verified settings; --delay the audio delay,
+                             --global-shift the shift in it, --role the source's name,
+                             --report-folder for a report of every place's scores)
   tool-run <program> [arguments]
                              run a program through the tool runner, logged as the app logs tools
   gpu-info                   start the GPU worker and report what it finds
@@ -483,6 +489,64 @@ json to_json(const vsg::EventFrameTable &e) {
             {"notes", std::move(notes)}};
 }
 
+// A match as the Python app's "details" of it, under its names.
+json match_json(const vsg::analysis::FrameMatchResult &m) {
+    json d = {{"reason", m.reason}, {"backend", m.backend}, {"audio_correlation_ms", m.audio_correlation_ms},
+              {"video_offset_ms", m.video_offset_ms}, {"final_offset_ms", m.final_offset_ms}};
+    if (!m.error.empty()) d["error"] = m.error;
+    if (m.source_fps) d["source_fps"] = *m.source_fps;
+    if (m.target_fps) d["target_fps"] = *m.target_fps;
+    if (!m.report_path.empty()) d["report"] = m.report_path;
+    if (!m.matched()) return d;
+    const auto truth = [](const std::optional<bool> &ok) { return ok ? json(*ok) : json(nullptr); };
+    const auto number = [](const std::optional<double> &x) { return x ? json(*x) : json(nullptr); };
+    json positions = json::array();
+    for (const vsg::analysis::MatchPosition &r : m.positions)
+        positions.push_back({{"position_pct", r.position_pct}, {"src_start", r.src_start}, {"offset_frames", r.offset_frames}, {"offset_ms", r.offset_ms},
+                             {"index_offset_frames", r.index_offset_frames}, {"divergence_frames", r.divergence_frames}, {"pts_based", r.pts_based},
+                             {"score", r.score}, {"matches", r.matches}, {"total", r.total}, {"gradient", r.gradient}, {"time_s", r.time_s}});
+    d.update({{"backend_display_name", m.backend_display_name},
+              {"frame_offset", m.frame_offset},
+              {"confidence", m.confidence},
+              {"consensus_count", m.consensus_count},
+              {"num_positions", m.num_positions},
+              {"mean_score", m.mean_score},
+              {"min_score", m.min_score},
+              {"mean_gradient", m.mean_gradient},
+              {"total_time_s", m.total_time_s},
+              {"per_position_results", positions},
+              {"pts_correction_applied", m.pts_correction_applied},
+              {"src_start_pts_s", m.src_start_pts_s},
+              {"tgt_start_pts_s", m.tgt_start_pts_s},
+              {"pts_delta_s", m.pts_delta_s},
+              {"pts_delta_frames", m.pts_delta_frames},
+              {"timeline_src_ok", truth(m.timeline_src.ok)},
+              {"timeline_src_missing_slots", m.timeline_src.missing_slots},
+              {"timeline_src_first_gap_s", number(m.timeline_src.first_divergence_time_s)},
+              {"timeline_tgt_ok", truth(m.timeline_tgt.ok)},
+              {"timeline_tgt_missing_slots", m.timeline_tgt.missing_slots},
+              {"timeline_tgt_first_gap_s", number(m.timeline_tgt.first_divergence_time_s)},
+              {"timeline_correction_applied", m.timeline_correction_applied},
+              {"timeline_correction_frames", m.timeline_correction_frames},
+              {"timeline_divergence_inconsistent", m.timeline_divergence_inconsistent},
+              {"index_consensus_frames", m.index_consensus_frames},
+              {"positions_pts_based", m.positions_pts_based}});
+    return d;
+}
+
+json to_json(const vsg::EventFrameMatch &e) {
+    json out = {{"event", "frame_match"}, {"source", e.source}, {"target", e.target}, {"total_delay_ms", e.total_delay_ms},
+                {"global_shift_ms", e.global_shift_ms}, {"match", match_json(e.match)}, {"cross_match", nullptr}, {"cross_check", nullptr}};
+    if (e.cross_match) out["cross_match"] = match_json(*e.cross_match);
+    if (e.cross_check) {
+        const vsg::analysis::CrossCheck &c = *e.cross_check;
+        out["cross_check"] = {{"backend", c.backend}, {"offset_ms", c.offset_ms}, {"agreed", c.agreed}, {"failed", c.failed},
+                              {"failed_reason", c.failed_reason}, {"diff_frames", std::isfinite(c.diff_frames) ? json(c.diff_frames) : json(nullptr)},
+                              {"tolerance_frames", c.tolerance_frames}};
+    }
+    return out;
+}
+
 json to_json(const vsg::EventVideoDiff &e) {
     const vsg::analysis::VideoDiffResult &r = e.result;
     return {{"event", "videodiff"},
@@ -615,6 +679,7 @@ const Command kCommands[] = {
     {"sub-convert", 2, 2, "sub-convert takes a subtitle file and the file to write"},
     {"video-props", 1, 2, "video-props takes a video and, if wanted, a second to compare it with"},
     {"frame-table", 2, 2, "frame-table takes a video and the folder its index is kept in"},
+    {"video-verify", 3, 3, "video-verify takes the source video, the target video and the folder their indexes are kept in"},
     {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
 };
 
@@ -646,6 +711,8 @@ int main(int argc, char **argv) {
     std::string rounding;
     vsg::Engine::SubtitleWork subtitle_work;
     std::optional<std::vector<int64_t>> track_ids;
+    double global_shift_ms = 0;
+    std::string report_folder;
     std::vector<std::string> words;
 
     for (int i = 1; i < argc; i++) {
@@ -719,6 +786,16 @@ int main(int argc, char **argv) {
             const auto read = std::from_chars(v, end, scale);
             if (read.ec != std::errc() || read.ptr != end) return usage_error("--font-scale takes a number");
             subtitle_work.size_multiplier = scale;
+        } else if (arg == "--global-shift") {
+            const char *v = value("--global-shift");
+            if (!v) return 2;
+            const char *end = v + std::strlen(v);
+            const auto read = std::from_chars(v, end, global_shift_ms);
+            if (read.ec != std::errc() || read.ptr != end) return usage_error("--global-shift takes a number of milliseconds");
+        } else if (arg == "--report-folder") {
+            const char *v = value("--report-folder");
+            if (!v) return 2;
+            report_folder = v;
         } else if (arg == "--frames-of" || arg == "--index-folder") {
             const char *v = value(arg == "--frames-of" ? "--frames-of" : "--index-folder");
             if (!v) return 2;
@@ -822,6 +899,17 @@ int main(int argc, char **argv) {
     }
     if (command == "video-props") status = engine.video_properties(args[0], args.size() > 1 ? args[1] : "");
     if (command == "frame-table") status = engine.frame_table(args[0], args[1]);
+    if (command == "video-verify") {
+        vsg::Engine::VideoVerify work;
+        work.source = args[0];
+        work.target = args[1];
+        work.index_folder = args[2];
+        work.total_delay_ms = subtitle_work.delay_ms.value_or(0.0);
+        work.global_shift_ms = global_shift_ms;
+        work.source_key = role_given ? role : "";
+        work.report_folder = report_folder;
+        status = engine.video_verify(work);
+    }
     if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;
 }

@@ -1,8 +1,10 @@
 #include "gpu/describe.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -141,18 +143,8 @@ nlohmann::json read_request(const char *path) {
     return nlohmann::json::parse(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
 }
 
-} // namespace
-
-int task_describe(const char *request_path) {
-    const nlohmann::json request = read_request(request_path);
-    const std::string backend = request.at("backend").get<std::string>();
-    const int64_t count = request.at("frames").at("count").get<int64_t>();
-    const int64_t width = request.at("frames").at("width").get<int64_t>();
-    const int64_t height = request.at("frames").at("height").get<int64_t>();
-    const int64_t batch_size = request.value("batch", int64_t{32});
-    if (count < 0 || width <= 0 || height <= 0 || batch_size <= 0) throw std::runtime_error("the request's sizes are not valid");
-    if (backend != "sscd_mixup" && backend != "phash") throw std::runtime_error("unknown backend " + backend);
-
+// The memory limit and the backend of a request, common to both tasks.
+void apply_memory_share(const nlohmann::json &request) {
     // torch reads its memory limit once, when it first touches the card. An
     // explicit setting in the environment wins.
     if (request.contains("memory_share")) {
@@ -160,6 +152,37 @@ int task_describe(const char *request_path) {
         if (!(share > 0.0 && share <= 1.0)) throw std::runtime_error("memory_share must be above 0 and at most 1");
         ::setenv("PYTORCH_ALLOC_CONF", ("per_process_memory_fraction:" + std::to_string(share)).c_str(), /*overwrite=*/0);
     }
+}
+
+std::unique_ptr<Describer> make_describer(const nlohmann::json &request, const torch::Device &device) {
+    const std::string backend = request.at("backend").get<std::string>();
+    if (backend == "sscd_mixup") return std::make_unique<SscdMixup>(request.at("model").get<std::string>(), device);
+    if (backend == "phash") return std::make_unique<PHash>(request.value("hash_size", int64_t{32}), device);
+    throw std::runtime_error("unknown backend " + backend);
+}
+
+// One batch: `count` pictures at `bytes` to `count` rows of descriptors at `rows`.
+void describe_batch(Describer &describer, const uint8_t *bytes, int64_t count, int64_t width, int64_t height, const torch::Device &device, float *rows) {
+    const size_t picture_bytes = static_cast<size_t>(3 * width * height);
+    const int64_t dim = describer.dim();
+    std::vector<Tensor> batch;
+    for (int64_t i = 0; i < count; i++) batch.push_back(describer.prepare(picture(bytes + static_cast<size_t>(i) * picture_bytes, width, height, device)));
+    const Tensor described = describer.describe(torch::stack(batch).to(device)).to(torch::kFloat32).contiguous();
+    if (described.dim() != 2 || described.size(1) != dim || described.size(0) != count)
+        throw std::runtime_error("the descriptors are not one row of " + std::to_string(dim) + " numbers per picture");
+    std::memcpy(rows, described.data_ptr<float>(), static_cast<size_t>(count * dim) * sizeof(float));
+}
+
+} // namespace
+
+int task_describe(const char *request_path) {
+    const nlohmann::json request = read_request(request_path);
+    const int64_t count = request.at("frames").at("count").get<int64_t>();
+    const int64_t width = request.at("frames").at("width").get<int64_t>();
+    const int64_t height = request.at("frames").at("height").get<int64_t>();
+    const int64_t batch_size = request.value("batch", int64_t{32});
+    if (count < 0 || width <= 0 || height <= 0 || batch_size <= 0) throw std::runtime_error("the request's sizes are not valid");
+    apply_memory_share(request);
 
     const size_t picture_bytes = static_cast<size_t>(3 * width * height);
     const Input frames(request.at("frames").at("path").get<std::string>(), static_cast<size_t>(count) * picture_bytes);
@@ -171,34 +194,68 @@ int task_describe(const char *request_path) {
     if (!on_gpu) worker::send_log("warning", "torch reports no usable GPU: describing frames on the CPU");
 
     const auto load_began = std::chrono::steady_clock::now();
-    std::unique_ptr<Describer> describer;
-    if (backend == "sscd_mixup")
-        describer = std::make_unique<SscdMixup>(request.at("model").get<std::string>(), device);
-    else
-        describer = std::make_unique<PHash>(request.value("hash_size", int64_t{32}), device);
+    const std::unique_ptr<Describer> describer = make_describer(request, device);
     const double load_seconds = seconds_since(load_began);
 
     const int64_t dim = describer->dim();
     Output output(request.at("output").get<std::string>(), static_cast<size_t>(count * dim) * sizeof(float));
     const auto began = std::chrono::steady_clock::now();
     const auto *bytes = static_cast<const uint8_t *>(frames.data());
-    std::vector<Tensor> batch;
-    int64_t written = 0;
-    for (int64_t i = 0; i < count; i++) {
-        batch.push_back(describer->prepare(picture(bytes + static_cast<size_t>(i) * picture_bytes, width, height, device)));
-        // a batch goes through when it is full, and at the last picture
-        if (static_cast<int64_t>(batch.size()) == batch_size || i == count - 1) {
-            const Tensor described = describer->describe(torch::stack(batch).to(device)).to(torch::kFloat32).contiguous();
-            const int64_t rows = described.size(0);
-            if (described.dim() != 2 || described.size(1) != dim || rows != static_cast<int64_t>(batch.size()))
-                throw std::runtime_error("the descriptors are not one row of " + std::to_string(dim) + " numbers per picture");
-            std::memcpy(static_cast<float *>(output.data()) + written * dim, described.data_ptr<float>(), static_cast<size_t>(rows * dim) * sizeof(float));
-            written += rows;
-            batch.clear();
-            worker::send_progress(static_cast<double>(written) / static_cast<double>(count));
-        }
+    // a batch goes through when it is full, and at the last picture
+    for (int64_t done = 0; done < count;) {
+        const int64_t now = std::min(batch_size, count - done);
+        describe_batch(*describer, bytes + static_cast<size_t>(done) * picture_bytes, now, width, height, device, static_cast<float *>(output.data()) + done * dim);
+        done += now;
+        worker::send_progress(static_cast<double>(done) / static_cast<double>(count));
     }
     worker::send_result({{"device", on_gpu ? "cuda" : "cpu"}, {"dim", dim}, {"count", count}, {"load_seconds", load_seconds}, {"seconds", seconds_since(began)}});
+    return 0;
+}
+
+int task_describe_session(const char *request_path) {
+    const nlohmann::json request = read_request(request_path);
+    apply_memory_share(request);
+    const Input frames(request.at("frames").get<std::string>());
+    const std::string output_path = request.at("output").get<std::string>();
+    const Input output_size(output_path); // only to learn how large the block is
+
+    torch::NoGradGuard no_grad;
+    const bool on_gpu = torch::cuda::is_available();
+    const torch::Device device(on_gpu ? torch::kCUDA : torch::kCPU);
+    if (!on_gpu) worker::send_log("warning", "torch reports no usable GPU: describing frames on the CPU");
+
+    const auto load_began = std::chrono::steady_clock::now();
+    const std::unique_ptr<Describer> describer = make_describer(request, device);
+    const int64_t dim = describer->dim();
+    Output output(output_path, output_size.size());
+    worker::send_reply({{"ready", true}, {"device", on_gpu ? "cuda" : "cpu"}, {"dim", dim}, {"load_seconds", seconds_since(load_began)}});
+
+    int64_t batches = 0;
+    int64_t pictures = 0;
+    double seconds = 0;
+    std::string line;
+    for (int c; (c = std::getchar()) != EOF;) {
+        if (c != '\n') {
+            line += static_cast<char>(c);
+            continue;
+        }
+        const nlohmann::json batch = nlohmann::json::parse(line);
+        line.clear();
+        const int64_t count = batch.at("count").get<int64_t>();
+        const int64_t width = batch.at("width").get<int64_t>();
+        const int64_t height = batch.at("height").get<int64_t>();
+        if (count <= 0 || width <= 0 || height <= 0) throw std::runtime_error("the batch's sizes are not valid");
+        if (static_cast<size_t>(count * 3 * width * height) > frames.size()) throw std::runtime_error("the batch is larger than the block of pictures");
+        if (static_cast<size_t>(count * dim) * sizeof(float) > output.size()) throw std::runtime_error("the batch is larger than the block of descriptors");
+        const auto began = std::chrono::steady_clock::now();
+        describe_batch(*describer, static_cast<const uint8_t *>(frames.data()), count, width, height, device, static_cast<float *>(output.data()));
+        const double took = seconds_since(began);
+        batches++;
+        pictures += count;
+        seconds += took;
+        worker::send_reply({{"count", count}, {"seconds", took}});
+    }
+    worker::send_result({{"device", on_gpu ? "cuda" : "cpu"}, {"dim", dim}, {"batches", batches}, {"count", pictures}, {"seconds", seconds}});
     return 0;
 }
 

@@ -130,6 +130,20 @@ class Engine {
     // shows: a first frame not at 0, holes, and whether the constant-rate
     // formula gives the same times.
     Status frame_table(const std::string &path, const std::string &index_folder);
+    // Video-verified sync's measurement: how far the source video's pictures
+    // are from the target's, in whole frames, as a delay for the source's
+    // subtitles. Frames of both are read (their indexes kept in
+    // index_folder), described on the GPU by the backend the settings name,
+    // and matched (analysis/frame_match.h); a second backend, when the
+    // settings name one, is run as a check on the first.
+    struct VideoVerify {
+        std::string source, target, index_folder;
+        double total_delay_ms = 0;  // the audio delay, global shift included
+        double global_shift_ms = 0; // the global shift that is in it
+        std::string source_key;     // "Source 2": part of a report's file name
+        std::string report_folder;  // a report of each pass is written here; empty: none
+    };
+    Status video_verify(const VideoVerify &work);
     // Runs any program through the tool runner, with the log settings in effect.
     Status tool_run(const std::vector<std::string> &argv);
 

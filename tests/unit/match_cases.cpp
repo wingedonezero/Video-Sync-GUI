@@ -107,7 +107,7 @@ json probe_json(const TimelineProbe &p) {
 }
 
 // The Python app's "details" of a run.
-json details_json(const FrameMatch &m) {
+json details_json(const FrameMatchResult &m) {
     json d = {{"reason", m.reason}, {"backend", m.backend}, {"audio_correlation_ms", bits(m.audio_correlation_ms)},
               {"video_offset_ms", bits(m.video_offset_ms)}, {"final_offset_ms", bits(m.final_offset_ms)}};
     if (!m.matched()) {
@@ -228,7 +228,7 @@ json run_match(const json &c) {
         return MatchClips{clip_of(source), clip_of(target)};
     };
     int64_t readings = 0;
-    const FrameMatch match = match_frames(inputs, backend, open, [&readings] { return static_cast<double>(++readings) * 0.25; });
+    const FrameMatchResult match = match_frames(inputs, backend, open, [&readings] { return static_cast<double>(++readings) * 0.25; });
 
     json reports = json::object();
     if (!match.report_path.empty()) {
@@ -286,11 +286,11 @@ json run_gradient(const json &c) {
 }
 
 json run_cross(const json &c) {
-    FrameMatch primary;
+    FrameMatchResult primary;
     primary.final_offset_ms = unbits(c["primary"]["offset"]);
     primary.reason = c["primary"]["reason"];
     if (c["primary"]["source_fps"] != "absent") primary.source_fps = unbits(c["primary"]["source_fps"]);
-    FrameMatch cross;
+    FrameMatchResult cross;
     cross.final_offset_ms = unbits(c["cross"]["offset"]);
     cross.reason = c["cross"]["reason"];
     std::vector<Note> log;

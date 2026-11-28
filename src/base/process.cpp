@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <sys/prctl.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -106,6 +107,12 @@ Result<ExitStatus> run_process(const std::vector<std::string> &argv, const Proce
     if (!out.open() || !err.open() || !exec_error.open())
         return fail(Msg::ProcessStartFailed, std::format("cannot create a pipe: {}", std::strerror(errno)));
 
+    // The child's standard input when the caller wants to talk to it: a pair
+    // of connected sockets, the child's end and ours.
+    int input[2] = {-1, -1};
+    if (options.on_stdin && ::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, input) != 0)
+        return fail(Msg::ProcessStartFailed, std::format("cannot create a channel to the program: {}", std::strerror(errno)));
+
     std::vector<char *> args;
     for (const auto &a : argv) args.push_back(const_cast<char *>(a.c_str()));
     args.push_back(nullptr);
@@ -114,14 +121,21 @@ Result<ExitStatus> run_process(const std::vector<std::string> &argv, const Proce
     const bool merge_stderr = options.merge_stderr;
 
     pid_t pid = ::fork();
-    if (pid < 0) return fail(Msg::ProcessStartFailed, std::format("cannot start {}: {}", argv[0], std::strerror(errno)));
+    if (pid < 0) {
+        if (input[0] >= 0) ::close(input[0]), ::close(input[1]);
+        return fail(Msg::ProcessStartFailed, std::format("cannot start {}: {}", argv[0], std::strerror(errno)));
+    }
 
     if (pid == 0) {
         // The child: only async-signal-safe calls from here to exec.
         ::prctl(PR_SET_PDEATHSIG, SIGKILL);
         if (::getppid() != parent) ::_exit(127); // the app died between fork and prctl
-        int devnull = ::open("/dev/null", O_RDONLY);
-        if (devnull >= 0) ::dup2(devnull, STDIN_FILENO);
+        if (input[0] >= 0) {
+            ::dup2(input[0], STDIN_FILENO);
+        } else {
+            int devnull = ::open("/dev/null", O_RDONLY);
+            if (devnull >= 0) ::dup2(devnull, STDIN_FILENO);
+        }
         ::dup2(out.write, STDOUT_FILENO);
         ::dup2(merge_stderr ? out.write : err.write, STDERR_FILENO);
         ::execvpe(args[0], args.data(), env.pointers.data());
@@ -134,6 +148,7 @@ Result<ExitStatus> run_process(const std::vector<std::string> &argv, const Proce
     out.close_write();
     err.close_write();
     exec_error.close_write();
+    if (input[0] >= 0) ::close(input[0]);
 
     // exec closes this pipe's write end on success; a failed exec writes errno first.
     int exec_errno = 0;
@@ -144,8 +159,10 @@ Result<ExitStatus> run_process(const std::vector<std::string> &argv, const Proce
     if (got == static_cast<ssize_t>(sizeof(exec_errno))) {
         int status = 0;
         ::waitpid(pid, &status, 0);
+        if (input[1] >= 0) ::close(input[1]);
         return fail(Msg::ProcessStartFailed, std::format("cannot start {}: {}", argv[0], std::strerror(exec_errno)));
     }
+    if (input[1] >= 0) options.on_stdin(input[1]);
 
     LineBuffer out_lines(options.on_stdout_line), err_lines(options.on_stderr_line);
     ExitStatus result;

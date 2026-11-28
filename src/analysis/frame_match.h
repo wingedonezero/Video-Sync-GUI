@@ -88,6 +88,9 @@ struct MatchInputs {
     FrameMatchSettings settings;
     std::string debug_folder; // where the report is written; empty: none
     std::string source_key;   // "Source 2": part of the report's file name
+    // Called with every line of the log as it is made (a match takes a
+    // minute or more); the lines are in the result as well.
+    std::function<void(const Note &)> on_note;
 };
 
 // Whether frame number n sits at time slot n.
@@ -148,7 +151,7 @@ struct MatchLandscape {
 // What the matcher found (the Python app's "details"). `reason` is
 // "sliding-matched" when frames were matched; anything else starts with
 // "fallback" and the offsets are the audio delay's.
-struct FrameMatch {
+struct FrameMatchResult {
     double final_offset_ms = 0; // the delay for the subtitles, global shift included
     std::string reason;
     std::string backend;
@@ -195,22 +198,22 @@ using Clock = std::function<double()>;
 // Matches the two videos. `open` is called once, after the opening lines of
 // the log, and gives both clips or the reason they cannot be opened. With no
 // clock the machine's own is used.
-FrameMatch match_frames(const MatchInputs &inputs, const MatchBackend &backend, const std::function<Result<MatchClips>()> &open,
+FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &backend, const std::function<Result<MatchClips>()> &open,
                         const Clock &clock = {});
 
 // The report of a match (every place's result and its scores around the
 // peak), as the lines of a text file.
-std::string frame_match_report(const MatchInputs &inputs, const FrameMatch &match, double src_frame_dur_ms);
+std::string frame_match_report(const MatchInputs &inputs, const FrameMatchResult &match, double src_frame_dur_ms);
 
 // The result when the backend asked for is none the app has.
-FrameMatch unknown_backend(const MatchInputs &inputs, const std::string &backend_name, const std::string &error);
+FrameMatchResult unknown_backend(const MatchInputs &inputs, const std::string &backend_name, const std::string &error);
 
 // ---- a second backend as a check on the first (preprocessing.py) ----
 
 // Whether the second pass is run: not after a failed first pass, not when
 // no second backend is named or it is the first one again. Logs why not, or
 // that it runs.
-bool wants_cross_check(const FrameMatch &primary, const std::string &primary_backend, const std::string &cross_backend, std::vector<Note> &log);
+bool wants_cross_check(const FrameMatchResult &primary, const std::string &primary_backend, const std::string &cross_backend, std::vector<Note> &log);
 
 struct CrossCheck {
     std::string backend;
@@ -225,7 +228,7 @@ struct CrossCheck {
 // Compares the two passes: they agree when their delays are no further apart
 // than `tolerance_frames` frames of the source video. The first pass's
 // result stands either way.
-CrossCheck cross_check(const FrameMatch &primary, const FrameMatch &cross, const std::string &primary_backend, const std::string &cross_backend,
+CrossCheck cross_check(const FrameMatchResult &primary, const FrameMatchResult &cross, const std::string &primary_backend, const std::string &cross_backend,
                        int64_t tolerance_frames, std::vector<Note> &log);
 
 // ---- which sources are matched at all ----

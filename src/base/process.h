@@ -44,6 +44,13 @@ struct ProcessOptions {
     // The child's standard error goes into the same pipe as its standard
     // output, so the two arrive in the order they were written.
     bool merge_stderr = false;
+    // When set, the child's standard input is a channel of its own instead of
+    // nothing, and this is called once, right after the child has started,
+    // with the end to write to (from the thread that called run_process()).
+    // Whoever is given it owns it: closing it is the end of the child's
+    // input. It is a socket, so write with send(..., MSG_NOSIGNAL): a child
+    // that is gone is then an error, not a signal that ends the app.
+    std::function<void(int fd)> on_stdin;
     // Checked while the child runs; once true the child is stopped.
     const std::atomic<bool> *cancel = nullptr;
     // Between SIGTERM and SIGKILL.

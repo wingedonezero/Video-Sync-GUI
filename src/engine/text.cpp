@@ -304,6 +304,23 @@ std::string text_of(const EventVideoDiff &e) {
     return out;
 }
 
+std::string text_of(const EventFrameMatch &e) {
+    const auto one = [](const analysis::FrameMatchResult &m) {
+        if (!m.matched())
+            return std::format("not matched ({}{}): the audio delay stands, {:+.3f} ms", m.reason, m.error.empty() ? "" : ": " + m.error, m.final_offset_ms);
+        return std::format("{:+d} frames = {:+.3f} ms ({}; {} of {} places agree, mean score {:.4f}); with the global shift {:+.3f} ms", m.frame_offset,
+                           m.video_offset_ms, m.confidence, m.consensus_count, m.num_positions, m.mean_score, m.final_offset_ms);
+    };
+    std::string out = std::format("{} against {}\n  {}: {}", e.source, e.target, e.match.backend, one(e.match));
+    if (e.cross_match && e.cross_check) {
+        out += std::format("\n  {}: {}", e.cross_match->backend, one(*e.cross_match));
+        out += e.cross_check->failed   ? "\n  the second backend gave no answer: the first stands unconfirmed"
+               : e.cross_check->agreed ? "\n  the two agree"
+                                       : std::format("\n  the two disagree by {:.1f} frames: the first stands", e.cross_check->diff_frames);
+    }
+    return out;
+}
+
 std::string text_of(const EventToolOutput &e) { return e.output; }
 
 std::string text_of(const EventResult &e) {
