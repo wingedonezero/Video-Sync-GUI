@@ -103,6 +103,7 @@ enum class Msg : int {
     SubtitleEncodingGuessed = 804,   // the file is neither marked nor UTF-8: its encoding is the detector's judgement, or the stand-in
     SubtitleBytesReplaced = 805,     // bytes that are no text in the file's encoding were replaced
     FrameTimesInvalid = 806,         // a video's frame times are no frame list (fewer than two, two at one time, not as many as frames)
+    BitmapShiftFailed = 807,         // an image subtitle track could not be moved by its delay (a time that no longer fits the format)
 
     // 900: command line
     UsageError = 900,

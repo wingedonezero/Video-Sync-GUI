@@ -83,7 +83,8 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              the frame audit (would rounding move a line to another frame),
              the style operations (rescale to another picture, style
              patches, fonts, sizes, the style filter), image subtitle
-             tracks read into pictures and times (VobSub, PGS)
+             tracks read into pictures and times (VobSub, PGS) and moved
+             by a delay without touching a picture
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,

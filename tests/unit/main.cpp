@@ -43,6 +43,9 @@
 //                                 (image_cases.cpp)
 //   vsg-unit frame-audit <cases.json>
 //                                 the frame audit of a moved track (audit_cases.cpp)
+//   vsg-unit bitmap-timing <cases.json>
+//                                 an image subtitle track moved by a delay,
+//                                 and where it lands (bitmap_cases.cpp)
 //   vsg-unit frame-match <cases.json>
 //                                 the frame matcher of video-verified sync
 //                                 on made-up videos (match_cases.cpp)
@@ -95,6 +98,7 @@ int frame_index_file(const char *video, const char *index_path, const char *time
 int run_match_cases(const char *path);     // match_cases.cpp
 int run_audit_cases(const char *path);     // audit_cases.cpp
 int image_subs_file(const char *path);     // image_cases.cpp
+int run_bitmap_cases(const char *path);    // bitmap_cases.cpp
 int frames_raw(const char *video, const char *index_path, const char *first, const char *last, const char *out_path); // media_cases.cpp
 int frames_file(const char *video, const char *index_path, const char *numbers_path);              // media_cases.cpp
 int run_video_props_cases(const char *path);                                               // media_cases.cpp
@@ -118,6 +122,7 @@ int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "frame-match") == 0) return run_match_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "frame-audit") == 0) return run_audit_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "image-subs") == 0) return image_subs_file(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "bitmap-timing") == 0) return run_bitmap_cases(argv[2]);
     if (argc == 7 && std::strcmp(argv[1], "frames-raw") == 0) return frames_raw(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 5 && std::strcmp(argv[1], "frames") == 0) return frames_file(argv[2], argv[3], argv[4]);
     if (argc == 3 && std::strcmp(argv[1], "hold-child") == 0) {
