@@ -69,6 +69,10 @@ Result<OpenedVideo> open_once(const std::string &video, const std::string &index
             if (cancel && cancel->load()) return fail(Msg::FrameIndexCancelled, std::format("indexing {} was cancelled", video));
             return fail(Msg::FrameIndexFailed, std::format("{} cannot be indexed: {}", video, e.buffer));
         }
+        // (the folder the index goes in is made when it is not there, as the
+        // Python app makes its "ffindex" folder)
+        std::error_code ignored;
+        if (const auto folder = std::filesystem::path(index_path).parent_path(); !folder.empty()) std::filesystem::create_directories(folder, ignored);
         if (FFMS_WriteIndex(index_path.c_str(), index.get(), &e.info) != FFMS_ERROR_SUCCESS)
             return fail(Msg::FrameIndexFailed, std::format("the index of {} cannot be written to {}: {}", video, index_path, e.buffer));
         out.built = true;

@@ -80,6 +80,7 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              time of every frame, the constant-rate formula), exact moves by
              whole frames, rounding that keeps a time on its frame, moving a
              track by a delay (time-based sync), lines past the video's end,
+             the frame audit (would rounding move a line to another frame),
              the style operations (rescale to another picture, style
              patches, fonts, sizes, the style filter)
 src/mux/     the merge plan, mkvmerge's options for it, extraction

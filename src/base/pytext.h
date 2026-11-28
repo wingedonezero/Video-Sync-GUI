@@ -90,6 +90,8 @@ std::optional<double> to_float(std::string_view text);
 // The value 0 to 9 of a decimal digit of any script (what int(), float() and
 // a regular expression's \d accept); -1 for any other character.
 int decimal_digit(char32_t c);
+// str.isalnum() of one character: a letter or a number of any script.
+bool is_alnum(char32_t c);
 
 // text.isdigit(): not empty, and every character a digit. That is more than
 // the decimal digits: a superscript two is a digit here and int() refuses it.

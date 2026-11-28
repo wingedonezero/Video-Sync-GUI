@@ -103,10 +103,18 @@ def test_what_cannot_be_indexed(tmp_path):
     text_file = tmp_path / "words.mkv"
     text_file.write_text("this is no video\n" * 50)
     assert index(text_file, tmp_path / "y.ffindex")["fails"] == FRAME_INDEX_FAILED
-    # the index's folder is not there
+    # the index cannot be written: where its folder should be there is a file
     video = make(tmp_path, "a.mkv", "25", "-c:v", "mpeg4")
-    found = index(video, tmp_path / "no" / "folder" / "a.ffindex")
+    found = index(video, text_file / "a.ffindex")
     assert found["fails"] == FRAME_INDEX_FAILED and "cannot be written" in found["text"]
+
+
+def test_the_index_folder_is_made_when_it_is_not_there(tmp_path):
+    """As the Python app makes its "ffindex" folder in the job's temporary folder."""
+    video = make(tmp_path, "a.mkv", "25", "-c:v", "mpeg4")
+    file = tmp_path / "no" / "folder" / "a.ffindex"
+    found = index(video, file)
+    assert found["built"] and file.stat().st_size > 0
 
 
 def test_the_index_files_name(tmp_path):

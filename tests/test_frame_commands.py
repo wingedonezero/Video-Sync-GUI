@@ -101,7 +101,12 @@ def test_frame_times_that_cannot_be_read(config, videos, tmp_path):
 
     assert "has no video track" in failed(FRAME_INDEX_FAILED, str(videos / "sound.mkv"), str(tmp_path))
     assert failed(FILE_UNREADABLE, str(videos / "none.mkv"), str(tmp_path))
-    assert "cannot be written" in failed(FRAME_INDEX_FAILED, str(videos / "film.mkv"), str(tmp_path / "no" / "folder"))
+    # where the index folder should be there is a file
+    (tmp_path / "taken").write_text("not a folder")
+    assert "cannot be written" in failed(FRAME_INDEX_FAILED, str(videos / "film.mkv"), str(tmp_path / "taken"))
+    # a folder that is not there yet is made
+    made = vsg(config, "frame-table", str(videos / "film.mkv"), str(tmp_path / "no" / "folder"))
+    assert made.status == "ok" and list((tmp_path / "no" / "folder").glob("*.ffindex"))
     for args in (("frame-table",), ("frame-table", "a"), ("frame-table", "a", "b", "c"), ("video-props",), ("video-props", "a", "b", "c")):
         assert vsg(config, *args).code == 2, args
 

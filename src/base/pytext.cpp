@@ -306,6 +306,20 @@ std::string universal_newlines(std::string_view text) {
     return out;
 }
 
+bool is_alnum(char32_t c) {
+    // the ranges are in rising order: the first that ends at or after c holds it or none does
+    size_t lo = 0;
+    size_t hi = std::size(kIsAlnumRanges);
+    while (lo < hi) {
+        const size_t mid = (lo + hi) / 2;
+        if (kIsAlnumRanges[mid][1] < c)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo < std::size(kIsAlnumRanges) && kIsAlnumRanges[lo][0] <= c;
+}
+
 int decimal_digit(char32_t c) {
     if (c < 0x80) return c >= '0' && c <= '9' ? static_cast<int>(c - '0') : -1;
     for (const auto &range : kDecimalRanges)
