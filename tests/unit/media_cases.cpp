@@ -94,6 +94,34 @@ int frames_file(const char *video, const char *index_path, const char *numbers_p
     return 0;
 }
 
+// `vsg-unit frames-raw <video> <index file> <first> <last> <out>`: frames
+// first to last - 1 of a video as RGB (src/media/frames.h), written to <out>
+// one after the other, each its R, G and B planes. Prints the pictures' size.
+// tests/test_gpu_frame_descriptors.py hands the file to `vsg-gpu describe`.
+int frames_raw(const char *video, const char *index_path, const char *first, const char *last, const char *out_path) {
+    using nlohmann::json;
+    auto reader = vsg::media::FrameReader::open(video, index_path);
+    if (!reader) {
+        std::printf("%s\n", json{{"fails", vsg::number(reader.error().code)}, {"text", reader.error().text}}.dump().c_str());
+        return 0;
+    }
+    std::ofstream out(out_path, std::ios::binary | std::ios::trunc);
+    vsg::media::RgbFrame frame;
+    int64_t count = 0;
+    for (int64_t n = std::stoll(first); n < std::stoll(last); n++, count++) {
+        const auto marks = reader->read_rgb(n, frame);
+        if (!marks) {
+            std::printf("%s\n", json{{"n", n}, {"fails", vsg::number(marks.error().code)}, {"text", marks.error().text}}.dump().c_str());
+            return 0;
+        }
+        out.write(reinterpret_cast<const char *>(frame.planes.data()), static_cast<std::streamsize>(frame.planes.size()));
+    }
+    out.close();
+    if (!out) return 1;
+    std::printf("%s\n", json{{"count", count}, {"width", reader->width()}, {"height", reader->height()}}.dump().c_str());
+    return 0;
+}
+
 // `vsg-unit video-props <cases.json>`: src/media/video_properties.h on the
 // cases of tests/data/video_properties.json (what ffprobe and mediainfo
 // printed, as text), one JSON value per line; the first line is the three

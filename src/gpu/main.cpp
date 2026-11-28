@@ -8,6 +8,8 @@
 //                                 window (correlate.h)
 //   vsg-gpu separate <request>    the vocals of a piece of audio, or everything but them
 //                                 (separate.h)
+//   vsg-gpu describe <request>    a descriptor for each of a list of pictures, for the
+//                                 frame matcher of video-verified sync (describe.h)
 //   vsg-gpu htdemucs-forward <request>
 //                                 one pass of the HTDemucs network over a block of
 //                                 audio, with the value after every stage (htdemucs.h):
@@ -16,8 +18,8 @@
 //                                 every tensor's name, type, shape and a checksum of
 //                                 its numbers, and everything else in it as it is
 //
-// The other tasks (frame matching, OCR) are added here as
-// they are ported; each is one command.
+// The other tasks (OCR) are added here as they are ported; each is one
+// command.
 
 #include <array>
 #include <cstdio>
@@ -35,6 +37,7 @@
 #include "base/worker_protocol.h"
 #include "gpu/checkpoint.h"
 #include "gpu/correlate.h"
+#include "gpu/describe.h"
 #include "gpu/htdemucs.h"
 #include "gpu/separate.h"
 
@@ -208,6 +211,7 @@ int main(int argc, char **argv) {
         if (std::strcmp(argv[1], "correlate") == 0 && argc == 3) return vsg::gpu::task_correlate(argv[2]);
         if (std::strcmp(argv[1], "weights") == 0 && argc == 3) return task_weights(argv[2]);
         if (std::strcmp(argv[1], "separate") == 0 && argc == 3) return vsg::gpu::task_separate(argv[2]);
+        if (std::strcmp(argv[1], "describe") == 0 && argc == 3) return vsg::gpu::task_describe(argv[2]);
         if (std::strcmp(argv[1], "htdemucs-forward") == 0 && argc == 3) return task_htdemucs_forward(argv[2]);
         vsg::worker::send_error(std::string("unknown task ") + argv[1]);
         return 2;

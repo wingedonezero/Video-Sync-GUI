@@ -53,6 +53,7 @@ Started 2026-11-13.
 | 6c (third part). Stepping, the JSON form, the diagnostics (`src/subtitles/stepping`, `json_form`, `diagnostics`) | `apply_stepping` (a track's lines moved by an audio edit list, judged by a line's start, middle or longest stretch); `json_text`, `save_json` (a track as the JSON document the Python app saves beside its output: what sync did to each line, the operations applied); `raw_ass_timestamps`, `timestamp_precision`, `parse_ass_time_text` (an ASS file's times as written, for the log). **Same as the Python app on 166 cases; the JSON documents byte for byte** |
 | 6d (first part). A video's pictures (`src/media/frames`, `libs/zimg`) | `FrameReader` (a video opened with its ffms2 index; frame n as 8-bit RGB planes, in any order; the clip's frame count, size and rate; a frame's time; what the decoder says of it), made of ffms2 called as its VapourSynth plugin calls it and zimg called with the settings VapourSynth's `resize.Bicubic(format=RGB24, matrix_in_s="170m")` builds. No VapourSynth. `vsg-unit frames`. **Byte-identical to the Python app's `open_clip` on 2,536 frames of 104 videos made for the rules, and on 852 frames of six real files, in both builds** |
 | 6d (second part). The frame matcher, all but the frames (`src/analysis/frame_match`) | `match_frames` (the places, the windows, the scores at every shift, each place's answer by the matched frames' real times, the vote, the confidence, the log, the report file), `probe_timeline`, `cosine_slide`, `score_gradient`, `cross_check` and `wants_cross_check` (a second backend as a check on the first), `frame_match_skip` (which sources are not matched). The videos and the descriptors come in through functions, so it runs without a video or a GPU. `vsg-unit frame-match`. **Same as the Python app on 134 made-up pairs of videos (every number to the last bit, every log line, 16 report files byte for byte) and on 329 cases of its parts** |
+| 6d (third part). The frame descriptors, in the worker (`src/gpu/describe`) | `vsg-gpu describe <request>`: a descriptor for each of a list of pictures (their R, G and B planes as bytes, from a file or shared memory), by `sscd_mixup` (the TorchScript model run as it is, 512 numbers) or `phash` (a cosine transform's low terms against their median, `hash_size`² numbers), following the two Python backends operation by operation and batch by batch. **Byte-identical to the Python app's backends on 2,015 descriptors of 21 made videos (85 calls) and on 1,600 descriptors of four real files, the frames read by the native reader** |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -161,6 +162,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Frame grids and rounding | `frame_utils/frame_clock.py`, `frame_table.py` (`FrameTable`, `FrameShift`, `frame_at`, `check_timeline`, `parse_timecodes_v2`), `surgical_rounding.py`, `frame_grids.py` (`matched_frame_range`, the notes of `source1_frame_table`, `format_clock`) | `src/subtitles/frame_grid.cpp`, `surgical_rounding.cpp`; `src/base/pystats.cpp` (`fsum`, `fmean`, `median`) | 1,444 cases (`tests/data/frame_timing.json`). 39 timelines made by the rules real files follow: constant rates kept in whole milliseconds (a half rounded up, or cut), times to a hundredth of a millisecond, soft telecine, a start at 66 and 83 ms, holes, a last frame stamped late, a clock that creeps, a jump of 2 and 5 ms, 2 and 3 frames, times given out of order, and five that are no frame list. 11 clocks. Each asked about 300 times around its frames (on them, half a millisecond and a hundredth off, cut, rounded, between, before the first, past the last, where the next frame would be). 266 frame shifts (13 offsets from -500 to 500 frames, an end before, inside and past the frames or none, frame by frame or not, tables and clocks on either side: 76,496 times moved), 32 rounding runs (12 grids and 4 clocks at both precisions: 12,412 single times, 6,978 lines), 900 matches of two timelines (every reason to refuse, tails, creep), 18 timecode files, 123 lists through the exact sum | every answer identical: every float bit for bit, every log line |
 | A video's pictures as RGB | `sync_mode_plugins/video_verified/sliding_core.py` (`open_clip`, and the `_AbsoluteTime` it reads): VapourSynth's ffms2 plugin, then `resize.Bicubic(format=vs.RGB24, matrix_in_s="170m")` | `src/media/frames.cpp`: ffms2 itself as the plugin calls it (`libs/ffms2/src/vapoursynth/vapoursource4.cpp`), zimg (`libs/zimg`) as VapourSynth R73's `vsresize.cpp` calls it | 104 videos made by our ffmpeg (`tests/data/frames.json`): 12 matrices marked or not, at three sizes, three of them also with the transfer or primaries they need; limited, full and unmarked range, MJPEG's full range; four chroma positions; transfer and primaries marked; 8 to 16 bits; 4:2:0, 4:2:2, 4:4:4, 4:4:0, 4:1:1, 4:1:0; with alpha; grey; planar and packed RGB; RGB and grey marked limited range; grey with alpha (which ffms2 turns into 4:2:0); odd sizes, 2x2; frames marked interlaced, top or bottom first, in MPEG-2 and FFV1; Matroska, MP4, MPEG-TS; B-frames; holes; a late start. Each video's frames in order, backwards, anywhere, and two that are not there. Outside the suite: six real files (WEB, two Blu-ray, a 480p encode, a DVD, 10-bit HEVC), 142 frames each | all 2,536 frames' RGB bytes, times and markings identical; the same 376 refusals (seven videos whose markings zimg will not convert, and frames that are not there); all 852 real frames identical |
 | The frame matcher of video-verified sync | `sync_mode_plugins/video_verified/sliding_matcher.py` (`calculate_sliding_offset`, the report), `sliding_core.py` (`probe_timeline_integrity`, `cosine_slide`, `compute_gradient`), `preprocessing.py` (the cross-check in `_calculate_offset_for_method`, the sources skipped in `run_per_source_preprocessing`) | `src/analysis/frame_match.cpp` | 134 pairs of made-up videos (`tests/data/frame_match.json`): shifts either way, noise up to unrelated pictures, places that disagree (ties, exactly 6, 7, 8 and 9 of 10), still pictures, 0 to 30 places, windows and slides of 0 to 5 s, five rates and rates 0.1 %, 1 % and just over 1 % apart, videos too short for a window, first frames at different times (whole, half and one and a half frames), times in whole milliseconds, holes in either timeline, times that cannot be read, a report asked for, a video that does not open, a model that is missing or does not load, places that fail; 30 seeded. The parts alone: 67 timelines checked, 62 pairs of descriptor windows (1 to 1,024 numbers a frame, 1 to 257 frames, rows of zeros, rows of unlike length, pairs exactly at the 0.5 threshold), 126 peaks, 20 cross-checks, 54 codec and content pairs | all identical: delays, every field of the result, 62 HIGH / 23 MEDIUM / 37 LOW and 12 fallbacks, the log, the reports |
+| Frame descriptors (pHash, SSCD mixup) | `sync_mode_plugins/video_verified/backends/phash.py` (`_dct_ii_matrix`, `load`, `_extract_descriptors`), `sscd_mixup.py` (`load`, `_extract_features`), run on the GPU with torch 2.12.1 | `src/gpu/describe.cpp` (torch 2.14.1), fed by `src/media/frames` | 21 videos made by our ffmpeg (`tests/data/frame_descriptors.json`): test cards from 16x16 to 1920x1080, wide, tall and square, 8 and 10 bit, a fractal, colour bars, a cellular pattern, noise, flat black, white, grey and red, frames marked interlaced; 85 calls as the matcher makes them (frames in a row, a batch size): both backends on every video, batches of 1 to 64, windows inside a video, a single frame, pHash sizes 4 to 64. Outside the suite: 100 frames in a row at two places of four real files (two 1080p, a 10-bit 1440x1080, a 480p), both backends | all 2,015 descriptors the same bytes; all 1,600 real ones too |
 | Video properties | `frame_utils/video_properties.py` | `src/media/video_properties.cpp` | 2,376 cases (`tests/data/video_properties.json`): ffprobe and mediainfo replaced by stand-ins that print what the case says. 18 kinds of video with each of 24 answers of mediainfo (not installed, failed, interlaced, soft telecine, variable without pulldown, progressive, blank values, original rates of 25, 59.94, 0, below 0, infinite, not a number, odd spacing, another key only); 77 odd answers of ffprobe (every field missing, empty, "N/A", a word, spaces; rates of 0/0, three parts, infinite; the edges of the 1 % rule and of the soft-telecine rule; every DVD size; no streams, no JSON, a failure) with three of mediainfo; 81 through the frame-rate reader; 1,632 pairs compared. Outside the suite: 11 real files through `vsg video-props` and the Python app, both with our ffprobe and the installed mediainfo | every property, every log line, the three command lines identical; where a value cannot be read the log line is the same up to the reason |
 | Moving a track, saving with a frame grid, lines past the video's end | `sync_utils.py`, `sync_mode_plugins/time_based.py`, `operations/duration_audit.py`, the `clock` path of `writers/ass_writer.py` and `srt_writer.py`, the per-line and per-operation records of `data.py` | `src/subtitles/sync.cpp`, `duration_audit.cpp`, `ass.cpp`, `srt.cpp` | 255 cases (`tests/data/subtitle_sync.json`): 53 tracks moved (8 delays; 17 frame shifts between tables, a table and a clock, with an end, frame by frame; the formula's own shift), 92 decisions whether a frame shift is made (every condition before frame times are read, Source 1's or the source's times unreadable with and without a formula, 18 matches of two timelines), 48 time-based syncs (both ways, 0, 1 and 25 lines), 18 tracks each written as ASS and as SRT with each rounding and one of 8 grids or none (108 files), 44 tracks against a video's end (11 durations, lines around the end to the hundredth of a millisecond, texts of every length) | every time bit for bit, every record, log line and warning, every written file's bytes |
 | Style operations | `operations/style_ops.py`; `qt_color_to_ass` and `ass_color_to_qt` of `style_engine.py` | `src/subtitles/style_ops.cpp` | 655 cases (`tests/data/style_ops.json`): 456 geometries (12 PlayRes sizes, 8 targets, 7 display aspects, 7 pixel aspects, LayoutRes, the source's size, scaled borders or not); 945 texts' override tags scaled under 7 geometries (every tag kind, `\\t()` with times, nested, without its closing parenthesis; rectangle and vector clips; drawings after `\\p`; numbers in every form `float()` reads; braces that do not match); 23 drawings under 5 scales; 23 scroll and banner effects under 7 geometries; 125 whole files rescaled and written (20 forms of [Script Info]: no resolution, half of one, one that is no number, LayoutRes whole, half and bad, ScaledBorderAndShadow in each spelling; 10 targets with and without the source's aspect and size); 9 style patches, 9 font replacements, 16 size multipliers, 20 style filters, each written; 37 colours both ways | every float bit for bit, every text, log line, record and written file's bytes; the same files refused |
@@ -667,6 +669,21 @@ a mistake or a doubtful choice. None is changed without a decision.
     (-23 frames at ±1 s). Two videos of one still picture "matched" at
     -23 frames, HIGH, 4 places of 4, mean score 1.0; a still stretch inside
     a moving video turned 2 places of 9.
+62. **An SSCD descriptor depends on where its picture sits in its batch.**
+    The network is run on 32 pictures at a time, and the card's convolution
+    code does not round every place in a batch alike: three identical
+    black frames in one batch get three different descriptors (in the last
+    bits), the same frame asked for in another window gets other bits, and
+    so does another batch size (16 against 32: 64 of 70 differ; the last 6,
+    a batch of 6 both times, do not). pHash has none of this. The worker
+    forms the batches exactly as the Python backend does, which is why the
+    bytes agree; anything that regroups frames would change last bits, and
+    with them the order of shifts that score alike.
+63. **Every flat picture of one colour has one pHash descriptor.** A
+    picture with no detail gives the transform nothing to set bits by: all
+    black frames share one descriptor, all white ones another (black,
+    white, grey and red each gave one, the same for every frame). A fade
+    to black is then a still picture to the matcher (see 61).
 
 ### Fixed here: the Python app is wrong
 
@@ -1365,6 +1382,49 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 - **zimg releases**: 3.0.5 (2023-06, the system's) and 3.0.6 (2025-08:
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
+
+#### Piece 6d, third part: the descriptors in the worker, notes (2026-11-27)
+
+- **After a break of twelve days** the branch was as left (`8ba2d6fd`),
+  `main` had not moved, and the suite still passed (1,235 and 1 skipped)
+  on the updated system (kernel 7.3.4). Two of the six real videos used
+  for the frame reader are no longer on disk (the Ogre's Bride WEB
+  episode, the Princess Resurrection SD-on-Blu-ray one); another WEB
+  episode stands in for the first here.
+- **The worker gets pictures, not a video.** `vsg-gpu describe` reads N
+  pictures as bytes (each its R, G and B planes) from a file or a shared
+  memory block and writes N rows of floats. Decoding stays in `src/media`;
+  the worker still includes nothing but torch.
+- **Python on torch 2.12.1 and the worker on 2.14.1 give the same bytes**
+  for both backends: the SSCD network (convolutions through the card's
+  MIOpen library) included. One more answer to the torch question.
+- **A picture's values are divided by 255 on the CPU**, as numpy does it
+  in the Python backends (a table of the 256 answers); multiplying by a
+  255th instead was caught.
+- **The model file is not in the repo** (99 MB). The reference names it
+  by its SHA-256; the test looks for it in `VSG_SSCD_MODEL`, then
+  `.config/models/sscd/` beside the programs, then the deployed Python
+  app's `models/sscd/`, and skips the SSCD cases when it is not that file.
+- **`N ** 0.5` in the Python code** (the transform matrix's scale) is the
+  square root exactly for every square side in use (32 to 256); the
+  worker takes the square root.
+- **41 rules broken on purpose, one at a time**; 39 make a test fail. The
+  two that do not: leaving the network in training mode (this TorchScript
+  file behaves the same either way), and accepting a memory share above 1
+  (torch itself refuses it, so the request still fails).
+- **What a worker run costs** (release build, 240 frames of a 1080p video,
+  2026-11-27): 0.8 to 1.0 s to start, reach the card and make the model
+  ready, whatever the number of frames; describing the 240 frames 1.5 s
+  with SSCD and 0.8 s with pHash; reading them from the video 0.8 s. A
+  match is 18 windows a backend (9 places, source and target), so
+  starting the worker for each window costs about 18 s a backend on top
+  of about a minute of real work.
+- **Still to do in 6d**: the engine's call and `vsg video-verify` (the
+  frame reader feeding the worker for each window of each place, the
+  cross-check), then the frame audit. Open there: start the worker once
+  per window (no new machinery, about 1 s lost each time), or keep one
+  worker alive for a whole match (the worker and the engine then need a
+  way to pass more than one request).
 
 #### Piece 6d, second part: the matcher's CPU side, notes (2026-11-14)
 
