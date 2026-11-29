@@ -130,6 +130,7 @@ FrameAudit run_frame_audit(const Data &data, const FrameGrid &grid, const std::s
     result.rounding_mode = rounding_mode;
     result.offset_applied_ms = offset_ms;
     result.total_events = static_cast<int64_t>(data.events.size());
+    result.ocr_origin = data.ocr_metadata.has_value();
     if (when) {
         result.audit_time = *when;
     } else {

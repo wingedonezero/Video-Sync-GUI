@@ -25,6 +25,12 @@ double stdev(std::span<const double> values);
 // even neighbour). For finite values.
 double fsum(std::span<const double> values);
 
+// The built-in sum(values) of floats, as Python does it from 3.12 on: added
+// up from left to right with the rounding error of every step carried along
+// and added in once at the end (Neumaier's sum). Not fsum: the carried
+// error is itself a rounded number.
+double builtin_sum(std::span<const double> values);
+
 // statistics.fmean(values): fsum(values) / len(values), so rounded twice,
 // unlike mean(). Not a number for no values.
 double fmean(std::span<const double> values);

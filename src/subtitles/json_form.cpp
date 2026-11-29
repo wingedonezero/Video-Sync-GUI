@@ -66,6 +66,18 @@ class Writer {
         out += ": ";
     }
 
+    // a list of whole numbers, and names with a count each
+    void wholes(const std::vector<int64_t> &numbers) {
+        open('[');
+        for (const int64_t n : numbers) item(), whole(n);
+        close(']');
+    }
+    void counts(const std::vector<std::pair<std::string, int64_t>> &named) {
+        open('{');
+        for (const auto &[name, count] : named) key(name), whole(count);
+        close('}');
+    }
+
     void value(const Value &v) {
         if (std::holds_alternative<std::nullptr_t>(v)) return null();
         if (const bool *b = std::get_if<bool>(&v)) return truth(*b);
@@ -111,6 +123,46 @@ std::string json_text(const Data &data) {
     w.text(data.source_format);
     w.key("encoding");
     w.text(data.encoding);
+
+    if (data.ocr_metadata) {
+        const OcrMetadata &m = *data.ocr_metadata;
+        w.key("ocr_metadata");
+        w.open('{');
+        w.key("engine"), w.text(m.engine);
+        w.key("language"), w.text(m.language);
+        w.key("source_format"), w.text(m.source_format);
+        w.key("source_file"), w.text(m.source_file);
+        w.key("source_resolution"), w.wholes(m.source_resolution);
+        w.key("master_palette");
+        w.open('[');
+        for (const std::vector<int64_t> &colour : m.master_palette) w.item(), w.wholes(colour);
+        w.close(']');
+        w.key("statistics");
+        w.open('{');
+        w.key("total_subtitles"), w.whole(m.total_subtitles);
+        w.key("successful"), w.whole(m.successful);
+        w.key("failed"), w.whole(m.failed);
+        w.key("average_confidence"), w.number(m.average_confidence);
+        w.key("min_confidence"), w.number(m.min_confidence);
+        w.key("max_confidence"), w.number(m.max_confidence);
+        w.key("total_fixes_applied"), w.whole(m.total_fixes_applied);
+        w.key("positioned_subtitles"), w.whole(m.positioned_subtitles);
+        w.close('}');
+        w.key("fixes_by_type"), w.counts(m.fixes_by_type);
+        w.key("unknown_words");
+        w.open('[');
+        for (const OcrUnknownWord &word : m.unknown_words) {
+            w.item();
+            w.open('{');
+            w.key("word"), w.text(word.word);
+            w.key("first_seen_index"), w.whole(word.first_seen_index);
+            w.key("occurrences"), w.whole(word.occurrences);
+            w.close('}');
+        }
+        w.close(']');
+        w.key("pixel_verification"), w.counts(m.pixel_verification);
+        w.close('}');
+    }
 
     w.key("script_info");
     w.open('{');
@@ -184,6 +236,35 @@ std::string json_text(const Data &data) {
         w.key("margin_v"), w.whole(e.margin_v);
         w.key("effect"), w.text(e.effect);
         w.key("is_comment"), w.truth(e.is_comment);
+        if (e.ocr) {
+            const OcrRecord &o = *e.ocr;
+            w.key("ocr");
+            w.open('{');
+            w.key("index"), w.whole(o.index);
+            w.key("image"), w.text(o.image);
+            w.key("confidence"), w.number(o.confidence);
+            w.key("raw_text"), w.text(o.raw_text);
+            w.key("fixes_applied"), w.counts(o.fixes_applied);
+            w.key("unknown_words");
+            w.open('[');
+            for (const std::string &word : o.unknown_words) w.item(), w.text(word);
+            w.close(']');
+            w.key("position");
+            w.open('{');
+            w.key("x"), w.whole(o.x);
+            w.key("y"), w.whole(o.y);
+            w.key("width"), w.whole(o.width);
+            w.key("height"), w.whole(o.height);
+            w.close('}');
+            w.key("frame_size"), w.wholes(std::vector<int64_t>{o.frame_width, o.frame_height});
+            w.key("is_forced"), w.truth(o.is_forced);
+            w.key("subtitle_colors");
+            w.open('[');
+            for (const std::vector<int64_t> &colour : o.subtitle_colors) w.item(), w.wholes(colour);
+            w.close(']');
+            w.key("dominant_color"), w.wholes(o.dominant_color);
+            w.close('}');
+        }
         if (e.sync) {
             w.key("sync");
             w.open('{');

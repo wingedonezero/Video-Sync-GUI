@@ -41,6 +41,55 @@ struct SteppingRecord {
     double adjustment_ms = 0.0;
 };
 
+// What OCR knows of one line that came from a picture (the Python app's
+// OCREventData): which picture, how sure the reading was, the text before
+// the fix-ups and what they did, where the text stood on the frame.
+struct OcrRecord {
+    int64_t index = 0;   // the picture's number in its track
+    std::string image;   // the picture's file in the debug folder ("sub_0000.png")
+    double confidence = 0.0; // 0 to 100
+    std::string raw_text;
+    std::vector<std::pair<std::string, int64_t>> fixes_applied; // by name, how many times
+    std::vector<std::string> unknown_words;
+    int64_t x = 0; // the text's box on the frame
+    int64_t y = 0;
+    int64_t width = 0;
+    int64_t height = 0;
+    int64_t frame_width = 0;
+    int64_t frame_height = 0;
+    bool is_forced = false;
+    std::vector<std::vector<int64_t>> subtitle_colors; // each line's colour (R, G, B), when kept
+    std::vector<int64_t> dominant_color;
+};
+
+// A word no word list knows, across a whole track.
+struct OcrUnknownWord {
+    std::string word;
+    int64_t first_seen_index = 0;
+    int64_t occurrences = 0;
+};
+
+// What OCR knows of a whole track (the Python app's OCRMetadata).
+struct OcrMetadata {
+    std::string engine = "easyocr";
+    std::string language = "eng";
+    std::string source_format = "vobsub"; // "vobsub", "pgs"
+    std::string source_file;
+    std::vector<int64_t> source_resolution = {0, 0};
+    std::vector<std::vector<int64_t>> master_palette;
+    int64_t total_subtitles = 0;
+    int64_t successful = 0;
+    int64_t failed = 0;
+    double average_confidence = 0.0;
+    double min_confidence = 0.0;
+    double max_confidence = 0.0;
+    int64_t total_fixes_applied = 0;
+    int64_t positioned_subtitles = 0;
+    std::vector<std::pair<std::string, int64_t>> fixes_by_type;
+    std::vector<OcrUnknownWord> unknown_words;
+    std::vector<std::pair<std::string, int64_t>> pixel_verification; // the pixel check's counts, by name
+};
+
 // A value of an operation's record or result (the Python app keeps these in
 // dictionaries): nothing, a truth value, a whole number, a number, a text, a
 // list of values, or named values in the order they were given.
@@ -123,6 +172,7 @@ struct Event {
     // Filled by the steps that move the line:
     std::optional<SyncRecord> sync;
     std::optional<SteppingRecord> stepping;
+    std::optional<OcrRecord> ocr; // of a line that came from a picture
 
     double duration_ms() const { return end_ms - start_ms; }
 };
@@ -144,7 +194,7 @@ struct InfoEntry {
 
 struct Data {
     std::string source_path;
-    std::string source_format = "ass"; // "ass", "ssa", "srt", "vtt"
+    std::string source_format = "ass"; // "ass", "ssa", "srt", "vtt", "ocr"
     // The file is written as UTF-8, with a byte order mark when has_bom is
     // set. A file that was read has "utf-8-sig" and a mark here whatever it
     // was in, as the Python app records for every UTF-8 file.
@@ -172,6 +222,7 @@ struct Data {
     std::vector<Embedded> fonts;
     std::vector<Embedded> graphics;
     std::vector<OperationRecord> operations; // what was done to the track, in order
+    std::optional<OcrMetadata> ocr_metadata;  // of a track that came from pictures
 
     Data(); // with the usual Format lines
 

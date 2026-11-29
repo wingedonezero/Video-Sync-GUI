@@ -3,6 +3,11 @@
 // answers as written there) and prints what each track gave, one JSON object
 // per line. tests/test_ocr_reading.py compares that with what the Python
 // app's pipeline gave. A float is printed as its 8 bytes in hex.
+//
+// `vsg-unit ocr-output <cases.json>`: runs src/ocr/output.h on the cases of
+// tests/data/ocr_output.json (results into a track) and prints each track's
+// JSON form and ASS file. tests/test_ocr_output.py compares those with the
+// Python app's.
 
 #include <cstdint>
 #include <cstdio>
@@ -15,7 +20,10 @@
 #include <json.hpp>
 
 #include "base/pytext.h"
+#include "ocr/output.h"
 #include "ocr/reading.h"
+#include "subtitles/files.h"
+#include "subtitles/json_form.h"
 #include "values.h"
 
 namespace {
@@ -119,7 +127,58 @@ json run(const json &track) {
     return {{"subs", subs}, {"results", results}, {"verification_counts", verification}, {"grouping_counts", grouping}, {"fixup_calls", calls}};
 }
 
+// One case of tests/data/ocr_output.json: results into a track, as its JSON form and as an ASS file.
+json run_output(const json &c) {
+    std::vector<OcrResult> results;
+    for (const json &r : c["results"]) {
+        OcrResult result;
+        result.index = r[0];
+        result.start_ms = r[1];
+        result.end_ms = r[2];
+        result.text = r[3];
+        result.confidence = r[4];
+        result.raw_ocr_text = r[5];
+        for (const json &fix : r[6]) result.fixes_applied.emplace_back(fix[0].get<std::string>(), fix[1].get<int64_t>());
+        result.unknown_words = r[7].get<std::vector<std::string>>();
+        result.x = r[8], result.y = r[9], result.width = r[10], result.height = r[11];
+        result.frame_width = r[12], result.frame_height = r[13];
+        result.is_forced = r[14];
+        result.subtitle_colors = r[15].get<std::vector<std::vector<int>>>();
+        result.dominant_color = r[16].get<std::vector<int>>();
+        result.zone = r[17];
+        result.pos_x = r[18], result.pos_y = r[19];
+        results.push_back(std::move(result));
+    }
+    const json &s = c["source"];
+    const TrackSource source{s["source_file"], s["engine"], s["language"], s["source_format"],
+                             {s["source_resolution"][0], s["source_resolution"][1]}, {s["output_resolution"][0], s["output_resolution"][1]}};
+    OutputConfig config;
+    config.font_size = c["config"]["font_size"];
+    config.font_name = c["config"]["font_name"];
+    config.preserve_positions = c["config"]["preserve_positions"];
+    FontWidths widths;
+    if (!c["widths"].is_null()) {
+        for (const json &entry : c["widths"]["advances"]) widths.advances[static_cast<char32_t>(entry[0].get<uint32_t>())] = entry[1].get<int64_t>();
+        widths.height_units = c["widths"]["height_units"];
+    }
+    std::vector<std::pair<std::string, int64_t>> checks;
+    for (const json &entry : c["pixel_verification"]) checks.emplace_back(entry[0].get<std::string>(), entry[1].get<int64_t>());
+    const vsg::subtitles::Data data = track_from_results(results, source, config, c["widths"].is_null() ? nullptr : &widths, checks);
+    const auto ass = vsg::subtitles::ass_bytes(data);
+    std::string hex;
+    if (ass)
+        for (const unsigned char byte : *ass) hex += "0123456789abcdef"[byte >> 4], hex += "0123456789abcdef"[byte & 15];
+    return {{"json", vsg::subtitles::json_text(data)}, {"ass", ass ? json(hex) : json(nullptr)}, {"events", data.events.size()}};
+}
+
 } // namespace
+
+int run_ocr_output_cases(const char *path) {
+    std::ifstream in(path);
+    const json file = json::parse(std::string(std::istreambuf_iterator<char>(in), {}));
+    for (const json &c : file["cases"]) std::printf("%s\n", run_output(c).dump().c_str());
+    return 0;
+}
 
 int run_ocr_cases(const char *path) {
     std::ifstream in(path);

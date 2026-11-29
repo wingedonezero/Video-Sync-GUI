@@ -274,6 +274,22 @@ double stdev(std::span<const double> values) {
     return rounded(as_whole, lost, static_cast<int64_t>(s.exponent) - up / 2, false);
 }
 
+double builtin_sum(std::span<const double> values) {
+    // CPython's sum() for floats (Python/bltinmodule.c: cs_add, cs_to_double)
+    double high = 0.0, low = 0.0;
+    for (const double x : values) {
+        const double t = high + x;
+        if (std::fabs(high) >= std::fabs(x))
+            low += (high - t) + x;
+        else
+            low += (x - t) + high;
+        high = t;
+    }
+    // (the carried error is left out when adding it would lose a sign or turn an overflow into "not a number")
+    if (low != 0.0 && std::isfinite(low)) return high + low;
+    return high;
+}
+
 double fsum(std::span<const double> values) {
     // CPython's math.fsum (Shewchuk): the running sum kept as parts that do
     // not overlap, so nothing is lost until the one rounding at the end.

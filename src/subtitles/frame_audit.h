@@ -61,9 +61,8 @@ struct FrameAudit {
     double offset_applied_ms = 0;
     int64_t total_events = 0;
     std::tm audit_time{}; // when the audit ran, local time
-    // The track came from OCR. Never set here yet: the OCR piece sets it (the
-    // final audit then reports the small length changes of such tracks
-    // without counting them).
+    // The track came from OCR (it carries OCR's record): the final audit then
+    // reports the small length changes of such tracks without counting them.
     bool ocr_origin = false;
     // The grid the audit judged frames against; the report uses it again. It
     // is the caller's: it must outlive this result when a report is written.

@@ -8,8 +8,6 @@
 // for digit, with one difference: a number the Python app happens to hold as
 // a whole number where the field is a decimal one (a font size patched to
 // 60) is written "60" there and "60.0" here.
-//
-// The OCR records (a line's and the document's) come with the OCR piece.
 
 #ifndef VSG_SUBTITLES_JSON_FORM_H
 #define VSG_SUBTITLES_JSON_FORM_H
