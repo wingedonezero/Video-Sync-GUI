@@ -62,6 +62,12 @@
 //                                 OCR folders read: rules, word lists, Subtitle
 //                                 Edit's lists, which words are known
 //                                 (ocr_dicts_cases.cpp)
+//   vsg-unit pyregex <cases.json>
+//                                 regular expressions written for Python, run
+//                                 through PCRE2 (ocr_fixups_cases.cpp)
+//   vsg-unit ocr-fixups <request.json>
+//                                 lines of text through the OCR fix-ups
+//                                 (ocr_fixups_cases.cpp)
 //   vsg-unit frame-match <cases.json>
 //                                 the frame matcher of video-verified sync
 //                                 on made-up videos (match_cases.cpp)
@@ -120,6 +126,8 @@ int run_ocr_output_cases(const char *path); // ocr_cases.cpp
 int run_font_cases(const char *path);      // font_cases.cpp
 int run_ocr_tools_cases(const char *path); // ocr_tools_cases.cpp
 int run_ocr_dicts_cases(const char *path); // ocr_dicts_cases.cpp
+int run_pyregex_cases(const char *path);     // ocr_fixups_cases.cpp
+int run_ocr_fixups_cases(const char *path);  // ocr_fixups_cases.cpp
 int frames_raw(const char *video, const char *index_path, const char *first, const char *last, const char *out_path); // media_cases.cpp
 int frames_file(const char *video, const char *index_path, const char *numbers_path);              // media_cases.cpp
 int run_video_props_cases(const char *path);                                               // media_cases.cpp
@@ -149,6 +157,8 @@ int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "font-files") == 0) return run_font_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "ocr-tools") == 0) return run_ocr_tools_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "ocr-dicts") == 0) return run_ocr_dicts_cases(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "pyregex") == 0) return run_pyregex_cases(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "ocr-fixups") == 0) return run_ocr_fixups_cases(argv[2]);
     if (argc == 7 && std::strcmp(argv[1], "frames-raw") == 0) return frames_raw(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 5 && std::strcmp(argv[1], "frames") == 0) return frames_file(argv[2], argv[3], argv[4]);
     if (argc == 3 && std::strcmp(argv[1], "hold-child") == 0) {

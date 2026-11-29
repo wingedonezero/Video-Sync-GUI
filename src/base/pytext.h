@@ -92,6 +92,12 @@ std::optional<double> to_float(std::string_view text);
 int decimal_digit(char32_t c);
 // str.isalnum() of one character: a letter or a number of any script.
 bool is_alnum(char32_t c);
+// str.isalpha() of one character: a letter of any script.
+bool is_alpha(char32_t c);
+// text.isupper(): at least one capital, and no small or title-case letter.
+bool is_upper(std::string_view text);
+// text.isspace(): not empty, and every character a space.
+bool is_space_text(std::string_view text);
 
 // text.isdigit(): not empty, and every character a digit. That is more than
 // the decimal digits: a superscript two is a digit here and int() refuses it.

@@ -108,6 +108,10 @@ enum class Msg : int {
     OcrXmlUnreadable = 850,          // an XML word or rule list is no well-formed XML, or cannot be opened
     OcrListUnreadable = 851,         // a word list, rule file or settings file of the OCR dictionaries cannot be read
     OcrSpellUnavailable = 852,       // the machine has no spell-check dictionary for the language: unknown words are not looked for
+    OcrPatternInvalid = 853,         // a rule's pattern is no regular expression (Python refuses it too): the rule is left out
+    OcrPatternNotCarried = 854,      // a rule's pattern or replacement uses what is not carried over from Python: the rule is left out
+    OcrReplacementInvalid = 855,     // a rule's replacement text is one Python refuses (a group that is not there, a bad escape)
+    OcrPatternRunFailed = 856,       // a pattern could not be matched against a line (PCRE2 gave up)
 
     // 900: command line
     UsageError = 900,

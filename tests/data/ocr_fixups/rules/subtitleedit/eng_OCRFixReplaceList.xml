@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<OCRFixReplaceList>
+	<WholeWords>
+		<Word from="tbe" to="the" />
+		<Word from="Tbe" to="The" />
+		<Word from="/'m" to="I'm" />
+		<Word from="tbis" to="this" />
+		<Word from="zzq" to="qqz" />
+		<Word from="hou" to="you" />
+		<Word from="tbe" to="thee" />
+		<Word from="sugoy" to="sugoi" />
+	</WholeWords>
+	<PartialWordsAlways><WordPart from="¸" to="," /><WordPart from="ﬁ" to="fi" /></PartialWordsAlways>
+	<PartialWords><WordPart from="IVI" to="M" /><WordPart from="rn" to="m" /><WordPart from="vv" to="w" /></PartialWords>
+	<PartialLines><LinePart from=" l " to=" I " /></PartialLines>
+	<PartialLinesAlways><LinePart from=",," to="," /><LinePart from=" .." to=".." /></PartialLinesAlways>
+	<BeginLines><Beginning from="lt " to="It " /><Beginning from="l " to="I " /></BeginLines>
+	<EndLines><Ending from=" lt" to=" It" /><Ending from=".," to="." /></EndLines>
+	<WholeLines><Line from="H ey." to="Hey." /><Line from="l" to="I" /><Line from="H ey." to="second rule for the same line" /></WholeLines>
+	<RegularExpressions>
+		<RegEx find="(\p{Ll})\s+,\s*" replaceWith="$1, " />
+		<RegEx find="([a-z])\.([A-Z])" replaceWith="$1. $2" />
+		<RegEx find="(?&lt;=\p{Ll})I(?=\p{Ll})" replaceWith="l" />
+		<RegEx find="\b(\p{Lu})\1{2,}\b" replaceWith="$1" />
+		<RegEx find="(" replaceWith="x" />
+		<RegEx find="\p{Latin}qzqz" replaceWith="x" />
+		<RegEx find="xqx" replaceWith="\q" />
+		<RegEx find="(\d) (?=%)" replaceWith="$1" />
+	</RegularExpressions>
+</OCRFixReplaceList>

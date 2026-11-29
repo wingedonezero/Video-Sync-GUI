@@ -91,8 +91,11 @@ src/ocr/     an image subtitle track into text: the OCR model's answer
              pixels and grouped, the results made into a track (styles,
              events, repeats merged, positioned lines sized), the OCR
              folder's files (replacement rules, word lists, Subtitle Edit's
-             lists) and which words are known, an XML file as a tree
-             (expat), the spell checker (the host's enchant):
+             lists) and which words are known, the fix-ups of a line (the
+             user's rules, Subtitle Edit's fixes, the unknown words), a
+             regular expression written for Python run with PCRE2
+             (pyregex), an XML file as a tree (expat), the spell checker
+             (the host's enchant):
              the only module that includes PCRE2, expat and enchant (the
              model runs in vsg-gpu; its answers come in as functions)
 src/mux/     the merge plan, mkvmerge's options for it, extraction
@@ -185,6 +188,11 @@ numpy does not add an array up from left to right: a sum, mean, median or
 std the Python app takes with numpy goes through `src/base/npmath.h`.
 Python's `statistics.mean` and `stdev` are exact (they work in fractions):
 `src/base/pystats.h`.
+A regular expression a user's file holds (the OCR rules) was written for
+Python: it goes through `src/ocr/pyregex.h`, which reads it by Python's
+rules (`re`, or the package `regex` for Subtitle Edit's lists) and has PCRE2
+run it. Do not hand such a pattern to PCRE2 as it is: \w, \b, ignored case,
+`$` and what counts as a valid pattern differ.
 
 When the Python app's behaviour looks wrong, port it as it is and record it
 under "Python behaviour kept as it is" in the plan; the maintainer decides.

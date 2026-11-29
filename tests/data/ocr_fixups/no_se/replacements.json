@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "pattern": "bad",
+      "replacement": "\\q",
+      "type": "word",
+      "confidence_gated": false,
+      "enabled": true,
+      "description": ""
+    },
+    {
+      "pattern": "grp",
+      "replacement": "\\2",
+      "type": "word",
+      "confidence_gated": false,
+      "enabled": true,
+      "description": ""
+    },
+    {
+      "pattern": "ok",
+      "replacement": "OK",
+      "type": "word",
+      "confidence_gated": false,
+      "enabled": true,
+      "description": ""
+    },
+    {
+      "pattern": "(a)(b)?c",
+      "replacement": "[$2|$1]",
+      "type": "regex",
+      "confidence_gated": false,
+      "enabled": true,
+      "description": ""
+    },
+    {
+      "pattern": "fine",
+      "replacement": "fine\\",
+      "type": "literal",
+      "confidence_gated": true,
+      "enabled": true,
+      "description": ""
+    },
+    {
+      "pattern": "gated",
+      "replacement": "\\q",
+      "type": "word",
+      "confidence_gated": true,
+      "enabled": true,
+      "description": ""
+    }
+  ]
+}

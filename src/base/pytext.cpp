@@ -12,7 +12,9 @@ namespace {
 
 #define VSG_PYTABLES_DIGITS
 #define VSG_PYTABLES_CASE
+#define VSG_PYTABLES_LETTERS
 #include "base/pytables.inc"
+#undef VSG_PYTABLES_LETTERS
 #undef VSG_PYTABLES_CASE
 #undef VSG_PYTABLES_DIGITS
 
@@ -358,18 +360,22 @@ std::string lower(std::string_view text) {
     return out;
 }
 
-bool is_alnum(char32_t c) {
-    // the ranges are in rising order: the first that ends at or after c holds it or none does
-    size_t lo = 0;
-    size_t hi = std::size(kIsAlnumRanges);
-    while (lo < hi) {
-        const size_t mid = (lo + hi) / 2;
-        if (kIsAlnumRanges[mid][1] < c)
-            lo = mid + 1;
-        else
-            hi = mid;
+bool is_alnum(char32_t c) { return in_ranges(kIsAlnumRanges, c); }
+
+bool is_alpha(char32_t c) { return in_ranges(kIsAlphaRanges, c); }
+
+bool is_upper(std::string_view text) {
+    bool capital = false;
+    for (char32_t c : code_points(text)) {
+        if (in_ranges(kIsLowerOrTitleRanges, c)) return false;
+        capital = capital || in_ranges(kIsUpperRanges, c);
     }
-    return lo < std::size(kIsAlnumRanges) && kIsAlnumRanges[lo][0] <= c;
+    return capital;
+}
+
+bool is_space_text(std::string_view text) {
+    const std::u32string all = code_points(text);
+    return !all.empty() && std::all_of(all.begin(), all.end(), [](char32_t c) { return is_space(c); });
 }
 
 int decimal_digit(char32_t c) {

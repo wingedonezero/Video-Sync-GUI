@@ -64,6 +64,7 @@ Started 2026-11-13.
 | 6f (part 3b). Font files (`src/subtitles/font_file`) | `read_font_widths` (every character's width and the font's height as libass takes it, from the file's own tables), `read_font_names` (family, style, full and PostScript name), `scan_fonts`, `find_font_file` (the file of the font libass would call by a name). No font library. `vsg-unit font-files`. **Same as the Python app's readers (fontTools) on 74 made fonts, damaged ones among them, and on 2,827 real font files (the app's 239 and this machine's 2,588): every name and every width** |
 | 6f (part 4a). The tools the dictionaries need (`src/base/pytext`, `src/ocr/xml`, `spell`; `libs/pcre2`, `libs/expat`) | `py::lower` (Python's `str.lower()` for any text), `parse_xml` / `read_xml_file` (an XML file as a tree, on expat, laid out as ElementTree lays it out), `SpellChecker` (the host's enchant: a language's dictionary, known or not, words added for a session, suggestions, which languages there are). PCRE2 10.49 and expat 2.11.0 built in `libs/`. `vsg-unit ocr-tools`. **Same as Python: `lower()` of every character and 632 texts; 40 XML documents, 18 of them faulty (the same words for each fault); this machine's enchant on 52 words, with pyenchant's suggestions** |
 | 6f (part 4b). The OCR folder's files and the word lists (`src/ocr/dictionaries`, `subtitle_edit`, `word_lists`, `text_files`) | `load_replacements`, `load_plain_wordlist`, `ensure_default_files`; `se_available_files`, the five parsers of Subtitle Edit's lists, `load_se_dictionaries`, `load_se_config`; `ValidationManager` (the lists set up from `ocr_config.json` or the defaults, `is_known_word`, `is_protected_word`, `is_valid_fix_result`, the other languages' dictionaries, the counts for the log). `vsg-unit ocr-dicts`. **Same as the Python app on six made folders (63 words asked of each, with and without the spell checker) and on a copy of the app's own OCR folder (4,318 Subtitle Edit rules, 203,828 romaji words, 92 words asked)** |
+| 6f (part 5). The fix-ups (`src/ocr/pyregex`, `postprocess`, `se_corrector`; `src/base/pytext`: letters and capitals) | `PyRegex`: a regular expression written for Python's `re` or for the package `regex`, read by Python's rules and run by PCRE2 (`search`, `match_end`, `find_all`, `sub` with a replacement template; `re_escape`). `PostProcessor`: garbage lines dropped, the user's rules of every kind, Subtitle Edit's fixes (`SeCorrector`), the confidence-gated rules, the unknown words listed. `py::is_alpha`, `py::is_upper`, `py::is_space_text`. `vsg-unit pyregex`, `vsg-unit ocr-fixups`. **Same as Python on 836 regular expression cases (496 patterns on 78 texts each; every character there is against 176 patterns one character wide; both modules' case pairs), on 18 runs of the fix-ups over four made folders, and on a copy of the app's own OCR folder (8,267 lines, with and without the spell checker; every one of its rules runs natively, Subtitle Edit's 32 regular expressions among them)** |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -204,6 +205,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | A font file's widths and names; the file of a font by its name | `ocr/line_fit.py` (`load_font_widths`, `_height_units`, `find_font_file`), `font_manager.py` (`FontInfo`, `FontScanner.scan`), and what they call in fontTools (the table directory, `cmap`, `hmtx`, `hhea`, `maxp`, `OS/2`, `name`, and the checks it makes on `post` before giving widths) | `src/subtitles/font_file.cpp` | `tests/reference/gen_font_files.py` makes 77 small fonts with fontTools (`tests/data/fonts/`, 197 KiB): TrueType, CFF, collections (named .ttc, named .ttf, a damaged member), every OS/2 version and every way the height is found, character maps of formats 0, 4, 6, 12 and 13 in every order of preference, a character with no glyph, 20 ways names are stored (Mac Roman with every byte, UTF-16 with its three repairs, twice-encoded, half surrogates, empty, missing), and 24 damaged files (cut short at four places, tables of the wrong size, counts that overrun). Outside the suite: every font file of the app's fonts folder and of /usr/share/fonts | all identical: 74 fonts' names and widths; 9 names looked for in a folder; all 2,827 real files (2,824 give widths, the same 3 do not) |
 | Python's `str.lower()`; XML as ElementTree reads it; the spell checker as pyenchant drives it | `str.lower()`; `xml.etree.ElementTree` (`parse`, `find`, `findall`, `iter`, `get`, `text`) as the OCR code uses it; pyenchant (`Dict`, `check`, `add_to_session`, `suggest`, `dict_exists`) | `src/base/pytext.cpp` (tables from `gen_pytables.py`), `src/ocr/xml.cpp`, `spell.cpp` | `gen_pytext_lower.py`: every character on its own, and 632 texts around the capital sigma's two lower cases and the one character that becomes two. `gen_ocr_tools.py`: 40 documents (Subtitle Edit's kinds of list, entities, CDATA, comments, namespaces, four encodings, text before and after children, 18 faults) and this machine's enchant in English and German (known, not known, added for the session, suggestions, twelve language tags) | all identical; the spell-check part only on a machine with the dictionaries the reference was made with (it is skipped elsewhere) |
 | The OCR folder read; which words are known, protected, good fix results | `ocr/dictionaries.py` (the reading half), `ocr/subtitle_edit.py` (`SubtitleEditParser`, `SEDictionaries`, `load_se_config`), `ocr/word_lists.py` | `src/ocr/dictionaries.cpp`, `subtitle_edit.cpp`, `word_lists.cpp`, `text_files.cpp` | `tests/reference/gen_ocr_dicts.py` writes six folders (`tests/data/ocr_dicts/`, 39 KiB): a usual one (every kind of rule and list, sections under two element names, lines without a `from`, names with a blacklist, words nested and empty, byte order marks, mixed line ends), one with its own `ocr_config.json` (lists off, reordered, renamed, twice, without a file, with files of no known kind, settings written as numbers and texts), one whose every file is broken (cut JSON, XML that is not well-formed, lists that are not UTF-8 at the end and in the middle), two with odd JSON, an empty one. Outside the suite: a copy of the deployed app's `.config/ocr` | all identical: the rules, the words, the files made, Subtitle Edit's files by kind and all they hold, the lists with settings and words, 63 words' answers and the counts; the answers with the machine's spell checker only where its dictionaries are the reference's |
+| Regular expressions written for Python; the fix-ups | `re` and the package `regex` (`compile`, `search`, `match`, `finditer`, `sub`, `re.escape`); `ocr/postprocess.py`; `ocr/subtitle_edit.py` (`SubtitleEditCorrector`, `WordSplitter`); `str.isalpha()`, `isupper()`, `isspace()` | `src/ocr/pyregex.cpp` (its tables: `pyregex_tables.inc`), `postprocess.cpp`, `se_corrector.cpp`; `src/base/pytext.cpp` | `tests/reference/gen_pyregex_tables.py` makes the tables from the two modules themselves: the `regex` package's \w, \d and \s, and for both which characters a character matches with case ignored (every character that has to do with case tried against every other). `gen_pyregex.py` writes `tests/data/pyregex.json` (620 KiB): 657 patterns in `re` and in `regex`. 496 are run on 78 texts (every match's place, `search`, `match`, the text with a replacement put in: 38,688 comparisons, kept as digests); 103 are ones Python refuses; 58 are marked "not carried over". 176 patterns one character wide are compared on every character there is: \w, \d, \s and their opposites, lists holding them, ignored case over ranges, all 36 general categories by \p, \P and in a negated list. Both modules' case pairs (2,990 and 3,094). `gen_ocr_fixups.py` writes four folders (`tests/data/ocr_fixups/`) and `ocr_fixups.json` (169 KiB): 18 runs (each setting on and off; without a spell checker and with this machine's), 91 lines for the main folder: every kind of rule, rules that are never applied, rules that cannot be used, replacements Python refuses, garbage at each of its limits, a confidence exactly at the threshold. `tests/test_pyregex.py` (6) and `tests/test_ocr_fixups.py` (4). Real data (`fixups_real.py`): a copy of the app's own OCR folder, 8,267 lines (180 of real OCR text, the rest made from each of Subtitle Edit's 4,318 rules), without and with the spell checker: every line identical |
 | Video properties | `frame_utils/video_properties.py` | `src/media/video_properties.cpp` | 2,376 cases (`tests/data/video_properties.json`): ffprobe and mediainfo replaced by stand-ins that print what the case says. 18 kinds of video with each of 24 answers of mediainfo (not installed, failed, interlaced, soft telecine, variable without pulldown, progressive, blank values, original rates of 25, 59.94, 0, below 0, infinite, not a number, odd spacing, another key only); 77 odd answers of ffprobe (every field missing, empty, "N/A", a word, spaces; rates of 0/0, three parts, infinite; the edges of the 1 % rule and of the soft-telecine rule; every DVD size; no streams, no JSON, a failure) with three of mediainfo; 81 through the frame-rate reader; 1,632 pairs compared. Outside the suite: 11 real files through `vsg video-props` and the Python app, both with our ffprobe and the installed mediainfo | every property, every log line, the three command lines identical; where a value cannot be read the log line is the same up to the reason |
 | Moving a track, saving with a frame grid, lines past the video's end | `sync_utils.py`, `sync_mode_plugins/time_based.py`, `operations/duration_audit.py`, the `clock` path of `writers/ass_writer.py` and `srt_writer.py`, the per-line and per-operation records of `data.py` | `src/subtitles/sync.cpp`, `duration_audit.cpp`, `ass.cpp`, `srt.cpp` | 255 cases (`tests/data/subtitle_sync.json`): 53 tracks moved (8 delays; 17 frame shifts between tables, a table and a clock, with an end, frame by frame; the formula's own shift), 92 decisions whether a frame shift is made (every condition before frame times are read, Source 1's or the source's times unreadable with and without a formula, 18 matches of two timelines), 48 time-based syncs (both ways, 0, 1 and 25 lines), 18 tracks each written as ASS and as SRT with each rounding and one of 8 grids or none (108 files), 44 tracks against a video's end (11 durations, lines around the end to the hundredth of a millisecond, texts of every length) | every time bit for bit, every record, log line and warning, every written file's bytes |
 | Style operations | `operations/style_ops.py`; `qt_color_to_ass` and `ass_color_to_qt` of `style_engine.py` | `src/subtitles/style_ops.cpp` | 655 cases (`tests/data/style_ops.json`): 456 geometries (12 PlayRes sizes, 8 targets, 7 display aspects, 7 pixel aspects, LayoutRes, the source's size, scaled borders or not); 945 texts' override tags scaled under 7 geometries (every tag kind, `\\t()` with times, nested, without its closing parenthesis; rectangle and vector clips; drawings after `\\p`; numbers in every form `float()` reads; braces that do not match); 23 drawings under 5 scales; 23 scroll and banner effects under 7 geometries; 125 whole files rescaled and written (20 forms of [Script Info]: no resolution, half of one, one that is no number, LayoutRes whole, half and bad, ScaledBorderAndShadow in each spelling; 10 targets with and without the source's aspect and size); 9 style patches, 9 font replacements, 16 size multipliers, 20 style filters, each written; 37 colours both ways | every float bit for bit, every text, log line, record and written file's bytes; the same files refused |
@@ -853,6 +855,38 @@ a mistake or a doubtful choice. None is changed without a decision.
     all**: nothing is known but what the other languages vouch for.
 96. **Of a Subtitle Edit fix list only the first section of each name is
     read**, and a line with no "from" is passed over.
+97. **The word splitter never splits a word.** It asks the word lists
+    whether they know a word and takes the answer object itself for a
+    yes, so every word counts as known. What the step does do: it puts
+    each line's words back together with single spaces (runs of spaces,
+    tabs, spaces at a line's ends go), and counts that as a fix
+    ("word_split") when it changed the line. Only with a spell checker
+    and a split list.
+98. **Subtitle Edit's "PartialLines" rules are read and never applied**
+    (321 of the 4,318 rules in the app's own folder).
+99. **A rule of the kind "word middle" is applied only when it is
+    confidence-gated; a gated rule of the kind "word start", "word end"
+    or "regex" is never applied.**
+100. **The pipeline hands every line over with a confidence of 90.** With
+    the threshold as it comes (60) no confidence-gated rule ever
+    applies, and the garbage check's branch for badly read lines (below
+    35) never runs: it is always asked with 100.
+101. **A replacement text Python refuses** (`\q`, a group that is not
+    there) **fails the line only when its rule matches.** The line then
+    keeps the text as read: no fixes at all, no unknown words. In one of
+    Subtitle Edit's rules the same costs that line only Subtitle Edit's
+    fixes.
+102. **Stray capitals at a line's start are cut only in a subtitle of
+    two or more lines**; a subtitle of one line is dropped whole or kept
+    whole.
+103. **Of two rules with the same pattern the later one counts, in the
+    first one's place** (kinds "word", "word start", "word end",
+    "regex"); literal rules are all applied.
+104. **The unknown words are looked for as runs of the letters A to Z**:
+    a word with any other letter is taken in pieces ("café" is asked
+    about as "caf"), words of one or two letters and words with an
+    apostrophe are never reported. Subtitle Edit's corrector makes a
+    list of unknown words too; its caller throws it away.
 
 ### Fixed here: the Python app is wrong
 
@@ -1196,6 +1230,26 @@ subtitle tools use and with published tables; the Python app is unchanged).
   default lists, and an error in the log. The Python app keeps such a
   value and fails later, in the middle of a track. A yes-or-no setting
   written as a number or a text is read as Python reads it.
+- **The rules' regular expressions are run by PCRE2, not by Python's
+  modules**, through a reader that takes each pattern by Python's rules
+  and writes it out again in constructs that mean the same in PCRE2
+  (`src/ocr/pyregex.h` has the list). What Python decides by its own
+  tables (\w, \d, \s, \b, ignored case) is decided by those tables
+  here. What is not carried over is refused, the rule is left out and
+  the log says so (message 854): for a rule written for `re`, the flag
+  "a" and \N{name}; for Subtitle Edit's rules, what the `regex` package
+  has beyond `re` other than \p{..} with a general category, named
+  groups written (?<name>...), look-behinds of more than one width and
+  flags switched inside a pattern. No rule of the app's own folder is
+  refused. The Python app would apply such a rule.
+- **A negated list holding a kind of character and its opposite**
+  (`[^\S\s]`) is among the refused: the `regex` package matches every
+  character with it where it should match none.
+- **The unknown words of a line come in alphabetical order.** Python's
+  come out of a set, in an order that changes from run to run.
+- **The fix-ups log nothing themselves.** What could not be read or used
+  is handed back when they are set up; the per-line summary the Python
+  code logs is left to the command that runs a track (part 7).
 
 ### Next
 
@@ -1598,6 +1652,48 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
 
+#### Piece 6f, part 5: the fix-ups, notes (2026-11-29)
+
+- **Two regular expression modules, not one.** The user's rules
+  (`replacements.json`) go through Python's `re`, Subtitle Edit's through
+  the package `regex`. They differ in what they take and in what a word's
+  character, a digit, a space and a letter's other case are (each has
+  its own Unicode tables: `re` Python 3.13's 15.1, `regex` 17.0), so
+  the native reader has both as dialects.
+- **PCRE2 gets a pattern with nothing left to interpret**: every plain
+  character by its number, lists written out, ^, $ and the dot by what
+  they mean in Python, no flags. \w, \d, \s and \b are questions
+  PCRE2 asks back while it matches (callouts), answered from Python's
+  tables. Ignored case is written out letter by letter from tables made
+  by matching in the two modules, so PCRE2 never folds case itself.
+  \p{L} and the other general categories go to PCRE2 as they are: its
+  Unicode is the `regex` package's (17.0), and the test compares all 36
+  on every character.
+- **A pattern is refused as Python refuses it** (a look-behind of more
+  than one width in `re`, a group referred to before it is closed, a bad
+  escape, flags not at the start), because a rule Python leaves out must
+  not run here. Refusals have their own numbers: 853 (Python refuses it
+  too), 854 (not carried over), 855 (a replacement Python refuses), 856
+  (PCRE2 gave up on a line).
+- **Going through a text match by match follows Python**: after a match
+  of no characters the next one may start at the same place but not be
+  empty there again. The `regex` package's two oddities with
+  replacements are kept too (a group number that is not there is only
+  noticed when a match is replaced; a text too short to match is given
+  back before the replacement is looked at).
+- **The tables are generated and committed**: `src/ocr/pyregex_tables.inc`
+  (`gen_pyregex_tables.py`), and the letters and capitals added to
+  `src/base/pytables.inc` (`gen_pytables.py`).
+- **The first comparison had 22 of 834 cases off, all in how patterns
+  and replacements are refused; the fix-ups matched Python's on the
+  first run.**
+- **For part 7**: the settings `ocr_cleanup_enabled` and
+  `ocr_low_confidence_threshold` are the two the Python app passes in;
+  the per-line summary and the word lists' counts go to the log there.
+- **16 rules broken on purpose** (8 in the regular expression layer, 8
+  in the fix-ups)**; all fail a test.** Whole suite, debug
+  build: 1,655 passed, 1 skipped.
+
 #### Piece 6f, part 4b: the OCR folder and the word lists, notes (2026-11-28)
 
 - **Only the reading half of `dictionaries.py` is ported.** Changing the
@@ -1758,7 +1854,7 @@ positioned PGS lines):
 | 3b | A font file's widths and names; the file of a font by its name | `line_fit.py` (`load_font_widths`, `find_font_file`), `font_manager.py`'s scan | a font file's tables read by us |
 | 4a | The tools: Python's lower case, an XML file as a tree, the spell checker | `str.lower()`, ElementTree, pyenchant | PCRE2 and expat (in `libs/`), the host's enchant |
 | 4b | Dictionaries and word lists: replacements, user words, names, romaji list, Subtitle Edit's files, which words are known, protected, or good results of a fix | `dictionaries.py`, `word_lists.py`, `subtitle_edit.py` (the files) | |
-| 5 | The fix-ups | `postprocess.py`, `subtitle_edit.py` (the corrector, word splitting) | |
+| 5 | The fix-ups | `postprocess.py`, `subtitle_edit.py` (the corrector, word splitting); `re` and the package `regex` | PCRE2's first use; Python's patterns read by Python's rules |
 | 6 | The report and the debug folder | `report.py`, `debug.py`, `annotator.py` | PNG writing |
 | 7 | `vsg ocr <track>`: the engine call, one worker for a track, settings, events; whole tracks against the Python app | `pipeline.py` (`process`), `__init__.py`, `unified_subprocess.py` | |
 
@@ -2562,7 +2658,7 @@ sanitizers in the debug build.
 | lxml | chapter XML | a small XML library |
 | pyenchant | OCR spell check | the host's enchant (`libenchant-2`), the library pyenchant loads (decided 2026-11-28) |
 | fontTools, `fc-query` | font names, glyph widths, font info | FreeType, fontconfig |
-| regex, and `re` in 24 files | OCR fix-up rules, parsing | PCRE2 (10.49, in `libs/`) |
+| regex, and `re` in 24 files | OCR fix-up rules, parsing | PCRE2 (10.49, in `libs/`). The rules' patterns are the user's files, written for Python: `src/ocr/pyregex` reads them by Python's rules and hands PCRE2 the same meaning |
 
 ### Python-only: ported, with Python as the reference
 
