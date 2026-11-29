@@ -116,6 +116,12 @@ first, so the rewrite is nearly whole, then come back to these.
   2 of 77 boxes off by a pixel or two ("Open items", 7; the notes of
   6f's first part). Only the engine in use (`paddleocr-vl-native`) is
   ported; the other three are not wanted for now.
+- **The pixel-check counts are only kept when debug output is on**
+  (maintainer, 2026-11-28: "add to the list to come back to"). With
+  `ocr_debug_output` off, the OCR report, the track's record and the
+  job's final audit get zeros for clean, empty, nothing read, outside
+  and bleed, and the log has no "Verification" line ("Python behaviour
+  kept as it is", 75). Ported as the Python app has it.
 - **The end of a PGS subtitle that fades** (maintainer, 2026-11-28: "add
   it to the list for later to look at"): the end is taken from the next
   display set even when that set is only a palette update, so the end is
