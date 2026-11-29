@@ -89,8 +89,10 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
 src/ocr/     an image subtitle track into text: the OCR model's answer
              into lines and boxes, the lines checked against the picture's
              pixels and grouped, the results made into a track (styles,
-             events, repeats merged, positioned lines sized) (the model
-             runs in vsg-gpu; its answers come in as functions)
+             events, repeats merged, positioned lines sized), an XML file
+             as a tree (expat), the spell checker (the host's enchant):
+             the only module that includes PCRE2, expat and enchant (the
+             model runs in vsg-gpu; its answers come in as functions)
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
@@ -98,7 +100,8 @@ src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              the frame matcher: pHash and SSCD mixup, the OCR model:
              PaddleOCR-VL from its safetensors and tokenizer files)
 src/base/    log, errors, message numbers, settings, exact types, processes,
-             file mapping, shared memory, Python's text rules (pytext),
+             file mapping, shared memory, Python's text rules (pytext: its
+             digits, spaces, rounding, lower case, ...),
              text encodings (encoding: the Encoding Standard's decoders,
              tables built from libs/encoding),
              numpy's sums (npmath) and random numbers (nprandom), Python's
@@ -120,7 +123,8 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   only decides which module calls to make and in what order. If code could be
   run by the command line without a job, it belongs in a module.
 - **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg, ffms2 and zimg
-  only in `src/media`, uchardet only in `src/subtitles`.**
+  only in `src/media`, uchardet only in `src/subtitles`, PCRE2, expat and
+  enchant only in `src/ocr`.**
 - **Front ends never reach past the engine.** New behaviour is an engine call
   plus events; both front ends then get it.
 - **`src/gpu` uses only header-only files of `src/base`** (it is built apart,
@@ -189,8 +193,9 @@ tool run is logged the same way.
 
 Sources in `libs/`, pinned, built by `./build.sh`; record every addition in
 `libs/README.md` (release, source, checksum, how it was verified). Qt is the
-host's. torch is a pinned prebuilt package outside the repo. MKVToolNix is the
-installed MKVToolNix-Mod.
+host's, and so is enchant (the spell checker; `libenchant-2-dev`). torch is a
+pinned prebuilt package outside the repo. MKVToolNix is the installed
+MKVToolNix-Mod.
 
 ## Commands (Python app)
 

@@ -62,6 +62,7 @@ Started 2026-11-13.
 | 6f (second part). A subtitle picture read (`src/ocr/spotting`, `reading`: a new module) | `parse_spotting` (the model's answer into lines and boxes), `read_picture` (the pixel check, the second question when nothing was read, each box shrunk to its pixels, the lines grouped into bottom, top and positioned: `group_lines` for DVD, `group_lines_pgs` by the disc's objects), `line_colour`, `results_of` (one result per group, the fix-ups handed in as a function). `vsg-unit ocr-reading`. **Same as the Python pipeline on 256 subtitles (414 results)** |
 | 6f (third part). OCR results made into a track (`src/ocr/output`; the OCR records in `src/subtitles/data`, `json_form`) | `track_from_results` (styles Default and Top, an event per result, `\an4\pos` for a positioned line, `\fscx`/`\fscy` to its disc box by a font's widths, a kept colour, the track's OCR record with its statistics), `merge_repeated_events`, `text_width`, `box_scale_percent`; a line's and a track's OCR record in the track data and its JSON form; `pystats::builtin_sum`. `vsg-unit ocr-output`. **Same as the Python app on 26 cases (726 results into 697 events): the JSON form and the ASS file byte for byte** |
 | 6f (part 3b). Font files (`src/subtitles/font_file`) | `read_font_widths` (every character's width and the font's height as libass takes it, from the file's own tables), `read_font_names` (family, style, full and PostScript name), `scan_fonts`, `find_font_file` (the file of the font libass would call by a name). No font library. `vsg-unit font-files`. **Same as the Python app's readers (fontTools) on 74 made fonts, damaged ones among them, and on 2,827 real font files (the app's 239 and this machine's 2,588): every name and every width** |
+| 6f (part 4a). The tools the dictionaries need (`src/base/pytext`, `src/ocr/xml`, `spell`; `libs/pcre2`, `libs/expat`) | `py::lower` (Python's `str.lower()` for any text), `parse_xml` / `read_xml_file` (an XML file as a tree, on expat, laid out as ElementTree lays it out), `SpellChecker` (the host's enchant: a language's dictionary, known or not, words added for a session, suggestions, which languages there are). PCRE2 10.49 and expat 2.11.0 built in `libs/`. `vsg-unit ocr-tools`. **Same as Python: `lower()` of every character and 632 texts; 40 XML documents, 18 of them faulty (the same words for each fault); this machine's enchant on 52 words, with pyenchant's suggestions** |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -200,6 +201,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | A subtitle picture read: lines, pixel check, grouping, results | `ocr/pipeline.py` (`_process_subtitles_vlm`: steps 1 to 3.5 and 6, `_can_group`, `_group_lines`, `_group_lines_pgs`, `_extract_line_dominant_color`), `vlm_backends/paddleocr_vl.py` (`_parse_spotting_output`), what `paddleocr_vl_torch.py` does to the model's text | `src/ocr/spotting.cpp`, `reading.cpp` | `tests/reference/gen_ocr_reading.py` runs the pipeline's own method on pictures of rectangles, with the model's answers written out and handed to the app's backend class in place of the network's output, and a stand-in of three rules for the fix-ups (no GPU, no model): 37 DVD subtitles and 13 Blu-ray ones written for the rules (every outcome of the pixel check, every reason a group stops, boxes missing, out of order, at and past the edges, inside out, answers with odd text and marks, the second question answering, not answering and failing, objects of every zone, colours kept by zone), each Blu-ray one under three colour settings; 180 seeded random subtitles at four frame sizes | all identical: 256 subtitles (check, lines, groups with confidence bit for bit and reasons, objects' zones), 414 results with every field, the counts, every call of the fix-ups |
 | OCR results into a track, and the OCR records of a track | `ocr/output.py` (`create_subtitle_data_from_ocr`, `_fit_tag`, `_merge_consecutive_duplicate_events`), `ocr/line_fit.py` (`text_width`, `box_scale_percent`), `subtitles/data.py` (`OCREventData`, `OCRMetadata` and their place in `to_dict`) | `src/ocr/output.cpp`, `src/subtitles/data.h`, `json_form.cpp` | `tests/reference/gen_ocr_output.py`: every kind of result (bottom, top, positioned, coloured, no zone, empty text, fixes and unknown words adding up), repeats (a sign under changing dialogue, gaps at 200 ms and past it, the search's two-second stop, one picture's two lines, styles and texts that differ, positions 3 and 4 pixels apart, positioned against not, tags typed in the text, colours), positioned lines sized by a made font's widths (wider, narrower and exactly as wide as the box, the frame's and the margins' limits, a character the font lacks, two lines, an empty text, a box of no width, two font sizes, no font), and 8 seeded random tracks | all identical: 26 cases, the track's JSON form as text and its ASS file byte for byte |
 | A font file's widths and names; the file of a font by its name | `ocr/line_fit.py` (`load_font_widths`, `_height_units`, `find_font_file`), `font_manager.py` (`FontInfo`, `FontScanner.scan`), and what they call in fontTools (the table directory, `cmap`, `hmtx`, `hhea`, `maxp`, `OS/2`, `name`, and the checks it makes on `post` before giving widths) | `src/subtitles/font_file.cpp` | `tests/reference/gen_font_files.py` makes 77 small fonts with fontTools (`tests/data/fonts/`, 197 KiB): TrueType, CFF, collections (named .ttc, named .ttf, a damaged member), every OS/2 version and every way the height is found, character maps of formats 0, 4, 6, 12 and 13 in every order of preference, a character with no glyph, 20 ways names are stored (Mac Roman with every byte, UTF-16 with its three repairs, twice-encoded, half surrogates, empty, missing), and 24 damaged files (cut short at four places, tables of the wrong size, counts that overrun). Outside the suite: every font file of the app's fonts folder and of /usr/share/fonts | all identical: 74 fonts' names and widths; 9 names looked for in a folder; all 2,827 real files (2,824 give widths, the same 3 do not) |
+| Python's `str.lower()`; XML as ElementTree reads it; the spell checker as pyenchant drives it | `str.lower()`; `xml.etree.ElementTree` (`parse`, `find`, `findall`, `iter`, `get`, `text`) as the OCR code uses it; pyenchant (`Dict`, `check`, `add_to_session`, `suggest`, `dict_exists`) | `src/base/pytext.cpp` (tables from `gen_pytables.py`), `src/ocr/xml.cpp`, `spell.cpp` | `gen_pytext_lower.py`: every character on its own, and 632 texts around the capital sigma's two lower cases and the one character that becomes two. `gen_ocr_tools.py`: 40 documents (Subtitle Edit's kinds of list, entities, CDATA, comments, namespaces, four encodings, text before and after children, 18 faults) and this machine's enchant in English and German (known, not known, added for the session, suggestions, twelve language tags) | all identical; the spell-check part only on a machine with the dictionaries the reference was made with (it is skipped elsewhere) |
 | Video properties | `frame_utils/video_properties.py` | `src/media/video_properties.cpp` | 2,376 cases (`tests/data/video_properties.json`): ffprobe and mediainfo replaced by stand-ins that print what the case says. 18 kinds of video with each of 24 answers of mediainfo (not installed, failed, interlaced, soft telecine, variable without pulldown, progressive, blank values, original rates of 25, 59.94, 0, below 0, infinite, not a number, odd spacing, another key only); 77 odd answers of ffprobe (every field missing, empty, "N/A", a word, spaces; rates of 0/0, three parts, infinite; the edges of the 1 % rule and of the soft-telecine rule; every DVD size; no streams, no JSON, a failure) with three of mediainfo; 81 through the frame-rate reader; 1,632 pairs compared. Outside the suite: 11 real files through `vsg video-props` and the Python app, both with our ffprobe and the installed mediainfo | every property, every log line, the three command lines identical; where a value cannot be read the log line is the same up to the reason |
 | Moving a track, saving with a frame grid, lines past the video's end | `sync_utils.py`, `sync_mode_plugins/time_based.py`, `operations/duration_audit.py`, the `clock` path of `writers/ass_writer.py` and `srt_writer.py`, the per-line and per-operation records of `data.py` | `src/subtitles/sync.cpp`, `duration_audit.cpp`, `ass.cpp`, `srt.cpp` | 255 cases (`tests/data/subtitle_sync.json`): 53 tracks moved (8 delays; 17 frame shifts between tables, a table and a clock, with an end, frame by frame; the formula's own shift), 92 decisions whether a frame shift is made (every condition before frame times are read, Source 1's or the source's times unreadable with and without a formula, 18 matches of two timelines), 48 time-based syncs (both ways, 0, 1 and 25 lines), 18 tracks each written as ASS and as SRT with each rounding and one of 8 grids or none (108 files), 44 tracks against a video's end (11 durations, lines around the end to the hundredth of a millisecond, texts of every length) | every time bit for bit, every record, log line and warning, every written file's bytes |
 | Style operations | `operations/style_ops.py`; `qt_color_to_ass` and `ass_color_to_qt` of `style_engine.py` | `src/subtitles/style_ops.cpp` | 655 cases (`tests/data/style_ops.json`): 456 geometries (12 PlayRes sizes, 8 targets, 7 display aspects, 7 pixel aspects, LayoutRes, the source's size, scaled borders or not); 945 texts' override tags scaled under 7 geometries (every tag kind, `\\t()` with times, nested, without its closing parenthesis; rectangle and vector clips; drawings after `\\p`; numbers in every form `float()` reads; braces that do not match); 23 drawings under 5 scales; 23 scroll and banner effects under 7 geometries; 125 whole files rescaled and written (20 forms of [Script Info]: no resolution, half of one, one that is no number, LayoutRes whole, half and bad, ScaledBorderAndShadow in each spelling; 10 targets with and without the source's aspect and size); 9 style patches, 9 font replacements, 16 size multipliers, 20 style filters, each written; 37 colours both ways | every float bit for bit, every text, log line, record and written file's bytes; the same files refused |
@@ -1153,6 +1155,14 @@ subtitle tools use and with published tables; the Python app is unchanged).
 - **The fonts folder is scanned in path order.** The Python app takes
   the files as the file system lists them, so which of two fonts with
   one name it finds is not fixed; here it is the first in path order.
+- **An XML file in an encoding expat does not know itself is refused**
+  (anything but UTF-8, UTF-16, ISO-8859-1 and US-ASCII). Python hands
+  expat one of its own codecs for those. Subtitle Edit's files are
+  UTF-8.
+- **The spell checker's answers are the machine's**, in the Python app
+  and here alike: enchant uses the checkers and dictionaries installed.
+  Both load the same system library, so on one machine they agree; the
+  reference for the test names the dictionaries it was made with.
 
 ### Next
 
@@ -1555,6 +1565,31 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
 
+#### Piece 6f, part 4a: the dictionaries' tools, notes (2026-11-28)
+
+- **Part 4 is done in two steps.** This one is the three tools, each
+  against Python's own; the word lists, the rule and settings files,
+  Subtitle Edit's lists and the validation that uses them are next (4b).
+- **enchant is the host's** (maintainer, 2026-11-28): kept for what it
+  was chosen for, using whatever checkers and dictionaries the machine
+  has. pyenchant only loads the system's `libenchant-2`, so linking that
+  library is the same thing. It must be installed with its development
+  files (`libenchant-2-dev`); the build stops with that message when it
+  is not. The dictionaries stay the system's too (an earlier note here
+  said to put them in the repo).
+- **PCRE2 and expat** are in `libs/`, built directly (`mk/pcre2.mk`,
+  `mk/expat.mk`). expat's messages for a faulty document are word for
+  word Python's (whose own expat is an older release). PCRE2 is built
+  but not used yet: the fix-ups (part 5) are its first user, and its
+  place in the layers test comes with them.
+- **`str.lower()` is Unicode's full mapping**, and its one rule that
+  looks at context (a capital sigma) needs two character properties
+  Python does not hand out; the table generator reads them off what
+  `lower()` itself does around a sigma.
+- **Message numbers 850 to 852** are OCR's first.
+- **5 rules broken on purpose; all fail a test.** Whole suite, debug
+  build: 1,635 passed, 1 skipped.
+
 #### Piece 6f, part 3b: font files, notes (2026-11-28)
 
 - **In `src/subtitles`**, not in `src/ocr`: the job's font attaching and
@@ -1670,7 +1705,8 @@ positioned PGS lines):
 | 2 | Lines from the answer, the pixel check, box shrinking, grouping, colours | `pipeline.py` (`_process_subtitles_vlm`), `_parse_spotting_output` | nothing new |
 | 3 | Events and styles, the OCR records of a track, merging, the sizing rule | `output.py`, `line_fit.py` (the arithmetic), the OCR parts of `data.py` | nothing new |
 | 3b | A font file's widths and names; the file of a font by its name | `line_fit.py` (`load_font_widths`, `find_font_file`), `font_manager.py`'s scan | a font file's tables read by us |
-| 4 | Dictionaries and word lists: replacements, user words, names, romaji list, Subtitle Edit's files, the spell checker | `dictionaries.py`, `word_lists.py`, `subtitle_edit.py` (the files) | PCRE2 and expat (in `libs/`), the host's enchant |
+| 4a | The tools: Python's lower case, an XML file as a tree, the spell checker | `str.lower()`, ElementTree, pyenchant | PCRE2 and expat (in `libs/`), the host's enchant |
+| 4b | Dictionaries and word lists: replacements, user words, names, romaji list, Subtitle Edit's files, which words are known, protected, or good results of a fix | `dictionaries.py`, `word_lists.py`, `subtitle_edit.py` (the files) | |
 | 5 | The fix-ups | `postprocess.py`, `subtitle_edit.py` (the corrector, word splitting) | |
 | 6 | The report and the debug folder | `report.py`, `debug.py`, `annotator.py` | PNG writing |
 | 7 | `vsg ocr <track>`: the engine call, one worker for a track, settings, events; whole tracks against the Python app | `pipeline.py` (`process`), `__init__.py`, `unified_subprocess.py` | |
@@ -2511,8 +2547,8 @@ sanitizers in the debug build.
   Running `curl` is lighter than linking a download and a TLS library.
 - **Text encodings, zip, gzip**: free in Python, need a library or our code.
   (Text encodings: done, the Encoding Standard's tables and uchardet.)
-- **Hunspell dictionaries** are a system dependency today
-  (`/usr/share/hunspell`); put them in the repo.
+- **Spell-check dictionaries** are the system's (`/usr/share/hunspell`
+  and the like), found by enchant; they stay so (2026-11-28).
 - **The Tests harness** imports `vsg_core` about 90 times. It needs a bridge
   to the new engine (Disc-Remuxer's tests use cffi) before the Python goes.
 - **Seeded random numbers** in `analysis/videodiff.py`: the same picks need

@@ -55,6 +55,21 @@ json run(const json &c) {
     namespace py = vsg::py;
     const std::string op = c["op"];
     if (op == "round_half_even") return py::round_half_even(std::stod(c["in"].get<std::string>()));
+    // tests/data/pytext_lower.json: str.lower()
+    if (op == "lower") return hexed(py::lower(unhex(c["in"])));
+    if (op == "lower_each") {
+        // every character there is, lowered on its own: the SHA-256 of the results, a line each
+        vsg::media::Sha256 sum;
+        std::string all;
+        for (char32_t code = 0; code < 0x110000; code++) {
+            if (code >= 0xD800 && code <= 0xDFFF) continue;
+            std::string one;
+            py::append_utf8(one, code);
+            all += py::lower(one) + "\n";
+        }
+        sum.update(std::span(reinterpret_cast<const uint8_t *>(all.data()), all.size()));
+        return sum.hex();
+    }
     // tests/data/pytext_numbers.json: the rules the subtitle reader needs
     if (op == "digits_each") {
         // for every character: its value as a decimal digit ("-" for none) and whether isdigit() accepts it

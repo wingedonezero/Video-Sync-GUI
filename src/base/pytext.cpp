@@ -11,8 +11,24 @@ namespace vsg::py {
 namespace {
 
 #define VSG_PYTABLES_DIGITS
+#define VSG_PYTABLES_CASE
 #include "base/pytables.inc"
+#undef VSG_PYTABLES_CASE
 #undef VSG_PYTABLES_DIGITS
+
+// Whether c lies in one of the ranges (in rising order).
+template <size_t N> bool in_ranges(const char32_t (&ranges)[N][2], char32_t c) {
+    size_t lo = 0;
+    size_t hi = N;
+    while (lo < hi) {
+        const size_t mid = (lo + hi) / 2;
+        if (ranges[mid][1] < c)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo < N && ranges[lo][0] <= c;
+}
 
 // One character of UTF-8 text at position i: its code point and length.
 // A byte that is not part of valid UTF-8 counts as U+FFFD with length 1, so
@@ -301,6 +317,42 @@ std::string universal_newlines(std::string_view text) {
             if (i + 1 < text.size() && text[i + 1] == '\n') i++;
         } else {
             out += text[i];
+        }
+    }
+    return out;
+}
+
+std::string lower(std::string_view text) {
+    const std::u32string in = code_points(text);
+    std::string out;
+    for (size_t i = 0; i < in.size(); i++) {
+        const char32_t c = in[i];
+        if (c == 0x3A3) {
+            // CPython's handle_capital_sigma: final when the nearest character before it that is not
+            // case-ignorable is cased, and the nearest such character after it is not (or there is none)
+            size_t before = i;
+            while (before > 0 && in_ranges(kCaseIgnorableRanges, in[before - 1])) before--;
+            bool final_form = before > 0 && in_ranges(kCasedRanges, in[before - 1]);
+            if (final_form) {
+                size_t after = i + 1;
+                while (after < in.size() && in_ranges(kCaseIgnorableRanges, in[after])) after++;
+                final_form = after == in.size() || !in_ranges(kCasedRanges, in[after]);
+            }
+            append_utf8(out, final_form ? 0x3C2 : 0x3C3);
+        } else if (c == 0x130) {
+            append_utf8(out, U'i');
+            append_utf8(out, 0x307);
+        } else {
+            size_t lo = 0;
+            size_t hi = std::size(kLowerPairs);
+            while (lo < hi) {
+                const size_t mid = (lo + hi) / 2;
+                if (kLowerPairs[mid][0] < c)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+            append_utf8(out, lo < std::size(kLowerPairs) && kLowerPairs[lo][0] == c ? kLowerPairs[lo][1] : c);
         }
     }
     return out;

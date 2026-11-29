@@ -104,6 +104,13 @@ bool is_digit_text(std::string_view text);
 // character can make the result equal to ASCII text either way.
 std::string lower_for_compare(std::string_view text);
 
+// text.lower() as Python gives it for any text: every character's lower case
+// by Unicode's full rules. One character becomes two (U+0130, a capital I
+// with a dot, becomes "i" and a combining dot), and a capital sigma becomes
+// the final form where it ends a word (a cased character before it, none
+// after it, looking past marks and the like), else the usual small sigma.
+std::string lower(std::string_view text);
+
 // text.splitlines(): as splitlines_keepends, without the line endings.
 std::vector<std::string> splitlines(std::string_view text);
 

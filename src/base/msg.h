@@ -104,6 +104,10 @@ enum class Msg : int {
     SubtitleBytesReplaced = 805,     // bytes that are no text in the file's encoding were replaced
     FrameTimesInvalid = 806,         // a video's frame times are no frame list (fewer than two, two at one time, not as many as frames)
     BitmapShiftFailed = 807,         // an image subtitle track could not be moved by its delay (a time that no longer fits the format)
+    // 850: OCR
+    OcrXmlUnreadable = 850,          // an XML word or rule list is no well-formed XML, or cannot be opened
+    OcrListUnreadable = 851,         // a word list, rule file or settings file of the OCR dictionaries cannot be read
+    OcrSpellUnavailable = 852,       // the machine has no spell-check dictionary for the language: unknown words are not looked for
 
     // 900: command line
     UsageError = 900,

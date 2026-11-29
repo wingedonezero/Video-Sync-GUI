@@ -45,6 +45,8 @@ LIBRARIES = {
     "ffms2": (re.compile(r"^ffms(compat)?\.h$"), {"media"}),
     "zimg": (re.compile(r"^zimg(\+\+)?\.h(pp)?$"), {"media"}),
     "uchardet": (re.compile(r"^uchardet\.h$"), {"subtitles"}),
+    "expat": (re.compile(r"^expat\.h$"), {"ocr"}),
+    "enchant": (re.compile(r"^enchant(\+\+)?\.h$"), {"ocr"}),
     # the Encoding Standard's tables, generated at build time from libs/encoding
     "encoding tables": (re.compile(r"^encoding_tables\.inc$"), {"base"}),
 }
