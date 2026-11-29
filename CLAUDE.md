@@ -84,7 +84,8 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              the style operations (rescale to another picture, style
              patches, fonts, sizes, the style filter), image subtitle
              tracks read into pictures and times (VobSub, PGS) and moved
-             by a delay without touching a picture
+             by a delay without touching a picture, font files (a font's
+             widths and names, the file of a font by its name)
 src/ocr/     an image subtitle track into text: the OCR model's answer
              into lines and boxes, the lines checked against the picture's
              pixels and grouped, the results made into a track (styles,

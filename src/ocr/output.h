@@ -27,7 +27,6 @@
 #define VSG_OCR_OUTPUT_H
 
 #include <cstdint>
-#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -36,6 +35,7 @@
 
 #include "ocr/reading.h"
 #include "subtitles/data.h"
+#include "subtitles/font_file.h"
 
 namespace vsg::ocr {
 
@@ -52,13 +52,8 @@ struct OutputConfig {
     int64_t margin_v = 30;
 };
 
-// A font's widths: how far each character moves the pen, in the font's own
-// units, and how many of those units the font size stands for (as libass
-// sizes a font).
-struct FontWidths {
-    std::map<char32_t, int64_t> advances;
-    int64_t height_units = 0;
-};
+// A font's widths, as src/subtitles/font_file.h reads them from the font's file.
+using subtitles::FontWidths;
 
 // The width of a text at a font size, or nothing when the font lacks one of its characters.
 std::optional<double> text_width(const FontWidths &widths, std::string_view text, double font_size);

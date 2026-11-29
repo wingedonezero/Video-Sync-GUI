@@ -61,6 +61,7 @@ Started 2026-11-13.
 | 6f (first part). The OCR model in the GPU worker (`src/gpu/paddle_ocr`) | `vsg-gpu ocr`: PaddleOCR-VL 1.5 written on torch's own operations, reading `model.safetensors` and `tokenizer.json` as downloaded: the full frame laid on black, the image processor's sizing and 8-bit resize, the vision encoder, the projector, the language model with its cache, the answer a token at a time, the tokenizer's encoder (for the prompt) and decoder; both prompts ("Spotting:", "OCR:"). **Same as the Python backend on 21 frames of every size class, at every stage byte for byte, and on 60 real subtitles (40 VobSub, 20 PGS): every token** |
 | 6f (second part). A subtitle picture read (`src/ocr/spotting`, `reading`: a new module) | `parse_spotting` (the model's answer into lines and boxes), `read_picture` (the pixel check, the second question when nothing was read, each box shrunk to its pixels, the lines grouped into bottom, top and positioned: `group_lines` for DVD, `group_lines_pgs` by the disc's objects), `line_colour`, `results_of` (one result per group, the fix-ups handed in as a function). `vsg-unit ocr-reading`. **Same as the Python pipeline on 256 subtitles (414 results)** |
 | 6f (third part). OCR results made into a track (`src/ocr/output`; the OCR records in `src/subtitles/data`, `json_form`) | `track_from_results` (styles Default and Top, an event per result, `\an4\pos` for a positioned line, `\fscx`/`\fscy` to its disc box by a font's widths, a kept colour, the track's OCR record with its statistics), `merge_repeated_events`, `text_width`, `box_scale_percent`; a line's and a track's OCR record in the track data and its JSON form; `pystats::builtin_sum`. `vsg-unit ocr-output`. **Same as the Python app on 26 cases (726 results into 697 events): the JSON form and the ASS file byte for byte** |
+| 6f (part 3b). Font files (`src/subtitles/font_file`) | `read_font_widths` (every character's width and the font's height as libass takes it, from the file's own tables), `read_font_names` (family, style, full and PostScript name), `scan_fonts`, `find_font_file` (the file of the font libass would call by a name). No font library. `vsg-unit font-files`. **Same as the Python app's readers (fontTools) on 74 made fonts, damaged ones among them, and on 2,827 real font files (the app's 239 and this machine's 2,588): every name and every width** |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -198,6 +199,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | The OCR model: a picture to the model's answer | `ocr/vlm_backends/paddleocr_vl_torch.py` (engine `paddleocr-vl-native`), `annotator.py` (`rgba_to_rgb_on_black`), and transformers 5.17's `paddleocr_vl` model and image processor and the tokenizers package's BPE as `tokenizer.json` sets it up | `src/gpu/paddle_ocr.cpp` | `tests/reference/gen_ocr_model.py` (needs the GPU and the model): 21 full frames with text drawn on them, stored in the reference file: DVD, PAL, 720p and 1080p frames, one already on the model's grid, one under the lower size limit, one under 28 pixels high, one under 28 wide, a very wide one, odd sides; one and many lines, an empty frame, dots only, half-solid colour, letters outside ASCII, an answer of 486 tokens; both prompts. 20 token lists for the decoder (other scripts, byte runs that are and are not UTF-8, position and special tokens, numbers no piece has). Outside the suite: the first 40 subtitles of a VobSub track and 20 of a PGS track | all identical: the picture on black, the resized picture, the model's input numbers, the projector's output, the first step's scores (SHA-256 of the bytes), the prompt's and the answer's token ids, the text; all 60 real subtitles token for token |
 | A subtitle picture read: lines, pixel check, grouping, results | `ocr/pipeline.py` (`_process_subtitles_vlm`: steps 1 to 3.5 and 6, `_can_group`, `_group_lines`, `_group_lines_pgs`, `_extract_line_dominant_color`), `vlm_backends/paddleocr_vl.py` (`_parse_spotting_output`), what `paddleocr_vl_torch.py` does to the model's text | `src/ocr/spotting.cpp`, `reading.cpp` | `tests/reference/gen_ocr_reading.py` runs the pipeline's own method on pictures of rectangles, with the model's answers written out and handed to the app's backend class in place of the network's output, and a stand-in of three rules for the fix-ups (no GPU, no model): 37 DVD subtitles and 13 Blu-ray ones written for the rules (every outcome of the pixel check, every reason a group stops, boxes missing, out of order, at and past the edges, inside out, answers with odd text and marks, the second question answering, not answering and failing, objects of every zone, colours kept by zone), each Blu-ray one under three colour settings; 180 seeded random subtitles at four frame sizes | all identical: 256 subtitles (check, lines, groups with confidence bit for bit and reasons, objects' zones), 414 results with every field, the counts, every call of the fix-ups |
 | OCR results into a track, and the OCR records of a track | `ocr/output.py` (`create_subtitle_data_from_ocr`, `_fit_tag`, `_merge_consecutive_duplicate_events`), `ocr/line_fit.py` (`text_width`, `box_scale_percent`), `subtitles/data.py` (`OCREventData`, `OCRMetadata` and their place in `to_dict`) | `src/ocr/output.cpp`, `src/subtitles/data.h`, `json_form.cpp` | `tests/reference/gen_ocr_output.py`: every kind of result (bottom, top, positioned, coloured, no zone, empty text, fixes and unknown words adding up), repeats (a sign under changing dialogue, gaps at 200 ms and past it, the search's two-second stop, one picture's two lines, styles and texts that differ, positions 3 and 4 pixels apart, positioned against not, tags typed in the text, colours), positioned lines sized by a made font's widths (wider, narrower and exactly as wide as the box, the frame's and the margins' limits, a character the font lacks, two lines, an empty text, a box of no width, two font sizes, no font), and 8 seeded random tracks | all identical: 26 cases, the track's JSON form as text and its ASS file byte for byte |
+| A font file's widths and names; the file of a font by its name | `ocr/line_fit.py` (`load_font_widths`, `_height_units`, `find_font_file`), `font_manager.py` (`FontInfo`, `FontScanner.scan`), and what they call in fontTools (the table directory, `cmap`, `hmtx`, `hhea`, `maxp`, `OS/2`, `name`, and the checks it makes on `post` before giving widths) | `src/subtitles/font_file.cpp` | `tests/reference/gen_font_files.py` makes 77 small fonts with fontTools (`tests/data/fonts/`, 197 KiB): TrueType, CFF, collections (named .ttc, named .ttf, a damaged member), every OS/2 version and every way the height is found, character maps of formats 0, 4, 6, 12 and 13 in every order of preference, a character with no glyph, 20 ways names are stored (Mac Roman with every byte, UTF-16 with its three repairs, twice-encoded, half surrogates, empty, missing), and 24 damaged files (cut short at four places, tables of the wrong size, counts that overrun). Outside the suite: every font file of the app's fonts folder and of /usr/share/fonts | all identical: 74 fonts' names and widths; 9 names looked for in a folder; all 2,827 real files (2,824 give widths, the same 3 do not) |
 | Video properties | `frame_utils/video_properties.py` | `src/media/video_properties.cpp` | 2,376 cases (`tests/data/video_properties.json`): ffprobe and mediainfo replaced by stand-ins that print what the case says. 18 kinds of video with each of 24 answers of mediainfo (not installed, failed, interlaced, soft telecine, variable without pulldown, progressive, blank values, original rates of 25, 59.94, 0, below 0, infinite, not a number, odd spacing, another key only); 77 odd answers of ffprobe (every field missing, empty, "N/A", a word, spaces; rates of 0/0, three parts, infinite; the edges of the 1 % rule and of the soft-telecine rule; every DVD size; no streams, no JSON, a failure) with three of mediainfo; 81 through the frame-rate reader; 1,632 pairs compared. Outside the suite: 11 real files through `vsg video-props` and the Python app, both with our ffprobe and the installed mediainfo | every property, every log line, the three command lines identical; where a value cannot be read the log line is the same up to the reason |
 | Moving a track, saving with a frame grid, lines past the video's end | `sync_utils.py`, `sync_mode_plugins/time_based.py`, `operations/duration_audit.py`, the `clock` path of `writers/ass_writer.py` and `srt_writer.py`, the per-line and per-operation records of `data.py` | `src/subtitles/sync.cpp`, `duration_audit.cpp`, `ass.cpp`, `srt.cpp` | 255 cases (`tests/data/subtitle_sync.json`): 53 tracks moved (8 delays; 17 frame shifts between tables, a table and a clock, with an end, frame by frame; the formula's own shift), 92 decisions whether a frame shift is made (every condition before frame times are read, Source 1's or the source's times unreadable with and without a formula, 18 matches of two timelines), 48 time-based syncs (both ways, 0, 1 and 25 lines), 18 tracks each written as ASS and as SRT with each rounding and one of 8 grids or none (108 files), 44 tracks against a video's end (11 durations, lines around the end to the hundredth of a millisecond, texts of every length) | every time bit for bit, every record, log line and warning, every written file's bytes |
 | Style operations | `operations/style_ops.py`; `qt_color_to_ass` and `ass_color_to_qt` of `style_engine.py` | `src/subtitles/style_ops.cpp` | 655 cases (`tests/data/style_ops.json`): 456 geometries (12 PlayRes sizes, 8 targets, 7 display aspects, 7 pixel aspects, LayoutRes, the source's size, scaled borders or not); 945 texts' override tags scaled under 7 geometries (every tag kind, `\\t()` with times, nested, without its closing parenthesis; rectangle and vector clips; drawings after `\\p`; numbers in every form `float()` reads; braces that do not match); 23 drawings under 5 scales; 23 scroll and banner effects under 7 geometries; 125 whole files rescaled and written (20 forms of [Script Info]: no resolution, half of one, one that is no number, LayoutRes whole, half and bad, ScaledBorderAndShadow in each spelling; 10 targets with and without the source's aspect and size); 9 style patches, 9 font replacements, 16 size multipliers, 20 style filters, each written; 37 colours both ways | every float bit for bit, every text, log line, record and written file's bytes; the same files refused |
@@ -816,6 +818,15 @@ a mistake or a doubtful choice. None is changed without a decision.
 86. **The sizing of a positioned line goes by its widest line** and one
     scale for both directions, cut down to a whole percent; a text with
     a character the font lacks is not sized at all.
+87. **A font collection gives widths only when its file is named
+    .ttc** (its first font's); the same file under another ending gives
+    none. Its names are read either way.
+88. **A font's names are the first record of each kind that reads as
+    text**, in the file's order: in most fonts the Mac record, not the
+    Windows one, and whatever language it is in.
+89. **fontTools reads a font's glyph names before it gives any widths**,
+    so a font whose `post` table is damaged or cut off cannot be
+    measured, though nothing of that table is used.
 
 ### Fixed here: the Python app is wrong
 
@@ -1130,6 +1141,18 @@ subtitle tools use and with published tables; the Python app is unchanged).
 - **The prompt's token numbers are built by the tokenizer's own rule**
   from the model's `tokenizer.json`, not taken from a list; they are
   compared with Python's for both prompts.
+- **Font files are read without a font library**, and three things
+  fontTools reads are left out: WOFF and WOFF2 files (the file then
+  counts as unreadable: no widths, called by its file name), character
+  maps of formats 2 and 14 (no widths), and names stored in the old
+  Japanese, Chinese, Korean, Greek, Cyrillic and Central European
+  encodings (the record is passed over; the next record that reads,
+  usually the Windows one, names the font). None of 2,827 real font
+  files needs any of them. Damage inside a font's glyph-name tables
+  (`post`, `CFF `) beyond their size is not looked for either.
+- **The fonts folder is scanned in path order.** The Python app takes
+  the files as the file system lists them, so which of two fonts with
+  one name it finds is not fixed; here it is the first in path order.
 
 ### Next
 
@@ -1531,6 +1554,21 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 - **zimg releases**: 3.0.5 (2023-06, the system's) and 3.0.6 (2025-08:
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
+
+#### Piece 6f, part 3b: font files, notes (2026-11-28)
+
+- **In `src/subtitles`**, not in `src/ocr`: the job's font attaching and
+  the GUI's font manager read fonts too. `FontWidths` moved there; the
+  OCR module uses it.
+- **The real files came first**: before any test font was made, the
+  reader was run against fontTools on all 2,827 real files (14 s) and
+  agreed on every one. The made fonts then showed the one rule the real
+  files never meet (item 89).
+- **Wiring left for part 7**: the pipeline's `_find_ocr_font_file`
+  (find the OCR font's file, load its widths, warn when it is missing).
+- **9 rules broken on purpose; all fail a test.** One gap the first pass
+  showed (no character used a glyph that shares the last stored width)
+  was closed in the test fonts. Whole suite, debug build: 1,586 passed, 1 skipped.
 
 #### Piece 6f, third part: results into a track, notes (2026-11-28)
 
