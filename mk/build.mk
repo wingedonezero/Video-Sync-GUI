@@ -87,6 +87,8 @@ include mk/uchardet.mk
 include mk/ffmpeg.mk
 include mk/ffms2.mk
 include mk/zimg.mk
+include mk/pcre2.mk
+include mk/expat.mk
 include mk/torch.mk
 include mk/modules.mk
 include mk/gpu.mk

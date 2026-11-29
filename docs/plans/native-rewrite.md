@@ -1670,7 +1670,7 @@ positioned PGS lines):
 | 2 | Lines from the answer, the pixel check, box shrinking, grouping, colours | `pipeline.py` (`_process_subtitles_vlm`), `_parse_spotting_output` | nothing new |
 | 3 | Events and styles, the OCR records of a track, merging, the sizing rule | `output.py`, `line_fit.py` (the arithmetic), the OCR parts of `data.py` | nothing new |
 | 3b | A font file's widths and names; the file of a font by its name | `line_fit.py` (`load_font_widths`, `find_font_file`), `font_manager.py`'s scan | a font file's tables read by us |
-| 4 | Dictionaries and word lists: replacements, user words, names, romaji list, Subtitle Edit's files, the spell checker | `dictionaries.py`, `word_lists.py`, `subtitle_edit.py` (the files) | hunspell, PCRE2, an XML reader (to be proposed) |
+| 4 | Dictionaries and word lists: replacements, user words, names, romaji list, Subtitle Edit's files, the spell checker | `dictionaries.py`, `word_lists.py`, `subtitle_edit.py` (the files) | PCRE2 and expat (in `libs/`), the host's enchant |
 | 5 | The fix-ups | `postprocess.py`, `subtitle_edit.py` (the corrector, word splitting) | |
 | 6 | The report and the debug folder | `report.py`, `debug.py`, `annotator.py` | PNG writing |
 | 7 | `vsg ocr <track>`: the engine call, one worker for a track, settings, events; whole tracks against the Python app | `pipeline.py` (`process`), `__init__.py`, `unified_subprocess.py` | |
@@ -2364,7 +2364,7 @@ the C++ torch package carries the same GPU libraries.
 | Frame source | ffms2 (its master of 2026-04-27, in `libs/`), called through its own C interface, not through VapourSynth. BestSource was measured beside it on five whole files: the same pictures and times, a first open of 4 to 81 s against under a second (maintainer, 2026-11-14: ffms2 for now, it can be swapped later) |
 | VapourSynth | Not needed by the app (found 2026-11-14, piece 6d): its two uses, `ffms2.Source` and `resize.Bicubic`, are ffms2's own interface and zimg, and those give the Python app's frames byte for byte. (Before: "kept, newer version, plugins built in". The Tests harness's `vivtc` and `bwdif` are not the app's.) |
 | Text encodings | The Encoding Standard (WHATWG): its published tables in `libs/encoding`, its decoders written out in `src/base/encoding`. Finding a subtitle file's encoding: byte order mark, UTF-16's zero bytes, UTF-8, else uchardet (in `libs/`), the order Subtitle Edit uses (maintainer, 2026-11-14: a real standard, not what Python happened to give; no word lists) |
-| Spell check | enchant with hunspell under it, both in `libs/` (maintainer, 2026-11-14: enchant can use other spell-check libraries when they are present, and the Python app has been using it through pyenchant) |
+| Spell check | enchant, the host's (maintainer, 2026-11-28; it was "enchant with hunspell under it, both in `libs/`" on 2026-11-14). enchant is kept for what it was chosen for: it uses whatever spell checkers and dictionaries the machine has, in any language. The Python app loads the system's `libenchant-2` through pyenchant, so linking that same library gives the same answers; building it ourselves would mean building GLib as well |
 | Repo layout | Python app in `python/`; native tree at the root: `src/`, `libs/`, `mk/`, `build.sh` |
 | Program names | `vsg` (command line), `vsg-gui` |
 | Build system | As Disc-Remuxer: `build.sh`, a top `Makefile`, `mk/*.mk`, each library built by its own build system (adds `meson` and `ninja` to the tools needed) |
@@ -2473,9 +2473,9 @@ sanitizers in the debug build.
 | PyAV | subtitle editor preview | the FFmpeg fork's libraries |
 | opencv-python | colour convert, threshold, median blur, contours, drawing, one resize | OpenCV in `libs/` |
 | lxml | chapter XML | a small XML library |
-| pyenchant | OCR spell check | enchant and hunspell, built in `libs/` (decided 2026-11-14) |
+| pyenchant | OCR spell check | the host's enchant (`libenchant-2`), the library pyenchant loads (decided 2026-11-28) |
 | fontTools, `fc-query` | font names, glyph widths, font info | FreeType, fontconfig |
-| regex, and `re` in 24 files | OCR fix-up rules, parsing | PCRE2 |
+| regex, and `re` in 24 files | OCR fix-up rules, parsing | PCRE2 (10.49, in `libs/`) |
 
 ### Python-only: ported, with Python as the reference
 
@@ -2689,7 +2689,7 @@ the 2.12.0 and older zips; what changed inside AOTriton between 0.11.2 and
 4. VapourSynth: confirm its current build can leave out the Python parts.
 5. Pillow's 8-bit resize: confirm it is whole-number maths (expected) so the
    port can be exact.
-6. Spell check: decided 2026-11-14, enchant with hunspell (see Decisions).
+6. Spell check: decided 2026-11-28, the host's enchant (see Decisions).
    On this machine every language the app asks for resolves to hunspell.
 7. How the OCR model is run (maintainer to decide; measured in 6f, first
    part). Today: attention from plain matrix products and kernel tuning

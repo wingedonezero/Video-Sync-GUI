@@ -25,7 +25,7 @@ $(BUILD)/unit/%.o: $(ROOT)/tests/unit/%.cpp
 
 $(BUILD)/bin/vsg-unit: $(UNIT_OBJS) $(ocr_LIB) $(subtitles_LIB) $(analysis_LIB) $(audio_LIB) $(media_LIB) $(base_LIB) $(BUILD)/ffmpeg/.installed
 	@mkdir -p $(BUILD)/bin
-	$(CXX) $(SANITIZE) -o $@ $(UNIT_OBJS) $(ocr_LIB) $(subtitles_LIB) $(analysis_LIB) $(audio_LIB) $(media_LIB) $(base_LIB) $(FFMPEG_LINK) -lpthread
+	$(CXX) $(SANITIZE) -o $@ $(UNIT_OBJS) $(ocr_LIB) $(subtitles_LIB) $(analysis_LIB) $(audio_LIB) $(media_LIB) $(base_LIB) $(FFMPEG_LINK) $(ENCHANT_LINK) -lpthread
 
 .PHONY: check unit
 unit: $(BUILD)/bin/vsg-unit

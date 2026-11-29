@@ -13,8 +13,9 @@
 #           diagnosis of drift and stepping)
 #   subtitles  base, media, uchardet: subtitle data, reading and writing ASS,
 #           SRT, WebVTT
-#   ocr     base, media, subtitles: an image subtitle track into text (the model
-#           itself runs in the GPU worker; its answers come in as functions)
+#   ocr     base, media, subtitles, PCRE2, expat, the host's enchant: an image
+#           subtitle track into text (the model itself runs in the GPU worker;
+#           its answers come in as functions)
 #   mux     base, media, JSON (reads a plan file; extraction runs tools)
 #   engine  every module above: no library's include path but the JSON header
 #           (worker messages), so a step or the orchestrator cannot include
@@ -69,7 +70,16 @@ subtitles_EXTRA := $(UCHARDET_OBJS)
 $(eval $(call our_module,subtitles,$(JSON_INC) $(UCHARDET_INC),))
 
 # ---- ocr ----
-$(eval $(call our_module,ocr,$(JSON_INC),))
+# enchant is the host's (like Qt): the spell checker the Python app uses, with
+# whatever checkers and dictionaries the machine has. Its development files
+# must be installed (Debian: libenchant-2-dev).
+ENCHANT_INC  := $(shell pkg-config --cflags enchant-2 2>/dev/null)
+ENCHANT_LINK := $(shell pkg-config --libs enchant-2 2>/dev/null)
+ifeq ($(ENCHANT_LINK),)
+$(error enchant-2 was not found by pkg-config: install its development files (Debian: libenchant-2-dev))
+endif
+ocr_EXTRA := $(PCRE2_OBJS) $(EXPAT_OBJS)
+$(eval $(call our_module,ocr,$(JSON_INC) $(PCRE2_INC) $(EXPAT_INC) $(ENCHANT_INC),$(PCRE2_HEADERS)))
 
 # ---- mux ----
 $(eval $(call our_module,mux,$(JSON_INC),))
@@ -87,7 +97,7 @@ FFMPEG_LINK = $$($(FFMPEG_PC) pkg-config --static --libs libavformat libavcodec 
 
 $(BUILD)/bin/vsg: $(cli_OBJS) $(OUR_LIBS) $(BUILD)/ffmpeg/.installed
 	@mkdir -p $(BUILD)/bin
-	$(CXX) $(SANITIZE) -rdynamic -o $@ $(cli_OBJS) $(OUR_LIBS) $(FFMPEG_LINK) -lpthread
+	$(CXX) $(SANITIZE) -rdynamic -o $@ $(cli_OBJS) $(OUR_LIBS) $(FFMPEG_LINK) $(ENCHANT_LINK) -lpthread
 ifeq ($(MODE),release)
 	strip $@
 endif
