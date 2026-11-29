@@ -89,8 +89,10 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
 src/ocr/     an image subtitle track into text: the OCR model's answer
              into lines and boxes, the lines checked against the picture's
              pixels and grouped, the results made into a track (styles,
-             events, repeats merged, positioned lines sized), an XML file
-             as a tree (expat), the spell checker (the host's enchant):
+             events, repeats merged, positioned lines sized), the OCR
+             folder's files (replacement rules, word lists, Subtitle Edit's
+             lists) and which words are known, an XML file as a tree
+             (expat), the spell checker (the host's enchant):
              the only module that includes PCRE2, expat and enchant (the
              model runs in vsg-gpu; its answers come in as functions)
 src/mux/     the merge plan, mkvmerge's options for it, extraction

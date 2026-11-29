@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<words>
+  <word>okay</word>
+  <word>Direct</word>
+  <group><word>Nested</word></group>
+  <word> </word>
+  <word></word>
+  <word>two<b>bold</b>after</word>
+</words>

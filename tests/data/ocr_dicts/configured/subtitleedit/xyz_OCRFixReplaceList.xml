@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<OCRFixReplaceList><WholeWords><Word from="zwei" to="two" /></WholeWords><RegularExpressions><Regex find="a+" replaceWith="a" /></RegularExpressions></OCRFixReplaceList>

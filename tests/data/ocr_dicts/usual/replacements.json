@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "pattern": "|'ve",
+      "replacement": "I've",
+      "type": "literal",
+      "confidence_gated": false,
+      "enabled": true,
+      "description": ""
+    },
+    {
+      "pattern": "(?<!\\.)\\.\\.(?!\\.)",
+      "replacement": "...",
+      "type": "regex",
+      "confidence_gated": false,
+      "enabled": true,
+      "description": "two dots"
+    },
+    {
+      "pattern": "vou",
+      "replacement": "you",
+      "type": "word"
+    },
+    {
+      "pattern": "l",
+      "replacement": "I",
+      "type": "word_start",
+      "enabled": false
+    },
+    {
+      "pattern": "rn",
+      "replacement": "m",
+      "type": "word_middle",
+      "confidence_gated": true
+    },
+    {
+      "pattern": "é",
+      "replacement": "e",
+      "type": "word_end",
+      "enabled": 1,
+      "confidence_gated": 0,
+      "unknown_key": [
+        1,
+        2
+      ]
+    },
+    {},
+    {
+      "pattern": "x",
+      "enabled": "",
+      "confidence_gated": "yes",
+      "description": "enabled and gated written as texts"
+    },
+    {
+      "pattern": "y",
+      "enabled": null,
+      "confidence_gated": [
+        0
+      ]
+    }
+  ]
+}

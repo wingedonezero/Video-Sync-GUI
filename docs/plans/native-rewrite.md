@@ -63,6 +63,7 @@ Started 2026-11-13.
 | 6f (third part). OCR results made into a track (`src/ocr/output`; the OCR records in `src/subtitles/data`, `json_form`) | `track_from_results` (styles Default and Top, an event per result, `\an4\pos` for a positioned line, `\fscx`/`\fscy` to its disc box by a font's widths, a kept colour, the track's OCR record with its statistics), `merge_repeated_events`, `text_width`, `box_scale_percent`; a line's and a track's OCR record in the track data and its JSON form; `pystats::builtin_sum`. `vsg-unit ocr-output`. **Same as the Python app on 26 cases (726 results into 697 events): the JSON form and the ASS file byte for byte** |
 | 6f (part 3b). Font files (`src/subtitles/font_file`) | `read_font_widths` (every character's width and the font's height as libass takes it, from the file's own tables), `read_font_names` (family, style, full and PostScript name), `scan_fonts`, `find_font_file` (the file of the font libass would call by a name). No font library. `vsg-unit font-files`. **Same as the Python app's readers (fontTools) on 74 made fonts, damaged ones among them, and on 2,827 real font files (the app's 239 and this machine's 2,588): every name and every width** |
 | 6f (part 4a). The tools the dictionaries need (`src/base/pytext`, `src/ocr/xml`, `spell`; `libs/pcre2`, `libs/expat`) | `py::lower` (Python's `str.lower()` for any text), `parse_xml` / `read_xml_file` (an XML file as a tree, on expat, laid out as ElementTree lays it out), `SpellChecker` (the host's enchant: a language's dictionary, known or not, words added for a session, suggestions, which languages there are). PCRE2 10.49 and expat 2.11.0 built in `libs/`. `vsg-unit ocr-tools`. **Same as Python: `lower()` of every character and 632 texts; 40 XML documents, 18 of them faulty (the same words for each fault); this machine's enchant on 52 words, with pyenchant's suggestions** |
+| 6f (part 4b). The OCR folder's files and the word lists (`src/ocr/dictionaries`, `subtitle_edit`, `word_lists`, `text_files`) | `load_replacements`, `load_plain_wordlist`, `ensure_default_files`; `se_available_files`, the five parsers of Subtitle Edit's lists, `load_se_dictionaries`, `load_se_config`; `ValidationManager` (the lists set up from `ocr_config.json` or the defaults, `is_known_word`, `is_protected_word`, `is_valid_fix_result`, the other languages' dictionaries, the counts for the log). `vsg-unit ocr-dicts`. **Same as the Python app on six made folders (63 words asked of each, with and without the spell checker) and on a copy of the app's own OCR folder (4,318 Subtitle Edit rules, 203,828 romaji words, 92 words asked)** |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -202,6 +203,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | OCR results into a track, and the OCR records of a track | `ocr/output.py` (`create_subtitle_data_from_ocr`, `_fit_tag`, `_merge_consecutive_duplicate_events`), `ocr/line_fit.py` (`text_width`, `box_scale_percent`), `subtitles/data.py` (`OCREventData`, `OCRMetadata` and their place in `to_dict`) | `src/ocr/output.cpp`, `src/subtitles/data.h`, `json_form.cpp` | `tests/reference/gen_ocr_output.py`: every kind of result (bottom, top, positioned, coloured, no zone, empty text, fixes and unknown words adding up), repeats (a sign under changing dialogue, gaps at 200 ms and past it, the search's two-second stop, one picture's two lines, styles and texts that differ, positions 3 and 4 pixels apart, positioned against not, tags typed in the text, colours), positioned lines sized by a made font's widths (wider, narrower and exactly as wide as the box, the frame's and the margins' limits, a character the font lacks, two lines, an empty text, a box of no width, two font sizes, no font), and 8 seeded random tracks | all identical: 26 cases, the track's JSON form as text and its ASS file byte for byte |
 | A font file's widths and names; the file of a font by its name | `ocr/line_fit.py` (`load_font_widths`, `_height_units`, `find_font_file`), `font_manager.py` (`FontInfo`, `FontScanner.scan`), and what they call in fontTools (the table directory, `cmap`, `hmtx`, `hhea`, `maxp`, `OS/2`, `name`, and the checks it makes on `post` before giving widths) | `src/subtitles/font_file.cpp` | `tests/reference/gen_font_files.py` makes 77 small fonts with fontTools (`tests/data/fonts/`, 197 KiB): TrueType, CFF, collections (named .ttc, named .ttf, a damaged member), every OS/2 version and every way the height is found, character maps of formats 0, 4, 6, 12 and 13 in every order of preference, a character with no glyph, 20 ways names are stored (Mac Roman with every byte, UTF-16 with its three repairs, twice-encoded, half surrogates, empty, missing), and 24 damaged files (cut short at four places, tables of the wrong size, counts that overrun). Outside the suite: every font file of the app's fonts folder and of /usr/share/fonts | all identical: 74 fonts' names and widths; 9 names looked for in a folder; all 2,827 real files (2,824 give widths, the same 3 do not) |
 | Python's `str.lower()`; XML as ElementTree reads it; the spell checker as pyenchant drives it | `str.lower()`; `xml.etree.ElementTree` (`parse`, `find`, `findall`, `iter`, `get`, `text`) as the OCR code uses it; pyenchant (`Dict`, `check`, `add_to_session`, `suggest`, `dict_exists`) | `src/base/pytext.cpp` (tables from `gen_pytables.py`), `src/ocr/xml.cpp`, `spell.cpp` | `gen_pytext_lower.py`: every character on its own, and 632 texts around the capital sigma's two lower cases and the one character that becomes two. `gen_ocr_tools.py`: 40 documents (Subtitle Edit's kinds of list, entities, CDATA, comments, namespaces, four encodings, text before and after children, 18 faults) and this machine's enchant in English and German (known, not known, added for the session, suggestions, twelve language tags) | all identical; the spell-check part only on a machine with the dictionaries the reference was made with (it is skipped elsewhere) |
+| The OCR folder read; which words are known, protected, good fix results | `ocr/dictionaries.py` (the reading half), `ocr/subtitle_edit.py` (`SubtitleEditParser`, `SEDictionaries`, `load_se_config`), `ocr/word_lists.py` | `src/ocr/dictionaries.cpp`, `subtitle_edit.cpp`, `word_lists.cpp`, `text_files.cpp` | `tests/reference/gen_ocr_dicts.py` writes six folders (`tests/data/ocr_dicts/`, 39 KiB): a usual one (every kind of rule and list, sections under two element names, lines without a `from`, names with a blacklist, words nested and empty, byte order marks, mixed line ends), one with its own `ocr_config.json` (lists off, reordered, renamed, twice, without a file, with files of no known kind, settings written as numbers and texts), one whose every file is broken (cut JSON, XML that is not well-formed, lists that are not UTF-8 at the end and in the middle), two with odd JSON, an empty one. Outside the suite: a copy of the deployed app's `.config/ocr` | all identical: the rules, the words, the files made, Subtitle Edit's files by kind and all they hold, the lists with settings and words, 63 words' answers and the counts; the answers with the machine's spell checker only where its dictionaries are the reference's |
 | Video properties | `frame_utils/video_properties.py` | `src/media/video_properties.cpp` | 2,376 cases (`tests/data/video_properties.json`): ffprobe and mediainfo replaced by stand-ins that print what the case says. 18 kinds of video with each of 24 answers of mediainfo (not installed, failed, interlaced, soft telecine, variable without pulldown, progressive, blank values, original rates of 25, 59.94, 0, below 0, infinite, not a number, odd spacing, another key only); 77 odd answers of ffprobe (every field missing, empty, "N/A", a word, spaces; rates of 0/0, three parts, infinite; the edges of the 1 % rule and of the soft-telecine rule; every DVD size; no streams, no JSON, a failure) with three of mediainfo; 81 through the frame-rate reader; 1,632 pairs compared. Outside the suite: 11 real files through `vsg video-props` and the Python app, both with our ffprobe and the installed mediainfo | every property, every log line, the three command lines identical; where a value cannot be read the log line is the same up to the reason |
 | Moving a track, saving with a frame grid, lines past the video's end | `sync_utils.py`, `sync_mode_plugins/time_based.py`, `operations/duration_audit.py`, the `clock` path of `writers/ass_writer.py` and `srt_writer.py`, the per-line and per-operation records of `data.py` | `src/subtitles/sync.cpp`, `duration_audit.cpp`, `ass.cpp`, `srt.cpp` | 255 cases (`tests/data/subtitle_sync.json`): 53 tracks moved (8 delays; 17 frame shifts between tables, a table and a clock, with an end, frame by frame; the formula's own shift), 92 decisions whether a frame shift is made (every condition before frame times are read, Source 1's or the source's times unreadable with and without a formula, 18 matches of two timelines), 48 time-based syncs (both ways, 0, 1 and 25 lines), 18 tracks each written as ASS and as SRT with each rounding and one of 8 grids or none (108 files), 44 tracks against a video's end (11 durations, lines around the end to the hundredth of a millisecond, texts of every length) | every time bit for bit, every record, log line and warning, every written file's bytes |
 | Style operations | `operations/style_ops.py`; `qt_color_to_ass` and `ass_color_to_qt` of `style_engine.py` | `src/subtitles/style_ops.cpp` | 655 cases (`tests/data/style_ops.json`): 456 geometries (12 PlayRes sizes, 8 targets, 7 display aspects, 7 pixel aspects, LayoutRes, the source's size, scaled borders or not); 945 texts' override tags scaled under 7 geometries (every tag kind, `\\t()` with times, nested, without its closing parenthesis; rectangle and vector clips; drawings after `\\p`; numbers in every form `float()` reads; braces that do not match); 23 drawings under 5 scales; 23 scroll and banner effects under 7 geometries; 125 whole files rescaled and written (20 forms of [Script Info]: no resolution, half of one, one that is no number, LayoutRes whole, half and bad, ScaledBorderAndShadow in each spelling; 10 targets with and without the source's aspect and size); 9 style patches, 9 font replacements, 16 size multipliers, 20 style filters, each written; 37 colours both ways | every float bit for bit, every text, log line, record and written file's bytes; the same files refused |
@@ -829,6 +831,28 @@ a mistake or a doubtful choice. None is changed without a decision.
 89. **fontTools reads a font's glyph names before it gives any widths**,
     so a font whose `post` table is damaged or cut off cannot be
     measured, though nothing of that table is used.
+90. **A word list that is not UTF-8 all through is read as far as
+    Python's line-by-line reading gets**: every whole line before the
+    8,192 bytes that hold the bad place. The lists of the validation are
+    read that way (in lower case); the user dictionary and the names are
+    also read whole or not at all (as written, for the spell checker's
+    session), and there any Unicode line break ends a line.
+91. **A byte order mark at the start of a word list is part of its first
+    word**, and at the start of a JSON file it makes the file unreadable
+    (no rules, the default lists).
+92. **The list "SE Spell Words" takes every `<word>` of its file, at any
+    depth**, where Subtitle Edit's own reader takes those right under the
+    root; a `<word>` holding only spaces puts the empty word in a list.
+93. **A list is asked for a word in lower case and as written.** The
+    validation's lists are stored in lower case, so capitals never
+    matter there; the spell checker is asked the same two ways.
+94. **A hyphenated word is known when every part is known, and protected
+    when any part is** (as a known compound) **or every part is** (asked
+    whether it is protected): the two answers can differ.
+95. **`ocr_config.json` without a "word_lists" entry means no lists at
+    all**: nothing is known but what the other languages vouch for.
+96. **Of a Subtitle Edit fix list only the first section of each name is
+    read**, and a line with no "from" is passed over.
 
 ### Fixed here: the Python app is wrong
 
@@ -1163,6 +1187,15 @@ subtitle tools use and with published tables; the Python app is unchanged).
   and here alike: enchant uses the checkers and dictionaries installed.
   Both load the same system library, so on one machine they agree; the
   reference for the test names the dictionaries it was made with.
+- **Subtitle Edit's files of one kind are taken in the order of their
+  names** (two fix lists: the rules of the first by name come first).
+  The Python app takes them as the file system lists them.
+- **A settings or rule file whose values are of the wrong kind is
+  refused whole** (a rule's pattern that is a number, a list's name
+  that is not text, an order that is no whole number): no rules, or the
+  default lists, and an error in the log. The Python app keeps such a
+  value and fails later, in the middle of a track. A yes-or-no setting
+  written as a number or a text is read as Python reads it.
 
 ### Next
 
@@ -1564,6 +1597,24 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 - **zimg releases**: 3.0.5 (2023-06, the system's) and 3.0.6 (2025-08:
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
+
+#### Piece 6f, part 4b: the OCR folder and the word lists, notes (2026-11-28)
+
+- **Only the reading half of `dictionaries.py` is ported.** Changing the
+  files (add, remove, import, export, backups) is the dictionary editor's
+  (piece 9), and so are building the romaji list from JMdict and its
+  download; the list itself (`romaji_dictionary.txt`) is read here like
+  any other.
+- **The OCR folder is handed in**; which folder it is (`.config/ocr`
+  beside the programs) is decided where the run is set up (part 7). The
+  Python code looked for it from the working directory.
+- **A manager is made for a run**, where the Python module keeps one for
+  the process; with the app's setting (each track in its own process)
+  that is the same thing.
+- **What is logged**: errors and warnings carry message numbers 850 and
+  851; their wording is ours.
+- **11 rules broken on purpose; all fail a test.** Whole suite, debug
+  build: 1,644 passed, 1 skipped.
 
 #### Piece 6f, part 4a: the dictionaries' tools, notes (2026-11-28)
 

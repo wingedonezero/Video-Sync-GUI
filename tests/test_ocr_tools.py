@@ -31,9 +31,9 @@ def native():
     return json.loads(out.stdout)
 
 
-def same_dictionaries() -> bool:
-    """Whether this machine's enchant has what the reference was made with."""
-    made = REFERENCE["machine"]
+def same_dictionaries(made: dict | None = None) -> bool:
+    """Whether this machine's enchant has what a reference was made with."""
+    made = made or REFERENCE["machine"]
     try:
         listed = subprocess.run(["enchant-lsmod-2", "-list-dicts"], capture_output=True, text=True, timeout=60).stdout
     except OSError:
