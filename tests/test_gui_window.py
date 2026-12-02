@@ -200,8 +200,8 @@ def test_the_details_panel_shows_what_is_selected(files, tmp_path):
 def test_what_qt_itself_says_goes_to_the_log_and_the_app_log(files, tmp_path):
     (state,) = window(tmp_path, [{"do": "qt-warning", "text": "a widget is unhappy 4711"}, *drop(files / "Movie" / "Movie BD.mkv"), dict(STATE)])
     assert "WARNING: [Qt] a widget is unhappy 4711" in state["log"]
-    app_log = (tmp_path / "logs" / "vsg.log").read_text(encoding="utf-8")
-    assert "[Qt] a widget is unhappy 4711" in app_log
+    (log_file,) = (tmp_path / "logs").glob("vsg-gui_*.log")
+    assert "WARNING: [Qt] a widget is unhappy 4711" in log_file.read_text(encoding="utf-8")
 
 
 def test_a_step_that_cannot_be_done_ends_the_run(tmp_path):

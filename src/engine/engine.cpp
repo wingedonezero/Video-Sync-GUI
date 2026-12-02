@@ -14,6 +14,7 @@
 #include <json.hpp>
 
 #include "base/crash.h"
+#include "base/folders.h"
 #include "base/log.h"
 #include "base/process.h"
 #include "base/pytext.h"
@@ -28,6 +29,7 @@
 #include "analysis/frame_match.h"
 #include "base/shared_block.h"
 #include "engine/gpu_worker.h"
+#include "engine/text.h"
 #include "jobs/discover.h"
 #include "media/hash.h"
 #include "media/probe.h"
@@ -73,34 +75,101 @@ Engine::Engine(EventSink sink) : sink_(std::move(sink)) {
     });
 }
 
-Engine::~Engine() { log_set_sink({}); }
+Engine::~Engine() {
+    // a program that stays open: its last line tells an orderly end from a crash
+    if (session_) log_app("=== {} ended ===", program_);
+    log_set_sink({});
+}
 
 void Engine::send(const Event &event) const {
+    if (results_to_file_ && !std::holds_alternative<EventLog>(event) && !std::holds_alternative<EventProgress>(event)) {
+        if (const std::string text = event_text(event); !text.empty()) log_job_line(text);
+    }
     if (sink_) sink_(event);
 }
 
 Status Engine::finish(const std::string &command, Status status) {
     if (cancel_.load()) status = Status::Cancelled;
     send(EventResult{command, status});
+    // the app log keeps one line of every command; what it did step by step is not its business
+    log_in_command(false);
+    log_app("{}: {}", command, status_name(status));
     return status;
 }
 
 void Engine::cancel() { cancel_.store(true); }
 
 // A command starts with no cancel pending: a cancel is for the command running when it was asked.
-void Engine::begin() { cancel_.store(false); }
+void Engine::begin() {
+    cancel_.store(false);
+    log_in_command(true);
+}
+
+Folders Engine::where() const { return resolve_folders(settings_, program_dir(), settings_.path()); }
+
+bool Engine::make_folders(const Folders &folders) {
+    bool all = true;
+    for (const Folder &folder : folders.all()) {
+        if (!folder.made) continue;
+        std::error_code ec;
+        std::filesystem::create_directories(folder.path, ec);
+        if (ec) {
+            log_msg(Msg::FolderNotMade, LogLevel::Warning, "The {} folder could not be made: {}: {}", folder.name, folder.path, ec.message());
+            all = false;
+        }
+    }
+    return all;
+}
+
+Status Engine::folders(bool make) {
+    begin();
+    const Folders found = where();
+    const bool made = !make || make_folders(found);
+    EventFolders event;
+    event.settings_file = settings_.path();
+    for (Folder &folder : found.all()) {
+        std::error_code ec;
+        const bool exists = std::filesystem::is_directory(folder.path, ec);
+        event.folders.push_back({std::move(folder), exists});
+    }
+    send(event);
+    return finish("folders", made ? Status::Ok : Status::Failed);
+}
 
 Status Engine::init(const EngineOptions &options) {
     show_detail_ = options.verbose;
-    std::string path = options.config_path.empty() ? program_dir() + "/vsg.toml" : options.config_path;
+    program_ = options.program;
+    session_ = options.session;
+    std::error_code ec;
+    std::string path = options.config_path;
+    bool moved = false;
+    if (path.empty()) {
+        path = default_settings_file(program_dir());
+        std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
+        // Before there was a .config folder the settings file was next to
+        // the programs: such a file is taken along, once.
+        const std::string before = program_dir() + "/vsg.toml";
+        if (!std::filesystem::exists(path, ec) && std::filesystem::exists(before, ec)) {
+            std::filesystem::rename(before, path, ec);
+            moved = !ec;
+        }
+    }
 
     // The app log lives beside the settings file, so a test or a second
-    // install with its own settings file gets its own log.
-    std::error_code ec;
+    // set-up with its own settings file gets its own log. A program that
+    // stays open starts a file of its own; one that runs a command adds to
+    // the one file of its name.
     std::filesystem::path log_dir = std::filesystem::absolute(path, ec).parent_path() / "logs";
     std::filesystem::create_directories(log_dir, ec);
-    if (auto r = log_open_app_file((log_dir / "vsg.log").string()); !r) log_error(r.error());
+    if (options.session) {
+        if (auto r = log_open_session_file(log_dir.string(), options.program); !r) log_error(r.error());
+    } else {
+        if (auto r = log_open_app_file((log_dir / (options.program + ".log")).string()); !r) log_error(r.error());
+    }
     install_crash_handler();
+    log_app("=== {} {} started{}{} ===", options.program, VSG_VERSION, options.command_line.empty() ? "" : ": ", options.command_line);
+    log_app_ready();
+    if (options.session || moved) log_app("settings file: {}{}", path, moved ? " (moved here from beside the programs)" : "");
 
     if (auto r = settings_.load(path); !r) {
         log_error(r.error());
@@ -113,6 +182,22 @@ Status Engine::init(const EngineOptions &options) {
         }
     }
     show_detail_ = options.verbose || settings_.get_text("log.level") == "detail";
+
+    const Folders found = where();
+    if (options.session) make_folders(found); // as the Python app does when it opens
+    // a program that stays open says once where it keeps things (the command line: `vsg folders`)
+    for (const Folder &folder : found.all()) {
+        if (!options.session) break;
+        const bool there = std::filesystem::is_directory(folder.path, ec);
+        log_app("folder {}: {}{}", folder.name, folder.path, there ? "" : " (not there)");
+    }
+    if (!options.log_path.empty()) {
+        if (auto r = log_open_job_files(options.log_path, ""); !r) {
+            log_error(r.error());
+            return Status::Failed;
+        }
+        results_to_file_ = true;
+    }
     return Status::Ok;
 }
 
@@ -500,7 +585,7 @@ bool Engine::separate_pair(std::vector<float> &ref, std::vector<float> &tgt, int
     say(std::format("[SOURCE SEPARATION] Model: {}", model_name));
     say(std::format("[SOURCE SEPARATION] Applying to Source 1 vs {} comparison", role));
     std::string folder = settings_.get_text("analysis.source_separation_model_dir");
-    if (folder.empty()) folder = program_dir() + "/.config/models/separation";
+    if (folder.empty()) folder = where().separation_models;
     const auto gave_up = [&](const Error &error, const char *which) {
         log_line({LogLevel::Warning, error.code, {}, error.text, false});
         say(std::format("[SOURCE SEPARATION] {} separation failed, using original audio for both", which));
@@ -1048,11 +1133,11 @@ Status Engine::ocr(const Ocr &work) {
     job.output_path = py::path_with_suffix(work.input, ".ass"); // the name the report carries, as in the Python app: the track's, ending .ass
     job.language = work.language;
     job.engine_name = engine_name;
-    job.config_dir = settings_.get_text("ocr.config_dir").empty() ? program_dir() + "/.config/ocr" : settings_.get_text("ocr.config_dir");
+    const Folders folders = where();
+    job.config_dir = folders.ocr;
     job.logs_dir = logs_folder;
     job.debug_dir = work.debug_folder.empty() ? logs_folder : work.debug_folder;
-    const std::string &fonts = settings_.get_text("fonts.directory");
-    job.fonts_dir = !fonts.empty() && std::filesystem::exists(fonts) ? fonts : program_dir() + "/.config/fonts";
+    job.fonts_dir = folders.fonts;
     job.timestamp = stamp;
     job.started = micros ? std::format("{}.{:06d}", iso, micros) : std::string(iso);
     job.fixups.cleanup_enabled = settings_.get_bool("ocr.cleanup_enabled");
@@ -1078,7 +1163,7 @@ Status Engine::ocr(const Ocr &work) {
         log_text(LogLevel::Info, "[OCR] Reading from saved answers ({}): the model is not started", py::path_name(work.answers_in));
     } else {
         std::string model_dir = settings_.get_text("ocr.model_dir");
-        if (model_dir.empty()) model_dir = program_dir() + "/.config/models/ocr/PaddleOCR-VL-1.5-transformers";
+        if (model_dir.empty()) model_dir = folders.ocr_model;
         const std::string model = model_dir + "/model.safetensors", tokenizer = model_dir + "/tokenizer.json";
         if (::access(model.c_str(), R_OK) != 0 || ::access(tokenizer.c_str(), R_OK) != 0)
             return failed({Msg::OcrModelMissing, "[OCR] ERROR: the OCR model (model.safetensors, tokenizer.json) was not found in: " + model_dir});
@@ -1293,7 +1378,7 @@ Status Engine::video_verify(const VideoVerify &work) {
             nlohmann::json request = {{"backend", backend_name}, {"hash_size", hash_size}, {"memory_share", settings_.get_number("gpu.memory_share")}};
             if (backend_name == "sscd_mixup") {
                 std::string folder = settings_.get_text("video_verified.model_dir");
-                if (folder.empty()) folder = program_dir() + "/.config/models/sscd";
+                if (folder.empty()) folder = where().frame_models;
                 const std::string model = folder + "/sscd_disc_mixup.torchscript.pt";
                 if (::access(model.c_str(), R_OK) != 0)
                     return fail(Msg::FrameMatchModelMissing, std::format("SSCD disc_mixup weights not found at: {}", model));

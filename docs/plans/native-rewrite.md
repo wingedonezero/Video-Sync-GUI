@@ -68,6 +68,7 @@ Started 2026-11-13.
 | 6f (part 6). The OCR report and the debug folder (`src/ocr/report`, `debug`, `record`, `annotate`, `png`; `src/base/pyjson`; `libs/opencv`) | `OcrReport` (every event, the unknown words with the spell checker's suggestions, the totals; the JSON file and the short summary), `OcrDebugger` (the debug folder: its text and JSON files and its pictures), `record_subtitle` (what one read subtitle leaves in both), `annotate_lines` and `draw_regions` (the pictures with boxes and labels, drawn with OpenCV), `write_png`, `py::JsonWriter` (Python's JSON layout, shared with the track's JSON form). OpenCV 5.1.0 in `libs/`, its core and image-processing modules built by `mk/opencv.mk`. `vsg-unit ocr-debug`. **Same as the Python app on 12 runs over 9 made tracks: all 1,516 files, the text and JSON files byte for byte, the 1,400 pictures pixel for pixel (labels included)** |
 | 6f (part 7). A whole track: `vsg ocr` (`src/ocr/track`, the engine's `ocr` call, `vsg-gpu ocr-session`) | `vsg ocr <track> [<out>]`: a `.idx` (or its `.sub`) or `.sup` read by the track's parser, every subtitle put to the model in the GPU worker (kept running for the track), the lines fixed up, recorded and made into a track; the subtitle file, the track's JSON form, the report and the debug folder written. `run_track` in `src/ocr`; the `ocr` settings (14) and `fonts.directory`; `EventOcr`. What the model said can be saved (`--save-answers`) and a run made from such a file without the model (`--answers`). **Same as the Python app's `run_ocr_unified` on 28 cases over real VobSub and PGS files (given the same answers: the track, the report, the debug folder), and on four real tracks: from the Python model's answers every one of 523 files is the Python app's; with the native model the words are the same on all 97 subtitles and all 91 lines of the tracks are identical.** Piece 6f is complete |
 | GUI, step 1. Which files make a job, and the main window with its queue (`src/jobs/discover`: a new module; `src/gui`) | `vsg jobs <source 1> [<source 2> ...]`, `Engine::jobs`, `EventJobs`: a file for Source 1 gives one job with every other source that is a file; a folder gives a batch, a job for every video in it with the files of the same name from the other folders; the jobs in the order the queue shows them (numbers in a name by value, letters without case). The main window (`vsg-gui`): the queue as a tree (a job added alone is a row; a batch is one row that opens into its jobs and stays together), the add pop-up (opened by the button, by a file or folder dropped on the window, or by paths on the command line), remove, clear, move up and down, a details panel (a source's tracks from `Engine::track_list`), the log; Qt's own messages into the log and the app log. Run queue, Analyze only, Stop, Settings, Configure and the layout actions are on the window, switched off. **Same as the Python app's `discover_jobs`, add-job dialog and queue order on 52 cases (507 jobs) over a made tree of 406 files, folders, links and pipes** |
+| GUI, step 2. The folders and the app log (`src/base/folders`, `src/base/log`) | `vsg folders [make]`, `Engine::folders`, `EventFolders`: every folder the app keeps things in, from one place (`resolve_folders`): `.config` next to the programs (the settings file `vsg.toml`, `logs`, `ocr`, `fonts`, `models`), `sync_output` and `temp_work` beside it; the settings `paths.output_folder` and `paths.temp_root`. The window makes its folders when it opens, as the Python app does. The app log is apart from what a command does: the command line adds to one `logs/vsg.log` (the run's first line, warnings and errors, how the command ended; put aside at 2 MB, three old files kept), the window starts a file of its own at every start (`logs/vsg-gui_<date>_<time>.log`, the newest ten kept). In it too: what Qt and libraries say, and what anything writes straight to the terminal (`log_capture_stderr`), also the last words before a crash. `--log <file>` keeps a command's whole run (its lines and its results) in a file. Not a port: the Python app has no app log |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -97,11 +98,11 @@ next, not what is built.
 - **A rotating app log, for the GUI above all.** Messages of the app and of
   libraries that today only show in the terminal the Python app was
   started from must end up in it; the job log only holds what happens
-  during a job. What is there: `logs/vsg.log` beside the settings file,
-  kept between runs, moved to `vsg.log.1` when it passes 5 MB, with a
-  crash's call stack. Not there yet: Qt's own messages, FFmpeg's own
-  messages from inside our programs, and whatever a library writes
-  straight to the terminal; more than one old file kept.
+  during a job. Done 2026-12-02 (GUI, step 2): the app log holds the
+  app's own business and not what a command does; the window starts a
+  new file at every start and keeps ten; Qt's messages, FFmpeg's (from
+  inside our programs), what a library writes straight to the terminal
+  and a crash's call stack are in it.
 - **What was found not connected or different in the Python app** (the
   Blu-ray settings, the parked items) is come back to later.
 - **The order agreed on 2026-12-01**, each step an engine call with its
@@ -221,33 +222,29 @@ first, so the rewrite is nearly whole, then come back to these.
   The queue is not kept between runs; rows are moved with the buttons,
   not by dragging; a job's status is always "Needs Configuration" (it is
   the layouts that say otherwise).
-- **The folders a job needs are not there yet** (maintainer, 2026-12-01:
-  not to be lost): the temp folder (`temp_root`: made when needed, a
-  job's work folder inside it), the output folder (`output_folder`) and
-  the logs folder (`logs_folder`) are settings of the Python app with no
-  native setting so far. The job layouts live in the temp folder
-  (`temp_root/job_layouts/<job id>.json`): a layout is kept from the
-  moment a job is configured until the queue has run or is cleared
+- **What uses the temp and output folders is not there yet** (maintainer,
+  2026-12-01: not to be lost). The folders and their settings are (GUI,
+  step 2). Still to come: a job's work folder inside the temp folder and
+  its clean-up; the job layouts, which the Python app keeps in the temp
+  folder (`temp_root/job_layouts/<job id>.json`) from the moment a job
+  is configured until the queue has run, is cancelled or the app closes
   (`cleanup_all`), so a status "Configured" is what is on disk, not what
-  the window remembers. They come with the folders (the `.config`
-  folder, below) and with the layouts step.
-- **No `.config` folder yet.** The Python app keeps one beside itself
-  (OCR word lists, fonts, model folders, logs, reports, favourite
-  colours, track names); here there is `vsg.toml` and `logs/` beside the
-  programs and the model folder settings are empty.
-- **The app log and the job logs are one file** (`logs/vsg.log` takes
-  every line of every command of both programs and only moves aside at
-  5 MB). Wanted (maintainer, 2026-12-01): the app's own log (start-up,
-  crashes, what Qt and libraries say, one line per job or command)
-  apart from the job logs, an old app log put aside when the app starts
-  again, and the command line working sensibly with it.
+  the window remembers; the frame indexes and the style editor's files
+  there (`vs_indexes`, `style_editor`); a job's own log, which the
+  Python app writes into the job's output folder (`<Source 1's name>.log`);
+  the batch reports, which it writes to its `logs_folder` setting
+  (`.config/logs`): that setting has no native one yet.
+- **Of the Python app's `.config` folder, not there yet**: the reports,
+  the favourite colours and the track names (each comes with its piece).
 - **Downloads** (maintainer, 2026-12-01): whatever the app needs to
   fetch (the models) is to be fetched by a `vsg` command and from the
   settings window alike, into the place the app looks in; the files of
   the Python install are not copied over.
-- **The app log after step 1**: Qt's own messages are in. Still not:
-  FFmpeg's own messages from inside our programs, what a library writes
-  straight to the terminal, more than one old file kept.
+- **The sanitizer's report in a debug build of the window** is written
+  to the captured terminal stream as the program dies; a callback hands
+  what is in the pipe on (`__sanitizer_set_death_callback`). Not tested:
+  no test makes the window fail a sanitizer check on purpose. The crash
+  record itself is tested in the release build only, as before.
 
 ### Ported and matched
 
@@ -1156,6 +1153,14 @@ gives what the Python app gives).
 
 ### Differences from the Python app, on purpose
 
+- **The settings file is inside `.config`** (`.config/vsg.toml` next to
+  the programs); the Python app's `settings.json` is beside the app. All
+  models are under `.config/models`; the Python app has `models/` beside
+  the app for some and `.config/audio_separator_models` for others. The
+  output and temp folders are where the Python app has them
+  (`sync_output`, `temp_work`).
+- **There is an app log.** The Python app has none: what is not a job's
+  goes to the terminal it was started from, and is lost without one.
 - **The queue is in the main window** (maintainer, 2026-12-01), not in a
   window of its own, and a folder's jobs are one row that opens into
   them: the batch moves and is removed as a whole, and a job of it moves
@@ -1862,6 +1867,43 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 - **zimg releases**: 3.0.5 (2023-06, the system's) and 3.0.6 (2025-08:
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
+
+#### GUI, step 2: the folders and the app log, notes (2026-12-02)
+
+- **What the app log takes** (`src/base/log.cpp`, `for_app_log`): a
+  warning or an error; a line with a source (a library: Qt, FFmpeg,
+  "stderr"); any line logged while no command runs (the program starting:
+  the settings file brought up to date); and the lines written for it
+  alone (`log_app`: the start with the command line, every command's
+  end, a window's folders and its orderly end). A command's own info
+  lines go to the front end and to a job's files, not here. The engine
+  marks a command's start and end (`log_in_command`).
+- **A line that comes before the file is open is kept and written once it
+  is** (`log_app_ready`): Qt speaks up while the window opens, before the
+  engine has read where the logs go.
+- **The terminal's error stream is captured by the window only**
+  (`log_capture_stderr`): the stream becomes a pipe, a thread hands every
+  piece on to the real terminal as it is and makes a log line of every
+  whole line. The command line's terminal is its user interface and is
+  left alone. Before the window ends the stream is put back and the
+  thread waited for (`log_release_stderr`); at a fatal signal the crash
+  handler empties the pipe itself (`log_drain_stderr`, only calls that
+  are safe there).
+- **Times in the log are local**; they were UTC.
+- **The settings file from before** (`vsg.toml` next to the programs) is
+  moved into `.config` the first time a program starts without
+  `--config`; the app log says so. The old `logs/` folder next to the
+  programs is left where it is.
+- **The logs are beside the settings file in use**, so a test's settings
+  file has its own logs; every other folder is next to the programs or
+  where its setting says.
+- **Tests of the folders next to the programs** give the built program a
+  second name in a folder of the test's (a hard link).
+- **22 rules broken on purpose; all fail a test.** The release build's
+  own tests (the crash record of the command line and of the window)
+  pass. Whole suite, debug build: 1,773 passed, 2
+  skipped (the two tests of the crash record, which run in the release
+  build).
 
 #### GUI, step 1: job discovery and the main window, notes (2026-12-01)
 

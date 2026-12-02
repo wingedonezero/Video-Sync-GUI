@@ -23,9 +23,16 @@
 namespace vsg {
 
 struct EngineOptions {
-    std::string config_path;       // empty: vsg.toml next to the program
+    std::string config_path;       // empty: .config/vsg.toml next to the programs
     std::vector<std::string> sets; // "group.key=value", for this run only
     bool verbose = false;          // detail lines too, whatever log.level says
+    std::string program = "vsg";   // the program's name: its app log is named after it
+    std::string command_line;      // what was asked of it, for the app log
+    // A program that stays open (the GUI): an app log of its own for every
+    // start, and the folders it keeps things in made when it starts. Without
+    // it (the command line): one app log, appended to.
+    bool session = false;
+    std::string log_path; // this run's log lines and results into this file too (not the detail lines)
 };
 
 class Engine {
@@ -43,6 +50,9 @@ class Engine {
     // Commands. Each ends with an EventResult.
     Status settings();                     // every setting in effect
     Status tools();                        // the external programs: found, version
+    // Where the app keeps things (base/folders.h), and which of the folders
+    // are there; with make, the ones a window makes at its start are made.
+    Status folders(bool make);
     Status probe(const std::string &path); // a media file's streams
     Status gpu_info();                     // starts the GPU worker and reports what it finds
     // mkvmerge's arguments for the merge plan in a JSON file (mux/plan_json.h),
@@ -178,6 +188,11 @@ class Engine {
     Settings settings_;
     std::atomic<bool> cancel_{false};
     bool show_detail_ = false;
+    std::string program_ = "vsg";
+    bool session_ = false;
+    bool results_to_file_ = false; // --log: a command's results are written to the file too
+    Folders where() const; // the folders by the settings in effect now
+    bool make_folders(const Folders &folders);
 
     void begin();
     media::ToolLogOptions tool_log_options() const;

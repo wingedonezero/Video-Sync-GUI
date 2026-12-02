@@ -25,6 +25,7 @@
 #include "audio/samples.h"
 #include "base/log.h"
 #include "media/probe.h"
+#include "base/folders.h"
 #include "jobs/discover.h"
 #include "media/mkv_info.h"
 #include "media/tools.h"
@@ -96,6 +97,16 @@ struct EventTracks {
 // A source's tracks as the selection dialog lists them.      (JSON "track_list")
 struct EventTrackList {
     std::vector<media::ListedTrack> tracks;
+};
+
+// Where the app keeps things.                                (JSON "folders")
+struct EventFolders {
+    struct Row {
+        Folder folder;
+        bool exists = false;
+    };
+    std::string settings_file;
+    std::vector<Row> folders;
 };
 
 // The jobs found for the sources named, in the queue's order.  (JSON "jobs")
@@ -309,7 +320,7 @@ struct EventResult {
 
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
-                 EventTrackList, EventJobs, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
+                 EventTrackList, EventFolders, EventJobs, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
                  EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
                  EventVideoComparison, EventFrameTable, EventToolOutput, EventResult>;
 

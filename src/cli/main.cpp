@@ -37,6 +37,9 @@ commands:
                              the jobs these sources give: one for a file; for a folder one
                              for every video in it, with the files of the same name in the
                              other sources' folders ("" for a source not given)
+  folders [make]             where the app keeps things (settings, logs, output, work files,
+                             OCR lists, fonts, models) and which folders are there; with
+                             make, the ones the window makes when it opens are made
   extract <file> <folder>    extract tracks into a folder (--role, --tracks)
   attachments <file> <folder>
                              extract the font attachments into a folder (--role)
@@ -98,7 +101,8 @@ commands:
 
 options:
   --json                     one JSON record per event instead of text
-  --config <file>            the settings file (default: vsg.toml next to the program)
+  --config <file>            the settings file (default: .config/vsg.toml next to the programs)
+  --log <file>               this run's log lines and results into this file too (added to its end)
   --set group.key=value      a setting for this run only; may be given more than once
   --role <name>              track-list, extract, attachments: the source the file is
                              ("Source 1", the default); correlate: the second file's
@@ -616,6 +620,14 @@ json to_json(const vsg::EventTracks &e) {
             {"attachments", std::move(attachments)}};
 }
 
+json to_json(const vsg::EventFolders &e) {
+    json folders = json::array();
+    for (const vsg::EventFolders::Row &row : e.folders)
+        folders.push_back({{"name", row.folder.name}, {"path", row.folder.path}, {"use", row.folder.use}, {"made_at_start", row.folder.made},
+                           {"exists", row.exists}});
+    return {{"event", "folders"}, {"settings_file", e.settings_file}, {"folders", std::move(folders)}};
+}
+
 json to_json(const vsg::EventJobs &e) {
     json jobs = json::array();
     for (const vsg::jobs::Job &job : e.jobs) {
@@ -698,6 +710,7 @@ const Command kCommands[] = {
     {"probe", 1, 1, "probe takes one file"},
     {"tracks", 1, 1, "tracks takes one file"},
     {"track-list", 1, 1, "track-list takes one file"},
+    {"folders", 0, 1, "folders takes nothing, or the word make"},
     {"jobs", 0, 64, "jobs takes Source 1 and, if wanted, more sources (each a file or a folder)"},
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
@@ -739,6 +752,8 @@ std::optional<std::vector<int64_t>> parse_ids(std::string_view text) {
 
 int main(int argc, char **argv) {
     vsg::EngineOptions options;
+    // what was asked, as typed, for the app log
+    for (int i = 0; i < argc; i++) options.command_line += (i ? " " : "") + vsg::py::shell_quote(i ? argv[i] : "vsg");
     bool as_json = false;
     std::string role = "Source 1";
     bool role_given = false;
@@ -782,6 +797,10 @@ int main(int argc, char **argv) {
             const char *v = value("--set");
             if (!v) return 2;
             options.sets.emplace_back(v);
+        } else if (arg == "--log") {
+            const char *v = value("--log");
+            if (!v) return 2;
+            options.log_path = v;
         } else if (arg == "--remove-dialnorm") {
             remove_dialnorm = true;
         } else if (arg == "--separate") {
@@ -894,6 +913,10 @@ int main(int argc, char **argv) {
     if (command == "tracks") status = engine.tracks(args[0]);
     if (command == "track-list") status = engine.track_list(args[0], role);
     if (command == "jobs") status = engine.jobs(args);
+    if (command == "folders") {
+        if (!args.empty() && args[0] != "make") return usage_error(known->usage);
+        status = engine.folders(!args.empty());
+    }
     if (command == "mux-options") status = engine.mux_options(args[0]);
     if (command == "extract") status = engine.extract(args[0], args[1], role, track_ids);
     if (command == "attachments") status = engine.attachments(args[0], args[1], role);

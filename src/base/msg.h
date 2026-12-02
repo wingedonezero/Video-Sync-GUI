@@ -25,6 +25,7 @@ enum class Msg : int {
     FileUnreadable = 120,
     FileWriteFailed = 121,
     SharedMemoryFailed = 122,
+    FolderNotMade = 123,      // a folder the app keeps things in could not be made
 
     // 200: processes and external tools
     ProcessStartFailed = 200,

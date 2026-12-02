@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 
+#include <csignal>
 #include <cstdio>
 #include <set>
 #include <utility>
@@ -724,6 +725,22 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         const auto items = rows();
         if (!items || items->isEmpty()) return false;
         Q_EMIT tree_->itemDoubleClicked(items->first(), 0);
+        return true;
+    }
+    if (what == QLatin1String("stderr")) {
+        // as a library would: straight to the terminal's error stream
+        std::fputs(qPrintable(step.value(QStringLiteral("text")).toString() + QLatin1Char('\n')), stderr);
+        std::fflush(stderr);
+        // the line comes back through the log: give it the time to
+        QTimer::singleShot(300, this, &MainWindow::runTestStep);
+        testScheduled_ = true;
+        return true;
+    }
+    if (what == QLatin1String("crash")) {
+        // a library's last words, and the program dies before anything could read them
+        std::fputs(qPrintable(step.value(QStringLiteral("text")).toString() + QLatin1Char('\n')), stderr);
+        std::fflush(stderr);
+        std::raise(SIGSEGV);
         return true;
     }
     if (what == QLatin1String("qt-warning")) {

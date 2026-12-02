@@ -112,7 +112,9 @@ src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              source separation with it, the descriptors of pictures for
              the frame matcher: pHash and SSCD mixup, the OCR model:
              PaddleOCR-VL from its safetensors and tokenizer files)
-src/base/    log, errors, message numbers, settings, exact types, processes,
+src/base/    log (the app log apart from a job's log files), the folders
+             the app keeps things in, errors, message numbers, settings,
+             exact types, processes,
              file mapping, shared memory, Python's text rules (pytext: its
              digits, spaces, rounding, lower case, ...), Python's JSON
              layout (pyjson),
@@ -173,6 +175,15 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
 - **Comments say why**, in plain words; headers open with what the file is for.
 - **Tests never write to the system temp folder** (it may be a RAM disk):
   pytest's temp files go to `build/pytest-tmp`.
+- **The app log is not a job log.** It takes warnings, errors, what
+  libraries say and the lines written for it (`log_app`: a start, a
+  command's end). What a command does step by step goes to the front end
+  and, in a job, to the job's own log files. The command line adds to
+  `logs/vsg.log`; the window starts a file at every start.
+- **A folder the app uses is asked of `resolve_folders`** (`src/base/folders.h`),
+  never put together from the program's folder in place: `.config` next to
+  the programs (settings, logs, OCR lists, fonts, models), `sync_output`,
+  `temp_work`. `vsg folders` lists them.
 - **The GUI holds no rule.** What a window shows is an engine call's
   answer; a rule a dialog needs is written in a module, gets an engine
   call and a `vsg` command, and the window uses that.

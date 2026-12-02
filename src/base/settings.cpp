@@ -35,6 +35,12 @@ const std::vector<SettingDef> &table() {
          "In compact mode, log this many of a tool's last lines when it fails.", false},
         {"log", "progress_step", SettingKind::Int, "20", 1, 100, {},
          "In compact mode, log a tool's progress every this many percent.", false},
+        {"paths", "output_folder", SettingKind::Text, "", 0, 0, {},
+         "The folder jobs write their files to. Empty: sync_output next to the programs.", false},
+        {"paths", "temp_root", SettingKind::Text, "", 0, 0, {},
+         "The folder for work files: a job's extracted tracks, the layouts of the jobs in the queue.\n"
+         "Empty: temp_work next to the programs.",
+         false},
         {"tools", "mkvmerge", SettingKind::Text, "", 0, 0, {},
          "Path of the mkvmerge program. Empty: the one found on PATH.", false},
         {"tools", "mkvextract", SettingKind::Text, "", 0, 0, {},

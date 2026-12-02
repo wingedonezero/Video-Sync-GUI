@@ -94,6 +94,13 @@ std::string text_of(const EventTrackList &e) {
     return out;
 }
 
+std::string text_of(const EventFolders &e) {
+    std::string out = std::format("settings file: {}\nfolders:", e.settings_file);
+    for (const EventFolders::Row &row : e.folders)
+        out += std::format("\n  {:<18} {}{}\n  {:<18}   {}", row.folder.name, row.folder.path, row.exists ? "" : "   (not there)", "", row.folder.use);
+    return out;
+}
+
 std::string text_of(const EventJobs &e) {
     std::string out = e.batch ? std::format("{} job(s), a batch from {}:", e.jobs.size(), e.folder) : std::format("{} job(s):", e.jobs.size());
     for (size_t i = 0; i < e.jobs.size(); ++i) {

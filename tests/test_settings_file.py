@@ -106,6 +106,8 @@ DEFAULTS = {
     "ocr.model_dir": "",
     "ocr.config_dir": "",
     "fonts.directory": "",
+    "paths.output_folder": "",
+    "paths.temp_root": "",
     "gpu.device": "0",
     "gpu.memory_share": "0.75",
 }
@@ -279,13 +281,16 @@ def test_the_app_log_is_kept_beside_the_settings_file(config):
     vsg(config, "settings")
     log_file = config.parent / "logs" / "vsg.log"
     first_run = log_file.read_text().splitlines()
-    # warnings and info lines are kept (here: the removal, then each setting added)
-    assert "WARNING: Settings file: stray is no setting: removed (#102)" in first_run[0]
-    assert all("added at its default" in line and "(#103)" in line for line in first_run[1:]) and len(first_run) > 1
-    assert first_run[0][:4].isdigit() and first_run[0][4] == "-"  # each line starts with its date
+    # the run's first line, then what the program did to its settings file while it started
+    # (here: the removal, then each setting added), then how the command ended
+    assert f"=== vsg 0.1.0 started: vsg --json --config {config} settings ===" in first_run[0]
+    assert "WARNING: Settings file: stray is no setting: removed (#102)" in first_run[1]
+    assert all("added at its default" in line and "(#103)" in line for line in first_run[2:-1]) and len(first_run) > 4
+    assert first_run[-1].endswith(" settings: ok")
+    assert all(line[:4].isdigit() and line[4] == "-" for line in first_run)  # each line starts with its date
 
     vsg(config, "--set", "gpu.nothing=1", "settings")
     both_runs = log_file.read_text().splitlines()
     assert both_runs[: len(first_run)] == first_run  # appended to, not replaced
-    assert len(both_runs) == len(first_run) + 1
+    assert len(both_runs) == len(first_run) + 2 and "started" in both_runs[-2] and "ERROR: " in both_runs[-1]
     assert "ERROR: gpu.nothing is no setting (#105)" in both_runs[-1]

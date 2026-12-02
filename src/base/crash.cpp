@@ -44,7 +44,9 @@ void report(int fd, int signal_number, void *const *frames, int count) {
 void on_fatal_signal(int signal_number) {
     void *frames[64];
     int count = ::backtrace(frames, 64);
-    report(STDERR_FILENO, signal_number, frames, count);
+    // what a library wrote to the terminal just before (a captured stream) first
+    log_drain_stderr();
+    report(log_terminal_fd(), signal_number, frames, count);
     report(log_app_fd(), signal_number, frames, count);
     // Back to the default action, so the exit status still names the signal.
     ::signal(signal_number, SIG_DFL);

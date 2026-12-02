@@ -43,11 +43,23 @@ void qtMessage(QtMsgType type, const QMessageLogContext &context, const QString 
 
 int main(int argc, char **argv) {
     qInstallMessageHandler(qtMessage);
+    // Nobody watches the terminal of a program started from the desktop:
+    // what a library writes there becomes a log line (the terminal still
+    // gets it). Put back before the program ends, so nothing is lost on the way.
+    struct Captured {
+        Captured() {
+            if (auto r = vsg::log_capture_stderr(); !r) vsg::log_error(r.error());
+        }
+        ~Captured() { vsg::log_release_stderr(); }
+    } captured;
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("vsg-gui"));
     QApplication::setApplicationVersion(QStringLiteral(VSG_VERSION));
 
     vsg::EngineOptions options;
+    options.program = "vsg-gui";
+    options.session = true; // an app log for this start, and the folders made
+    for (int i = 1; i < argc; i++) options.command_line += (i > 1 ? " " : "") + std::string(argv[i]);
     MainWindow::Start start;
     for (int i = 1; i < argc; i++) {
         std::string_view arg = argv[i];
@@ -69,7 +81,11 @@ int main(int argc, char **argv) {
         }
     }
 
-    MainWindow window(std::move(options), std::move(start));
-    window.show();
-    return QApplication::exec();
+    int result = 0;
+    {
+        MainWindow window(std::move(options), std::move(start));
+        window.show();
+        result = QApplication::exec();
+    } // the window and the engine end here: the app log's last line is written
+    return result;
 }
