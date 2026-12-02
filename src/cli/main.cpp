@@ -43,6 +43,25 @@ commands:
   folders [make]             where the app keeps things (settings, logs, output, work files,
                              OCR lists, fonts, models) and which folders are there; with
                              make, the ones the window makes when it opens are made
+  setup <source 1> [<source 2> ...]
+                             a job's set-up as its window opens with it: every source's tracks,
+                             which sources can give the chapters, and the rows of the job's saved
+                             layout when it has one. With --steps <file> the steps of that file
+                             are done to it (add a track, tick Default, move a row, ...: a JSON
+                             object with a list "steps") and the result is saved as the job's
+                             layout. Sources that give several jobs: --job <n>, as jobs lists them
+  layout <source 1> [<source 2> ...]
+                             the job's saved layout (--job <n> among several)
+  layout-states <source 1> [<source 2> ...]
+                             which of the jobs these sources give have a layout
+  layout-paste <source 1> [<source 2> ...]
+                             inside a batch (sources that are folders): the layout of job
+                             --from <n> made the layout of every other job, or of those in
+                             --to <n,n,...>; a job whose tracks are not the same, track for track,
+                             is skipped
+  layout-remove <source 1> [<source 2> ...]
+                             the layouts of the jobs these sources give, removed
+  layout-clear               every layout removed
   analyze <source 1> <source 2> [<source 3> ...]
                              a job's first step for the jobs these sources give (see jobs): the
                              delay of every other source against Source 1, by their audio (or by
@@ -681,9 +700,63 @@ json to_json(const vsg::EventJobs &e) {
     return {{"event", "jobs"}, {"batch", e.batch}, {"folder", e.folder}, {"jobs", std::move(jobs)}};
 }
 
-json to_json(const vsg::EventTrackList &e) {
+json track_list_json(const std::vector<vsg::media::ListedTrack> &list);
+
+json sources_json(const vsg::jobs::Job &job) {
+    json sources = json::array(); // in order: Source 1 first
+    for (const vsg::jobs::Source &s : job.sources) sources.push_back({s.name, s.path});
+    return sources;
+}
+
+json source_settings_json(const std::vector<vsg::jobs::SourceSettings> &all) {
+    json out = json::array();
+    for (const vsg::jobs::SourceSettings &s : all)
+        out.push_back({{"source", s.source},
+                       {"correlation_ref_track", s.correlation_ref_track ? json(*s.correlation_ref_track) : json()},
+                       {"correlation_source_track", s.correlation_source_track ? json(*s.correlation_source_track) : json()},
+                       {"use_source_separation", s.use_source_separation}});
+    return out;
+}
+
+json to_json(const vsg::EventSetup &e) {
+    const vsg::jobs::Setup &s = e.setup;
     json tracks = json::array();
-    for (const vsg::media::ListedTrack &t : e.tracks)
+    for (const auto &[source, list] : s.tracks) tracks.push_back({{"source", source}, {"tracks", track_list_json(list)}});
+    json choices = json::array();
+    for (const vsg::jobs::ChapterChoice &c : s.chapter_choices)
+        choices.push_back({{"source", c.source}, {"usable", c.usable}, {"why_not", c.why_not}, {"probed", c.probed}});
+    return {{"event", "setup"},
+            {"job_id", e.job_id},
+            {"sources", sources_json(e.job)},
+            {"listed", vsg::setup::available_sources(s.tracks)},
+            {"tracks", std::move(tracks)},
+            {"rows", json::parse(vsg::setup::rows_text(s.rows))},
+            {"attachment_sources", s.attachment_sources},
+            {"chapter_source", s.chapter_source},
+            {"chapter_choices", std::move(choices)},
+            {"source_settings", source_settings_json(s.source_settings)},
+            {"from_saved", s.from_saved}};
+}
+
+json to_json(const vsg::EventLayout &e) {
+    return {{"event", "layout"},
+            {"what", e.what},
+            {"sources", sources_json(e.job)},
+            {"file", e.file},
+            {"layout", json::parse(vsg::setup::layout_text(e.layout))}};
+}
+
+json to_json(const vsg::EventLayoutStates &e) {
+    json jobs = json::array();
+    for (const vsg::EventLayoutStates::One &job : e.jobs) jobs.push_back({{"job_id", job.job_id}, {"name", job.name}, {"configured", job.configured}});
+    return {{"event", "layout_states"}, {"jobs", std::move(jobs)}};
+}
+
+json to_json(const vsg::EventTrackList &e) { return {{"event", "track_list"}, {"tracks", track_list_json(e.tracks)}}; }
+
+json track_list_json(const std::vector<vsg::media::ListedTrack> &list) {
+    json tracks = json::array();
+    for (const vsg::media::ListedTrack &t : list)
         tracks.push_back({{"source", t.source},
                           {"original_path", t.original_path},
                           {"id", t.id},
@@ -694,7 +767,7 @@ json to_json(const vsg::EventTrackList &e) {
                           // the Python app's record has "" where there is no channel count
                           {"audio_channels", t.audio_channels ? json(*t.audio_channels) : json("")},
                           {"description", t.description}});
-    return {{"event", "track_list"}, {"tracks", std::move(tracks)}};
+    return tracks;
 }
 
 json to_json(const vsg::EventExtracted &e) {
@@ -757,6 +830,12 @@ const Command kCommands[] = {
     {"folders", 0, 1, "folders takes nothing, or the word make"},
     {"analyze", 1, 64, "analyze takes Source 1 and the other sources (each a file or a folder)"},
     {"jobs", 0, 64, "jobs takes Source 1 and, if wanted, more sources (each a file or a folder)"},
+    {"setup", 1, 64, "setup takes Source 1 and the other sources"},
+    {"layout", 1, 64, "layout takes Source 1 and the other sources"},
+    {"layout-states", 1, 64, "layout-states takes Source 1 and the other sources"},
+    {"layout-paste", 1, 64, "layout-paste takes the folders of Source 1 and the other sources, with --from <n>"},
+    {"layout-remove", 1, 64, "layout-remove takes Source 1 and the other sources"},
+    {"layout-clear", 0, 0, "layout-clear takes no arguments"},
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
     {"attachments", 2, 2, "attachments takes a file and a folder"},
@@ -811,6 +890,9 @@ int main(int argc, char **argv) {
     std::string report_folder;
     vsg::Engine::Ocr ocr_work;
     std::vector<std::string> words;
+    std::string steps_path;
+    int64_t job_number = 0, paste_from = 0;
+    std::vector<int64_t> paste_onto;
 
     for (int i = 1; i < argc; i++) {
         std::string_view arg = argv[i];
@@ -918,6 +1000,23 @@ int main(int argc, char **argv) {
             const auto index = vsg::py::to_int(v);
             if (!index || *index < 0) return usage_error(std::string(arg) + " takes an audio stream's number, 0 for the first");
             (arg == "--ref-track" ? ref_track : tgt_track) = *index;
+        } else if (arg == "--steps") {
+            const char *v = value("--steps");
+            if (!v) return 2;
+            steps_path = v;
+        } else if (arg == "--job" || arg == "--from") {
+            const std::string name(arg);
+            const char *v = value(name.c_str());
+            if (!v) return 2;
+            const auto number = vsg::py::to_int(v);
+            if (!number || *number < 1) return usage_error(name + " takes a job's number, 1 for the first");
+            (name == "--job" ? job_number : paste_from) = *number;
+        } else if (arg == "--to") {
+            const char *v = value("--to");
+            if (!v) return 2;
+            const auto numbers = parse_ids(v);
+            if (!numbers) return usage_error("--to takes jobs' numbers separated by commas, like 2,3");
+            paste_onto = *numbers;
         } else if (arg == "--tracks") {
             const char *v = value("--tracks");
             if (!v) return 2;
@@ -965,6 +1064,15 @@ int main(int argc, char **argv) {
     if (command == "track-list") status = engine.track_list(args[0], role);
     if (command == "jobs") status = engine.jobs(args);
     if (command == "analyze") status = engine.analyze_sources(args);
+    if (command == "setup") status = engine.setup_sources(args, job_number, steps_path);
+    if (command == "layout") status = engine.layout_sources(args, job_number);
+    if (command == "layout-states") status = engine.layout_states_sources(args);
+    if (command == "layout-remove") status = engine.layout_remove_sources(args);
+    if (command == "layout-clear") status = engine.layout_clear();
+    if (command == "layout-paste") {
+        if (paste_from == 0) return usage_error(known->usage);
+        status = engine.layout_paste_sources(args, paste_from, paste_onto);
+    }
     if (command == "folders") {
         if (!args.empty() && args[0] != "make") return usage_error(known->usage);
         status = engine.folders(!args.empty());

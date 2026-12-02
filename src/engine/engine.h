@@ -20,6 +20,7 @@
 
 #include "base/settings.h"
 #include "engine/events.h"
+#include "engine/setup.h"
 
 namespace vsg {
 
@@ -84,6 +85,39 @@ class Engine {
     Status analyze(const std::vector<QueueEntry> &queue);
     // The same for the jobs the sources give (jobs/discover.h): one job, or a folder's as a batch.
     Status analyze_sources(const std::vector<std::string> &paths);
+    // ---- a job's set-up and its layout (jobs/setup.h, jobs/layout.h) ----
+    // What a job's set-up opens with: every source's tracks, which sources
+    // can give the chapters, and the job's saved layout put back onto the
+    // tracks, when it has one. An EventSetup. A front end changes the set-up
+    // it was given with the rules of engine/setup.h and hands it back to
+    // setup_save.
+    Status setup(const jobs::Job &job);
+    // The set-up saved as the job's layout (an EventLayout, "saved"). One
+    // with no row is refused.
+    Status setup_save(const jobs::Job &job, const jobs::Setup &setup);
+    // The job's saved layout (an EventLayout, "shown"); an error when it has none.
+    Status layout(const jobs::Job &job);
+    // Which of the jobs have a layout (an EventLayoutStates).
+    Status layout_states(const std::vector<jobs::Job> &jobs);
+    // The jobs' layouts removed (then an EventLayoutStates); and every layout there is.
+    Status layout_remove(const std::vector<jobs::Job> &jobs);
+    Status layout_clear();
+    // A copied layout made the layout of other jobs of the same batch (the
+    // jobs added together from folders): each must have the same tracks as
+    // the copied one's job, track for track, or it is skipped with a
+    // warning. An EventLayout ("pasted") for each one done. Refused when the
+    // entry is no batch or the layout was not copied from one of its jobs.
+    Status layout_paste(const jobs::LayoutData &copied, const QueueEntry &entry, const std::vector<size_t> &onto);
+    // The same by sources, for the command line. job: which of the jobs the
+    // sources give, counted from 1 as `jobs` lists them (0: the only one).
+    // steps_path: a file of steps (jobs/setup.h) done to the set-up, which
+    // is then saved; empty: the set-up is only shown.
+    Status setup_sources(const std::vector<std::string> &paths, int64_t job, const std::string &steps_path);
+    Status layout_sources(const std::vector<std::string> &paths, int64_t job);
+    Status layout_states_sources(const std::vector<std::string> &paths);
+    Status layout_remove_sources(const std::vector<std::string> &paths);
+    // from, onto: jobs of the batch counted from 1; onto empty: every other job.
+    Status layout_paste_sources(const std::vector<std::string> &paths, int64_t from, const std::vector<int64_t> &onto);
     // Extracts tracks (all, or the given ids) into out_dir, named for role ("Source 2").
     Status extract(const std::string &path, const std::string &out_dir, const std::string &role,
                    const std::optional<std::vector<int64_t>> &track_ids);
@@ -212,6 +246,16 @@ class Engine {
     bool results_to_file_ = false; // --log: a command's results are written to the file too
     Folders where() const; // the folders by the settings in effect now
     bool make_folders(const Folders &folders);
+
+    // the set-up and the layouts (engine/setup.cpp)
+    std::string layouts_folder() const;
+    jobs::TrackInfo job_tracks(const jobs::Job &job);
+    std::vector<jobs::ChapterChoice> chapter_choices(const jobs::TrackInfo &tracks);
+    Result<QueueEntry> entry_of(const std::vector<std::string> &paths);
+    Result<jobs::Job> job_of(const std::vector<std::string> &paths, int64_t number);
+    Result<jobs::Setup> open_setup(const jobs::Job &job);
+    bool save_setup(const jobs::Job &job, const jobs::Setup &setup);
+    void send_states(const std::vector<jobs::Job> &jobs);
 
     void begin();
     media::ToolLogOptions tool_log_options() const;

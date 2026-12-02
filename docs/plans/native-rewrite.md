@@ -71,6 +71,7 @@ Started 2026-11-13.
 | GUI, step 2. The folders and the app log (`src/base/folders`, `src/base/log`) | `vsg folders [make]`, `Engine::folders`, `EventFolders`: every folder the app keeps things in, from one place (`resolve_folders`): `.config` next to the programs (the settings file `vsg.toml`, `logs`, `ocr`, `fonts`, `models`), `sync_output` and `temp_work` beside it; the settings `paths.output_folder` and `paths.temp_root`. The window makes its folders when it opens, as the Python app does. The app log is apart from what a command does: the command line adds to one `logs/vsg.log` (the run's first line, warnings and errors, how the command ended; put aside at 2 MB, three old files kept), the window starts a file of its own at every start (`logs/vsg-gui_<date>_<time>.log`, the newest ten kept). In it too: what Qt and libraries say, and what anything writes straight to the terminal (`log_capture_stderr`), also the last words before a crash. `--log <file>` keeps a command's whole run (its lines and its results) in a file. Not a port: the Python app has no app log |
 | GUI, step 3. The settings window (`src/gui/SettingsDialog`, `SettingsLayout`, `settings_layout.inc`) and `vsg set` | The window is the Python app's options window, tab by tab: its eight tabs, its groups, its headings, its rows and their labels, in its order (the layout table is made from the Python window itself). A row the engine has a setting for is a control that changes it (a tick box, a list, a number box, a text field with a Browse button for a folder or a program), with the engine's help as its tip; a row it has none for is greyed out and carries the Python window's tip, and every tab says how many of its rows are not built. The settings the Python window has no control for (the tools, the model folders, the GPU, VideoDiff, a few more) are in the tab each belongs to. Save stores through the engine (`Engine::set_settings`); what the engine refuses is said in the window, which stays open. `vsg set <group.key> <value> ...` does the same from the command line; a setting reports its range. **The window's rows are the Python window's on all 141 controls of its 8 tabs; every one of the engine's 99 settings is in it once.** 78 of the 141 are built, 63 are not (the list is in `tests/test_gui_settings.py`, `NOT_BUILT`) |
 | GUI, step 4. A job's analysis: `vsg analyze`, Analyze Only and Stop (`src/engine/analyze.cpp`: the first step and the job's shell) | `vsg analyze <source 1> <source 2> ...`, `Engine::analyze` (a queue of jobs, top to bottom), `EventJobStarted`, `EventJobFinished`. For each job: its folder under the output folder and its own log there (every line with the time of day), the tools checked, its work folder under the temp folder (gone when the job ends), then the analysis step: the sync mode, Source 1's container delays, each source's audio track by the language settings, the measurement (`correlate`'s, or VideoDiff's when that is the method), stepping and drift notes, the delay chain, the global shift, the final delays. In the window: Analyze Only runs the queue, each row shows its status and its delays, Stop ends the running job and starts no other. Four settings added (`analysis.sync_mode`, `lang_source1`, `lang_others`, `stepping_enabled`) and VideoDiff as a method. **Same as the Python app's own job run to analyse only (`JobPipeline.run_job`, as its Analyze Only does) on 23 cases over made files: every log line in the same order, every delay and the record of how steady each source's delays were; 19 analysed, 4 failed as there** |
+| GUI, step 5 (the job's set-up, parts 1 and 2). A job's layout and its set-up window (`src/jobs/layout`, `setup`; `src/mux/chapter_source`; `src/engine/setup.cpp`; `src/gui/SetupDialog`) | `vsg setup <sources>` (what the set-up opens with), `vsg --steps <file> setup` (steps done as a user does them, then saved), `vsg layout`, `layout-states`, `layout-paste --from <n>` (inside a batch), `layout-remove`, `layout-clear`; `Engine::setup`, `setup_save`, `layout`, `layout_states`, `layout_paste`, `layout_remove`, `layout_clear`; `EventSetup`, `EventLayout`, `EventLayoutStates`. The job's id, the layout file (`temp_work/job_layouts/<id>.json`, the Python app's names and values, written beside and moved into place), the two prints of a job's tracks, the exact check of a paste, a pasted layout's rows on the other job's files; the set-up's rules (video only from Source 1, one Default per type, at most one Forced, what a row keeps for its kind of track, a saved layout put back onto the tracks); which sources can give the chapters. The window: opened by a double click on a job (or Configure…), the sources' tracks on the left, the output on the right with a row per track (Default, Forced, Set Name), drag, Ctrl+Up/Down, Delete, the row's menu, attachments, chapters; OK saves the layout and the job's row says "Configured". What opens windows that are not built (track settings, style editor, source settings, external subtitles, signs tracks, copy and paste of style edits) is there, switched off. **Same as the Python app's own set-up window and layout code on 132 set-ups (1,137 steps; 128 layout files), 42 pastes, 33 files read, 36 track lists' prints, 13 job ids, 35 ffprobe answers and 256 chapter checks; and on four set-ups over real files, listed by the Python app itself** |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -213,14 +214,14 @@ window:
 
 | | Part | What |
 |---|---|---|
-| 1 | The layout as data, its rules and its files | a track's entry, the source settings, the rules (video only from Source 1, one Default per type, one Forced), the job's id, the layout file as the Python app writes it, the two prints, the exact check, copy and paste (inside a batch), the three checks of a configured job; commands to show, check and copy a layout |
-| 2 | The set-up window | the source lists, the final list with its rows, switches and marks, attachments, chapters; opened by a double click on a job; saved as the job's layout; what opens other windows switched off |
+| 1 | ~~The layout as data, its rules and its files~~ **done 2026-12-02** | a track's entry, the source settings, the rules (video only from Source 1, one Default per type, one Forced), the job's id, the layout file as the Python app writes it, the two prints, the exact check, copy and paste (inside a batch); commands to show, make, paste and remove a layout. (The three checks of a configured job read a subtitle track's styles: each comes with its feature, in parts 6 to 8. The Python manager's own `copy_layout_between_jobs` is called by nothing; the queue's paste is what was ported) |
+| 2 | ~~The set-up window~~ **done 2026-12-02** | the source lists, the final list with its rows, switches and marks, attachments, chapters (and the check of which source can give them); opened by a double click on a job; saved as the job's layout; what opens other windows switched off |
 | 3 | The queue with layouts | "Configured" from the files, Copy / Paste Layout, the marks of a job that no longer fits, layouts removed with their jobs and when the app closes |
 | 4 | Track settings | language, custom name and the saved names, to FLAC, OCR, to ASS, rescale, size |
 | 5 | Source settings | the track to correlate, source separation for a source; the analysis step then follows them |
-| 6 | External subtitles and generated tracks | files from outside; a signs track by its styles, its filter window |
-| 7 | Sync exclusions | the styles left out of, or alone taken into, frame sync |
-| 8 | The style editor | the subtitle editor with its preview, fonts, favourite colours, resample, OCR for an image track, copy and paste of style edits |
+| 6 | External subtitles and generated tracks | files from outside (a row timed to a source: "Sync to"); a signs track by its styles, its filter window; the queue's check of a job's generated tracks |
+| 7 | Sync exclusions | the styles left out of, or alone taken into, frame sync; the queue's check of them |
+| 8 | The style editor | the subtitle editor with its preview, fonts, favourite colours, resample, OCR for an image track, copy and paste of style edits; the queue's check of a job's style edits |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -1215,6 +1216,33 @@ a mistake or a doubtful choice. None is changed without a decision.
     delay its delay mode gives, with stepping correction on or off.
 123. **The sources are taken in the order of their names as text**, so
     "Source 10" comes before "Source 2".
+124. **A job's id is made of its sources' file names only**, not their
+    folders: two jobs whose files have the same names (the same show
+    ripped twice into other folders) have one id and so one layout file;
+    the second finds the first's layout.
+125. **A saved layout is put back by place, and its rows stand as
+    saved.** When a job is opened again each saved row takes the track
+    that is the same number among its source's tracks of its type; the
+    row keeps the id, codec, language and description it was saved
+    with, even when the file now has another track there. A row with no
+    track at its place is dropped without a word.
+126. **A pasted layout keeps the copied job's track facts.** The check
+    asks that id, codec and language are the same, track for track;
+    a row's name, description and channel count come over from the
+    copied job as they are.
+127. **An external subtitle in a saved layout is gone when the set-up is
+    opened again** (the saved rows are matched to the sources' tracks,
+    and it is no source's). It stays in the file, and in a pasted copy,
+    until then.
+128. **A subtitle's size multiplier is what the window's number box can
+    hold**: two decimals, from 0.1 to 10 (an exact half goes up: 0.125
+    is 0.13). The row's own rule (not above 0, or above 10, is 1) is
+    never reached: 0 is 0.1 before it is asked.
+129. **The count of tracks by source and type** that every layout file
+    holds (`track_signature`) is written and read by nothing.
+130. **Chapters from another source need a video ffprobe calls
+    progressive.** One whose field order ffprobe does not know (MPEG-4
+    part 2, for one) is refused like an interlaced one.
 
 ### Fixed here: the Python app is wrong
 
@@ -1351,8 +1379,52 @@ gives what the Python app gives).
   pipeline's by handing it the four keys directly (two cases of the
   reference).
 
+**A tick on Default or Forced below a row that has it did nothing, a
+Default could not be unticked, and Move Up / Move Down broke the row**
+(found 2026-12-02 while the set-up window was run without a screen for
+the reference; for the maintainer to confirm).
+
+- **What the Python app does.** A click on a row's Default asks the rule
+  for "one Default per type" with the clicked row as the one to prefer,
+  but the rule walks the rows from the top and stops at the first that
+  either is that row or already has Default. So with Default on the
+  first audio track, a tick on the second is taken away again; "Make
+  Default" on it does nothing; and a click that unticks the first
+  Default ticks it again. The Default can only move up. Forced is the
+  same for a tick below the subtitle that has it (unticking works).
+  "Move Up" and "Move Down" (the row's menu, Ctrl+Up, Ctrl+Down) take the
+  row out of the list and put it back, which loses the row's widget: the
+  row is blank, and OK then stops with an error, so nothing can be saved
+  from that window. Dragging works.
+- **Here.** The row that is ticked gets it (the others of its type lose
+  it); unticking leaves none (an audio track is still made Default when
+  the set-up is saved with none, as in the Python app); a row moves up
+  and down by the menu and the keys as by a drag. The reference's steps
+  leave those clicks out, and `python_defects` in `tests/data/layouts.json`
+  records what the Python window does with them
+  (`test_what_the_python_window_does_wrong_is_not_done`).
+
 ### Differences from the Python app, on purpose
 
+- **A layout is pasted only inside a batch** (maintainer, 2026-12-02):
+  onto jobs that were added together from the same folders as the job it
+  was copied from. The Python queue pastes onto any selected job. The
+  check that the two jobs' tracks are the same is the Python app's.
+- **A layout file: the order of a row's names, and what is refused.**
+  The file holds the Python app's names and values. The Python app writes
+  a row's names in the order they came to be (not always the same); here
+  the order is fixed. A file whose field is of another kind than the app
+  writes it (a text where a number belongs) is refused with a message
+  saying which; the Python app takes it and fails later or not at all.
+  A field that is `null` is read as not set.
+- **OK with no track in the output says so** (an error line; nothing is
+  saved, as in the Python app, which says nothing).
+- **`vsg --steps` ends at the first step that cannot be done** and saves
+  nothing. In the window such a step cannot be made at all (the track is
+  greyed out, the box is not shown).
+- **The videos are looked at for the chapters each time a set-up is
+  opened**, with the run logged like any tool's; the Python app asks
+  ffprobe once per file while it is open, and logs nothing.
 - **No batch report file and no report window** (maintainer, 2026-12-02).
   The Python app writes a report file for every run into its reports
   folder, keeps them for good, and shows a "batch finished" window with

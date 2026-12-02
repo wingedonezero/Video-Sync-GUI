@@ -1,0 +1,141 @@
+// A job's set-up: the rows a user puts together from the tracks of the
+// job's sources, and the rules of doing so. The window that shows it and the
+// command that does the same from a file of steps both go through these.
+//
+// A port of the rules of the Python app's set-up window
+// (vsg_qt/manual_selection_dialog: logic.py, widgets.py and ui.py;
+// vsg_qt/track_widget: logic.py get_config and init_ui_state): video only
+// from Source 1, one Default per type, at most one Forced subtitle, what a
+// row keeps for its kind of track, a saved layout put back onto the job's
+// tracks as they are now.
+//
+// Not as the Python app has it (see "Fixed here" in the plan): there a tick
+// on Default or Forced is undone when a row above already has it, and a
+// Default cannot be unticked. Here the row that is ticked gets it.
+
+#ifndef VSG_JOBS_SETUP_H
+#define VSG_JOBS_SETUP_H
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "base/error.h"
+#include "jobs/layout.h"
+
+namespace vsg::jobs {
+
+// ---- the rules, one by one ----
+
+// The sources in the order the window lists them: by the number in the name.
+std::vector<std::string> available_sources(const TrackInfo &tracks);
+
+// Video is taken from Source 1 only.
+bool is_blocked_video(std::string_view type, std::string_view source);
+
+// A track of a source as a new row: nothing ticked, nothing done to it.
+LayoutItem item_of(const media::ListedTrack &track);
+
+// A size multiplier as the window's number box holds it: two decimals,
+// from 0.1 to 10.
+double size_box(double value);
+
+// A row as it is saved (track_widget's get_config): Forced, OCR, to ASS,
+// rescale and the size multiplier are a subtitle's, to FLAC is an audio
+// track's, and only an external subtitle is timed to a source.
+void clean_item(LayoutItem &item);
+
+// One Default per type among the rows: the first that has it keeps it; with
+// none and force_if_none, the first row of the type gets it.
+void normalize_single_default(std::vector<LayoutItem> &rows, std::string_view type, bool force_if_none);
+// At most one Forced subtitle: the first that has it.
+void normalize_forced_subtitles(std::vector<LayoutItem> &rows);
+// The rows as the window hands them on when it is accepted: every row
+// cleaned, one Default audio track (the first when none is marked), at most
+// one Default subtitle, at most one Forced.
+std::vector<LayoutItem> final_rows(std::vector<LayoutItem> rows);
+
+// A saved layout put back onto a job's tracks as they are now: each row
+// takes the track that has its place among those of its source and type; a
+// row whose track is not there is dropped, and so is video of another source
+// than Source 1. A generated track is kept as long as the track it is made
+// of is there. (A row of no source, an external subtitle, has no track to
+// take and is dropped: as in the Python app.)
+std::vector<LayoutItem> prepopulate(const std::vector<LayoutItem> &saved, const TrackInfo &tracks);
+
+// ---- the set-up as a whole ----
+
+// A source chapters can be taken from, or why not.
+struct ChapterChoice {
+    std::string source; // a source's name, or "None"
+    bool usable = true;
+    std::string why_not; // "donor is MPEG-2/DVD", ...; "" for a probe that gave nothing
+    bool probed = true;  // false: the video could not be looked at
+};
+
+struct Setup {
+    TrackInfo tracks;
+    std::vector<LayoutItem> rows;
+    std::vector<std::string> attachment_sources;
+    std::string chapter_source = "Source 1";
+    std::vector<ChapterChoice> chapter_choices; // every source in the window's order, then "None"
+    std::vector<SourceSettings> source_settings;
+    bool from_saved = false; // the rows are a saved layout's
+};
+
+// The set-up a job opens with: empty, or its saved layout put back.
+// chapter_choices: one for every source (the engine looks at the videos);
+// "None" is added here. A saved chapter source that cannot be used any more
+// falls back to Source 1.
+Setup open_setup(TrackInfo tracks, const LayoutData *saved, std::vector<ChapterChoice> chapter_choices);
+
+// What a user does. A row is counted from 0.
+Result<void> add_track(Setup &setup, std::string_view source, int64_t id);
+Result<void> click_default(Setup &setup, size_t row); // tick: the only Default of its type; untick: none
+Result<void> click_forced(Setup &setup, size_t row);  // subtitles; tick: the only Forced
+Result<void> click_name(Setup &setup, size_t row);    // keep the track's name
+Result<void> move_row(Setup &setup, size_t row, int by); // -1 up, +1 down; at the end it stays
+Result<void> remove_row(Setup &setup, size_t row);
+// What the track settings change of a row; what is not given stays as it
+// is. (Which of them a kind of track can have is decided when the set-up is
+// finished: clean_item.)
+struct RowOptions {
+    std::optional<bool> perform_ocr, convert_to_ass, convert_to_flac, rescale;
+    std::optional<double> size_multiplier;
+    std::optional<std::string> custom_lang, custom_name;
+};
+Result<void> set_row_options(Setup &setup, size_t row, const RowOptions &options);
+// The sources attachments are taken from: those of the job, in its order.
+void set_attachments(Setup &setup, const std::vector<std::string> &sources);
+Result<void> set_chapter_source(Setup &setup, std::string_view source);
+// A source's settings; one with nothing set takes the source's entry away.
+void set_source_settings(Setup &setup, SourceSettings settings);
+
+// The layout of the set-up for the job. A set-up with no row is not one.
+Result<LayoutData> finish(const Setup &setup, const Job &job);
+
+// ---- the steps as a file ----
+//
+// What a user does in the window, written down: a JSON object with "steps",
+// a list of objects with one name each:
+//   {"add": ["Source 2", 1]}        the source's track with that id, as a new last row
+//   {"default": 2}                  a click on Default of row 2 (rows count from 0)
+//   {"forced": 3}  {"name": 0}      a click on Forced, on Set Name
+//   {"move": [2, -1]}               row 2 one place up (1: down)
+//   {"remove": 4}
+//   {"options": [1, {"convert_to_flac": true, "size_multiplier": 1.2, ...}]}
+//                                   the track settings of row 1 (RowOptions' names)
+//   {"attachments": ["Source 1"]}   the sources attachments are taken from
+//   {"chapters": "Source 2"}        the source of the chapters, or "None"
+//   {"source-settings": {"source": "Source 2", "correlation_source_track": 1,
+//                        "use_source_separation": true}}
+// One step, and all of a file's in order: the first that is refused ends it
+// (its number, from 1, is in the error's text).
+Result<void> apply_step(Setup &setup, std::string_view step_json);
+Result<void> apply_steps(Setup &setup, std::string_view steps_json);
+
+} // namespace vsg::jobs
+
+#endif

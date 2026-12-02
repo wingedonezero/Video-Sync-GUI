@@ -35,6 +35,7 @@
 
 #include "AddJobDialog.h"
 #include "SettingsDialog.h"
+#include "SetupDialog.h"
 #include "engine/text.h"
 
 namespace {
@@ -172,7 +173,11 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
     queue->addSeparator();
     copyLayout_ = queue->addAction(tr("Copy Layout"));
     pasteLayout_ = queue->addAction(tr("Paste Layout"));
-    for (QAction *later : {configure_, copyLayout_, pasteLayout_}) {
+    connect(configure_, &QAction::triggered, this, [this] {
+        const QList<QTreeWidgetItem *> selected = tree_->selectedItems();
+        if (selected.size() == 1) openSetup(placeOf(selected.first()));
+    });
+    for (QAction *later : {copyLayout_, pasteLayout_}) {
         later->setEnabled(false);
         later->setToolTip(tr("Not built yet"));
     }
@@ -229,9 +234,7 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
     };
     connect(tree_, &QTreeWidget::itemExpanded, this, [remember](QTreeWidgetItem *item) { remember(item, true); });
     connect(tree_, &QTreeWidget::itemCollapsed, this, [remember](QTreeWidgetItem *item) { remember(item, false); });
-    connect(tree_, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *item) {
-        if (placeOf(item).job >= 0) statusBar()->showMessage(tr("The job's set-up window is not built yet."), 8000);
-    });
+    connect(tree_, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *item) { openSetup(placeOf(item)); });
     connect(tree_, &QTreeWidget::customContextMenuRequested, this, &MainWindow::contextMenu);
 
     resize(1300, 850);
@@ -333,6 +336,23 @@ void MainWindow::onEvent(const vsg::Event &event) {
         jobFinished(*finished);
         return;
     }
+    if (const auto *setup = std::get_if<vsg::EventSetup>(&event)) {
+        openedSetup_ = *setup; // its window shows it; the log only says what was found
+        int tracks = 0;
+        for (const auto &[source, list] : setup->setup.tracks) tracks += count(list);
+        appendLine(setup->setup.from_saved ? tr("Set-up of %1: %2 track(s) in %3 source(s), its saved layout put back (%4 row(s))")
+                                                 .arg(QFileInfo(text(setup->job.sources.front().path)).fileName())
+                                                 .arg(tracks)
+                                                 .arg(setup->setup.tracks.size())
+                                                 .arg(setup->setup.rows.size())
+                                           : tr("Set-up of %1: %2 track(s) in %3 source(s)")
+                                                 .arg(QFileInfo(text(setup->job.sources.front().path)).fileName())
+                                                 .arg(tracks)
+                                                 .arg(setup->setup.tracks.size()),
+                   vsg::LogLevel::Info);
+        return;
+    }
+    if (const auto *layout = std::get_if<vsg::EventLayout>(&event)) layoutArrived(*layout); // (and its line in the log, below)
     if (const auto *list = std::get_if<vsg::EventTrackList>(&event)) {
         tracksArrived(*list); // the details panel shows them
         return;
@@ -357,6 +377,8 @@ void MainWindow::onEvent(const vsg::Event &event) {
         if (result->command == "jobs") jobsDone(result->status);
         if (result->command == "settings" && gatheringSettings_) settingsListed(result->status);
         if (result->command == "set") settingsStored(result->status);
+        if (result->command == "setup") setupArrived(result->status);
+        if (result->command == "setup-save") setupSaved(result->status);
         errors_.clear();
         updateStatus();
         if (result->command == "analyze") queueDone(result->status);
@@ -551,6 +573,43 @@ void MainWindow::settingsStored(vsg::Status status) {
         // what was refused stays as typed, to be put right; the rest is stored
         settingsDialog_->showProblem(errors_.isEmpty() ? tr("The settings could not be stored: see the log.") : errors_.join(QLatin1Char('\n')));
     }
+}
+
+void MainWindow::openSetup(Place place) {
+    // a job's row, or one of its sources' rows; one set-up at a time, and none while the queue runs
+    // (the engine may still be listing a source's tracks for the details panel: the set-up is asked for after it)
+    if (place.entry < 0 || place.job < 0 || setupDialog_ || setupAsked_ || running_ || !ready_) return;
+    setupAsked_ = true;
+    ask([host = host_, job = queue_[place.entry].jobs[place.job].job] { host->runSetup(job); });
+}
+
+void MainWindow::setupArrived(vsg::Status status) {
+    const std::optional<vsg::EventSetup> opened = std::exchange(openedSetup_, std::nullopt);
+    setupAsked_ = false;
+    if (status != vsg::Status::Ok || !opened) return;
+    setupDialog_ = new SetupDialog(opened->job, opened->setup, this);
+    setupDialog_->setAttribute(Qt::WA_DeleteOnClose);
+    connect(setupDialog_, &SetupDialog::saveRequested, this, [this] {
+        setupDialog_->setBusy(true);
+        ask([host = host_, job = setupDialog_->job(), setup = setupDialog_->setup()] { host->runSetupSave(job, setup); });
+    });
+    setupDialog_->open();
+}
+
+void MainWindow::setupSaved(vsg::Status) {
+    // saved, or not (a set-up with no track is none: the log says so): either way the window is done, as in the Python app
+    if (setupDialog_) setupDialog_->accept();
+}
+
+void MainWindow::layoutArrived(const vsg::EventLayout &layout) {
+    if (layout.what == "shown") return;
+    QList<Place> selected;
+    const QList<QTreeWidgetItem *> items = tree_->selectedItems();
+    for (const QTreeWidgetItem *item : items) selected.append(placeOf(item));
+    for (QueueEntry &entry : queue_)
+        for (QueueJob &job : entry.jobs)
+            if (vsg::setup::job_id(job.job) == layout.layout.job_id) job.status = tr("Configured");
+    fillTree(selected);
 }
 
 void MainWindow::tracksArrived(const vsg::EventTrackList &list) {
@@ -762,6 +821,7 @@ void MainWindow::updateControls() {
     add_->setEnabled(free);
     settingsButton_->setEnabled(free);
     settings_->setEnabled(free);
+    configure_->setEnabled(free && ready_ && selected.size() == 1 && placeOf(selected.first()).job >= 0);
     analyzeButton_->setEnabled(free && ready_ && !queue_.isEmpty());
     stopButton_->setEnabled(running_ && !stopping_);
 }
@@ -933,6 +993,7 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         addDialog_->reject();
         return true;
     }
+    if (what.startsWith(QLatin1String("setup-"))) return setupDialog_ && setupDialog_->testStep(step);
     if (what == QLatin1String("set-value")) {
         return settingsDialog_ && settingsDialog_->setValue(step.value(QStringLiteral("name")).toString(), step.value(QStringLiteral("value")).toString());
     }
@@ -1022,6 +1083,7 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         const QString of = step.value(QStringLiteral("of")).toString();
         QWidget *shown = of == QLatin1String("dialog") ? static_cast<QWidget *>(addDialog_.data())
                          : of == QLatin1String("settings") ? static_cast<QWidget *>(settingsDialog_.data())
+                         : of == QLatin1String("setup")    ? static_cast<QWidget *>(setupDialog_.data())
                                                            : this;
         return shown && shown->grab().save(step.value(QStringLiteral("file")).toString());
     }
@@ -1064,6 +1126,7 @@ QJsonObject MainWindow::state() const {
             {QStringLiteral("buttons"), buttons},
             {QStringLiteral("dialog"), dialog},
             {QStringLiteral("settings"), settingsDialog_ ? QJsonValue(settingsDialog_->state()) : QJsonValue(QJsonValue::Null)},
+            {QStringLiteral("setup"), setupDialog_ ? QJsonValue(setupDialog_->state()) : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("status"), statusBar()->currentMessage()},
             {QStringLiteral("log"), log_->toPlainText()},
             {QStringLiteral("log_at_end"), log_->verticalScrollBar()->value() == log_->verticalScrollBar()->maximum()},

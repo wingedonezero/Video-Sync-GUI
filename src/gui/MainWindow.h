@@ -29,6 +29,7 @@
 
 class AddJobDialog;
 class SettingsDialog;
+class SetupDialog;
 class QAction;
 class QCloseEvent;
 class QLabel;
@@ -106,6 +107,10 @@ class MainWindow : public QMainWindow {
     void settingsListed(vsg::Status status);
     void settingsStored(vsg::Status status);
     void tracksArrived(const vsg::EventTrackList &list);
+    void openSetup(Place place);            // asks the engine what the job's set-up opens with, then shows its window
+    void setupArrived(vsg::Status status);
+    void setupSaved(vsg::Status status);
+    void layoutArrived(const vsg::EventLayout &layout); // a job has a layout now: its row says so
 
     // ---- the queue ----
     void openAddDialog(const QStringList &paths);
@@ -140,6 +145,8 @@ class MainWindow : public QMainWindow {
     bool gatheringSettings_ = false;
     QList<vsg::EventSetting> gathered_;
     std::optional<vsg::EventJobs> foundJobs_;
+    std::optional<vsg::EventSetup> openedSetup_; // the set-up asked for, until its window opens
+    bool setupAsked_ = false;                    // a set-up was asked of the engine and has not come yet
 
     QList<QueueEntry> queue_;
     bool filling_ = false;
@@ -163,6 +170,7 @@ class MainWindow : public QMainWindow {
     QAction *configure_ = nullptr, *copyLayout_ = nullptr, *pasteLayout_ = nullptr;
     QPointer<AddJobDialog> addDialog_;
     QPointer<SettingsDialog> settingsDialog_;
+    QPointer<SetupDialog> setupDialog_;
 
     QJsonArray testSteps_;
     qsizetype testAt_ = 0;

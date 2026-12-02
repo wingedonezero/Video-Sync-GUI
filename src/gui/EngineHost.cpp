@@ -49,6 +49,10 @@ void EngineHost::runSet(const QList<QPair<QString, QString>> &changes) {
 
 void EngineHost::runAnalyze(const std::vector<vsg::Engine::QueueEntry> &queue) { engine_->analyze(queue); }
 
+void EngineHost::runSetup(const vsg::jobs::Job &job) { engine_->setup(job); }
+
+void EngineHost::runSetupSave(const vsg::jobs::Job &job, const vsg::jobs::Setup &setup) { engine_->setup_save(job, setup); }
+
 void EngineHost::storeSetting(const QString &name, const QString &value) {
     engine_->store_setting(name.toStdString(), value.toStdString());
 }

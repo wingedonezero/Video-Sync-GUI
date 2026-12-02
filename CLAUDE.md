@@ -56,12 +56,13 @@ src/gui/     Qt front end          -+ both use only the engine's calls
 src/cli/     command line          -+ and events
              (the GUI: the main window with the queue of jobs, the add
              pop-up, a details panel and the log; the settings window,
-             laid out as the Python app's options window)
+             laid out as the Python app's options window; a job's set-up
+             window, laid out as its "Manual Track Selection")
 src/engine/  commands, events, the GPU worker's launcher (for one task, or
              kept running for a task that takes many requests), a queue of
              jobs worked through, a job's shell (its folder, its log, its
              work folder) and its first step, the analysis (later: the
-             other steps)
+             other steps), a job's set-up and its layout as commands
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing, a video's frame index (ffms2), its
              pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
@@ -107,9 +108,14 @@ src/ocr/     an image subtitle track into text: the OCR model's answer
              the only module that includes PCRE2, expat, enchant, OpenCV
              and zlib (the model runs in vsg-gpu; its answers come in as
              functions)
-src/mux/     the merge plan, mkvmerge's options for it, extraction
+src/mux/     the merge plan, mkvmerge's options for it, extraction,
+             which source can give the output its chapters
 src/jobs/    which files make a job (a file: one job; a folder: a batch,
-             matched by file name), the order the queue shows them in
+             matched by file name), the order the queue shows them in, a
+             job's layout (its id, its file, the check that two jobs'
+             tracks are the same, a paste onto another job) and the rules
+             of its set-up (which tracks go into the output and what is
+             ticked on each; the steps of a set-up as a file)
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
              source separation with it, the descriptors of pictures for
@@ -196,6 +202,14 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   (`src/engine/analyze.cpp`). A step's lines are the Python app's, in its
   order; the reference for a step is the Python job itself, run on made
   files (`tests/reference/gen_analyze.py`).
+- **A set-up is changed through the engine's rules** (`src/engine/setup.h`:
+  plain calls, they hold nothing and run nothing). The window is given a
+  set-up by `Engine::setup`, every click asks a rule what it means, and
+  the rows are drawn again from the set-up; `vsg --steps <file> setup`
+  does the same steps from a file. A new thing a user can do in the
+  set-up is a rule in `src/jobs/setup`, a step of the steps file, and a
+  control that calls it. A layout's file is the Python app's
+  (`temp_work/job_layouts/<job id>.json`).
 - **A new setting needs no change to the settings window** when its name
   is the Python app's (the key, or group and key): its row turns on by
   itself, and its name comes off `NOT_BUILT` in `tests/test_gui_settings.py`.

@@ -27,6 +27,8 @@
 #include "media/probe.h"
 #include "base/folders.h"
 #include "jobs/discover.h"
+#include "jobs/layout.h"
+#include "jobs/setup.h"
 #include "media/mkv_info.h"
 #include "media/tools.h"
 #include "media/track_list.h"
@@ -116,6 +118,32 @@ struct EventJobs {
     bool batch = false; // Source 1 is a folder: its jobs belong together
     std::string folder; // that folder
     std::vector<jobs::Job> jobs;
+};
+
+// A job's set-up: its sources' tracks, the rows of the output, where
+// attachments and chapters come from; as it opens, or after steps.  (JSON "setup")
+struct EventSetup {
+    jobs::Job job;
+    std::string job_id;
+    jobs::Setup setup;
+};
+
+// A job's layout: shown, saved or pasted.                     (JSON "layout")
+struct EventLayout {
+    std::string what; // "shown", "saved", "pasted"
+    jobs::Job job;
+    std::string file; // the layout's file
+    jobs::LayoutData layout;
+};
+
+// Which jobs have a layout.                                   (JSON "layout_states")
+struct EventLayoutStates {
+    struct One {
+        std::string job_id;
+        std::string name; // Source 1's file name
+        bool configured = false;
+    };
+    std::vector<One> jobs;
 };
 
 // A job of the queue begins.                                (JSON "job_started")
@@ -357,7 +385,7 @@ struct EventResult {
 
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
-                 EventTrackList, EventFolders, EventJobs, EventJobStarted, EventJobFinished, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
+                 EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventJobStarted, EventJobFinished, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
                  EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
                  EventVideoComparison, EventFrameTable, EventToolOutput, EventResult>;
 

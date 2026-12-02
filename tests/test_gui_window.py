@@ -193,8 +193,9 @@ def test_the_details_panel_shows_what_is_selected(files, tmp_path):
     # a file's tracks are read once
     assert again["details"] == source["details"]
     assert again["log"].count(f"mkvmerge -J '{second}'") == 1 and again["log"].count(f"mkvmerge -J '{first}'") == 1
-    # what is not built yet says so
-    assert clicked["status"] == "The job's set-up window is not built yet."
+    # a double click on a job opens its set-up (tests/test_gui_setup.py)
+    assert again["setup"] is None and clicked["setup"]["title"] == "Manual Track Selection"
+    assert [s["title"] for s in clicked["setup"]["sources"]] == ["Source 1 (Reference) Tracks ('Movie BD.mkv')", "Source 2 Tracks ('Movie DVD.mkv')"]
 
 
 def test_what_qt_itself_says_goes_to_the_log_and_the_app_log(files, tmp_path):

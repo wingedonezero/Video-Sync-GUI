@@ -17,7 +17,8 @@
 #           subtitle track into text (the model itself runs in the GPU worker;
 #           its answers come in as functions)
 #   mux     base, media, JSON (reads a plan file; extraction runs tools)
-#   jobs    base: which files make a job, the queue's order
+#   jobs    base, media (its hashes, a source's track list), JSON: which
+#           files make a job, the queue's order, a job's layout and set-up
 #   engine  every module above: no library's include path but the JSON header
 #           (worker messages), so a step or the orchestrator cannot include
 #           FFmpeg, torch or any other library
@@ -86,7 +87,7 @@ $(eval $(call our_module,ocr,$(JSON_INC) $(PCRE2_INC) $(EXPAT_INC) $(ENCHANT_INC
 $(eval $(call our_module,mux,$(JSON_INC),))
 
 # ---- jobs ----
-$(eval $(call our_module,jobs,,))
+$(eval $(call our_module,jobs,$(JSON_INC),))
 
 # ---- engine ----
 $(eval $(call our_module,engine,$(JSON_INC),))

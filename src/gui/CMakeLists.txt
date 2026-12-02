@@ -24,6 +24,7 @@ add_executable(vsg-gui
     AddJobDialog.cpp AddJobDialog.h
     SettingsDialog.cpp SettingsDialog.h
     SettingsLayout.cpp SettingsLayout.h
+    SetupDialog.cpp SetupDialog.h
     EngineHost.cpp EngineHost.h)
 
 # The GUI sees the engine's headers (and base's, which they use); it has no

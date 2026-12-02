@@ -1,3 +1,4 @@
+#include "base/pytext.h"
 #include "engine/text.h"
 
 #include <format>
@@ -107,6 +108,92 @@ std::string text_of(const EventJobs &e) {
         out += std::format("\n  job {}", i + 1);
         for (const jobs::Source &s : e.jobs[i].sources) out += std::format("\n    {}: {}", s.name, s.path);
     }
+    return out;
+}
+
+namespace {
+
+std::string file_name_of(const jobs::Job &job) { return job.sources.empty() ? std::string() : py::path_name(job.sources.front().path); }
+
+// One row of a set-up or a layout: the track, then what is ticked and done.
+std::string row_text(const jobs::LayoutItem &t) {
+    std::string out = std::format("[{}] [{}-{}] {}", t.source, t.type.empty() ? std::string("?") : py::upper_ascii(t.type.substr(0, 1)), t.id,
+                                  t.description.empty() ? t.codec_id : t.description);
+    std::vector<std::string> marks;
+    if (t.is_generated) marks.push_back("Generated");
+    if (t.is_default) marks.push_back("Default");
+    if (t.is_forced_display) marks.push_back("Forced");
+    if (t.apply_track_name) marks.push_back("Set Name");
+    if (t.perform_ocr) marks.push_back("OCR");
+    if (t.convert_to_ass) marks.push_back("to ASS");
+    if (t.convert_to_flac) marks.push_back("to FLAC");
+    if (t.rescale) marks.push_back("Rescale");
+    if (t.type == "subtitles" && t.size_multiplier != 1.0) marks.push_back(std::format("{:.2f}x Size", t.size_multiplier));
+    if (t.sync_to) marks.push_back("Sync to " + *t.sync_to);
+    if (!t.custom_lang.empty() && t.custom_lang != t.lang) marks.push_back("Lang: " + t.custom_lang);
+    if (!t.custom_name.empty()) marks.push_back("Name: " + t.custom_name);
+    if (!t.style_patch.empty()) marks.push_back("Styled");
+    if (!t.font_replacements.empty()) marks.push_back("Fonts");
+    if (!t.sync_exclusion_styles.empty()) marks.push_back("Sync Exclusions");
+    for (size_t i = 0; i < marks.size(); ++i) out += (i ? ", " : "   | ") + marks[i];
+    return out;
+}
+
+std::string source_settings_text(const std::vector<jobs::SourceSettings> &all) {
+    std::string out;
+    for (const jobs::SourceSettings &s : all) {
+        out += std::format("\n  {}:", s.source);
+        if (s.correlation_ref_track) out += std::format(" reference track {}", *s.correlation_ref_track);
+        if (s.correlation_source_track) out += std::format(" correlation track {}", *s.correlation_source_track);
+        if (s.use_source_separation) out += " source separation";
+    }
+    return out;
+}
+
+std::string joined(const std::vector<std::string> &all) {
+    std::string out;
+    for (size_t i = 0; i < all.size(); ++i) out += (i ? ", " : "") + all[i];
+    return all.empty() ? "none" : out;
+}
+
+} // namespace
+
+std::string text_of(const EventSetup &e) {
+    const jobs::Setup &s = e.setup;
+    std::string out = std::format("set-up of {} (job {}){}", file_name_of(e.job), e.job_id, s.from_saved ? ", from its saved layout" : "");
+    for (const std::string &source : jobs::available_sources(s.tracks)) {
+        for (const auto &[name, list] : s.tracks) {
+            if (name != source) continue;
+            out += std::format("\n  {}{}: {}", name, name == "Source 1" ? " (Reference)" : "", list.empty() ? "N/A" : py::path_name(list.front().original_path));
+            for (const media::ListedTrack &t : list)
+                out += std::format("\n    [{}-{}] {}{}", t.type.empty() ? std::string("?") : py::upper_ascii(t.type.substr(0, 1)), t.id, t.description,
+                                   jobs::is_blocked_video(t.type, t.source) ? "   (video is taken from Source 1 only)" : "");
+        }
+    }
+    out += std::format("\n  output: {} track(s)", s.rows.size());
+    for (size_t i = 0; i < s.rows.size(); ++i) out += std::format("\n    {}. {}", i, row_text(s.rows[i]));
+    out += std::format("\n  attachments from: {}", joined(s.attachment_sources));
+    out += std::format("\n  chapters from: {}", s.chapter_source);
+    for (const jobs::ChapterChoice &c : s.chapter_choices)
+        if (!c.usable) out += std::format("\n    not from {}: {}", c.source, c.probed ? c.why_not : "its video could not be looked at");
+    out += source_settings_text(s.source_settings);
+    return out;
+}
+
+std::string text_of(const EventLayout &e) {
+    const jobs::LayoutData &l = e.layout;
+    std::string out = std::format("layout of {} {}: {} track(s)\n  file: {}", file_name_of(e.job), e.what, l.enhanced_layout.size(), e.file);
+    if (e.what != "shown") return out;
+    for (const jobs::LayoutItem &row : jobs::rows_in_order(l)) out += std::format("\n    {}. {}", row.user_order_index, row_text(row));
+    out += std::format("\n  attachments from: {}", joined(l.attachment_sources));
+    out += std::format("\n  chapters from: {}", l.chapter_source);
+    out += source_settings_text(l.source_settings);
+    return out;
+}
+
+std::string text_of(const EventLayoutStates &e) {
+    std::string out = std::format("{} job(s):", e.jobs.size());
+    for (const EventLayoutStates::One &job : e.jobs) out += std::format("\n  {}: {}", job.name, job.configured ? "Configured" : "Needs Configuration");
     return out;
 }
 

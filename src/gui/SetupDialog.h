@@ -1,0 +1,91 @@
+// A job's set-up: which tracks of its sources go into the output, in which
+// order, and what is ticked on each; where attachments and chapters come
+// from. Laid out as the Python app's "Manual Track Selection" window: the
+// sources' tracks on the left, the output on the right.
+//
+// The window holds the set-up the engine gave it (Engine::setup) and
+// changes it only through the engine's rules (engine/setup.h): a double
+// click adds a track, a click on Default asks the rule what that means for
+// the other rows. What it shows is always that set-up. OK hands it back to
+// be saved as the job's layout.
+//
+// What opens other windows that are not built yet (a track's settings, the
+// style editor, a source's correlation settings, external subtitles, signs
+// tracks) is here already, switched off.
+
+#ifndef VSG_GUI_SETUPDIALOG_H
+#define VSG_GUI_SETUPDIALOG_H
+
+#include <QDialog>
+#include <QHash>
+#include <QJsonObject>
+#include <QList>
+
+#include "EngineHost.h"
+
+class QCheckBox;
+class QComboBox;
+class QGroupBox;
+class QLabel;
+class QListWidget;
+class QListWidgetItem;
+class QMenu;
+class QPushButton;
+
+class SetupDialog : public QDialog {
+    Q_OBJECT
+
+  public:
+    SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, QWidget *parent = nullptr);
+
+    const vsg::jobs::Job &job() const { return job_; }
+    const vsg::jobs::Setup &setup() const { return setup_; }
+
+    // While the engine saves the layout the window cannot be sent again.
+    void setBusy(bool busy);
+
+    // The tests: one step done as a user would, and what the window shows.
+    bool testStep(const QJsonObject &step);
+    QJsonObject state() const;
+
+  Q_SIGNALS:
+    // OK was pressed: the set-up is to be saved as the job's layout.
+    void saveRequested();
+
+  protected:
+    void keyPressEvent(QKeyEvent *event) override;
+
+  private:
+    struct Row; // one row of the output: its labels and boxes
+
+    void fillSources();
+    void fillRows(int current);
+    void fillBelow();
+    void say(const QString &text, bool problem);
+    // after a rule was asked: the rows as they now are, or why it was refused
+    void after(const vsg::Result<void> &done, int current);
+    void addFrom(const QString &source, QListWidgetItem *item);
+    void moveCurrent(int by);
+    void removeCurrent();
+    void rowsDragged(int from, int to);
+    QMenu *rowMenu(int row);
+    void attachmentsClicked();
+    void chaptersPicked(int index);
+
+    vsg::jobs::Job job_;
+    vsg::jobs::Setup setup_;
+    bool filling_ = false;
+
+    QLabel *info_ = nullptr;
+    QList<QGroupBox *> sourceBoxes_;
+    QHash<QString, QListWidget *> sourceLists_;
+    QPushButton *addExternal_ = nullptr;
+    QListWidget *rows_ = nullptr;
+    QList<Row *> rowWidgets_;
+    QHash<QString, QCheckBox *> attachments_;
+    QList<QCheckBox *> attachmentBoxes_;
+    QComboBox *chapters_ = nullptr;
+    QPushButton *ok_ = nullptr;
+};
+
+#endif
