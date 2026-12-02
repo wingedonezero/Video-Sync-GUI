@@ -254,6 +254,12 @@ first, so the rewrite is nearly whole, then come back to these.
   ways of showing mkvmerge's options). Most belong to the job and come
   with it; some are choices the commands take as options today (the OCR
   language, a subtitle's rounding).
+- **One setting is there and read by nothing yet**:
+  `video_verified.debug_report`. The command writes its report where
+  `--report-folder` says; the setting is for the job, which will decide
+  the folder. Its row in the settings window is live and has no effect
+  until then. (Checked 2026-12-02: the other 98 settings are each read
+  by ported code.)
 - **The settings window's buttons that open another window** are in
   their places, switched off until what they open is built: "Remove
   Invalid Config Entries" (the native settings file is brought up to
