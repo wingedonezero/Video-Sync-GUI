@@ -58,6 +58,14 @@ enum class Msg : int {
     ExtractVerificationFailed = 512,
     ExtractAcmFailed = 513,
 
+    // 550: jobs
+    JobsSource1Missing = 550,         // no path was given for Source 1
+    JobsSource1NotFound = 551,        // Source 1's path does not exist
+    JobsSource1NotFileOrFolder = 552, // Source 1 is neither a file nor a folder
+    JobsSourcesMixed = 553,           // Source 1 is a folder and another source is a file
+    JobsSourceUnreadable = 554,       // a source's path or folder cannot be looked at (no permission, a read error)
+    JobsSourceLeftOut = 555,          // Source 1 is a file and another source is no file: it is in no job
+
     // 600: audio
     AudioPlanInvalid = 600,
     AudioValueInvalid = 601,

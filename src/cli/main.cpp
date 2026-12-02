@@ -33,6 +33,10 @@ commands:
                              with each track's container delay
   track-list <file>          a file's tracks, each described in one line with ffprobe's
                              details, as the selection dialog lists them (--role)
+  jobs <source 1> [<source 2> ...]
+                             the jobs these sources give: one for a file; for a folder one
+                             for every video in it, with the files of the same name in the
+                             other sources' folders ("" for a source not given)
   extract <file> <folder>    extract tracks into a folder (--role, --tracks)
   attachments <file> <folder>
                              extract the font attachments into a folder (--role)
@@ -612,6 +616,16 @@ json to_json(const vsg::EventTracks &e) {
             {"attachments", std::move(attachments)}};
 }
 
+json to_json(const vsg::EventJobs &e) {
+    json jobs = json::array();
+    for (const vsg::jobs::Job &job : e.jobs) {
+        json sources = json::array(); // in order: Source 1 first
+        for (const vsg::jobs::Source &s : job.sources) sources.push_back({s.name, s.path});
+        jobs.push_back({{"sources", std::move(sources)}});
+    }
+    return {{"event", "jobs"}, {"batch", e.batch}, {"folder", e.folder}, {"jobs", std::move(jobs)}};
+}
+
 json to_json(const vsg::EventTrackList &e) {
     json tracks = json::array();
     for (const vsg::media::ListedTrack &t : e.tracks)
@@ -684,6 +698,7 @@ const Command kCommands[] = {
     {"probe", 1, 1, "probe takes one file"},
     {"tracks", 1, 1, "tracks takes one file"},
     {"track-list", 1, 1, "track-list takes one file"},
+    {"jobs", 0, 64, "jobs takes Source 1 and, if wanted, more sources (each a file or a folder)"},
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
     {"attachments", 2, 2, "attachments takes a file and a folder"},
@@ -878,6 +893,7 @@ int main(int argc, char **argv) {
     if (command == "probe") status = engine.probe(args[0]);
     if (command == "tracks") status = engine.tracks(args[0]);
     if (command == "track-list") status = engine.track_list(args[0], role);
+    if (command == "jobs") status = engine.jobs(args);
     if (command == "mux-options") status = engine.mux_options(args[0]);
     if (command == "extract") status = engine.extract(args[0], args[1], role, track_ids);
     if (command == "attachments") status = engine.attachments(args[0], args[1], role);

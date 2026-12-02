@@ -28,6 +28,7 @@
 #include "analysis/frame_match.h"
 #include "base/shared_block.h"
 #include "engine/gpu_worker.h"
+#include "jobs/discover.h"
 #include "media/hash.h"
 #include "media/probe.h"
 #include "media/mkv_info.h"
@@ -1194,6 +1195,19 @@ Status Engine::track_list(const std::string &path, const std::string &role) {
     const media::TrackListTools tools{tool_path("mkvmerge", false), tool_path("ffprobe", true)};
     send(EventTrackList{media::list_tracks(role, path, tools, tool_log_options(), &cancel_)});
     return finish("track-list", Status::Ok);
+}
+
+Status Engine::jobs(const std::vector<std::string> &paths) {
+    begin();
+    Result<jobs::Found> found = jobs::discover_jobs(paths);
+    if (!found) {
+        log_error(found.error());
+        return finish("jobs", Status::Failed);
+    }
+    for (const Error &note : found->left_out) log_line({LogLevel::Warning, note.code, {}, note.text, false});
+    jobs::sort_for_queue(found->jobs);
+    send(EventJobs{found->batch, std::move(found->folder), std::move(found->jobs)});
+    return finish("jobs", Status::Ok);
 }
 
 Status Engine::extract(const std::string &path, const std::string &out_dir, const std::string &role,

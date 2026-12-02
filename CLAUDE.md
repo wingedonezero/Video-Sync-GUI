@@ -54,6 +54,8 @@ only program that links torch.
 ```
 src/gui/     Qt front end          -+ both use only the engine's calls
 src/cli/     command line          -+ and events
+             (the GUI: the main window with the queue of jobs, the add
+             pop-up, a details panel and the log)
 src/engine/  commands, events, the GPU worker's launcher (for one task, or
              kept running for a task that takes many requests) (later: jobs,
              orchestrator, steps)
@@ -103,6 +105,8 @@ src/ocr/     an image subtitle track into text: the OCR model's answer
              and zlib (the model runs in vsg-gpu; its answers come in as
              functions)
 src/mux/     the merge plan, mkvmerge's options for it, extraction
+src/jobs/    which files make a job (a file: one job; a folder: a batch,
+             matched by file name), the order the queue shows them in
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
              source separation with it, the descriptors of pictures for
@@ -169,6 +173,13 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
 - **Comments say why**, in plain words; headers open with what the file is for.
 - **Tests never write to the system temp folder** (it may be a RAM disk):
   pytest's temp files go to `build/pytest-tmp`.
+- **The GUI holds no rule.** What a window shows is an engine call's
+  answer; a rule a dialog needs is written in a module, gets an engine
+  call and a `vsg` command, and the window uses that.
+- **The GUI is tested through `vsg-gui --test-script <file>`**: steps that
+  do what a user would, and `state` (what the window shows, as JSON) or
+  `snapshot` (a picture). A new control gets a step and a field of the
+  state (`tests/test_gui_window.py`).
 
 ### Porting a piece of the Python app
 

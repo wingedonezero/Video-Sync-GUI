@@ -52,6 +52,9 @@ class Engine {
     Status tracks(const std::string &path);
     // A source file's tracks with their descriptions, as the selection dialog lists them.
     Status track_list(const std::string &path, const std::string &role);
+    // The jobs the sources give (jobs/discover.h): paths by position, Source 1
+    // first; a file is one job, a folder a batch. In the queue's order.
+    Status jobs(const std::vector<std::string> &paths);
     // Extracts tracks (all, or the given ids) into out_dir, named for role ("Source 2").
     Status extract(const std::string &path, const std::string &out_dir, const std::string &role,
                    const std::optional<std::vector<int64_t>> &track_ids);

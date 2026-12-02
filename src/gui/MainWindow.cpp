@@ -1,81 +1,228 @@
 #include "MainWindow.h"
 
+#include <cstdio>
+#include <set>
 #include <utility>
 
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QFile>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QFontDatabase>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QJsonDocument>
+#include <QLabel>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMimeData>
 #include <QPlainTextEdit>
+#include <QPushButton>
+#include <QSplitter>
 #include <QStatusBar>
 #include <QTextCharFormat>
-#include <QToolBar>
+#include <QTimer>
+#include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
+#include <QUrl>
+#include <QVBoxLayout>
 
+#include "AddJobDialog.h"
 #include "engine/text.h"
 
-MainWindow::MainWindow(vsg::EngineOptions options, bool smokeTest) : smokeTest_(smokeTest) {
-    setWindowTitle(QStringLiteral("Video Sync"));
+namespace {
 
-    log_ = new QPlainTextEdit(this);
+enum Column { C_JOB, C_STATUS, C_SOURCES, C_COUNT };
+const int kEntryRole = Qt::UserRole, kJobRole = Qt::UserRole + 1, kSourceRole = Qt::UserRole + 2;
+
+QString text(const std::string &s) { return QString::fromStdString(s); }
+
+// The last part of a path, for a row's name.
+QString nameOf(const QString &path) {
+    const QString name = QFileInfo(path).fileName();
+    return name.isEmpty() ? path : name;
+}
+
+template <class List> int count(const List &list) { return static_cast<int>(list.size()); }
+
+QByteArray key(const std::string &path) { return QByteArray(path.data(), static_cast<qsizetype>(path.size())); }
+
+} // namespace
+
+MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::move(start)) {
+    setWindowTitle(QStringLiteral("Video Sync %1").arg(QStringLiteral(VSG_VERSION)));
+    setAcceptDrops(true);
+
+    auto *central = new QWidget;
+    auto *layout = new QVBoxLayout(central);
+
+    queueLabel_ = new QLabel;
+    queueLabel_->setStyleSheet(QStringLiteral("font-weight: 600;"));
+
+    // ---- the buttons ----
+    auto *buttons = new QHBoxLayout;
+    auto button = [&](const QString &title, const char *name) {
+        auto *b = new QPushButton(title);
+        b->setObjectName(QString::fromLatin1(name)); // the tests press buttons by these names
+        buttons->addWidget(b);
+        return b;
+    };
+    QPushButton *addButton = button(tr("Add Job(s)…"), "add");
+    removeButton_ = button(tr("Remove Selected"), "remove");
+    clearButton_ = button(tr("Clear"), "clear");
+    upButton_ = button(tr("Move Up"), "up");
+    downButton_ = button(tr("Move Down"), "down");
+    QPushButton *settingsButton = button(tr("Settings…"), "settings");
+    buttons->addStretch();
+    QPushButton *analyzeButton = button(tr("Analyze Only"), "analyze");
+    QPushButton *runButton = button(tr("Run Queue"), "run");
+    QPushButton *stopButton = button(tr("Stop"), "stop");
+    for (QPushButton *later : {settingsButton, analyzeButton, runButton, stopButton}) {
+        later->setEnabled(false);
+        later->setToolTip(tr("Not built yet"));
+    }
+
+    // ---- the queue ----
+    tree_ = new QTreeWidget;
+    tree_->setColumnCount(C_COUNT);
+    tree_->setHeaderLabels({tr("Job"), tr("Status"), tr("Sources")});
+    tree_->header()->setSectionResizeMode(QHeaderView::Interactive);
+    tree_->header()->setStretchLastSection(true);
+    tree_->setColumnWidth(C_JOB, 460);
+    tree_->setColumnWidth(C_STATUS, 180);
+    tree_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    tree_->setUniformRowHeights(true);
+    tree_->setTextElideMode(Qt::ElideMiddle);
+    tree_->setContextMenuPolicy(Qt::CustomContextMenu);
+    // a double click is for the job's set-up, not for opening the row
+    tree_->setExpandsOnDoubleClick(false);
+
+    details_ = new QPlainTextEdit;
+    details_->setReadOnly(true);
+
+    log_ = new QPlainTextEdit;
     log_->setReadOnly(true);
     log_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     log_->setMaximumBlockCount(20000);
-    setCentralWidget(log_);
 
+    auto *centerSplit = new QSplitter(Qt::Horizontal);
+    centerSplit->addWidget(tree_);
+    centerSplit->addWidget(details_);
+    centerSplit->setStretchFactor(0, 2);
+    centerSplit->setStretchFactor(1, 1);
+    auto *mainSplit = new QSplitter(Qt::Vertical);
+    mainSplit->addWidget(centerSplit);
+    mainSplit->addWidget(log_);
+    mainSplit->setStretchFactor(0, 3);
+    mainSplit->setStretchFactor(1, 1);
+
+    layout->addWidget(queueLabel_);
+    layout->addLayout(buttons);
+    layout->addWidget(mainSplit, 1);
+    setCentralWidget(central);
+
+    // ---- the engine ----
     host_ = new EngineHost(std::move(options));
     host_->moveToThread(&engineThread_);
     connect(&engineThread_, &QThread::finished, host_, &QObject::deleteLater);
     connect(&engineThread_, &QThread::started, host_, &EngineHost::start);
-    connect(host_, &EngineHost::eventReady, this, &MainWindow::onEvent);
+    // Queued, whichever thread a line comes from: a line Qt itself writes
+    // while the window is being drawn must not change the window right then.
+    connect(host_, &EngineHost::eventReady, this, &MainWindow::onEvent, Qt::QueuedConnection);
     connect(host_, &EngineHost::ready, this, &MainWindow::onReady);
     connect(host_, &EngineHost::failedToStart, this, [this] {
-        statusBar()->showMessage(tr("The engine could not start: see the log above."));
-        if (smokeTest_) QApplication::exit(1);
+        statusBar()->showMessage(tr("The engine could not start: see the log."));
+        if (start_.smokeTest || testing_ || !start_.testScript.isEmpty()) QApplication::exit(1);
     });
 
-    QToolBar *bar = addToolBar(tr("Commands"));
-    bar->setMovable(false);
-    auto command = [&](const QString &title, auto slot) {
-        QAction *action = bar->addAction(title);
-        action->setEnabled(false);
-        commands_.append(action);
-        connect(action, &QAction::triggered, this, [this, title, slot] {
-            setRunning(true, title);
-            QMetaObject::invokeMethod(host_, slot, Qt::QueuedConnection);
-        });
+    // ---- menus ----
+    QMenu *file = menuBar()->addMenu(tr("&File"));
+    QAction *add = file->addAction(tr("&Add Job(s)…"));
+    add->setShortcut(QKeySequence::Open);
+    file->addSeparator();
+    QAction *quit = file->addAction(tr("&Quit"));
+    quit->setShortcut(QKeySequence::Quit);
+    connect(quit, &QAction::triggered, this, &QWidget::close);
+
+    QMenu *queue = menuBar()->addMenu(tr("&Queue"));
+    configure_ = queue->addAction(tr("&Configure…"));
+    queue->addSeparator();
+    remove_ = queue->addAction(tr("&Remove from Queue"));
+    remove_->setShortcut(QKeySequence::Delete);
+    clear_ = queue->addAction(tr("C&lear"));
+    up_ = queue->addAction(tr("Move &Up"));
+    up_->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Up));
+    down_ = queue->addAction(tr("Move &Down"));
+    down_->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Down));
+    queue->addSeparator();
+    copyLayout_ = queue->addAction(tr("Copy Layout"));
+    pasteLayout_ = queue->addAction(tr("Paste Layout"));
+    for (QAction *later : {configure_, copyLayout_, pasteLayout_}) {
+        later->setEnabled(false);
+        later->setToolTip(tr("Not built yet"));
+    }
+
+    QMenu *tools = menuBar()->addMenu(tr("&Tools"));
+    QAction *settings = tools->addAction(tr("&Settings…"));
+    settings->setEnabled(false);
+    tools->addSeparator();
+    // what the engine can say about itself and a file, into the log
+    connect(tools->addAction(tr("List the Settings")), &QAction::triggered, this, [this] { ask([host = host_] { host->runSettings(); }); });
+    connect(tools->addAction(tr("List the External Programs")), &QAction::triggered, this, [this] { ask([host = host_] { host->runTools(); }); });
+    connect(tools->addAction(tr("GPU Info")), &QAction::triggered, this, [this] { ask([host = host_] { host->runGpuInfo(); }); });
+    connect(tools->addAction(tr("Probe a File…")), &QAction::triggered, this, [this] {
+        const QString path = QFileDialog::getOpenFileName(this, tr("Media file"));
+        if (!path.isEmpty()) ask([host = host_, path] { host->runProbe(path); });
+    });
+    connect(tools->addAction(tr("Mux Options of a Merge Plan…")), &QAction::triggered, this, [this] {
+        const QString path = QFileDialog::getOpenFileName(this, tr("Merge plan"), QString(), tr("Merge plan (*.json)"));
+        if (!path.isEmpty()) ask([host = host_, path] { host->runMuxOptions(path); });
+    });
+
+    // ---- what the buttons and the tree do ----
+    connect(addButton, &QPushButton::clicked, this, [this] { openAddDialog({}); });
+    connect(add, &QAction::triggered, this, [this] { openAddDialog({}); });
+    connect(removeButton_, &QPushButton::clicked, this, &MainWindow::removeSelected);
+    connect(remove_, &QAction::triggered, this, &MainWindow::removeSelected);
+    connect(clearButton_, &QPushButton::clicked, this, &MainWindow::clearQueue);
+    connect(clear_, &QAction::triggered, this, &MainWindow::clearQueue);
+    connect(upButton_, &QPushButton::clicked, this, [this] { moveSelected(-1); });
+    connect(up_, &QAction::triggered, this, [this] { moveSelected(-1); });
+    connect(downButton_, &QPushButton::clicked, this, [this] { moveSelected(1); });
+    connect(down_, &QAction::triggered, this, [this] { moveSelected(1); });
+
+    connect(tree_, &QTreeWidget::itemSelectionChanged, this, [this] {
+        if (filling_) return;
+        updateControls();
+        updateDetails();
+    });
+    connect(tree_, &QTreeWidget::currentItemChanged, this, [this] {
+        if (!filling_) updateDetails();
+    });
+    auto remember = [this](QTreeWidgetItem *item, bool open) {
+        if (filling_) return;
+        const Place place = placeOf(item);
+        if (place.entry < 0 || place.source >= 0) return;
+        if (place.job < 0) {
+            queue_[place.entry].open = open;
+        } else {
+            queue_[place.entry].jobs[place.job].open = open;
+        }
     };
-    command(tr("Settings"), &EngineHost::runSettings);
-    command(tr("Tools"), &EngineHost::runTools);
-    command(tr("GPU info"), &EngineHost::runGpuInfo);
-
-    QAction *probe = bar->addAction(tr("Probe file..."));
-    probe->setEnabled(false);
-    commands_.append(probe);
-    connect(probe, &QAction::triggered, this, [this] {
-        QString path = QFileDialog::getOpenFileName(this, tr("Media file"));
-        if (path.isEmpty()) return;
-        setRunning(true, tr("Probe"));
-        QMetaObject::invokeMethod(host_, [this, path] { host_->runProbe(path); }, Qt::QueuedConnection);
+    connect(tree_, &QTreeWidget::itemExpanded, this, [remember](QTreeWidgetItem *item) { remember(item, true); });
+    connect(tree_, &QTreeWidget::itemCollapsed, this, [remember](QTreeWidgetItem *item) { remember(item, false); });
+    connect(tree_, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *item) {
+        if (placeOf(item).job >= 0) statusBar()->showMessage(tr("The job's set-up window is not built yet."), 8000);
     });
+    connect(tree_, &QTreeWidget::customContextMenuRequested, this, &MainWindow::contextMenu);
 
-    QAction *muxOptions = bar->addAction(tr("Mux options..."));
-    muxOptions->setEnabled(false);
-    commands_.append(muxOptions);
-    connect(muxOptions, &QAction::triggered, this, [this] {
-        QString path = QFileDialog::getOpenFileName(this, tr("Merge plan"), QString(), tr("Merge plan (*.json)"));
-        if (path.isEmpty()) return;
-        setRunning(true, tr("Mux options"));
-        QMetaObject::invokeMethod(host_, [this, path] { host_->runMuxOptions(path); }, Qt::QueuedConnection);
-    });
-
-    bar->addSeparator();
-    cancel_ = bar->addAction(tr("Cancel"));
-    cancel_->setEnabled(false);
-    connect(cancel_, &QAction::triggered, this, [this] { host_->cancel(); });
-
-    resize(1100, 700);
-    statusBar()->showMessage(tr("Starting..."));
+    resize(1300, 850);
+    fillTree({});
+    updateStatus();
     engineThread_.start();
 }
 
@@ -86,8 +233,9 @@ MainWindow::~MainWindow() {
 }
 
 void MainWindow::closeEvent(QCloseEvent *event) {
-    // The window's size is a kept setting: stored through the engine, in its thread.
-    if (!commands_.isEmpty() && commands_.first()->isEnabled()) {
+    // The window's size is a kept setting: stored through the engine, in its
+    // thread. A test's window is not the user's.
+    if (ready_ && !testing_ && !start_.smokeTest) {
         const QSize size = this->size();
         QMetaObject::invokeMethod(
             host_,
@@ -100,24 +248,368 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     event->accept();
 }
 
+void MainWindow::dragEnterEvent(QDragEnterEvent *event) {
+    if (event->mimeData()->hasUrls()) event->acceptProposedAction();
+}
+
+void MainWindow::dropEvent(QDropEvent *event) {
+    QStringList paths;
+    const QList<QUrl> urls = event->mimeData()->urls();
+    for (const QUrl &url : urls)
+        if (url.isLocalFile()) paths.append(url.toLocalFile());
+    if (paths.isEmpty()) return;
+    event->acceptProposedAction();
+    openAddDialog(paths);
+}
+
 void MainWindow::onReady(int width, int height) {
-    resize(width, height);
-    setRunning(false, QString());
-    statusBar()->showMessage(tr("Ready"));
-    if (smokeTest_) {
-        setRunning(true, tr("Settings"));
-        QMetaObject::invokeMethod(host_, &EngineHost::runSettings, Qt::QueuedConnection);
+    ready_ = true;
+    if (start_.testScript.isEmpty()) resize(width, height);
+    updateStatus();
+    if (start_.smokeTest) {
+        ask([host = host_] { host->runSettings(); });
+        return;
+    }
+    if (!start_.testScript.isEmpty()) {
+        QFile script(start_.testScript);
+        const QJsonDocument steps = script.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(script.readAll()) : QJsonDocument();
+        if (!steps.isArray()) {
+            std::fprintf(stderr, "vsg-gui: %s is no list of steps\n", qPrintable(start_.testScript));
+            QApplication::exit(3);
+            return;
+        }
+        testSteps_ = steps.array();
+        testing_ = true;
+        scheduleTest();
+        return;
+    }
+    if (!start_.paths.isEmpty()) openAddDialog(start_.paths);
+}
+
+// ---------------------------------------------------------------- engine
+
+template <class Call> void MainWindow::ask(Call call) {
+    ++pending_;
+    updateStatus();
+    QMetaObject::invokeMethod(host_, std::move(call), Qt::QueuedConnection);
+}
+
+void MainWindow::onEvent(const vsg::Event &event) {
+    if (const auto *found = std::get_if<vsg::EventJobs>(&event)) {
+        // the queue shows them; the log only says how many
+        foundJobs_ = *found;
+        appendLine(found->batch ? tr("%1 job(s) found, a batch from %2").arg(found->jobs.size()).arg(text(found->folder))
+                                : tr("%1 job(s) found").arg(found->jobs.size()),
+                   vsg::LogLevel::Info);
+        return;
+    }
+    if (const auto *list = std::get_if<vsg::EventTrackList>(&event)) {
+        tracksArrived(*list); // the details panel shows them
+        return;
+    }
+    if (const auto *progress = std::get_if<vsg::EventProgress>(&event)) {
+        statusBar()->showMessage(tr("Working: %1 (%2%)").arg(text(progress->task)).arg(int(progress->done * 100)));
+        return;
+    }
+
+    // The same wording the command line prints (engine/text.h).
+    const std::string line = vsg::event_text(event);
+    vsg::LogLevel level = vsg::LogLevel::Info;
+    if (const auto *log = std::get_if<vsg::EventLog>(&event)) {
+        level = log->line.level;
+        if (level == vsg::LogLevel::Error) lastError_ = text(log->line.text);
+    }
+
+    if (const auto *result = std::get_if<vsg::EventResult>(&event)) {
+        if (result->status != vsg::Status::Ok) level = vsg::LogLevel::Error;
+        if (!line.empty()) appendLine(text(line), level);
+        if (pending_ > 0) --pending_;
+        if (result->command == "jobs") jobsDone(result->status);
+        lastError_.clear();
+        updateStatus();
+        if (start_.smokeTest) QApplication::exit(result->status == vsg::Status::Ok ? 0 : 1);
+        if (testing_) scheduleTest();
+        return;
+    }
+    if (!line.empty()) appendLine(text(line), level);
+}
+
+void MainWindow::jobsDone(vsg::Status status) {
+    const std::optional<vsg::EventJobs> found = std::exchange(foundJobs_, std::nullopt);
+    if (!addDialog_) return;
+    addDialog_->setBusy(false);
+    if (status != vsg::Status::Ok) {
+        addDialog_->showProblem(lastError_.isEmpty() ? tr("The jobs could not be looked for: see the log.") : lastError_);
+    } else if (!found || found->jobs.empty()) {
+        addDialog_->showProblem(tr("No matching jobs could be discovered from the provided paths."));
+    } else {
+        addToQueue(*found);
+        addDialog_->accept();
     }
 }
 
-void MainWindow::setRunning(bool running, const QString &what) {
-    running_ = running;
-    for (QAction *action : std::as_const(commands_)) action->setEnabled(!running);
-    cancel_->setEnabled(running);
-    if (running) statusBar()->showMessage(tr("Running: %1").arg(what));
+void MainWindow::tracksArrived(const vsg::EventTrackList &list) {
+    if (trackRequests_.isEmpty()) return;
+    const QByteArray path = trackRequests_.takeFirst();
+    QStringList lines;
+    for (const vsg::media::ListedTrack &track : list.tracks)
+        lines.append(QStringLiteral("  #%1  %2  %3").arg(track.id).arg(text(track.type), -9).arg(text(track.description)));
+    tracks_.insert(path, lines);
+    updateDetails();
 }
 
-void MainWindow::appendLine(const QString &text, vsg::LogLevel level) {
+// ----------------------------------------------------------------- queue
+
+void MainWindow::openAddDialog(const QStringList &paths) {
+    if (addDialog_) return;
+    addDialog_ = new AddJobDialog(this);
+    addDialog_->setAttribute(Qt::WA_DeleteOnClose);
+    if (!paths.isEmpty()) addDialog_->setPaths(paths);
+    connect(addDialog_, &AddJobDialog::findRequested, this, [this](const QStringList &fields) {
+        if (!ready_) {
+            addDialog_->showProblem(tr("The engine is not up yet."));
+            return;
+        }
+        addDialog_->setBusy(true);
+        ask([host = host_, fields] { host->runJobs(fields); });
+    });
+    addDialog_->open();
+}
+
+void MainWindow::addToQueue(const vsg::EventJobs &found) {
+    QueueEntry entry;
+    entry.batch = found.batch;
+    entry.folder = text(found.folder);
+    for (const vsg::jobs::Job &job : found.jobs) entry.jobs.append({job, tr("Needs Configuration"), false});
+    queue_.append(std::move(entry));
+    const int at = count(queue_) - 1;
+    fillTree({found.batch ? Place{at, -1, -1} : Place{at, 0, -1}});
+}
+
+void MainWindow::removeSelected() {
+    // a batch's own row takes the whole batch; a source's row stands for its job
+    std::set<int> whole;
+    std::set<std::pair<int, int>> jobs;
+    const QList<QTreeWidgetItem *> selected = tree_->selectedItems();
+    for (const QTreeWidgetItem *item : selected) {
+        const Place place = placeOf(item);
+        if (place.entry < 0) continue;
+        if (place.job < 0) {
+            whole.insert(place.entry);
+        } else {
+            jobs.insert({place.entry, place.job});
+        }
+    }
+    for (int e = count(queue_) - 1; e >= 0; --e) {
+        if (whole.contains(e)) {
+            queue_.removeAt(e);
+            continue;
+        }
+        for (int j = count(queue_[e].jobs) - 1; j >= 0; --j)
+            if (jobs.contains({e, j})) queue_[e].jobs.removeAt(j);
+        if (queue_[e].jobs.isEmpty()) queue_.removeAt(e);
+    }
+    fillTree({});
+}
+
+void MainWindow::clearQueue() {
+    queue_.clear();
+    fillTree({});
+}
+
+void MainWindow::moveSelected(int by) {
+    const QList<QTreeWidgetItem *> selected = tree_->selectedItems();
+    if (selected.size() != 1) return;
+    Place place = placeOf(selected.first());
+    if (place.entry < 0) return;
+    place.source = -1;
+    if (place.job < 0 || !queue_[place.entry].batch) {
+        // a row at the top: a job added alone, or a batch as a whole
+        const int to = place.entry + by;
+        if (to < 0 || to >= count(queue_)) return;
+        queue_.swapItemsAt(place.entry, to);
+        place.entry = to;
+    } else {
+        // a job of a batch moves inside its batch
+        QList<QueueJob> &jobs = queue_[place.entry].jobs;
+        const int to = place.job + by;
+        if (to < 0 || to >= count(jobs)) return;
+        jobs.swapItemsAt(place.job, to);
+        place.job = to;
+    }
+    fillTree({place});
+}
+
+MainWindow::Place MainWindow::placeOf(const QTreeWidgetItem *item) const {
+    if (!item) return {};
+    return {item->data(0, kEntryRole).toInt(), item->data(0, kJobRole).toInt(), item->data(0, kSourceRole).toInt()};
+}
+
+QTreeWidgetItem *MainWindow::itemAt(Place place) const {
+    for (QTreeWidgetItemIterator it(tree_); *it; ++it)
+        if (placeOf(*it) == place) return *it;
+    return nullptr;
+}
+
+void MainWindow::fillTree(const QList<Place> &select) {
+    filling_ = true;
+    tree_->clear();
+    auto mark = [](QTreeWidgetItem *item, Place place) {
+        item->setData(0, kEntryRole, place.entry);
+        item->setData(0, kJobRole, place.job);
+        item->setData(0, kSourceRole, place.source);
+    };
+    for (int e = 0; e < count(queue_); ++e) {
+        const QueueEntry &entry = queue_[e];
+        QTreeWidgetItem *batch = nullptr;
+        if (entry.batch) {
+            batch = new QTreeWidgetItem(tree_);
+            batch->setText(C_JOB, tr("%1  (batch)").arg(nameOf(entry.folder)));
+            batch->setText(C_STATUS, tr("%1 job(s)").arg(entry.jobs.size()));
+            batch->setText(C_SOURCES, entry.folder);
+            batch->setToolTip(C_SOURCES, entry.folder);
+            QFont bold = batch->font(C_JOB);
+            bold.setBold(true);
+            batch->setFont(C_JOB, bold);
+            mark(batch, {e, -1, -1});
+        }
+        for (int j = 0; j < count(entry.jobs); ++j) {
+            const QueueJob &job = entry.jobs[j];
+            auto *row = batch ? new QTreeWidgetItem(batch) : new QTreeWidgetItem(tree_);
+            QStringList names, paths;
+            for (const vsg::jobs::Source &source : job.job.sources) {
+                names.append(text(source.name));
+                paths.append(QStringLiteral("%1: %2").arg(text(source.name), text(source.path)));
+            }
+            row->setText(C_JOB, job.job.sources.empty() ? QString() : nameOf(text(job.job.sources.front().path)));
+            row->setText(C_STATUS, job.status);
+            row->setText(C_SOURCES, names.join(QStringLiteral(" + ")));
+            row->setToolTip(C_JOB, paths.join(QLatin1Char('\n')));
+            row->setToolTip(C_SOURCES, paths.join(QLatin1Char('\n')));
+            mark(row, {e, j, -1});
+            for (int s = 0; s < count(job.job.sources); ++s) {
+                auto *source = new QTreeWidgetItem(row);
+                source->setText(C_JOB, text(job.job.sources[static_cast<size_t>(s)].name));
+                source->setText(C_SOURCES, text(job.job.sources[static_cast<size_t>(s)].path));
+                source->setToolTip(C_SOURCES, text(job.job.sources[static_cast<size_t>(s)].path));
+                mark(source, {e, j, s});
+            }
+            row->setExpanded(job.open);
+        }
+        if (batch) batch->setExpanded(entry.open);
+    }
+    bool first = true;
+    for (const Place &place : select) {
+        QTreeWidgetItem *item = itemAt(place);
+        if (!item) continue;
+        if (first) tree_->setCurrentItem(item, 0, QItemSelectionModel::NoUpdate);
+        first = false;
+        item->setSelected(true);
+    }
+    filling_ = false;
+    updateQueueLabel();
+    updateControls();
+    updateDetails();
+}
+
+void MainWindow::contextMenu(const QPoint &pos) {
+    if (!tree_->itemAt(pos)) return;
+    QMenu menu(this);
+    menu.addAction(configure_);
+    menu.addAction(remove_);
+    menu.addSeparator();
+    menu.addAction(copyLayout_);
+    menu.addAction(pasteLayout_);
+    menu.exec(tree_->viewport()->mapToGlobal(pos));
+}
+
+void MainWindow::updateControls() {
+    const QList<QTreeWidgetItem *> selected = tree_->selectedItems();
+    const bool any = !selected.isEmpty();
+    bool up = false, down = false;
+    if (selected.size() == 1) {
+        const Place place = placeOf(selected.first());
+        if (place.entry >= 0) {
+            const bool top = place.job < 0 || !queue_[place.entry].batch;
+            const int at = top ? place.entry : place.job;
+            const int size = top ? count(queue_) : count(queue_[place.entry].jobs);
+            up = at > 0;
+            down = at + 1 < size;
+        }
+    }
+    removeButton_->setEnabled(any);
+    remove_->setEnabled(any);
+    clearButton_->setEnabled(!queue_.isEmpty());
+    clear_->setEnabled(!queue_.isEmpty());
+    upButton_->setEnabled(up);
+    up_->setEnabled(up);
+    downButton_->setEnabled(down);
+    down_->setEnabled(down);
+}
+
+void MainWindow::updateQueueLabel() {
+    int jobs = 0, batches = 0;
+    for (const QueueEntry &entry : std::as_const(queue_)) {
+        jobs += count(entry.jobs);
+        batches += entry.batch ? 1 : 0;
+    }
+    if (jobs == 0) {
+        queueLabel_->setText(tr("Queue: empty. Add a job, or drop a file or a folder on the window."));
+    } else if (batches == 0) {
+        queueLabel_->setText(tr("Queue: %1 job(s)").arg(jobs));
+    } else {
+        queueLabel_->setText(tr("Queue: %1 job(s), %2 batch(es)").arg(jobs).arg(batches));
+    }
+}
+
+void MainWindow::updateDetails() {
+    const QList<QTreeWidgetItem *> selected = tree_->selectedItems();
+    QTreeWidgetItem *item = tree_->currentItem();
+    if (!item || !item->isSelected()) item = selected.isEmpty() ? nullptr : selected.first();
+    const Place place = placeOf(item);
+    if (place.entry < 0) {
+        details_->setPlainText(queue_.isEmpty() ? QString() : tr("Select a batch, a job or a source to see what it is."));
+        return;
+    }
+    const QueueEntry &entry = queue_[place.entry];
+    QStringList lines;
+    if (place.job < 0) {
+        lines << tr("Batch: %1").arg(entry.folder) << tr("%1 job(s), run in this order:").arg(entry.jobs.size()) << QString();
+        for (const QueueJob &job : entry.jobs) {
+            QStringList names;
+            for (const vsg::jobs::Source &source : job.job.sources) names.append(text(source.name));
+            lines << QStringLiteral("  %1   (%2)").arg(nameOf(text(job.job.sources.front().path)), names.join(QStringLiteral(" + ")));
+        }
+    } else if (place.source < 0) {
+        const QueueJob &job = entry.jobs[place.job];
+        lines << tr("Job: %1").arg(nameOf(text(job.job.sources.front().path))) << tr("Status: %1").arg(job.status) << QString();
+        for (const vsg::jobs::Source &source : job.job.sources) lines << QStringLiteral("%1: %2").arg(text(source.name), text(source.path));
+    } else {
+        const vsg::jobs::Source &source = entry.jobs[place.job].job.sources[static_cast<size_t>(place.source)];
+        lines << text(source.name) << text(source.path) << QString();
+        const QByteArray path = key(source.path);
+        if (const auto known = tracks_.constFind(path); known != tracks_.constEnd()) {
+            if (known->isEmpty()) {
+                lines << tr("No tracks could be read from this file: see the log.");
+            } else {
+                lines << tr("%1 track(s):").arg(known->size()) << *known;
+            }
+        } else {
+            lines << tr("Reading the tracks…");
+            if (ready_ && !trackRequests_.contains(path)) {
+                trackRequests_.append(path);
+                ask([host = host_, file = source.path, role = source.name] { host->runTrackList(file, role); });
+            }
+        }
+    }
+    details_->setPlainText(lines.join(QLatin1Char('\n')));
+}
+
+void MainWindow::updateStatus() {
+    statusBar()->showMessage(!ready_ ? tr("Starting…") : pending_ > 0 ? tr("Working…") : tr("Ready"));
+}
+
+void MainWindow::appendLine(const QString &line, vsg::LogLevel level) {
     QTextCharFormat format;
     switch (level) {
     case vsg::LogLevel::Error: format.setForeground(QColor(0xd0, 0x30, 0x30)); break;
@@ -128,31 +620,163 @@ void MainWindow::appendLine(const QString &text, vsg::LogLevel level) {
     }
     QTextCursor cursor = log_->textCursor();
     cursor.movePosition(QTextCursor::End);
-    cursor.insertText(text + QLatin1Char('\n'), format);
+    cursor.insertText(line + QLatin1Char('\n'), format);
     log_->setTextCursor(cursor);
     log_->ensureCursorVisible();
 }
 
-void MainWindow::onEvent(const vsg::Event &event) {
-    // The same wording the command line prints (engine/text.h).
-    const std::string text = vsg::event_text(event);
-    vsg::LogLevel level = vsg::LogLevel::Info;
-    if (const auto *log = std::get_if<vsg::EventLog>(&event)) level = log->line.level;
+// ------------------------------------------------------- the tests' steps
+//
+// A test hands the window a list of steps (--test-script) that do what a
+// user would: drop paths, fill the pop-up, press a button, select a row.
+// Each step waits until the engine has ended what the one before set off.
+// "state" writes what the window shows as JSON, "snapshot" as a picture.
 
-    if (const auto *progress = std::get_if<vsg::EventProgress>(&event)) {
-        statusBar()->showMessage(
-            tr("Running: %1 (%2%)").arg(QString::fromStdString(progress->task)).arg(int(progress->done * 100)));
+void MainWindow::scheduleTest() {
+    if (testScheduled_) return;
+    testScheduled_ = true;
+    QTimer::singleShot(0, this, &MainWindow::runTestStep);
+}
+
+void MainWindow::runTestStep() {
+    testScheduled_ = false;
+    if (pending_ > 0) return; // the engine is at work: its result brings us back here
+    if (testAt_ >= testSteps_.size()) {
+        QApplication::exit(0);
         return;
     }
-    if (const auto *result = std::get_if<vsg::EventResult>(&event)) {
-        if (result->status != vsg::Status::Ok) level = vsg::LogLevel::Error;
-        if (!text.empty()) appendLine(QString::fromStdString(text), level);
-        setRunning(false, QString());
-        statusBar()->showMessage(tr("%1: %2")
-                                     .arg(QString::fromStdString(result->command))
-                                     .arg(QString::fromUtf8(vsg::status_name(result->status))));
-        if (smokeTest_) QApplication::exit(result->status == vsg::Status::Ok ? 0 : 1);
+    const QJsonObject step = testSteps_[testAt_++].toObject();
+    if (!doTestStep(step)) {
+        std::fprintf(stderr, "vsg-gui: step %lld cannot be done: %s\n", static_cast<long long>(testAt_),
+                     QJsonDocument(step).toJson(QJsonDocument::Compact).constData());
+        QApplication::exit(3);
         return;
     }
-    if (!text.empty()) appendLine(QString::fromStdString(text), level);
+    scheduleTest();
+}
+
+bool MainWindow::doTestStep(const QJsonObject &step) {
+    const QString what = step.value(QStringLiteral("do")).toString();
+    auto strings = [&](const char *name) {
+        QStringList out;
+        const QJsonArray values = step.value(QLatin1String(name)).toArray();
+        for (const QJsonValue &value : values) out.append(value.toString());
+        return out;
+    };
+    // a row: [entry], [entry, job] or [entry, job, source]; [entry] is the row at the top
+    auto rows = [&]() -> std::optional<QList<QTreeWidgetItem *>> {
+        QList<QTreeWidgetItem *> out;
+        const QJsonArray values = step.value(QLatin1String("rows")).toArray();
+        for (const QJsonValue &value : values) {
+            const QJsonArray at = value.toArray();
+            Place place{at.at(0).toInt(-1), at.size() > 1 ? at.at(1).toInt(-1) : -1, at.size() > 2 ? at.at(2).toInt(-1) : -1};
+            if (place.entry < 0 || place.entry >= count(queue_)) return std::nullopt;
+            if (place.job < 0 && !queue_[place.entry].batch) place.job = 0;
+            QTreeWidgetItem *item = itemAt(place);
+            if (!item) return std::nullopt;
+            out.append(item);
+        }
+        return out;
+    };
+
+    if (what == QLatin1String("drop")) {
+        openAddDialog(strings("paths"));
+        return addDialog_ != nullptr;
+    }
+    if (what == QLatin1String("fields")) {
+        if (!addDialog_) return false;
+        addDialog_->setPaths(strings("paths"));
+        return true;
+    }
+    if (what == QLatin1String("find")) {
+        if (!addDialog_) return false;
+        addDialog_->find();
+        return true;
+    }
+    if (what == QLatin1String("cancel")) {
+        if (!addDialog_) return false;
+        addDialog_->reject();
+        return true;
+    }
+    if (what == QLatin1String("press")) {
+        auto *pressed = findChild<QPushButton *>(step.value(QStringLiteral("button")).toString());
+        if (!pressed) return false;
+        pressed->click(); // does nothing while the button is off, as for a user
+        return true;
+    }
+    if (what == QLatin1String("select")) {
+        const auto items = rows();
+        if (!items) return false;
+        tree_->clearSelection();
+        for (QTreeWidgetItem *item : *items) {
+            if (item == items->first()) tree_->setCurrentItem(item, 0, QItemSelectionModel::NoUpdate);
+            item->setSelected(true);
+        }
+        return true;
+    }
+    if (what == QLatin1String("expand") || what == QLatin1String("collapse")) {
+        const auto items = rows();
+        if (!items) return false;
+        for (QTreeWidgetItem *item : *items) item->setExpanded(what == QLatin1String("expand"));
+        return true;
+    }
+    if (what == QLatin1String("double-click")) {
+        const auto items = rows();
+        if (!items || items->isEmpty()) return false;
+        Q_EMIT tree_->itemDoubleClicked(items->first(), 0);
+        return true;
+    }
+    if (what == QLatin1String("qt-warning")) {
+        qWarning("%s", qPrintable(step.value(QStringLiteral("text")).toString()));
+        return true;
+    }
+    if (what == QLatin1String("resize")) {
+        resize(step.value(QStringLiteral("width")).toInt(1300), step.value(QStringLiteral("height")).toInt(850));
+        return true;
+    }
+    if (what == QLatin1String("snapshot")) {
+        QApplication::processEvents();
+        QWidget *shown = step.value(QStringLiteral("of")).toString() == QLatin1String("dialog") ? static_cast<QWidget *>(addDialog_.data()) : this;
+        return shown && shown->grab().save(step.value(QStringLiteral("file")).toString());
+    }
+    if (what == QLatin1String("state")) {
+        QApplication::processEvents();
+        QFile out(step.value(QStringLiteral("file")).toString());
+        return out.open(QIODevice::WriteOnly) && out.write(QJsonDocument(state()).toJson()) > 0;
+    }
+    return false;
+}
+
+QJsonObject MainWindow::state() const {
+    auto row = [](const QTreeWidgetItem *item, const auto &self) -> QJsonObject {
+        QJsonArray cells, children;
+        for (int c = 0; c < C_COUNT; ++c) cells.append(item->text(c));
+        for (int i = 0; i < item->childCount(); ++i) children.append(self(item->child(i), self));
+        return {{QStringLiteral("cells"), cells},
+                {QStringLiteral("open"), item->isExpanded()},
+                {QStringLiteral("selected"), item->isSelected()},
+                {QStringLiteral("children"), children}};
+    };
+    QJsonArray tree;
+    for (int i = 0; i < tree_->topLevelItemCount(); ++i) tree.append(row(tree_->topLevelItem(i), row));
+
+    QJsonObject buttons;
+    const QList<QPushButton *> all = centralWidget()->findChildren<QPushButton *>();
+    for (const QPushButton *b : all)
+        if (!b->objectName().isEmpty()) buttons.insert(b->objectName(), b->isEnabled());
+
+    QJsonValue dialog = QJsonValue::Null;
+    if (addDialog_) {
+        dialog = QJsonObject{{QStringLiteral("fields"), QJsonArray::fromStringList(addDialog_->fields())},
+                             {QStringLiteral("problem"), addDialog_->problem()},
+                             {QStringLiteral("busy"), addDialog_->busy()}};
+    }
+    return {{QStringLiteral("title"), windowTitle()},
+            {QStringLiteral("queue_label"), queueLabel_->text()},
+            {QStringLiteral("tree"), tree},
+            {QStringLiteral("details"), details_->toPlainText()},
+            {QStringLiteral("buttons"), buttons},
+            {QStringLiteral("dialog"), dialog},
+            {QStringLiteral("status"), statusBar()->currentMessage()},
+            {QStringLiteral("log"), log_->toPlainText()}};
 }

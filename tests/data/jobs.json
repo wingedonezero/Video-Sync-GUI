@@ -1,0 +1,8823 @@
+{
+ "tree": [
+  {
+   "path": "order/Ep 2.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/Ep 10.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/ep 02.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "order/EP 2.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/Ep 002.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "order/Ep 2.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "order/Ep 1.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/Ep 9.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/Ep 11.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/2.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/10.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/02.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/1a.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/1A.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/a1.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/A1.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/a01.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/a1b2.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/a1b10.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/a1B3.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/Show - 01 [1080p].mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/Show - 01 [720p].mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/Show - 1 [1080p].mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/show - 01v2 [1080p].mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/x 99999999999999999999999999999 y.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/x 100000000000000000000000000000 y.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/x 000.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/x 0.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/x .mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/\u0663.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/\u0661\u0660.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/3\u0663.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/\u00c4pfel 1.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/\u00e4pfel 1.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/Zebra.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/zebra.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/\u0130stanbul.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/i\u0307stanbul.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/\u039f\u0394\u039f\u03a3.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/\u03bf\u03b4\u03bf\u03c2.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/caf\u00e9.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/cafe\u0301.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/\ud83c\udfac 1.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/\ud83c\udfac 01.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/film.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "order/film.mKv",
+   "kind": "file"
+  },
+  {
+   "path": "order/film.M\u212aV",
+   "kind": "file"
+  },
+  {
+   "path": "order/film.mk\u212a",
+   "kind": "file"
+  },
+  {
+   "path": "order/film.mkv.bak",
+   "kind": "file"
+  },
+  {
+   "path": "order/film.mkv.",
+   "kind": "file"
+  },
+  {
+   "path": "order/.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/.hidden.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/film..mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/film.avi",
+   "kind": "file"
+  },
+  {
+   "path": "order/film.MP4",
+   "kind": "file"
+  },
+  {
+   "path": "order/film.m4V",
+   "kind": "file"
+  },
+  {
+   "path": "order/film.mkvx",
+   "kind": "file"
+  },
+  {
+   "path": "order/film",
+   "kind": "file"
+  },
+  {
+   "path": "order/odd\udcff.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/odd\udc80 2.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/odd\udcff 10.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order/odd.mk\udcff",
+   "kind": "file"
+  },
+  {
+   "path": "order2/Ep 2.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/EP 2.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/Ep 1.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/2.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/1a.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/A1.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/a1b10.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/Show - 01 [720p].mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/x 99999999999999999999999999999 y.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/x 0.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/\u0661\u0660.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/\u00e4pfel 1.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/\u0130stanbul.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/\u03bf\u03b4\u03bf\u03c2.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/\ud83c\udfac 1.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/film.mKv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/film.mkv.bak",
+   "kind": "file"
+  },
+  {
+   "path": "order2/.hidden.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "order2/film.MP4",
+   "kind": "file"
+  },
+  {
+   "path": "order2/film",
+   "kind": "file"
+  },
+  {
+   "path": "order2/odd\udcff 10.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "one/Movie.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "one/Movie 2.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "one/notes.txt",
+   "kind": "file"
+  },
+  {
+   "path": "two/Movie.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "two/Other.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "three/Movie.mkv",
+   "kind": "dir"
+  },
+  {
+   "path": "three/Movie 2.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "empty",
+   "kind": "dir"
+  },
+  {
+   "path": "novideo/readme.txt",
+   "kind": "file"
+  },
+  {
+   "path": "novideo/sub.ass",
+   "kind": "file"
+  },
+  {
+   "path": "links/real.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "links/linked.mkv",
+   "kind": "link",
+   "to": "real.mkv"
+  },
+  {
+   "path": "links/broken.mkv",
+   "kind": "link",
+   "to": "nothing.mkv"
+  },
+  {
+   "path": "links/folder.mkv",
+   "kind": "link",
+   "to": "../one"
+  },
+  {
+   "path": "linked_folder",
+   "kind": "link",
+   "to": "one"
+  },
+  {
+   "path": "linked_file.mkv",
+   "kind": "link",
+   "to": "one/Movie.mkv"
+  },
+  {
+   "path": " spaced /Movie.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "deep/a/b/Movie.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "pipes/pipe",
+   "kind": "fifo"
+  },
+  {
+   "path": "pipes/pipe.mkv",
+   "kind": "fifo"
+  },
+  {
+   "path": "pipes/real.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "sup/x1\u00b22.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "sup/x1.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/-.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/-.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/-193893.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/-5zzZ7b.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/-9\u03a3\u03a32]Z4.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/-9\u066022.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/-A b.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/-Z-\u06609Z3b8.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/-\u00c4.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/-\u00c41\u00c4B]0\u03c3.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/-\u00e4.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/-\u03a32\u03a3\u03c3a\u03a3b.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/-\u03a3B8.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/-\u06606_1.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/0-1]\u0660.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/0-z]\u03c3 2b.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/0.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/00.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/01_8\u0669B6B.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/02.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/023.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/09\u03c324-.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/0[7.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/0[\u06602.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/0a71]2\u0660z.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/0\u00c45\u06607\u03a3\u00e4.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/0\u03a3.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/0\u0660].Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/1.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/10_ZB\u00c49.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/14]\u0660.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/18B.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/1B20[A\u03a3\u03c3\u03a3.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/1[Bz\u0669.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/1b.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/2.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/2.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/21 8202.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/21Z \u00c4].Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/24A888\u03c35\u00e4.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/2A2B\u0669b\u00e4A.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/2Aa.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/2]2b.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/2_.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/2_3 5BAa.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/2b11z\u0669]\u00c4.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/2\u00e4-.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/2\u00e4\u0660.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/2\u0669.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/3-_6.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/3-\u00e49Z3\u00c4[.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/3.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/3.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/30.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/33\u03c33_210.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/37 8.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/39\u00e427 a3.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/3A2\u03a3][8.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/3]\u0669\u0669b.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/3b6b9\u0660.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/3\u00c46Az.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/3\u03c3.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/3\u03c3\u0660\u03c3\u03a34B.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/4.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/467.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/46Ab5_\u0669-.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/48\u0669\u03c3\u03c30\u00e4.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/4A.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/4A3].m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/4]Z\u00e4\u0660B31.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/4z[3A[.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/4\u03a3B.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/4\u06692\u03c3.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/5 a9012\u00c4b.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/5.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/50B4\u00e4\u00e4a0.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/52\u00e4[\u0660.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/54[.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/58.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/5b   A-.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/5\u00c4.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/5\u03a39.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/5\u06608.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/5\u0660\u00c4838.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/6-66A2B\u00e4.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/6.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/6282z.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/62\u0660.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/65aa.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/67\u06697110.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/6b.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/6ba7b.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/6\u00c4Z60\u0660 0[.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/6\u06693zA\u0669.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/7.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/74A.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/74[\u0660b6 59.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/74b6\u03c3]-Z.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/760 8aA.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/7[A\u06691.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/7b.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/7\u00e4469b40.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/7\u06692[.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/7\u06694 6\u06606.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/8B\u0660.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/8[.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/8b\u03a3209b8.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/8\u00c449.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/8\u03a300\u00e4.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/8\u03a36.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/8\u066941.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/9 0.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/9 6[bB\u00c4Z[.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/9.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/94\u03c3.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/97[1[2 7\u0660.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/9A.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/9A9.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/9Z\u0660a.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/9[\u00e4.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/9]6Z\u0669.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/9b.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/9b\u066090[\u03c3_.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/A014.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/A639B910B.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/A8-B\u00e4]ZZ.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/A[.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/A_1.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/Az5.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/AzA\u00e4.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/A\u03a3\u06694\u0660A1\u03c3.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/B--b[b\u00e4[.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/B.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/B3-79.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/B3-z13A.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/B31.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/B5 6.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/B5\u06603\u0660.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/B62\u0660\u0669.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/B76 z7Z.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/B7\u03a3bA.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/B93[-40.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/B_\u00c4b57_.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/Bz55.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/B\u00c4.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/B\u00c45b81327.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/Z 5B AZ6.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/Z2[51\u03a30.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/ZZ0Zb.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/Z[.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/Z[z7\u03a35az2.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/Z]54.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/Za8\u03c3A\u03c3\u00e4.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/Zbz.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/Z\u00e4\u03a3b96.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/Z\u03c3.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/Z\u03c3.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/Z\u0669A4\u00e4\u0669.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/[1-.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/[2.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/[48\u03a3.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/[8.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/[Z70.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/[[4 7_\u00c4.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/[[76 \u00e42.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/[_74\u00e4\u00e4\u03a3].mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/[\u03a36\u03a3A\u03c3b6].mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/[\u03c3\u03a3_\u03c35z\u03c3\u00e4.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/[\u0660B47\u03a302].m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/[\u0669-.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/] -za6\u0660\u03c34.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/].MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/].mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/]00Z.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/]11[.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/]6220.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/]7B.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/]Z\u03c3.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/][4z A.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/]_2\u03c3_\u0669[8z.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/]z[ _6\u03a3.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/]\u0669]\u00c4].MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/_2\u03c3-\u0669\u0669A.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/_7]b.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/_Z _]9603.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/_Z1\u00c4\u06698A.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/__.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/_a4z4[70.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/_\u00c410\u00c4[\u00e48].Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/_\u00e419.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/_\u03a3]6\u00e4.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/_\u03a3\u06600.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/a-9b2b7.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/a.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/a6.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/a8503-.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/a93A3.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/a9]\u03a3aA\u06698\u00c4.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/aAB278-.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/aA\u00e44Z.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/aZ\u06606\u03a32.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/a_[A4\u00e45a].Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/ab6\u00c4.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/a\u00e4.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/a\u00e4A9.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/a\u03c3 \u0669]_az.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/a\u0669a36a\u03c3\u00c4B.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/b Z B.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/b.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/b.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/b16-\u00e4 1\u03a3.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/b22\u03a3.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/b5Z\u00c4.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/b5azZ].m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/b74_B74.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/bAZ\u03c3-74\u0669z.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/b] \u03c37398.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/b\u00e4B0\u06699.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/z-[.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/z2zbBbB.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/zB\u03c380_.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/z[1aZ6.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/z[3.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/z[\u00c43.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/za.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/za363\u03c30\u0660\u0660.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/za\u0669B.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/z\u00c449  b1Z.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/z\u03c3.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/z\u03c3.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/z\u0660244.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/z\u0669bB\u0669 4.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00c4 1_8_\u0669a3.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00c4-6b\u066954[_.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00c4.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00c4.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00c47\u0669B.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00c48\u00e4\u03a3.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00c4AA[.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00c4B.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00c4]\u00c4\u00e425A.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00c4\u00c47Bz.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00c4\u03c3.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00c4\u03c3Z\u00c4.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00c4\u0660Z\u00e4\u0660\u00e499Z.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00e4.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00e4.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00e41\u00c4B.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00e42 b.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00e4Z\u03c3.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00e4[\u00e4z.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00e4]aZ\u03c3]1.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00e4\u03a3_7.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u00e4\u0660a.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a3 0.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a3.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a30.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a32z0b[.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a3413 A3z.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a34a.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a35.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a35\u00e42643-.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a37\u03c3\u00c4.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a380\u03a327.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a38B\u0660.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a3A.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a3A3A6.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a3B--.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a3Z.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a3\u00c4.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a3\u00e46-b\u03c3\u00e4.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03a3\u0660\u03c3\u0660_A11.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03c3.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03c30\u06699]B.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03c31.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03c374[\u03a3.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03c3Z3B.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03c3\u00e45\u0660Z.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03c3\u0660b.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u03c3\u06696]60.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0660 3 9\u00c4\u0660Z].mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0660 3.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0660 9.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0660.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u06601a27Z.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u06605][68a.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u06606b]9\u00c41.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u06607144.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u06608ba7997\u0669.MKV",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0660b.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0660\u00c4z\u03a3\u0669\u0669.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0660\u03a335_67_5.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0660\u0660-2[36.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0660\u066969z.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0669.Mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u06696.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0669Za.mkv",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0669[0A3.mp4",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0669\u00e4\u00c4.m4v",
+   "kind": "file"
+  },
+  {
+   "path": "random/\u0669\u00e4\u066963\u0669\u00e42.Mkv",
+   "kind": "file"
+  }
+ ],
+ "cases": [
+  {
+   "name": "one file",
+   "fields": [
+    "one/Movie.mkv"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "two files",
+   "fields": [
+    "one/Movie.mkv",
+    "two/Movie.mkv"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "three files of any names",
+   "fields": [
+    "one/Movie.mkv",
+    "two/Other.mkv",
+    "one/notes.txt"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Other.mkv"
+      ],
+      [
+       "Source 3",
+       "one/notes.txt"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Other.mkv"
+      ],
+      [
+       "Source 3",
+       "one/notes.txt"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a file that is no video",
+   "fields": [
+    "one/notes.txt",
+    "two/Movie.mkv"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/notes.txt"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/notes.txt"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "the second is a folder",
+   "fields": [
+    "one/Movie.mkv",
+    "two"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "the second is not there",
+   "fields": [
+    "one/Movie.mkv",
+    "two/Missing.mkv"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "the second is a folder, the third a file",
+   "fields": [
+    "one/Movie.mkv",
+    "two",
+    "two/Movie.mkv"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 3",
+       "two/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 3",
+       "two/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "no second, a third",
+   "fields": [
+    "one/Movie.mkv",
+    "",
+    "two/Movie.mkv"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 3",
+       "two/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 3",
+       "two/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "only spaces for the second",
+   "fields": [
+    "one/Movie.mkv",
+    "   ",
+    "two/Movie.mkv"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 3",
+       "two/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 3",
+       "two/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "space around the paths",
+   "fields": [
+    "  one/Movie.mkv ",
+    "\ttwo/Movie.mkv\n"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a folder whose name has spaces around it",
+   "fields": [
+    "{ROOT}/ spaced /Movie.mkv"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "{ROOT}/ spaced /Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "{ROOT}/ spaced /Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "that folder, the space lost",
+   "fields": [
+    " spaced /Movie.mkv"
+   ],
+   "expected": {
+    "refused": "FileNotFoundError",
+    "message": "Source 1 path does not exist: spaced /Movie.mkv"
+   }
+  },
+  {
+   "name": "no Source 1",
+   "fields": [
+    "",
+    "two/Movie.mkv"
+   ],
+   "expected": {
+    "refused": "no Source 1"
+   }
+  },
+  {
+   "name": "nothing at all",
+   "fields": [
+    "",
+    ""
+   ],
+   "expected": {
+    "refused": "no Source 1"
+   }
+  },
+  {
+   "name": "no fields",
+   "fields": [],
+   "expected": {
+    "refused": "no Source 1"
+   }
+  },
+  {
+   "name": "Source 1 is not there",
+   "fields": [
+    "one/Missing.mkv",
+    "two/Movie.mkv"
+   ],
+   "expected": {
+    "refused": "FileNotFoundError",
+    "message": "Source 1 path does not exist: one/Missing.mkv"
+   }
+  },
+  {
+   "name": "Source 1's folder is not there",
+   "fields": [
+    "missing",
+    "two"
+   ],
+   "expected": {
+    "refused": "FileNotFoundError",
+    "message": "Source 1 path does not exist: missing"
+   }
+  },
+  {
+   "name": "Source 1 is under a file",
+   "fields": [
+    "one/Movie.mkv/x.mkv"
+   ],
+   "expected": {
+    "refused": "FileNotFoundError",
+    "message": "Source 1 path does not exist: one/Movie.mkv/x.mkv"
+   }
+  },
+  {
+   "name": "the same file twice",
+   "fields": [
+    "one/Movie.mkv",
+    "one/Movie.mkv"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "one/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "one/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "absolute paths",
+   "fields": [
+    "{ROOT}/one/Movie.mkv",
+    "{ROOT}/two/Movie.mkv"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "{ROOT}/one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "{ROOT}/two/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "{ROOT}/one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "{ROOT}/two/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a path written the long way",
+   "fields": [
+    "./one//./Movie.mkv",
+    "two/../two/Movie.mkv/"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/../two/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/../two/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a path with a slash at its end",
+   "fields": [
+    "one/Movie.mkv/"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a link to a file",
+   "fields": [
+    "linked_file.mkv",
+    "links/linked.mkv"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "linked_file.mkv"
+      ],
+      [
+       "Source 2",
+       "links/linked.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "linked_file.mkv"
+      ],
+      [
+       "Source 2",
+       "links/linked.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a broken link",
+   "fields": [
+    "links/broken.mkv"
+   ],
+   "expected": {
+    "refused": "FileNotFoundError",
+    "message": "Source 1 path does not exist: links/broken.mkv"
+   }
+  },
+  {
+   "name": "a broken link as the second",
+   "fields": [
+    "one/Movie.mkv",
+    "links/broken.mkv"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a folder",
+   "fields": [
+    "one"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "two folders",
+   "fields": [
+    "one",
+    "two"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "three folders",
+   "fields": [
+    "one",
+    "two",
+    "three"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ],
+      [
+       "Source 3",
+       "three/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ],
+      [
+       "Source 3",
+       "three/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a folder and a missing folder",
+   "fields": [
+    "one",
+    "missing"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a folder and a file",
+   "fields": [
+    "one",
+    "two/Movie.mkv"
+   ],
+   "expected": {
+    "refused": "ValueError",
+    "message": "If Source 1 is a folder, all other sources must also be folders or empty."
+   }
+  },
+  {
+   "name": "a folder, a folder and a file",
+   "fields": [
+    "one",
+    "two",
+    "two/Movie.mkv"
+   ],
+   "expected": {
+    "refused": "ValueError",
+    "message": "If Source 1 is a folder, all other sources must also be folders or empty."
+   }
+  },
+  {
+   "name": "a folder, and a link to a file",
+   "fields": [
+    "one",
+    "linked_file.mkv"
+   ],
+   "expected": {
+    "refused": "ValueError",
+    "message": "If Source 1 is a folder, all other sources must also be folders or empty."
+   }
+  },
+  {
+   "name": "a folder with a slash at its end",
+   "fields": [
+    "one/",
+    "two//"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "the folder the script is in",
+   "fields": [
+    ".",
+    "one"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "linked_file.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "linked_file.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "that folder the long way",
+   "fields": [
+    "./",
+    "./one/."
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "linked_file.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "linked_file.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "an empty folder",
+   "fields": [
+    "empty",
+    "one"
+   ],
+   "expected": {
+    "as_found": [],
+    "jobs": []
+   }
+  },
+  {
+   "name": "a folder without videos",
+   "fields": [
+    "novideo"
+   ],
+   "expected": {
+    "as_found": [],
+    "jobs": []
+   }
+  },
+  {
+   "name": "a link to a folder",
+   "fields": [
+    "linked_folder",
+    "two"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "linked_folder/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "linked_folder/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "linked_folder/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "linked_folder/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "two/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a folder of links",
+   "fields": [
+    "links",
+    "one"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "links/linked.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "links/real.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "links/linked.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "links/real.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a folder holding a folder named like a video",
+   "fields": [
+    "three",
+    "one"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "three/Movie 2.mkv"
+      ],
+      [
+       "Source 2",
+       "one/Movie 2.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "three/Movie 2.mkv"
+      ],
+      [
+       "Source 2",
+       "one/Movie 2.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "files matched in a folder holding such a folder",
+   "fields": [
+    "one",
+    "three"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ],
+      [
+       "Source 2",
+       "three/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ],
+      [
+       "Source 2",
+       "three/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a folder found through folders",
+   "fields": [
+    "deep/a/b",
+    "one"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "deep/a/b/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "one/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "deep/a/b/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "one/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "absolute folders",
+   "fields": [
+    "{ROOT}/one",
+    "{ROOT}/two"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "{ROOT}/one/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "{ROOT}/two/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "{ROOT}/one/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/one/Movie.mkv"
+      ],
+      [
+       "Source 2",
+       "{ROOT}/two/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "the names in every order",
+   "fields": [
+    "order"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "order/.hidden.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/02.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/1A.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/1a.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/3\u0663.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/A1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/EP 2.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 002.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 11.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 2.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Show - 01 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Show - 01 [720p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Show - 1 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Zebra.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a01.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1B3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1b10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1b2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/cafe\u0301.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/caf\u00e9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/ep 02.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film..mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.MP4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.M\u212aV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.m4V"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.mKv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/i\u0307stanbul.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/odd\udc80 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/odd\udcff 10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/odd\udcff.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/show - 01v2 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x .mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 0.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 000.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 100000000000000000000000000000 y.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 99999999999999999999999999999 y.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/zebra.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u00c4pfel 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u00e4pfel 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u0130stanbul.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u039f\u0394\u039f\u03a3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u03bf\u03b4\u03bf\u03c2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u0661\u0660.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u0663.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\ud83c\udfac 01.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\ud83c\udfac 1.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "order/1A.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/1a.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/02.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u0663.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u0661\u0660.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/3\u0663.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/.hidden.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/A1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a01.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1b2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1B3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1b10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/cafe\u0301.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/caf\u00e9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 2.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/EP 2.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/ep 02.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 002.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 11.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film..mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.m4V"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.M\u212aV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.mKv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.MP4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/i\u0307stanbul.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u0130stanbul.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/odd\udc80 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/odd\udcff 10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/odd\udcff.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Show - 01 [720p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Show - 01 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Show - 1 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/show - 01v2 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 0.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 000.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 99999999999999999999999999999 y.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 100000000000000000000000000000 y.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x .mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Zebra.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/zebra.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u00c4pfel 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u00e4pfel 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u03bf\u03b4\u03bf\u03c2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u039f\u0394\u039f\u03a3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\ud83c\udfac 01.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\ud83c\udfac 1.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "the names in every order, matched",
+   "fields": [
+    "order",
+    "order2"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "order/.hidden.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/.hidden.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/02.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/1A.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/1a.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/1a.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/2.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/3\u0663.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/A1.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/A1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/EP 2.Mkv"
+      ],
+      [
+       "Source 2",
+       "order2/EP 2.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 002.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 1.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/Ep 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 11.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 2.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 2.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/Ep 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Show - 01 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Show - 01 [720p].mkv"
+      ],
+      [
+       "Source 2",
+       "order2/Show - 01 [720p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Show - 1 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Zebra.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a01.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1B3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1b10.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/a1b10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1b2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/cafe\u0301.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/caf\u00e9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/ep 02.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film..mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.MP4"
+      ],
+      [
+       "Source 2",
+       "order2/film.MP4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.M\u212aV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.m4V"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.mKv"
+      ],
+      [
+       "Source 2",
+       "order2/film.mKv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/i\u0307stanbul.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/odd\udc80 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/odd\udcff 10.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/odd\udcff 10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/odd\udcff.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/show - 01v2 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x .mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 0.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/x 0.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 000.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 100000000000000000000000000000 y.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 99999999999999999999999999999 y.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/x 99999999999999999999999999999 y.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/zebra.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u00c4pfel 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u00e4pfel 1.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/\u00e4pfel 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u0130stanbul.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/\u0130stanbul.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u039f\u0394\u039f\u03a3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u03bf\u03b4\u03bf\u03c2.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/\u03bf\u03b4\u03bf\u03c2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u0661\u0660.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/\u0661\u0660.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u0663.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\ud83c\udfac 01.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\ud83c\udfac 1.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/\ud83c\udfac 1.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "order/1A.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/1a.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/1a.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/02.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/2.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u0663.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u0661\u0660.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/\u0661\u0660.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/3\u0663.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/.hidden.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/.hidden.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/A1.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/A1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a01.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1b2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1B3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/a1b10.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/a1b10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/cafe\u0301.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/caf\u00e9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 1.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/Ep 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 2.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/EP 2.Mkv"
+      ],
+      [
+       "Source 2",
+       "order2/EP 2.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 2.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/Ep 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/ep 02.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 002.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Ep 11.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film..mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.m4V"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.M\u212aV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.mKv"
+      ],
+      [
+       "Source 2",
+       "order2/film.mKv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/film.MP4"
+      ],
+      [
+       "Source 2",
+       "order2/film.MP4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/i\u0307stanbul.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u0130stanbul.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/\u0130stanbul.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/odd\udc80 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/odd\udcff 10.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/odd\udcff 10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/odd\udcff.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Show - 01 [720p].mkv"
+      ],
+      [
+       "Source 2",
+       "order2/Show - 01 [720p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Show - 01 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Show - 1 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/show - 01v2 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 0.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/x 0.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 000.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 99999999999999999999999999999 y.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/x 99999999999999999999999999999 y.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x 100000000000000000000000000000 y.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/x .mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/Zebra.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/zebra.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u00c4pfel 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u00e4pfel 1.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/\u00e4pfel 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u03bf\u03b4\u03bf\u03c2.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/\u03bf\u03b4\u03bf\u03c2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\u039f\u0394\u039f\u03a3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\ud83c\udfac 01.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "order/\ud83c\udfac 1.mkv"
+      ],
+      [
+       "Source 2",
+       "order2/\ud83c\udfac 1.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "the names in every order, absolute",
+   "fields": [
+    "{ROOT}/order",
+    "",
+    "{ROOT}/order2"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/.hidden.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/.hidden.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/02.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/1A.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/1a.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/1a.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/2.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/3\u0663.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/A1.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/A1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/EP 2.Mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/EP 2.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 002.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 1.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/Ep 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 11.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 2.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 2.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/Ep 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Show - 01 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Show - 01 [720p].mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/Show - 01 [720p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Show - 1 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Zebra.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/a01.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/a1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/a1B3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/a1b10.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/a1b10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/a1b2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/cafe\u0301.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/caf\u00e9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/ep 02.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/film..mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/film.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/film.MP4"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/film.MP4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/film.M\u212aV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/film.m4V"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/film.mKv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/film.mKv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/i\u0307stanbul.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/odd\udc80 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/odd\udcff 10.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/odd\udcff 10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/odd\udcff.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/show - 01v2 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/x .mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/x 0.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/x 0.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/x 000.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/x 100000000000000000000000000000 y.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/x 99999999999999999999999999999 y.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/x 99999999999999999999999999999 y.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/zebra.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u00c4pfel 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u00e4pfel 1.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/\u00e4pfel 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u0130stanbul.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/\u0130stanbul.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u039f\u0394\u039f\u03a3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u03bf\u03b4\u03bf\u03c2.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/\u03bf\u03b4\u03bf\u03c2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u0661\u0660.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/\u0661\u0660.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u0663.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\ud83c\udfac 01.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\ud83c\udfac 1.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/\ud83c\udfac 1.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/1A.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/1a.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/1a.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/02.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/2.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u0663.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u0661\u0660.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/\u0661\u0660.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/3\u0663.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/.hidden.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/.hidden.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/A1.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/A1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/a01.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/a1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/a1b2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/a1B3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/a1b10.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/a1b10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/cafe\u0301.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/caf\u00e9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 1.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/Ep 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 2.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/EP 2.Mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/EP 2.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 2.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/Ep 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/ep 02.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 002.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Ep 11.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/film..mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/film.m4V"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/film.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/film.M\u212aV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/film.mKv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/film.mKv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/film.MP4"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/film.MP4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/i\u0307stanbul.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u0130stanbul.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/\u0130stanbul.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/odd\udc80 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/odd\udcff 10.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/odd\udcff 10.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/odd\udcff.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Show - 01 [720p].mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/Show - 01 [720p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Show - 01 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Show - 1 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/show - 01v2 [1080p].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/x 0.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/x 0.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/x 000.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/x 99999999999999999999999999999 y.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/x 99999999999999999999999999999 y.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/x 100000000000000000000000000000 y.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/x .mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/Zebra.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/zebra.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u00c4pfel 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u00e4pfel 1.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/\u00e4pfel 1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u03bf\u03b4\u03bf\u03c2.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/\u03bf\u03b4\u03bf\u03c2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\u039f\u0394\u039f\u03a3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\ud83c\udfac 01.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "{ROOT}/order/\ud83c\udfac 1.mkv"
+      ],
+      [
+       "Source 3",
+       "{ROOT}/order2/\ud83c\udfac 1.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "random names",
+   "fields": [
+    "random",
+    "order"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "random/-.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-193893.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-5zzZ7b.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-9\u03a3\u03a32]Z4.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-9\u066022.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-A b.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-Z-\u06609Z3b8.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-\u00c4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-\u00c41\u00c4B]0\u03c3.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-\u00e4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-\u03a32\u03a3\u03c3a\u03a3b.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-\u03a3B8.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-\u06606_1.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0-1]\u0660.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0-z]\u03c3 2b.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/00.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/01_8\u0669B6B.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/02.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/023.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/09\u03c324-.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0[7.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0[\u06602.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0a71]2\u0660z.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0\u00c45\u06607\u03a3\u00e4.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0\u03a3.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0\u0660].Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/1.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/10_ZB\u00c49.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/14]\u0660.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/18B.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/1B20[A\u03a3\u03c3\u03a3.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/1[Bz\u0669.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/1b.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2.mkv"
+      ],
+      [
+       "Source 2",
+       "order/2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/21 8202.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/21Z \u00c4].Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/24A888\u03c35\u00e4.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2A2B\u0669b\u00e4A.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2Aa.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2]2b.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2_.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2_3 5BAa.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2b11z\u0669]\u00c4.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2\u00e4-.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2\u00e4\u0660.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2\u0669.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3-_6.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3-\u00e49Z3\u00c4[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/30.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/33\u03c33_210.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/37 8.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/39\u00e427 a3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3A2\u03a3][8.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3]\u0669\u0669b.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3b6b9\u0660.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3\u00c46Az.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3\u03c3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3\u03c3\u0660\u03c3\u03a34B.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/467.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/46Ab5_\u0669-.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/48\u0669\u03c3\u03c30\u00e4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4A.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4A3].m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4]Z\u00e4\u0660B31.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4z[3A[.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4\u03a3B.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4\u06692\u03c3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5 a9012\u00c4b.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/50B4\u00e4\u00e4a0.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/52\u00e4[\u0660.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/54[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/58.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5b   A-.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5\u00c4.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5\u03a39.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5\u06608.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5\u0660\u00c4838.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6-66A2B\u00e4.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6282z.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/62\u0660.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/65aa.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/67\u06697110.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6b.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6ba7b.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6\u00c4Z60\u0660 0[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6\u06693zA\u0669.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/7.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/74A.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/74[\u0660b6 59.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/74b6\u03c3]-Z.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/760 8aA.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/7[A\u06691.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/7b.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/7\u00e4469b40.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/7\u06692[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/7\u06694 6\u06606.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8B\u0660.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8[.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8b\u03a3209b8.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8\u00c449.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8\u03a300\u00e4.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8\u03a36.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8\u066941.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9 0.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9 6[bB\u00c4Z[.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/94\u03c3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/97[1[2 7\u0660.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9A.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9A9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9Z\u0660a.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9[\u00e4.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9]6Z\u0669.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9b.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9b\u066090[\u03c3_.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/A014.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/A639B910B.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/A8-B\u00e4]ZZ.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/A[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/A_1.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Az5.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/AzA\u00e4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/A\u03a3\u06694\u0660A1\u03c3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B--b[b\u00e4[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B3-79.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B3-z13A.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B31.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B5 6.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B5\u06603\u0660.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B62\u0660\u0669.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B76 z7Z.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B7\u03a3bA.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B93[-40.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B_\u00c4b57_.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Bz55.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B\u00c4.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B\u00c45b81327.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z 5B AZ6.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z2[51\u03a30.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/ZZ0Zb.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z[.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z[z7\u03a35az2.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z]54.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Za8\u03c3A\u03c3\u00e4.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Zbz.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z\u00e4\u03a3b96.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z\u03c3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z\u03c3.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z\u0669A4\u00e4\u0669.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[1-.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[2.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[48\u03a3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[8.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[Z70.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[[4 7_\u00c4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[[76 \u00e42.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[_74\u00e4\u00e4\u03a3].mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[\u03a36\u03a3A\u03c3b6].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[\u03c3\u03a3_\u03c35z\u03c3\u00e4.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[\u0660B47\u03a302].m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[\u0669-.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/] -za6\u0660\u03c34.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/].MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/].mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]00Z.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]11[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]6220.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]7B.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]Z\u03c3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/][4z A.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]_2\u03c3_\u0669[8z.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]z[ _6\u03a3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]\u0669]\u00c4].MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_2\u03c3-\u0669\u0669A.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_7]b.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_Z _]9603.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_Z1\u00c4\u06698A.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/__.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_a4z4[70.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_\u00c410\u00c4[\u00e48].Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_\u00e419.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_\u03a3]6\u00e4.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_\u03a3\u06600.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a-9b2b7.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a6.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a8503-.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a93A3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a9]\u03a3aA\u06698\u00c4.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/aAB278-.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/aA\u00e44Z.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/aZ\u06606\u03a32.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a_[A4\u00e45a].Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/ab6\u00c4.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a\u00e4.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a\u00e4A9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a\u03c3 \u0669]_az.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a\u0669a36a\u03c3\u00c4B.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b Z B.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b16-\u00e4 1\u03a3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b22\u03a3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b5Z\u00c4.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b5azZ].m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b74_B74.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/bAZ\u03c3-74\u0669z.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b] \u03c37398.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b\u00e4B0\u06699.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z-[.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z2zbBbB.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/zB\u03c380_.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z[1aZ6.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z[3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z[\u00c43.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/za.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/za363\u03c30\u0660\u0660.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/za\u0669B.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z\u00c449  b1Z.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z\u03c3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z\u03c3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z\u0660244.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z\u0669bB\u0669 4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4 1_8_\u0669a3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4-6b\u066954[_.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c47\u0669B.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c48\u00e4\u03a3.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4AA[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4B.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4]\u00c4\u00e425A.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4\u00c47Bz.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4\u03c3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4\u03c3Z\u00c4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4\u0660Z\u00e4\u0660\u00e499Z.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e41\u00c4B.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e42 b.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4Z\u03c3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4[\u00e4z.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4]aZ\u03c3]1.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4\u03a3_7.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4\u0660a.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3 0.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a30.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a32z0b[.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3413 A3z.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a34a.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a35.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a35\u00e42643-.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a37\u03c3\u00c4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a380\u03a327.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a38B\u0660.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3A.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3A3A6.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3B--.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3Z.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3\u00c4.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3\u00e46-b\u03c3\u00e4.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3\u0660\u03c3\u0660_A11.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c30\u06699]B.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c31.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c374[\u03a3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c3Z3B.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c3\u00e45\u0660Z.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c3\u0660b.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c3\u06696]60.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660 3 9\u00c4\u0660Z].mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660 3.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660 9.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u06601a27Z.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u06605][68a.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u06606b]9\u00c41.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u06607144.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u06608ba7997\u0669.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660b.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660\u00c4z\u03a3\u0669\u0669.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660\u03a335_67_5.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660\u0660-2[36.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660\u066969z.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0669.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u06696.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0669Za.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0669[0A3.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0669\u00e4\u00c4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0669\u00e4\u066963\u0669\u00e42.Mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "random/\u0660 3 9\u00c4\u0660Z].mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660 3.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660 9.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0-1]\u0660.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660\u0660-2[36.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0-z]\u03c3 2b.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/00.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0[\u06602.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0[7.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0\u0660].Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0a71]2\u0660z.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660b.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0\u00c45\u06607\u03a3\u00e4.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660\u00c4z\u03a3\u0669\u0669.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660\u03a335_67_5.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/0\u03a3.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/1.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/1[Bz\u0669.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/01_8\u0669B6B.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u06601a27Z.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/1B20[A\u03a3\u03c3\u03a3.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/1b.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2.mkv"
+      ],
+      [
+       "Source 2",
+       "order/2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/02.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2]2b.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2_3 5BAa.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2_.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2A2B\u0669b\u00e4A.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2Aa.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2b11z\u0669]\u00c4.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2\u00e4\u0660.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2\u00e4-.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3-_6.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3-\u00e49Z3\u00c4[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3]\u0669\u0669b.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3A2\u03a3][8.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3b6b9\u0660.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3\u00c46Az.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3\u03c3\u0660\u03c3\u03a34B.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/3\u03c3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4]Z\u00e4\u0660B31.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4A3].m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4A.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4z[3A[.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4\u03a3B.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5 a9012\u00c4b.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u06605][68a.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5b   A-.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5\u00c4.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5\u03a39.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6-66A2B\u00e4.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6b.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u06606b]9\u00c41.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6ba7b.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6\u00c4Z60\u0660 0[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/7.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/7[A\u06691.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/7b.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/7\u00e4469b40.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8[.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8B\u0660.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u06608ba7997\u0669.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8b\u03a3209b8.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8\u00c449.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8\u03a300\u00e4.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8\u03a36.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9 0.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9 6[bB\u00c4Z[.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0669.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0669[0A3.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9[\u00e4.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9]6Z\u0669.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9A9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9A.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9b\u066090[\u03c3_.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9b.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/9Z\u0660a.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0669Za.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0669\u00e4\u066963\u0669\u00e42.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0669\u00e4\u00c4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/09\u03c324-.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/10_ZB\u00c49.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/14]\u0660.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/18B.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/21 8202.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/21Z \u00c4].Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/023.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/24A888\u03c35\u00e4.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/2\u0669.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/30.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/33\u03c33_210.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/37 8.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/39\u00e427 a3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/46Ab5_\u0669-.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/50B4\u00e4\u00e4a0.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5\u0660\u00c4838.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/52\u00e4[\u0660.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/54[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/58.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/65aa.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/74[\u0660b6 59.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/74A.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/74b6\u03c3]-Z.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/94\u03c3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u06696.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/97[1[2 7\u0660.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/467.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/48\u0669\u03c3\u03c30\u00e4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/4\u06692\u03c3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/5\u06608.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/62\u0660.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6\u06693zA\u0669.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/760 8aA.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/7\u06692[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/7\u06694 6\u06606.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u0660\u066969z.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/6282z.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u06607144.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/8\u066941.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/67\u06697110.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-5zzZ7b.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-\u06606_1.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-9\u03a3\u03a32]Z4.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-9\u066022.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-193893.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-A b.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-Z-\u06609Z3b8.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-\u00c41\u00c4B]0\u03c3.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-\u00c4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-\u00e4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-\u03a32\u03a3\u03c3a\u03a3b.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/-\u03a3B8.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[\u0660B47\u03a302].m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[1-.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[2.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[8.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[\u0669-.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[48\u03a3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[[4 7_\u00c4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[[76 \u00e42.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[_74\u00e4\u00e4\u03a3].mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[Z70.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[\u03a36\u03a3A\u03c3b6].mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/[\u03c3\u03a3_\u03c35z\u03c3\u00e4.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]00Z.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]7B.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]\u0669]\u00c4].MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]11[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]6220.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/] -za6\u0660\u03c34.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/].MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/].mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/][4z A.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]_2\u03c3_\u0669[8z.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]z[ _6\u03a3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/]Z\u03c3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_2\u03c3-\u0669\u0669A.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_7]b.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/__.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_a4z4[70.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_Z1\u00c4\u06698A.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_Z _]9603.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_\u00c410\u00c4[\u00e48].Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_\u00e419.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_\u03a3\u06600.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/_\u03a3]6\u00e4.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a6.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/A8-B\u00e4]ZZ.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a9]\u03a3aA\u06698\u00c4.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a\u0669a36a\u03c3\u00c4B.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/A014.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a93A3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/A639B910B.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a8503-.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a-9b2b7.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/A[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/A_1.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a_[A4\u00e45a].Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/aAB278-.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/aA\u00e44Z.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/ab6\u00c4.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Az5.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/aZ\u06606\u03a32.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/AzA\u00e4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a\u00e4.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a\u00e4A9.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/A\u03a3\u06694\u0660A1\u03c3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/a\u03c3 \u0669]_az.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B3-79.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B3-z13A.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B5 6.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b5azZ].m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b5Z\u00c4.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B7\u03a3bA.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b16-\u00e4 1\u03a3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b22\u03a3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B31.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b74_B74.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B76 z7Z.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B93[-40.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B5\u06603\u0660.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B62\u0660\u0669.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b Z B.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B--b[b\u00e4[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b] \u03c37398.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B_\u00c4b57_.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/bAZ\u03c3-74\u0669z.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Bz55.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B\u00c45b81327.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/B\u00c4.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/b\u00e4B0\u06699.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z2[51\u03a30.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z2zbBbB.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z\u0669A4\u00e4\u0669.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z\u0669bB\u0669 4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z\u0660244.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z 5B AZ6.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z-[.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z[1aZ6.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z[3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z[.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z[z7\u03a35az2.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z[\u00c43.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z]54.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Za8\u03c3A\u03c3\u00e4.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/za\u0669B.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/za363\u03c30\u0660\u0660.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/za.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Zbz.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/zB\u03c380_.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/ZZ0Zb.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z\u00c449  b1Z.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z\u00e4\u03a3b96.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z\u03c3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z\u03c3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/z\u03c3.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/Z\u03c3.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4\u0660a.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4\u0660Z\u00e4\u0660\u00e499Z.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e41\u00c4B.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e42 b.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c48\u00e4\u03a3.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c47\u0669B.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4 1_8_\u0669a3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4-6b\u066954[_.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4[\u00e4z.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4]aZ\u03c3]1.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4]\u00c4\u00e425A.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4AA[.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4B.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4Z\u03c3.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4\u00c47Bz.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00e4\u03a3_7.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4\u03c3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u00c4\u03c3Z\u00c4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a30.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c3\u0660b.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3\u0660\u03c3\u0660_A11.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c31.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a32z0b[.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a34a.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a35.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a35\u00e42643-.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a37\u03c3\u00c4.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a38B\u0660.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c374[\u03a3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a380\u03a327.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c3\u06696]60.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c30\u06699]B.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3413 A3z.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3 0.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c3.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3A3A6.m4v"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3A.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3B--.Mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c3Z3B.mp4"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3Z.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3\u00e46-b\u03c3\u00e4.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03c3\u00e45\u0660Z.MKV"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "random/\u03a3\u00c4.Mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a superscript two between numbers",
+   "fields": [
+    "sup"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "sup/x1.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "sup/x1\u00b22.mkv"
+      ]
+     ]
+    ],
+    "queue_refused": "invalid literal for int() with base 10: '\u00b2'"
+   }
+  },
+  {
+   "name": "Source 1 is a pipe",
+   "fields": [
+    "pipes/pipe"
+   ],
+   "expected": {
+    "refused": "ValueError",
+    "message": "Source 1 path is not a valid file or directory."
+   }
+  },
+  {
+   "name": "the second is a pipe",
+   "fields": [
+    "one/Movie.mkv",
+    "pipes/pipe"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a folder holding a pipe named like a video",
+   "fields": [
+    "pipes"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "pipes/real.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "pipes/real.mkv"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a folder and a pipe",
+   "fields": [
+    "one",
+    "pipes/pipe"
+   ],
+   "expected": {
+    "as_found": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ],
+    "jobs": [
+     [
+      [
+       "Source 1",
+       "one/Movie 2.mkv"
+      ]
+     ],
+     [
+      [
+       "Source 1",
+       "one/Movie.mkv"
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

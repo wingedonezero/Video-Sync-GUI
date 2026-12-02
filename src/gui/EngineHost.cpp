@@ -1,6 +1,7 @@
 #include "EngineHost.h"
 
 #include <utility>
+#include <vector>
 
 EngineHost::EngineHost(vsg::EngineOptions options) : options_(std::move(options)) {
     qRegisterMetaType<vsg::Event>("vsg::Event");
@@ -30,6 +31,14 @@ void EngineHost::runProbe(const QString &path) { engine_->probe(path.toStdString
 void EngineHost::runGpuInfo() { engine_->gpu_info(); }
 
 void EngineHost::runMuxOptions(const QString &planPath) { engine_->mux_options(planPath.toStdString()); }
+
+void EngineHost::runJobs(const QStringList &fields) {
+    std::vector<std::string> paths;
+    for (const QString &field : fields) paths.push_back(field.toStdString());
+    engine_->jobs(paths);
+}
+
+void EngineHost::runTrackList(const std::string &path, const std::string &role) { engine_->track_list(path, role); }
 
 void EngineHost::storeSetting(const QString &name, const QString &value) {
     engine_->store_setting(name.toStdString(), value.toStdString());

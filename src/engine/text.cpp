@@ -94,6 +94,15 @@ std::string text_of(const EventTrackList &e) {
     return out;
 }
 
+std::string text_of(const EventJobs &e) {
+    std::string out = e.batch ? std::format("{} job(s), a batch from {}:", e.jobs.size(), e.folder) : std::format("{} job(s):", e.jobs.size());
+    for (size_t i = 0; i < e.jobs.size(); ++i) {
+        out += std::format("\n  job {}", i + 1);
+        for (const jobs::Source &s : e.jobs[i].sources) out += std::format("\n    {}: {}", s.name, s.path);
+    }
+    return out;
+}
+
 std::string text_of(const EventExtracted &e) {
     std::string out = std::format("extracted {} track(s):", e.tracks.size());
     for (const mux::ExtractedTrack &t : e.tracks) out += std::format("\n  #{} {} -> {}", t.id, t.type, t.path);

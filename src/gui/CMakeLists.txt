@@ -19,6 +19,7 @@ pkg_check_modules(FF REQUIRED libavformat libavcodec libswscale libswresample li
 add_executable(vsg-gui
     main.cpp
     MainWindow.cpp MainWindow.h
+    AddJobDialog.cpp AddJobDialog.h
     EngineHost.cpp EngineHost.h)
 
 # The GUI sees the engine's headers (and base's, which they use); it has no

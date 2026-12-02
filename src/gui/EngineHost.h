@@ -1,15 +1,17 @@
 // The engine inside the GUI. It lives in its own thread, so a command never
-// blocks the window: the GUI asks through the slots here, and every event the
-// engine produces comes back as the struct itself through eventReady(),
-// delivered in the GUI's thread.
+// blocks the window: the GUI asks through the calls here (each run in that
+// thread), and every event the engine produces comes back as the struct
+// itself through eventReady(), delivered in the GUI's thread.
 
 #ifndef VSG_GUI_ENGINEHOST_H
 #define VSG_GUI_ENGINEHOST_H
 
 #include <memory>
+#include <string>
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include "engine/engine.h"
 
@@ -23,6 +25,10 @@ class EngineHost : public QObject {
 
     // Safe from the GUI's thread while a command runs.
     void cancel();
+
+    // Commands; to be called in this object's thread. Each ends with an EventResult.
+    void runJobs(const QStringList &fields);
+    void runTrackList(const std::string &path, const std::string &role);
 
   public Q_SLOTS:
     void start(); // reads the settings; ready() when the engine can take commands

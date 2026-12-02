@@ -67,6 +67,7 @@ Started 2026-11-13.
 | 6f (part 5). The fix-ups (`src/ocr/pyregex`, `postprocess`, `se_corrector`; `src/base/pytext`: letters and capitals) | `PyRegex`: a regular expression written for Python's `re` or for the package `regex`, read by Python's rules and run by PCRE2 (`search`, `match_end`, `find_all`, `sub` with a replacement template; `re_escape`). `PostProcessor`: garbage lines dropped, the user's rules of every kind, Subtitle Edit's fixes (`SeCorrector`), the confidence-gated rules, the unknown words listed. `py::is_alpha`, `py::is_upper`, `py::is_space_text`. `vsg-unit pyregex`, `vsg-unit ocr-fixups`. **Same as Python on 836 regular expression cases (496 patterns on 78 texts each; every character there is against 176 patterns one character wide; both modules' case pairs), on 18 runs of the fix-ups over four made folders, and on a copy of the app's own OCR folder (8,267 lines, with and without the spell checker; every one of its rules runs natively, Subtitle Edit's 32 regular expressions among them)** |
 | 6f (part 6). The OCR report and the debug folder (`src/ocr/report`, `debug`, `record`, `annotate`, `png`; `src/base/pyjson`; `libs/opencv`) | `OcrReport` (every event, the unknown words with the spell checker's suggestions, the totals; the JSON file and the short summary), `OcrDebugger` (the debug folder: its text and JSON files and its pictures), `record_subtitle` (what one read subtitle leaves in both), `annotate_lines` and `draw_regions` (the pictures with boxes and labels, drawn with OpenCV), `write_png`, `py::JsonWriter` (Python's JSON layout, shared with the track's JSON form). OpenCV 5.1.0 in `libs/`, its core and image-processing modules built by `mk/opencv.mk`. `vsg-unit ocr-debug`. **Same as the Python app on 12 runs over 9 made tracks: all 1,516 files, the text and JSON files byte for byte, the 1,400 pictures pixel for pixel (labels included)** |
 | 6f (part 7). A whole track: `vsg ocr` (`src/ocr/track`, the engine's `ocr` call, `vsg-gpu ocr-session`) | `vsg ocr <track> [<out>]`: a `.idx` (or its `.sub`) or `.sup` read by the track's parser, every subtitle put to the model in the GPU worker (kept running for the track), the lines fixed up, recorded and made into a track; the subtitle file, the track's JSON form, the report and the debug folder written. `run_track` in `src/ocr`; the `ocr` settings (14) and `fonts.directory`; `EventOcr`. What the model said can be saved (`--save-answers`) and a run made from such a file without the model (`--answers`). **Same as the Python app's `run_ocr_unified` on 28 cases over real VobSub and PGS files (given the same answers: the track, the report, the debug folder), and on four real tracks: from the Python model's answers every one of 523 files is the Python app's; with the native model the words are the same on all 97 subtitles and all 91 lines of the tracks are identical.** Piece 6f is complete |
+| GUI, step 1. Which files make a job, and the main window with its queue (`src/jobs/discover`: a new module; `src/gui`) | `vsg jobs <source 1> [<source 2> ...]`, `Engine::jobs`, `EventJobs`: a file for Source 1 gives one job with every other source that is a file; a folder gives a batch, a job for every video in it with the files of the same name from the other folders; the jobs in the order the queue shows them (numbers in a name by value, letters without case). The main window (`vsg-gui`): the queue as a tree (a job added alone is a row; a batch is one row that opens into its jobs and stays together), the add pop-up (opened by the button, by a file or folder dropped on the window, or by paths on the command line), remove, clear, move up and down, a details panel (a source's tracks from `Engine::track_list`), the log; Qt's own messages into the log and the app log. Run queue, Analyze only, Stop, Settings, Configure and the layout actions are on the window, switched off. **Same as the Python app's `discover_jobs`, add-job dialog and queue order on 52 cases (507 jobs) over a made tree of 406 files, folders, links and pipes** |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -103,6 +104,19 @@ next, not what is built.
   straight to the terminal; more than one old file kept.
 - **What was found not connected or different in the Python app** (the
   Blu-ray settings, the parked items) is come back to later.
+- **The order agreed on 2026-12-01**, each step an engine call with its
+  command first, then the window on it: (1) the main window with the
+  queue and the add pop-up: done; (2) the settings window (today a
+  setting can only be changed in the file or with `--set`); (3) Analyze
+  only and Stop for the whole queue; (4) the job's set-up window (opened
+  by a double click on a job) with the selection rules as engine calls;
+  (5) job layouts: save, reapply, copy and paste, on the main window;
+  (6) the pieces that have no command of their own yet (style patch,
+  resample, font lookup on a file, without a job).
+- **The queue, as the maintainer wants it**: a job added alone is in the
+  list in the order it was added; a folder's jobs are one row that opens
+  and closes, sorted as the Python queue sorts them, and stay together
+  and in order when the queue runs.
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -202,6 +216,38 @@ first, so the rewrite is nearly whole, then come back to these.
   it; its test runs only against a release build. `./build.sh` has no
   one-step "test the release build" yet.
 - **No orchestrator or step yet**: they arrive with the first real step.
+- **The main window after step 1**: Run queue, Analyze only, Stop,
+  Settings, Configure, Copy and Paste Layout are there and switched off.
+  The queue is not kept between runs; rows are moved with the buttons,
+  not by dragging; a job's status is always "Needs Configuration" (it is
+  the layouts that say otherwise).
+- **The folders a job needs are not there yet** (maintainer, 2026-12-01:
+  not to be lost): the temp folder (`temp_root`: made when needed, a
+  job's work folder inside it), the output folder (`output_folder`) and
+  the logs folder (`logs_folder`) are settings of the Python app with no
+  native setting so far. The job layouts live in the temp folder
+  (`temp_root/job_layouts/<job id>.json`): a layout is kept from the
+  moment a job is configured until the queue has run or is cleared
+  (`cleanup_all`), so a status "Configured" is what is on disk, not what
+  the window remembers. They come with the folders (the `.config`
+  folder, below) and with the layouts step.
+- **No `.config` folder yet.** The Python app keeps one beside itself
+  (OCR word lists, fonts, model folders, logs, reports, favourite
+  colours, track names); here there is `vsg.toml` and `logs/` beside the
+  programs and the model folder settings are empty.
+- **The app log and the job logs are one file** (`logs/vsg.log` takes
+  every line of every command of both programs and only moves aside at
+  5 MB). Wanted (maintainer, 2026-12-01): the app's own log (start-up,
+  crashes, what Qt and libraries say, one line per job or command)
+  apart from the job logs, an old app log put aside when the app starts
+  again, and the command line working sensibly with it.
+- **Downloads** (maintainer, 2026-12-01): whatever the app needs to
+  fetch (the models) is to be fetched by a `vsg` command and from the
+  settings window alike, into the place the app looks in; the files of
+  the Python install are not copied over.
+- **The app log after step 1**: Qt's own messages are in. Still not:
+  FFmpeg's own messages from inside our programs, what a library writes
+  straight to the terminal, more than one old file kept.
 
 ### Ported and matched
 
@@ -968,6 +1014,23 @@ a mistake or a doubtful choice. None is changed without a decision.
     ".ass"**, wherever the track is written afterwards.
 113. **A track from which nothing at all is read fails** ("OCR returned no
     subtitle data"), where one might expect an empty track.
+114. **With a file as Source 1, another source that is not a file is
+    dropped** (a folder, a path that is not there): the job is made
+    without it. The Python app says nothing; here a warning names it
+    (#555).
+115. **With a folder as Source 1, another source's folder that is not
+    there matches nothing** and is no error; a job whose file has no
+    namesake in another source simply has fewer sources.
+116. **The space around a path typed into the add pop-up is dropped**, so
+    a file or folder whose own name starts or ends with a space cannot
+    be given as the last part of a path.
+117. **Only what is added at one time is sorted**: the queue's order
+    (numbers by value, letters without case) is applied to the jobs of
+    one add, which then go after what is already there. Names the same
+    by that rule ("Ep 2", "EP 2", "ep 02") keep the order of their
+    paths.
+118. **A video is a file ending .mkv, .mp4 or .m4v** in any case; a name
+    that is only the ending (".mkv") is none.
 
 ### Fixed here: the Python app is wrong
 
@@ -1093,6 +1156,21 @@ gives what the Python app gives).
 
 ### Differences from the Python app, on purpose
 
+- **The queue is in the main window** (maintainer, 2026-12-01), not in a
+  window of its own, and a folder's jobs are one row that opens into
+  them: the batch moves and is removed as a whole, and a job of it moves
+  only inside it. The Python queue is one flat list.
+- **Why nothing was added is written in the add pop-up**, which stays
+  open; the Python app opens a message box over it. The pop-up has a
+  "File…" and a "Folder…" button for each source; the Python app's one
+  "Browse…" can only pick a file.
+- **A file name with digits that are no decimal digits standing alone
+  between numbers** ("x1²2.mkv": a superscript two) stops the Python
+  queue with an error while it sorts; here such a piece is ordered as
+  text and the jobs are added.
+- **A source that cannot be looked at for want of permission** is an
+  error with its own number (#554); the Python app stops with an
+  exception its dialog does not catch.
 - **A tool that cannot be started**: the log line starts with the Python
   app's "[!] Failed to execute command: " but our own words follow.
 - **`mkvmerge -J` output that is JSON but not an object** is reported as
@@ -1784,6 +1862,39 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 - **zimg releases**: 3.0.5 (2023-06, the system's) and 3.0.6 (2025-08:
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
+
+#### GUI, step 1: job discovery and the main window, notes (2026-12-01)
+
+- **`src/jobs` is a new module** (on `base` only): which files make a
+  job and the queue's order. The selection rules and the layouts go
+  there too. The engine's call sorts what it found for the queue, so the
+  command line and the window show the same order.
+- **Paths are Python's**: a path is taken as `pathlib` writes it
+  (`py::path_str`: repeated slashes, "." parts and a slash at the end
+  go), a file's ending as `Path.suffix` has it in Python 3.13, a folder's
+  files in the order of sorted paths. A name that is no UTF-8 is compared
+  with Python's stand-in characters for its bad bytes, so such names
+  sort as they do there.
+- **The window holds no rule.** It asks the engine for the jobs
+  (`Engine::jobs`) and for a file's tracks (`Engine::track_list`) and
+  shows the answers; the tests require the rows to be what `vsg jobs`
+  and `vsg track-list` print.
+- **How the window is tested**: `vsg-gui --test-script <file>` takes a
+  list of steps that do what a user would (drop paths, fill the pop-up,
+  press a button by its name, select rows) and writes what the window
+  shows as JSON (`state`) or as a picture (`snapshot`). Each step waits
+  for the engine to end what the one before set off. It runs without a
+  display (`QT_QPA_PLATFORM=offscreen`); the pictures are for looking
+  at, the tests read the JSON.
+- **Events reach the window queued**, whichever thread a line comes
+  from: a message Qt writes while a widget is being drawn must not
+  change the log widget right then.
+- **Not in Python's reference**: a source without permission (a test
+  would not hold under root); the window's drag and drop itself (the
+  step "drop" starts where a drop ends).
+- **23 rules broken on purpose** (13 of the discovery and the queue's
+  order, 10 of the window); all fail a test. Whole suite, debug
+  build: 1,760 passed, 1 skipped.
 
 #### Piece 6f, part 7: a whole track, notes (2026-12-01)
 
@@ -2789,6 +2900,8 @@ src/subtitles/  subtitle data, read/write, operations, sync modes
 src/analysis/   correlation, delay selection, stepping, drift
 src/audio/      edit plan, FLAC finisher, passthrough cuts
 src/mux/        mkvmerge options, extraction, chapters, attachments
+src/jobs/       which files make a job, the queue's order (later: the
+                selection rules, the layouts)
 src/media/      probing, frame tables, running external tools
 src/gpu/        the only module that includes torch
 src/base/       log, errors, settings, exact time and frame types

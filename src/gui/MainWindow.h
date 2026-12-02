@@ -1,47 +1,142 @@
-// The main window. For now it is the engine's commands as buttons and a log
-// view of the events they produce: enough to show the GUI drives the engine
-// directly, the way the command line does. The real dialogs are added with
-// the modules they drive.
+// The main window: the queue of jobs, what the selected row is, and the log.
+//
+// A job is made from sources (the add pop-up, or a file or folder dropped on
+// the window). A file gives one job, shown as a row of its own; a folder
+// gives a batch, shown as one row that opens into its jobs, kept together.
+// The queue runs from top to bottom.
+//
+// The window decides nothing about jobs itself: which files make a job, and
+// their order, are the engine's answer (Engine::jobs), as a file's tracks
+// are (Engine::track_list). What is not built yet is on the window already,
+// switched off.
 
 #ifndef VSG_GUI_MAINWINDOW_H
 #define VSG_GUI_MAINWINDOW_H
 
+#include <optional>
+#include <string>
+
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QList>
 #include <QMainWindow>
+#include <QPointer>
+#include <QStringList>
 #include <QThread>
 
 #include "EngineHost.h"
 
+class AddJobDialog;
 class QAction;
 class QCloseEvent;
+class QLabel;
 class QPlainTextEdit;
+class QPushButton;
+class QTreeWidget;
+class QTreeWidgetItem;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
   public:
-    // smokeTest: run one command through the engine and quit with its result
-    // (0 ok, 1 not), for the tests.
-    MainWindow(vsg::EngineOptions options, bool smokeTest);
+    struct Start {
+        // run one command through the engine and quit with its result (0 ok, 1 not)
+        bool smokeTest = false;
+        // a file of steps to do as a user would, then quit (the tests)
+        QString testScript;
+        // sources named on the command line: the add pop-up opens with them
+        QStringList paths;
+    };
+
+    MainWindow(vsg::EngineOptions options, Start start);
     ~MainWindow() override;
 
   protected:
     void closeEvent(QCloseEvent *event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
 
   private Q_SLOTS:
     void onEvent(const vsg::Event &event);
     void onReady(int width, int height);
 
   private:
+    struct QueueJob {
+        vsg::jobs::Job job;
+        QString status;
+        bool open = false; // its sources are shown
+    };
+    // One row at the top of the queue: a job added alone, or a batch.
+    struct QueueEntry {
+        bool batch = false;
+        QString folder; // a batch's Source 1 folder
+        QList<QueueJob> jobs;
+        bool open = true; // a batch's jobs are shown
+    };
+    // Where a row of the tree is in the queue. A batch's own row has no job;
+    // a job's row has no source.
+    struct Place {
+        int entry = -1;
+        int job = -1;
+        int source = -1;
+        bool operator==(const Place &) const = default;
+    };
+
+    // ---- the engine ----
+    template <class Call> void ask(Call call); // one command, in the engine's thread
+    void jobsDone(vsg::Status status);
+    void tracksArrived(const vsg::EventTrackList &list);
+
+    // ---- the queue ----
+    void openAddDialog(const QStringList &paths);
+    void addToQueue(const vsg::EventJobs &found);
+    void removeSelected();
+    void clearQueue();
+    void moveSelected(int by);
+    void fillTree(const QList<Place> &select);
+    Place placeOf(const QTreeWidgetItem *item) const;
+    QTreeWidgetItem *itemAt(Place place) const;
+    void contextMenu(const QPoint &pos);
+    void updateControls();
+    void updateQueueLabel();
+    void updateDetails();
+    void updateStatus();
+
+    void appendLine(const QString &text, vsg::LogLevel level);
+
+    // ---- the tests' steps ----
+    void scheduleTest();
+    void runTestStep();
+    bool doTestStep(const QJsonObject &step);
+    QJsonObject state() const;
+
+    Start start_;
     QThread engineThread_;
     EngineHost *host_ = nullptr; // lives in engineThread_
-    QPlainTextEdit *log_ = nullptr;
-    QAction *cancel_ = nullptr;
-    QList<QAction *> commands_;
-    bool smokeTest_ = false;
-    bool running_ = false;
+    bool ready_ = false;
+    int pending_ = 0; // commands sent to the engine and not ended yet
+    QString lastError_; // the last error line of the command at work
+    std::optional<vsg::EventJobs> foundJobs_;
 
-    void setRunning(bool running, const QString &what);
-    void appendLine(const QString &text, vsg::LogLevel level);
+    QList<QueueEntry> queue_;
+    bool filling_ = false;
+    // a file's tracks, once read; and the files asked for, in the order asked
+    QHash<QByteArray, QStringList> tracks_;
+    QList<QByteArray> trackRequests_;
+
+    QLabel *queueLabel_ = nullptr;
+    QTreeWidget *tree_ = nullptr;
+    QPlainTextEdit *details_ = nullptr;
+    QPlainTextEdit *log_ = nullptr;
+    QPushButton *removeButton_ = nullptr, *clearButton_ = nullptr, *upButton_ = nullptr, *downButton_ = nullptr;
+    QAction *remove_ = nullptr, *clear_ = nullptr, *up_ = nullptr, *down_ = nullptr;
+    QAction *configure_ = nullptr, *copyLayout_ = nullptr, *pasteLayout_ = nullptr;
+    QPointer<AddJobDialog> addDialog_;
+
+    QJsonArray testSteps_;
+    qsizetype testAt_ = 0;
+    bool testing_ = false, testScheduled_ = false;
 };
 
 #endif
