@@ -215,6 +215,12 @@ std::string text_of(const EventLayoutStates &e) {
     return out;
 }
 
+std::string text_of(const EventTrackNames &e) {
+    std::string out = std::format("{} saved track name(s){}:", e.names.size(), e.changed ? " (changed)" : "");
+    for (const std::string &name : e.names) out += "\n  " + name;
+    return out;
+}
+
 std::string text_of(const EventJobStarted &e) {
     return std::format("job {} of {}: {}\n  folder: {}\n  log:    {}", e.number, e.total, e.name, e.folder, e.log_file);
 }

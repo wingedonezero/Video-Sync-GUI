@@ -92,6 +92,10 @@ void EngineHost::runLayoutPaste(const vsg::jobs::LayoutData &copied, const vsg::
     engine_->layout_paste(copied, entry, onto);
 }
 
+void EngineHost::runTrackNames(const QString &action, const QString &first, const QString &second) {
+    engine_->track_names(action.toStdString(), first.toStdString(), second.toStdString());
+}
+
 void EngineHost::storeSetting(const QString &name, const QString &value) {
     engine_->store_setting(name.toStdString(), value.toStdString());
 }

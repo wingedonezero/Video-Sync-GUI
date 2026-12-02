@@ -98,15 +98,45 @@ Result<void> click_forced(Setup &setup, size_t row);     // subtitles; tick: the
 Result<void> click_name(Setup &setup, size_t row);       // keep the track's name
 Result<void> move_row(Setup &setup, size_t row, int by); // -1 up, +1 down; at the end it stays
 Result<void> remove_row(Setup &setup, size_t row);
-// What the track settings change of a row; what is not given stays as it
-// is. (Which of them a kind of track can have is decided when the set-up is
-// finished: clean_item.)
-struct RowOptions {
-    std::optional<bool> perform_ocr, convert_to_ass, convert_to_flac, rescale;
-    std::optional<double> size_multiplier;
-    std::optional<std::string> custom_lang, custom_name;
+// ---- a row's track settings (the Python app's track settings window:
+// vsg_qt/track_settings_dialog, and what the row does with its answer) ----
+
+// A language the track settings offer: what is shown, and its code ("":
+// the track keeps its own). A thin line stands before some of them.
+struct LanguageChoice {
+    std::string label, code;
+    bool line_before = false;
 };
-Result<void> set_row_options(Setup &setup, size_t row, const RowOptions &options);
+const std::vector<LanguageChoice> &language_choices();
+
+// What the window shows for a kind of track, and which of it can be changed.
+struct TrackSettingsOffer {
+    bool saved_names = false;      // the saved names, for the custom name: subtitles
+    bool audio_options = false;    // the audio group is shown
+    bool to_flac = false;          // ... and its box can be ticked: a lossless codec that is not FLAC already
+    bool subtitle_options = false; // the subtitle group is shown (rescale and the size can be changed)
+    bool ocr = false;              // ... OCR can be ticked: an image track (VobSub, PGS)
+    bool to_ass = false;           // ... to ASS can be ticked: SRT
+    bool sync_exclusions = false;  // ... the frame sync exclusions are offered: ASS, SSA
+};
+TrackSettingsOffer track_settings_offer(std::string_view type, std::string_view codec_id);
+
+// A row's settings as the window holds them.
+struct TrackSettings {
+    std::string custom_lang, custom_name;
+    bool perform_ocr = false, convert_to_ass = false, convert_to_flac = false, rescale = false;
+    double size_multiplier = 1.0;
+};
+// What the window opens with for a row: the row's own, but a language the
+// list does not offer is shown as "keep" and to FLAC is off where the codec
+// cannot have it.
+TrackSettings track_settings_of(const LayoutItem &row);
+// OK: the window's values onto the row. Refused when a value was changed
+// that the kind of track cannot have (the window does not let it be
+// changed), or the language is not one of the list. The name is kept
+// without the space around it.
+Result<void> set_track_settings(Setup &setup, size_t row, const TrackSettings &values);
+
 // The sources attachments are taken from: those of the job, in its order.
 void set_attachments(Setup &setup, const std::vector<std::string> &sources);
 Result<void> set_chapter_source(Setup &setup, std::string_view source);
@@ -126,7 +156,8 @@ Result<LayoutData> finish(const Setup &setup, const Job &job);
 //   {"move": [2, -1]}               row 2 one place up (1: down)
 //   {"remove": 4}
 //   {"options": [1, {"convert_to_flac": true, "size_multiplier": 1.2, ...}]}
-//                                   the track settings of row 1 (RowOptions' names)
+//                                   the track settings of row 1 (TrackSettings' names):
+//                                   the window opened, these changed, OK
 //   {"attachments": ["Source 1"]}   the sources attachments are taken from
 //   {"chapters": "Source 2"}        the source of the chapters, or "None"
 //   {"source-settings": {"source": "Source 2", "correlation_source_track": 1,

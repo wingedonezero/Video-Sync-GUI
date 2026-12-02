@@ -73,19 +73,24 @@ enum class Msg : int {
     JobStopped = 563,                 // the queue was stopped: the running job was ended and the rest not started
     AnalysisSourceSkipped = 564,      // a source could not be analysed (no track list, no audio track) and has no delay
     // 570: a job's layout and its set-up
-    LayoutUnreadable = 570,   // a layout file cannot be read or is not JSON
-    LayoutRefused = 571,      // a layout file does not hold what a layout must (the text says what)
-    LayoutSaveFailed = 572,   // a layout file could not be written or removed
-    LayoutIncompatible = 573, // a layout is not pasted: the two jobs' tracks are not the same, track for track
-    LayoutNone = 574,         // the job has no layout (nothing to show, nothing to copy)
-    LayoutNotInBatch = 575,   // a layout is pasted only between jobs added together from folders
-    SetupVideoBlocked = 576,  // video is taken from Source 1 only
-    SetupNoSuchTrack = 577,   // the source has no track with that id
-    SetupNoSuchRow = 578,     // the set-up has no row with that number
-    SetupNotForType = 579,    // the step is not one for that kind of track (Forced on audio, ...)
-    SetupStepUnknown = 580,   // a set-up step is not one there is, or lacks what it needs
-    SetupEmpty = 581,         // a set-up with no track is not saved
-    LayoutJobUnclear = 582,   // the sources give several jobs and none was picked, or there is no job of that number
+    LayoutUnreadable = 570,     // a layout file cannot be read or is not JSON
+    LayoutRefused = 571,        // a layout file does not hold what a layout must (the text says what)
+    LayoutSaveFailed = 572,     // a layout file could not be written or removed
+    LayoutIncompatible = 573,   // a layout is not pasted: the two jobs' tracks are not the same, track for track
+    LayoutNone = 574,           // the job has no layout (nothing to show, nothing to copy)
+    LayoutNotInBatch = 575,     // a layout is pasted only between jobs added together from folders
+    SetupVideoBlocked = 576,    // video is taken from Source 1 only
+    SetupNoSuchTrack = 577,     // the source has no track with that id
+    SetupNoSuchRow = 578,       // the set-up has no row with that number
+    SetupNotForType = 579,      // the step is not one for that kind of track (Forced on audio, ...)
+    SetupStepUnknown = 580,     // a set-up step is not one there is, or lacks what it needs
+    SetupEmpty = 581,           // a set-up with no track is not saved
+    LayoutJobUnclear = 582,     // the sources give several jobs and none was picked, or there is no job of that number
+    TrackNamesUnreadable = 583, // the saved track names' file cannot be read or is not a list of names
+    TrackNamesSaveFailed = 584, // the saved track names could not be written
+    TrackNameRefused = 585,     // a saved name was not added, renamed or removed (empty, there already, not there)
+    TrackSettingRefused =
+        586, // a track setting that this kind of track cannot have, or a language the list does not offer
 
     // 600: audio
     AudioPlanInvalid = 600,

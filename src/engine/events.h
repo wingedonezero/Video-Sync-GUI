@@ -146,6 +146,14 @@ struct EventLayoutStates {
     std::vector<One> jobs;
 };
 
+// The saved track names, sorted as they are shown; as they stand, or after
+// one was added, renamed or removed.                          (JSON "track_names")
+struct EventTrackNames {
+    std::string file; // where they are kept
+    std::vector<std::string> names;
+    bool changed = false;
+};
+
 // A job of the queue begins.                                (JSON "job_started")
 struct EventJobStarted {
     int64_t entry = 0, job = 0;    // its place in the queue: which row, and which job of that row
@@ -383,12 +391,13 @@ struct EventResult {
     Status status = Status::Ok;
 };
 
-using Event = std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions,
-                           EventTracks, EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout,
-                           EventLayoutStates, EventJobStarted, EventJobFinished, EventExtracted, EventAttachments,
-                           EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish,
-                           EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles,
-                           EventVideoProperties, EventVideoComparison, EventFrameTable, EventToolOutput, EventResult>;
+using Event =
+    std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
+                 EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
+                 EventJobStarted, EventJobFinished, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames,
+                 EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff,
+                 EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable,
+                 EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

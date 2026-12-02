@@ -25,6 +25,13 @@ analyze_media.py, with the programs of dist/debug first on PATH).
                probe, and whether a source can give the chapters
   media        a set-up on real files: the tracks listed by the Python app
                (get_track_info_for_dialog), the window, the saved file
+  track_settings  Python's track settings window (TrackSettingsDialog): the
+               languages it offers, and what it shows and lets be changed
+               for each kind of track. In the set-ups an "options" step is
+               that window itself: the row's Settings button opens it, the
+               controls are set as a user sets them, OK.
+  track_names  vsg_core/track_names.py: the saved names' list built up and
+               changed, the file after each step, the search, files as found
 
 What a user cannot do in the Python window is not done here: a click on a
 box that is not shown (Forced on an audio row), a double click on a track
@@ -63,6 +70,10 @@ from vsg_core.job_layouts.validation import LayoutValidator  # noqa: E402
 from vsg_qt.job_queue_dialog.logic import JobQueueLogic  # noqa: E402
 from vsg_qt.manual_selection_dialog import ManualSelectionDialog  # noqa: E402
 from vsg_qt.manual_selection_dialog import ui as dialog_ui  # noqa: E402
+from vsg_qt.track_names_dialog import TrackNamesDialog  # noqa: E402
+from vsg_qt.track_settings_dialog import TrackSettingsDialog  # noqa: E402
+from vsg_qt.track_widget import ui as track_widget_ui  # noqa: E402
+from vsg_core.track_names import TrackNamesManager  # noqa: E402
 
 WORK = ROOT / "build" / "reference-work" / "layouts"
 APP = QApplication.instance() or QApplication([])
@@ -172,6 +183,51 @@ def fake_quick_probe(path: str) -> compat.ChapterProbe:
 dialog_ui.quick_probe = fake_quick_probe  # the window asks this for every source's video
 
 
+class DrivenSettings(track_widget_ui.TrackSettingsDialog):
+    """The track settings window with a user's hands on it: instead of waiting for one, it sets what `pending` names."""
+
+    pending: dict = {}
+    done = False
+
+    def exec(self) -> int:
+        boxes = {"perform_ocr": self.cb_ocr, "convert_to_ass": self.cb_convert, "convert_to_flac": self.cb_flac, "rescale": self.cb_rescale}
+        for name, value in DrivenSettings.pending.items():
+            control = boxes.get(name, self.size_multiplier if name == "size_multiplier" else self.lang_combo if name == "custom_lang" else self.custom_name_input)
+            if not (control.isEnabled() and control.isVisibleTo(self)):
+                return 0
+            if name in boxes:
+                control.setChecked(value)
+            elif name == "size_multiplier":
+                control.setValue(value)
+            elif name == "custom_lang":
+                index = control.findData(value)
+                if index < 0:
+                    return 0
+                control.setCurrentIndex(index)
+            else:
+                control.setText(value)
+        DrivenSettings.done = True
+        return 1
+
+
+track_widget_ui.TrackSettingsDialog = DrivenSettings  # the row opens this one
+
+
+def allowed_options(w) -> list[str]:
+    """The settings a user can change in the track settings of a row."""
+    codec = (w.codec_id or "").upper()
+    names = ["custom_lang", "custom_name"]
+    if w.track_type == "audio" and "A_FLAC" not in codec and any(p in codec for p in ("A_PCM", "A_MS/ACM", "A_TRUEHD", "A_MLP", "A_DTS")):
+        names.append("convert_to_flac")
+    if w.track_type == "subtitles":
+        names += ["rescale", "size_multiplier"]
+        if "VOBSUB" in codec or "PGS" in codec:
+            names.append("perform_ocr")
+        if "S_TEXT/UTF8" in codec:
+            names.append("convert_to_ass")
+    return names
+
+
 def widgets_of(dialog: ManualSelectionDialog) -> list:
     return [dialog.final_list.itemWidget(dialog.final_list.item(i)) for i in range(dialog.final_list.count())]
 
@@ -235,18 +291,12 @@ def do_step(dialog: ManualSelectionDialog, step: dict) -> bool:
         row, options = to
         if not 0 <= row < len(rows):
             return False
-        w = rows[row]  # what TrackWidget._open_settings_dialog does with the track settings' answer
-        for name, box in (("perform_ocr", w.cb_ocr), ("convert_to_ass", w.cb_convert), ("convert_to_flac", w.cb_flac), ("rescale", w.cb_rescale)):
-            if name in options:
-                box.setChecked(options[name])
-        if "size_multiplier" in options:
-            w.size_multiplier.setValue(options["size_multiplier"])
-        for name in ("custom_lang", "custom_name"):
-            if name in options:
-                if options[name]:
-                    w.track_data[name] = options[name]
-                elif name in w.track_data:
-                    del w.track_data[name]
+        # the row's "Settings..." button: Python's own track settings window opens, the controls are set as a user
+        # sets them, OK; then the row takes the window's answer (TrackWidget._open_settings_dialog, all of it)
+        DrivenSettings.pending, DrivenSettings.done = options, False
+        rows[row]._open_settings_dialog()
+        if not DrivenSettings.done:
+            return False  # a control that is greyed out or not shown, or a language the list has not
     elif what == "attachments":
         for source, box in dialog.attachment_checkboxes.items():
             box.setChecked(source in to)
@@ -349,10 +399,16 @@ def random_steps(info: dict, count: int) -> list:
         elif kind == "move" and rows:
             step = {"move": [RNG.randrange(len(rows)), RNG.choice([-1, 1])]}
         elif kind == "options" and rows:
-            names = RNG.sample(["perform_ocr", "convert_to_ass", "convert_to_flac", "rescale", "size_multiplier", "custom_lang", "custom_name"], RNG.randint(1, 4))
+            row = RNG.randrange(len(rows))
+            every_name = ["perform_ocr", "convert_to_ass", "convert_to_flac", "rescale", "size_multiplier", "custom_lang", "custom_name"]
+            can = allowed_options(rows[row])
+            names = RNG.sample(can, RNG.randint(1, min(4, len(can))))
+            if RNG.random() < 0.15:
+                names.append(RNG.choice(every_name))  # now and then one the row's kind may not have
             values = {"size_multiplier": RNG.choice([1.0, 0.5, 1.25, 2.0, 0.333, 9.999, 10.0, 0.1, 1.005, 0.0, 12.5, -3.0]),
-                      "custom_lang": RNG.choice(["", "eng", "jpn", "pt-BR"]), "custom_name": RNG.choice(["", "Signs", "Full “Subs”", "日本語"])}
-            step = {"options": [RNG.randrange(len(rows)), {n: values.get(n, RNG.random() < 0.6) for n in names}]}
+                      "custom_lang": RNG.choice(["", "eng", "jpn", "und", "deu", "fra", "pt-BR"] if RNG.random() < 0.3 else ["", "eng", "jpn", "und", "deu", "fra"]),
+                      "custom_name": RNG.choice(["", "Signs", "Full “Subs”", "日本語", "  spaced  ", " "])}
+            step = {"options": [row, {n: values.get(n, RNG.random() < 0.6) for n in dict.fromkeys(names)}]}
         elif kind == "attachments":
             step = {"attachments": RNG.sample(list(info), RNG.randint(0, len(info)))}
         elif kind == "source-settings":
@@ -403,13 +459,30 @@ def setup_cases(manager: JobLayoutManager) -> list[dict]:
     case("rows removed", base, every(base) + [{"remove": 0}, {"remove": 6}, {"remove": 2}, {"remove": 40}])
     case("a row that is not there", base, [{"add": ["Source 1", 1]}, {"default": 3}, {"name": 1}, {"move": [5, 1]}, {"options": [2, {"rescale": True}]}])
     case("the first audio removed after it was Default", base, every(base) + [{"default": 1}, {"remove": 1}])
-    case("track settings on every kind of row", base, every(base) + [
+    # rows after every(base): 0 video, 1 AC-3, 2 DTS, 3 ASS, 4 SRT, 5 TrueHD, 6 PGS, 7 VobSub, 8 FLAC
+    case("track settings: what each kind of track can have", base, every(base) + [
+        {"options": [0, {"custom_lang": "jpn", "custom_name": "Main feature"}]},
+        {"options": [2, {"convert_to_flac": True, "custom_lang": "eng", "custom_name": "  Main  "}]}, {"options": [5, {"convert_to_flac": True}]},
+        {"options": [3, {"rescale": True, "size_multiplier": 1.5, "custom_name": "Full"}]}, {"options": [4, {"convert_to_ass": True, "custom_lang": "und"}]},
+        {"options": [6, {"perform_ocr": True, "rescale": True}]}, {"options": [7, {"perform_ocr": True, "size_multiplier": 0.85}]}])
+    case("track settings: what a kind of track cannot have", base, every(base) + [
+        {"options": [1, {"convert_to_flac": True}]}, {"options": [8, {"convert_to_flac": True}]},  # AC-3 is no lossless codec; FLAC is FLAC already
+        {"options": [0, {"convert_to_flac": True}]}, {"options": [3, {"convert_to_flac": True}]},  # video, subtitles
+        {"options": [3, {"perform_ocr": True}]}, {"options": [4, {"perform_ocr": True}]}, {"options": [2, {"perform_ocr": True}]},  # no image track
+        {"options": [3, {"convert_to_ass": True}]}, {"options": [6, {"convert_to_ass": True}]}, {"options": [0, {"convert_to_ass": False}]},  # no SRT
+        {"options": [1, {"rescale": True}]}, {"options": [0, {"size_multiplier": 1.2}]}, {"options": [5, {"size_multiplier": 1.0}]},
+        {"options": [2, {"custom_lang": "fre"}]}, {"options": [3, {"custom_lang": "pt-BR"}]}, {"options": [3, {"custom_lang": "ENG"}]},  # not in the list
+        {"options": [2, {"convert_to_flac": True, "rescale": True}]},  # one of two cannot be had: neither is set
+        {"options": [6, {"perform_ocr": True, "convert_to_flac": False}]}])
+    case("track settings on every kind of row, all at once", base, every(base) + [
         {"options": [row, {"perform_ocr": True, "convert_to_ass": True, "convert_to_flac": True, "rescale": True, "size_multiplier": 1.5,
-                           "custom_lang": "fre", "custom_name": "Renamed"}]} for row in range(8)])
+                           "custom_lang": "fra", "custom_name": "Renamed"}]} for row in range(9)])
     case("track settings taken back", base, every(base) + [
-        {"options": [3, {"perform_ocr": True, "rescale": True, "custom_lang": "ger", "custom_name": "X"}]},
-        {"options": [3, {"perform_ocr": False, "rescale": False, "custom_lang": "", "custom_name": ""}]},
-        {"options": [1, {"convert_to_flac": True}]}, {"options": [1, {"convert_to_flac": False}]}])
+        {"options": [6, {"perform_ocr": True, "rescale": True, "custom_lang": "deu", "custom_name": "X"}]},
+        {"options": [6, {"perform_ocr": False, "rescale": False, "custom_lang": "", "custom_name": "   "}]},
+        {"options": [2, {"convert_to_flac": True}]}, {"options": [2, {"convert_to_flac": False}]}])
+    case("track settings: a name with space around it, a name of nothing but space", base, every(base) + [
+        {"options": [3, {"custom_name": "\t Signs & Songs \n"}]}, {"options": [4, {"custom_name": " \u3000 "}]}, {"options": [1, {"custom_name": "a  b"}]}])
     for size in (0.1, 0.09, 0.0, -1.0, 10.0, 10.004, 10.01, 99.0, 1.005, 1.004999, 2.675, 0.125, 0.135, 3.14159, 1.0, 0.105, 7.995):
         case(f"a subtitle's size of {size}", base, [{"add": ["Source 1", 1]}, {"add": ["Source 1", 3]}, {"options": [1, {"size_multiplier": size}]},
                                                     {"options": [0, {"size_multiplier": size}]}])
@@ -440,7 +513,7 @@ def setup_cases(manager: JobLayoutManager) -> list[dict]:
     many = info_of(*[(f"Source {n}", [("audio", "A_AC3", "eng"), ("subtitles", "S_TEXT/ASS", "eng")]) for n in (1, 2, 10, 3)])
     case("sources listed by their number", many, every(many) + [{"attachments": ["Source 10", "Source 3", "Source 2"]}])
     odd = info_of(("Source 1", [("video", "V_AVC"), ("audio", 'A_"x"\\y', "日本語", "Näme “q”\t!"), ("subtitles", "S_TEXT/ASS", "é", "😀 line\\n")]))
-    case("text that needs care in the file", odd, every(odd) + [{"options": [2, {"custom_name": "𝒳 \"quoted\" \\ back/slash\u0001", "custom_lang": "zxx"}]}])
+    case("text that needs care in the file", odd, every(odd) + [{"options": [2, {"custom_name": "𝒳 \"quoted\" \\ back/slash\u0001", "custom_lang": "und"}]}])
     for n in range(40):
         info = random_info(RNG.randint(1, 3))
         case(f"random {n}", info, random_steps(info, RNG.randint(4, 30)))
@@ -487,6 +560,16 @@ def setup_cases(manager: JobLayoutManager) -> list[dict]:
         rows[1].update(is_default=True)  # two Default audio rows
         rows[6].update(is_forced_display=True)  # a second Forced subtitle
     case("reopened: values a window does not give", base, [], saved=edited(odd_values), probes=good)
+
+    def odd_settings(rows, saved):
+        rows[1].update(convert_to_flac=True, custom_lang="pt-BR")  # AC-3 cannot be FLAC; a language the list has not
+        rows[3].update(perform_ocr=True, convert_to_ass=True, custom_lang="tlh")  # ASS: neither can be ticked there
+        rows[2].update(custom_lang="jpn", custom_name="kept")
+        rows[4].update(sync_exclusion_mode="include", sync_exclusion_original_style_list=["Default"])  # no styles named
+    case("reopened: settings a window does not give, and the track settings opened on them", base, [
+        {"options": [1, {"custom_name": "one"}]}, {"options": [3, {"custom_name": "three"}]}, {"options": [2, {"custom_name": ""}]},
+        {"options": [4, {"rescale": True}]}], saved=edited(odd_settings), probes=good)
+    case("reopened: settings a window does not give, left alone", base, [], saved=edited(odd_settings), probes=good)
 
     def kept_extras(rows, saved):
         rows[3].update(user_modified_path="/tmp/edited.ass", style_patch={"Default": {"fontsize": 48.5, "bold": True, "primarycolor": "&H00FFFFFF"}},
@@ -718,6 +801,64 @@ def chapter_cases() -> dict:
     return {"probes": probes, "checks": checks}
 
 
+# ---------------------------------------------------------------- track settings, saved names
+
+def track_settings_cases() -> dict:
+    """What Python's track settings window shows for a kind of track, and what it opens with."""
+    def offer(ttype: str, codec) -> dict:
+        d = TrackSettingsDialog(track_type=ttype, codec_id=codec, track_data={})
+        subs, audio = not d.subtitle_group.isHidden(), not d.audio_group.isHidden()
+        return {"saved_names": not d.saved_names_btn.isHidden(), "audio_options": audio, "to_flac": audio and d.cb_flac.isEnabled(),
+                "subtitle_options": subs, "ocr": subs and d.cb_ocr.isEnabled(), "to_ass": subs and d.cb_convert.isEnabled(),
+                "sync_exclusions": subs and not d.sync_exclusion_btn.isHidden()}
+
+    d = TrackSettingsDialog(track_type="video", codec_id="V_X", track_data={})
+    languages, line = [], False
+    for i in range(d.lang_combo.count()):
+        if d.lang_combo.itemData(i, Qt.ItemDataRole.AccessibleDescriptionRole) == "separator":
+            line = True
+            continue
+        languages.append([d.lang_combo.itemText(i), d.lang_combo.itemData(i), line])
+        line = False
+    codecs = ["V_MPEG4/ISO/AVC", "A_AC3", "A_EAC3", "A_DTS", "a_dts", "A_TRUEHD", "A_MLP", "A_FLAC", "A_PCM/INT/LIT", "A_PCM/FLOAT/IEEE", "A_MS/ACM", "A_AAC",
+              "A_OPUS", "A_VORBIS", "X_A_PCM_Y", "A_FLAC/A_PCM", "S_TEXT/ASS", "S_TEXT/SSA", "S_TEXT/UTF8", "s_text/utf8", "S_HDMV/PGS", "S_VOBSUB",
+              "S_TEXT/WEBVTT", "S_HDMV/TEXTST", "S_KATE", "", "N/A"]
+    offers = [{"type": t, "codec_id": c, "offer": offer(t, c)} for t in ("video", "audio", "subtitles", "buttons") for c in codecs]
+    return {"languages": languages, "offers": offers}
+
+
+def track_names_cases() -> dict:
+    """vsg_core/track_names.py on a list that is built up and changed, the file after each step; the window's search; files as they may be found."""
+    folder = WORK / "names"
+    shutil.rmtree(folder, ignore_errors=True)
+    file = folder / "track_names.json"
+    manager = TrackNamesManager(folder)
+    steps = []
+    for op in [["add", "Signs & Songs"], ["add", "  Full Subtitles  "], ["add", "signs & songs"], ["add", ""], ["add", "   "], ["add", "Straße"], ["add", "STRASSE"],
+               ["add", "日本語"], ["add", "Ωmega"], ["add", "ωMEGA"], ["add", "apple"], ["add", "Banana"], ["add", "cherry"], ["add", "[SubsPlease] Dialogue"],
+               ["add", "Ǆ"], ["add", "ǆ"], ["add", "a\tb"], ["add", "Éclair"], ["add", "eclair"], ["add", "zebra"], ["add", "_under"], ["add", "10"], ["add", "9"],
+               ["rename", "apple", "Apple"], ["rename", "Apple", "banana"], ["rename", "Apple", "  Apricot "], ["rename", "missing", "x"], ["rename", "cherry", ""],
+               ["rename", "cherry", "   "], ["rename", "Banana", "BANANA"], ["rename", "zebra", "STRAßE"], ["rename", "zebra", "zebra"],
+               ["remove", "9"], ["remove", "9"], ["remove", "banana"], ["remove", "BANANA"], ["remove", " Full Subtitles"], ["remove", "Full Subtitles"]]:
+        done = getattr(manager, op[0])(*op[1:])
+        steps.append({"op": op, "done": done, "shown": manager.get_all(), "file": file.read_text(encoding="utf-8") if file.exists() else None})
+    # the window's search over that list (TrackNamesDialog._refresh_list)
+    dialog = TrackNamesDialog.__new__(TrackNamesDialog)
+    searches = []
+    for query in ["", "  ", "s", "S", "SONGS", " songs ", "ss", "ß", "STRASSE", "ω", "Ω", "日", "é", "E", "[", "zzz", "\t", "a\tb", "1", "&"]:
+        folded = query.strip().casefold()
+        searches.append({"query": query, "found": [n for n in manager.get_all() if not folded or folded in n.casefold()]})
+    del dialog
+    # files as they may be found
+    files = []
+    for text in ['{"version": 1, "names": ["b", "A", "c"]}', '{"names": ["x", 5, "", "   ", null, "y", ["z"], " kept "]}', '{"version": 1}', "{}",
+                 '{"names": []}', "not json", "", '{"names": ["only"], "more": 1}']:
+        file.write_text(text, encoding="utf-8")
+        loaded = TrackNamesManager(folder)
+        files.append({"text": text, "names": loaded._names})
+    return {"start": steps, "searches": searches, "files": files}
+
+
 # ---------------------------------------------------------------- real files
 
 MEDIA_CASES = [
@@ -764,7 +905,8 @@ def main() -> None:
     manager = JobLayoutManager(str(WORK), log_callback=lambda message: None)
     setups = setup_cases(manager)
     data = {"job_ids": job_id_cases(manager), "signatures": signature_cases(manager), "setups": setups, "python_defects": defect_cases(),
-            "pastes": paste_cases(manager, setups), "refusals": refusal_cases(setups), "chapters": chapter_cases(), "media": media_cases(manager)}
+            "pastes": paste_cases(manager, setups), "refusals": refusal_cases(setups), "chapters": chapter_cases(), "media": media_cases(manager),
+            "track_settings": track_settings_cases(), "track_names": track_names_cases()}
     out = ROOT / "tests" / "data" / "layouts.json"
     out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     saved = sum(1 for c in setups if c["file"] is not None)

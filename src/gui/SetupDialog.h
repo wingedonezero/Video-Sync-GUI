@@ -9,9 +9,10 @@
 // the other rows. What it shows is always that set-up. OK hands it back to
 // be saved as the job's layout.
 //
-// What opens other windows that are not built yet (a track's settings, the
-// style editor, a source's correlation settings, external subtitles, signs
-// tracks) is here already, switched off.
+// A row's "Settings..." opens the track's settings (TrackSettingsDialog).
+// What opens other windows that are not built yet (the style editor, a
+// source's correlation settings, external subtitles, signs tracks) is here
+// already, switched off.
 
 #ifndef VSG_GUI_SETUPDIALOG_H
 #define VSG_GUI_SETUPDIALOG_H
@@ -31,12 +32,14 @@ class QListWidget;
 class QListWidgetItem;
 class QMenu;
 class QPushButton;
+class TrackNamesLink;
 
 class SetupDialog : public QDialog {
     Q_OBJECT
 
   public:
-    SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, QWidget *parent = nullptr);
+    // names: the saved track names, for a subtitle track's settings
+    SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, TrackNamesLink *names, QWidget *parent = nullptr);
 
     const vsg::jobs::Job &job() const { return job_; }
     const vsg::jobs::Setup &setup() const { return setup_; }
@@ -71,9 +74,11 @@ class SetupDialog : public QDialog {
     QMenu *rowMenu(int row);
     void attachmentsClicked();
     void chaptersPicked(int index);
+    void openTrackSettings(int row);
 
     vsg::jobs::Job job_;
     vsg::jobs::Setup setup_;
+    TrackNamesLink *names_ = nullptr;
     bool filling_ = false;
 
     QLabel *info_ = nullptr;

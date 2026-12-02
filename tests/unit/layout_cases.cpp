@@ -15,6 +15,7 @@
 
 #include "jobs/layout.h"
 #include "jobs/setup.h"
+#include "jobs/track_names.h"
 #include "mux/chapter_source.h"
 
 namespace {
@@ -256,6 +257,56 @@ int run_layout_cases(const char *path, const char *folder) {
         checks.push_back(refusal ? json(*refusal) : json());
     }
     out["chapters"] = {{"probes", probes}, {"checks", checks}};
+
+    // the track settings: the languages offered, and what the window shows for a kind of track
+    json languages = json::array(), offers = json::array();
+    for (const jobs::LanguageChoice &choice : jobs::language_choices())
+        languages.push_back({choice.label, choice.code, choice.line_before});
+    for (const json &c : data["track_settings"]["offers"]) {
+        // (a codec the Python app has none for is no text there)
+        const jobs::TrackSettingsOffer offer =
+            jobs::track_settings_offer(c["type"].get<std::string>(), c["codec_id"].get<std::string>());
+        offers.push_back({{"saved_names", offer.saved_names},
+                          {"audio_options", offer.audio_options},
+                          {"to_flac", offer.to_flac},
+                          {"subtitle_options", offer.subtitle_options},
+                          {"ocr", offer.ocr},
+                          {"to_ass", offer.to_ass},
+                          {"sync_exclusions", offer.sync_exclusions}});
+    }
+    out["track_settings"] = {{"languages", languages}, {"offers", offers}};
+
+    // the saved track names: the list built up and changed, the file after each step; the search; files as found
+    const std::string names_file = jobs::track_names_file(std::string(folder) + "/names");
+    std::vector<std::string> names;
+    json steps = json::array(), searches = json::array(), files = json::array();
+    for (const json &c : data["track_names"]["start"]) {
+        const json &op = c["op"];
+        const std::string what = op[0];
+        // as the engine does it: the file read, the change made, the file written when the list changed
+        auto loaded = jobs::load_track_names(names_file);
+        names = loaded ? *loaded : std::vector<std::string>();
+        const bool done = what == "add" ? jobs::add_track_name(names, op[1].get<std::string>())
+                          : what == "remove"
+                              ? jobs::remove_track_name(names, op[1].get<std::string>())
+                              : jobs::rename_track_name(names, op[1].get<std::string>(), op[2].get<std::string>());
+        if (done) (void)jobs::save_track_names(names_file, names);
+        const std::string text = read_file(names_file);
+        steps.push_back(
+            {{"done", done}, {"shown", jobs::sorted_track_names(names)}, {"file", text.empty() ? json() : json(text)}});
+    }
+    for (const json &c : data["track_names"]["searches"])
+        searches.push_back(jobs::find_track_names(jobs::sorted_track_names(names), c["query"].get<std::string>()));
+    for (const json &c : data["track_names"]["files"]) {
+        {
+            std::ofstream file(names_file, std::ios::binary | std::ios::trunc);
+            file << c["text"].get<std::string>();
+        }
+        const auto loaded = jobs::load_track_names(names_file);
+        files.push_back(loaded ? json{{"names", *loaded}}
+                               : json{{"names", json::array()}, {"code", static_cast<int>(loaded.error().code)}});
+    }
+    out["track_names"] = {{"start", steps}, {"searches", searches}, {"files", files}};
 
     std::cout << out.dump() << '\n';
     return 0;

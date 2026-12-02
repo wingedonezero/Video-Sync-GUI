@@ -8,6 +8,7 @@
 
 #include "jobs/layout.h"
 #include "jobs/setup.h"
+#include "jobs/track_names.h"
 
 namespace vsg::setup {
 
@@ -16,13 +17,17 @@ using jobs::available_sources; // the sources in the order they are listed in
 using jobs::click_default;     // a click on a row's Default
 using jobs::click_forced;      // a click on a subtitle row's Forced
 using jobs::click_name;        // a click on a row's Set Name
+using jobs::find_track_names;  // the saved names that hold a text
 using jobs::is_blocked_video;  // video is taken from Source 1 only
+using jobs::language_choices;  // the languages the track settings offer
 using jobs::move_row;          // a row one place up or down
 using jobs::remove_row;
 using jobs::set_attachments;
 using jobs::set_chapter_source;
-using jobs::set_row_options; // the track settings of a row
 using jobs::set_source_settings;
+using jobs::set_track_settings;   // a row's track settings: the window's values onto the row
+using jobs::track_settings_of;    // ... what the window opens with
+using jobs::track_settings_offer; // ... what it shows for a kind of track
 
 using jobs::job_id;      // a job's id: its layout's file is named after it
 using jobs::layout_text; // a layout as its file's text (JSON)

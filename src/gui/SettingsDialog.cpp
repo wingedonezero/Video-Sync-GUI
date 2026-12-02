@@ -193,10 +193,17 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                     startBox(box);
                 }
                 auto *button = new QPushButton(QString::fromUtf8(python.text));
-                button->setEnabled(false);
-                button->setToolTip(
-                    tr("Not built yet.") +
-                    (python.tooltip[0] ? QLatin1String("\n\n") + QString::fromUtf8(python.tooltip) : QString()));
+                if (button->text() == QStringLiteral("Manage Saved Track Names…")) {
+                    // built: the saved names' window
+                    button->setObjectName(QStringLiteral("manage-track-names"));
+                    button->setToolTip(QString::fromUtf8(python.tooltip));
+                    connect(button, &QPushButton::clicked, this, [this] { Q_EMIT trackNamesRequested(); });
+                } else {
+                    button->setEnabled(false);
+                    button->setToolTip(
+                        tr("Not built yet.") +
+                        (python.tooltip[0] ? QLatin1String("\n\n") + QString::fromUtf8(python.tooltip) : QString()));
+                }
                 form->addRow(button);
                 buttons_.append({title, box, QString::fromUtf8(python.text), button});
             }

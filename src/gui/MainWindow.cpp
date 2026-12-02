@@ -36,6 +36,8 @@
 #include "AddJobDialog.h"
 #include "SettingsDialog.h"
 #include "SetupDialog.h"
+#include "TrackNamesDialog.h"
+#include "TrackSettingsDialog.h"
 #include "engine/text.h"
 
 namespace {
@@ -184,6 +186,12 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
         const QList<QTreeWidgetItem *> selected = tree_->selectedItems();
         if (selected.size() == 1) openSetup(placeOf(selected.first()));
     });
+    // the saved track names: a window asks, the engine answers, every window that shows them hears
+    namesLink_ = new TrackNamesLink(this);
+    connect(namesLink_, &TrackNamesLink::asked, this,
+            [this](const QString &action, const QString &first, const QString &second) {
+                ask([host = host_, action, first, second] { host->runTrackNames(action, first, second); });
+            });
     connect(copyLayout_, &QAction::triggered, this, &MainWindow::copyLayout);
     connect(pasteLayout_, &QAction::triggered, this, &MainWindow::pasteLayout);
     queue->setToolTipsVisible(true);
@@ -374,6 +382,15 @@ void MainWindow::onEvent(const vsg::Event &event) {
         layoutArrived(*layout);
         if (layout->what == "shown") return; // a layout read to be copied: the log says so in a line of its own
         // (a saved or pasted one: its line in the log, below)
+    }
+    if (const auto *names = std::get_if<vsg::EventTrackNames>(&event)) {
+        QStringList all;
+        for (const std::string &name : names->names) all.append(text(name));
+        if (names->changed)
+            appendLine(tr("Saved track names: %1, kept in %2").arg(all.size()).arg(text(names->file)),
+                       vsg::LogLevel::Info);
+        Q_EMIT namesLink_->arrived(all, names->changed); // the windows show them
+        return;
     }
     if (const auto *states = std::get_if<vsg::EventLayoutStates>(&event)) {
         statesArrived(*states); // the rows show them
@@ -605,6 +622,11 @@ void MainWindow::settingsListed(vsg::Status status) {
     if (status != vsg::Status::Ok) return;
     settingsDialog_ = new SettingsDialog(settings, this);
     settingsDialog_->setAttribute(Qt::WA_DeleteOnClose);
+    connect(settingsDialog_, &SettingsDialog::trackNamesRequested, this, [this] {
+        auto *names = new TrackNamesDialog(namesLink_, false, QString(), settingsDialog_);
+        names->setAttribute(Qt::WA_DeleteOnClose);
+        names->open();
+    });
     connect(settingsDialog_, &SettingsDialog::saveRequested, this, [this](const SettingsDialog::Changes &changes) {
         settingsDialog_->setBusy(true);
         ask([host = host_, changes] { host->runSet(changes); });
@@ -636,7 +658,7 @@ void MainWindow::setupArrived(vsg::Status status) {
     const std::optional<vsg::EventSetup> opened = std::exchange(openedSetup_, std::nullopt);
     setupAsked_ = false;
     if (status != vsg::Status::Ok || !opened) return;
-    setupDialog_ = new SetupDialog(opened->job, opened->setup, this);
+    setupDialog_ = new SetupDialog(opened->job, opened->setup, namesLink_, this);
     setupDialog_->setAttribute(Qt::WA_DeleteOnClose);
     connect(setupDialog_, &SetupDialog::saveRequested, this, [this] {
         setupDialog_->setBusy(true);
@@ -1181,6 +1203,10 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         addDialog_->reject();
         return true;
     }
+    if (what.startsWith(QLatin1String("names-")))
+        return TrackNamesDialog::current() && TrackNamesDialog::current()->testStep(step);
+    if (what.startsWith(QLatin1String("track-")))
+        return TrackSettingsDialog::current() && TrackSettingsDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("setup-"))) return setupDialog_ && setupDialog_->testStep(step);
     if (what == QLatin1String("set-value")) {
         return settingsDialog_ && settingsDialog_->setValue(step.value(QStringLiteral("name")).toString(),
@@ -1277,6 +1303,8 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         QWidget *shown = of == QLatin1String("dialog")     ? static_cast<QWidget *>(addDialog_.data())
                          : of == QLatin1String("settings") ? static_cast<QWidget *>(settingsDialog_.data())
                          : of == QLatin1String("setup")    ? static_cast<QWidget *>(setupDialog_.data())
+                         : of == QLatin1String("track")    ? static_cast<QWidget *>(TrackSettingsDialog::current())
+                         : of == QLatin1String("names")    ? static_cast<QWidget *>(TrackNamesDialog::current())
                                                            : this;
         return shown && shown->grab().save(step.value(QStringLiteral("file")).toString());
     }
@@ -1321,6 +1349,12 @@ QJsonObject MainWindow::state() const {
             {QStringLiteral("settings"),
              settingsDialog_ ? QJsonValue(settingsDialog_->state()) : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("setup"), setupDialog_ ? QJsonValue(setupDialog_->state()) : QJsonValue(QJsonValue::Null)},
+            {QStringLiteral("track_settings"), TrackSettingsDialog::current()
+                                                   ? QJsonValue(TrackSettingsDialog::current()->state())
+                                                   : QJsonValue(QJsonValue::Null)},
+            {QStringLiteral("track_names"), TrackNamesDialog::current()
+                                                ? QJsonValue(TrackNamesDialog::current()->state())
+                                                : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("actions"), QJsonObject{{QStringLiteral("configure"), configure_->isEnabled()},
                                                     {QStringLiteral("copy_layout"), copyLayout_->isEnabled()},
                                                     {QStringLiteral("paste_layout"), pasteLayout_->isEnabled()}}},

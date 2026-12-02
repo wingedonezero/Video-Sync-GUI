@@ -9,6 +9,8 @@
 
 #include <json.hpp>
 
+#include "base/pytext.h"
+
 namespace vsg::jobs {
 
 namespace {
@@ -252,16 +254,97 @@ Result<void> remove_row(Setup &setup, size_t row) {
     return {};
 }
 
-Result<void> set_row_options(Setup &setup, size_t row, const RowOptions &options) {
+const std::vector<LanguageChoice> &language_choices() {
+    static const std::vector<LanguageChoice> choices = {
+        {"Keep Original", "", false},       {"Undetermined (und)", "und", true}, {"English (eng)", "eng", true},
+        {"Japanese (jpn)", "jpn", false},   {"Chinese (zho)", "zho", false},     {"Spanish (spa)", "spa", false},
+        {"French (fra)", "fra", false},     {"German (deu)", "deu", false},      {"Italian (ita)", "ita", false},
+        {"Portuguese (por)", "por", false}, {"Russian (rus)", "rus", false},     {"Korean (kor)", "kor", false},
+        {"Arabic (ara)", "ara", false},     {"Turkish (tur)", "tur", false},     {"Polish (pol)", "pol", false},
+        {"Dutch (nld)", "nld", false},      {"Swedish (swe)", "swe", false},     {"Norwegian (nor)", "nor", false},
+        {"Finnish (fin)", "fin", false},    {"Danish (dan)", "dan", false},      {"Czech (ces)", "ces", false},
+        {"Hungarian (hun)", "hun", false},  {"Greek (ell)", "ell", false},       {"Hebrew (heb)", "heb", false},
+        {"Thai (tha)", "tha", false},       {"Vietnamese (vie)", "vie", false},  {"Hindi (hin)", "hin", false},
+    };
+    return choices;
+}
+
+TrackSettingsOffer track_settings_offer(std::string_view type, std::string_view codec_id) {
+    const std::string codec = py::upper_ascii(codec_id);
+    const auto has = [&](std::string_view part) { return codec.find(part) != std::string::npos; };
+    TrackSettingsOffer offer;
+    if (type == "audio") {
+        offer.audio_options = true;
+        // a lossless codec (PCM, TrueHD, MLP, DTS: whether a DTS track is lossless is found out when the job runs);
+        // a FLAC track needs no box, it is encoded again whenever its delay changes it
+        offer.to_flac =
+            !has("A_FLAC") && (has("A_PCM") || has("A_MS/ACM") || has("A_TRUEHD") || has("A_MLP") || has("A_DTS"));
+    } else if (type == "subtitles") {
+        offer.saved_names = true;
+        offer.subtitle_options = true;
+        offer.ocr = has("VOBSUB") || has("PGS");
+        offer.to_ass = has("S_TEXT/UTF8");
+        offer.sync_exclusions = has("S_TEXT/ASS") || has("S_TEXT/SSA");
+    }
+    return offer;
+}
+
+TrackSettings track_settings_of(const LayoutItem &row) {
+    // the row as it would be saved (what is not its kind's is off), then as the window's controls take it
+    LayoutItem as_saved = row;
+    clean_item(as_saved);
+    const TrackSettingsOffer offer = track_settings_offer(row.type, row.codec_id);
+    TrackSettings out;
+    const auto &choices = language_choices();
+    const bool offered = std::any_of(choices.begin(), choices.end(),
+                                     [&](const LanguageChoice &c) { return c.code == as_saved.custom_lang; });
+    out.custom_lang = offered ? as_saved.custom_lang : std::string();
+    out.custom_name = as_saved.custom_name;
+    out.perform_ocr = as_saved.perform_ocr;
+    out.convert_to_ass = as_saved.convert_to_ass;
+    out.convert_to_flac = as_saved.convert_to_flac && !(row.type == "audio" && !offer.to_flac);
+    out.rescale = as_saved.rescale;
+    out.size_multiplier = size_box(as_saved.size_multiplier);
+    return out;
+}
+
+Result<void> set_track_settings(Setup &setup, size_t row, const TrackSettings &values) {
     if (row >= setup.rows.size()) return no_row(setup, row);
     LayoutItem &item = setup.rows[row];
-    if (options.perform_ocr) item.perform_ocr = *options.perform_ocr;
-    if (options.convert_to_ass) item.convert_to_ass = *options.convert_to_ass;
-    if (options.convert_to_flac) item.convert_to_flac = *options.convert_to_flac;
-    if (options.rescale) item.rescale = *options.rescale;
-    if (options.size_multiplier) item.size_multiplier = size_box(*options.size_multiplier);
-    if (options.custom_lang) item.custom_lang = *options.custom_lang;
-    if (options.custom_name) item.custom_name = *options.custom_name;
+    const TrackSettingsOffer offer = track_settings_offer(item.type, item.codec_id);
+    const TrackSettings opened = track_settings_of(item);
+    const auto refused = [&](std::string_view what, std::string_view why) {
+        return fail(Msg::TrackSettingRefused,
+                    std::format("row {} ({}, {}): {} {}", row, item.type, item.codec_id, what, why));
+    };
+    const auto &choices = language_choices();
+    if (std::none_of(choices.begin(), choices.end(),
+                     [&](const LanguageChoice &c) { return c.code == values.custom_lang; }))
+        return refused(values.custom_lang, "is not a language the track settings offer");
+    if (values.convert_to_flac != opened.convert_to_flac && !offer.to_flac)
+        return refused("to FLAC", item.type == "audio" ? "is for a lossless codec that is not FLAC already"
+                                                       : "is an audio track's");
+    if (values.perform_ocr != opened.perform_ocr && !offer.ocr)
+        return refused("OCR", item.type == "subtitles" ? "is for an image subtitle track (VobSub, PGS)"
+                                                       : "is a subtitle track's");
+    if (values.convert_to_ass != opened.convert_to_ass && !offer.to_ass)
+        return refused("to ASS", item.type == "subtitles" ? "is for an SRT track" : "is a subtitle track's");
+    if (values.rescale != opened.rescale && !offer.subtitle_options) return refused("rescale", "is a subtitle track's");
+    if (size_box(values.size_multiplier) != opened.size_multiplier && !offer.subtitle_options)
+        return refused("the size", "is a subtitle track's");
+
+    item.perform_ocr = values.perform_ocr;
+    item.convert_to_ass = values.convert_to_ass;
+    item.convert_to_flac = values.convert_to_flac;
+    item.rescale = values.rescale;
+    item.size_multiplier = size_box(values.size_multiplier);
+    item.custom_lang = values.custom_lang;
+    item.custom_name = py::strip(values.custom_name);
+    // with no style named, what belongs to the styles goes too (the Python row drops the three together)
+    if (item.sync_exclusion_styles.empty()) {
+        item.sync_exclusion_mode = "exclude";
+        item.sync_exclusion_original_style_list.clear();
+    }
     return {};
 }
 
@@ -364,27 +447,41 @@ Result<void> apply_step(Setup &setup, std::string_view step_json) {
             return bad_step("options takes a row and what is set: [1, {\"convert_to_flac\": true}]");
         const auto row = row_of(to[0]);
         if (!row) return std::unexpected(row.error());
-        RowOptions options;
+        if (*row >= setup.rows.size()) return no_row(setup, *row);
+        // as in the window: it opens with the row's settings, these are changed, OK. What the window greys out or
+        // does not show for the row's kind of track cannot be named at all, whatever the value.
+        const LayoutItem &item = setup.rows[*row];
+        const TrackSettingsOffer offer = track_settings_offer(item.type, item.codec_id);
+        TrackSettings values = track_settings_of(item);
         for (const auto &[name, value] : to[1].items()) {
-            std::optional<bool> *truth = name == "perform_ocr"       ? &options.perform_ocr
-                                         : name == "convert_to_ass"  ? &options.convert_to_ass
-                                         : name == "convert_to_flac" ? &options.convert_to_flac
-                                         : name == "rescale"         ? &options.rescale
-                                                                     : nullptr;
-            std::optional<std::string> *text = name == "custom_lang"   ? &options.custom_lang
-                                               : name == "custom_name" ? &options.custom_name
-                                                                       : nullptr;
+            const bool offered = name == "perform_ocr"                            ? offer.ocr
+                                 : name == "convert_to_ass"                       ? offer.to_ass
+                                 : name == "convert_to_flac"                      ? offer.to_flac
+                                 : name == "rescale" || name == "size_multiplier" ? offer.subtitle_options
+                                                                                  : true;
+            if (!offered)
+                return fail(Msg::TrackSettingRefused,
+                            std::format("row {} ({}, {}): {} is not a setting this kind of track can have", *row,
+                                        item.type, item.codec_id, name));
+            bool *truth = name == "perform_ocr"       ? &values.perform_ocr
+                          : name == "convert_to_ass"  ? &values.convert_to_ass
+                          : name == "convert_to_flac" ? &values.convert_to_flac
+                          : name == "rescale"         ? &values.rescale
+                                                      : nullptr;
+            std::string *text = name == "custom_lang"   ? &values.custom_lang
+                                : name == "custom_name" ? &values.custom_name
+                                                        : nullptr;
             if (truth && value.is_boolean())
                 *truth = value.get<bool>();
             else if (text && value.is_string())
                 *text = value.get<std::string>();
             else if (name == "size_multiplier" && value.is_number())
-                options.size_multiplier = value.get<double>();
+                values.size_multiplier = value.get<double>();
             else
                 return bad_step(
                     std::format("options: {} is not an option of a row, or its value is not of its kind", name));
         }
-        return set_row_options(setup, *row, options);
+        return set_track_settings(setup, *row, values);
     }
     if (what == "attachments") {
         bool fine = to.is_array();

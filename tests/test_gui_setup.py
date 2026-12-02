@@ -12,7 +12,7 @@ through the same calls.
 The rules themselves are checked against the Python app in
 tests/test_layouts.py; here it is the window: that every control does its
 step, shows what the set-up holds, and that what is not built yet is there
-and switched off."""
+and switched off. (A row's "Settings..." is tests/test_gui_track_settings.py.)"""
 
 import json
 import os
@@ -128,7 +128,7 @@ def test_every_control_does_its_step(media, tmp_path):
     defaults = lambda state: [r["default"] for r in state["setup"]["rows"]]  # noqa: E731
     start = ["Source 1 V-0", "Source 2 A-1", "Source 1 A-2", "Source 2 A-2", "Source 3 A-0", "Source 1 A-1"]
     assert order(states[0]) == start  # Source 2's video was not taken (its row is greyed out)
-    assert all(r == {**r, "default": False, "forced": None, "name": False, "badges": "", "options": "", "settings": False, "style_editor": None}
+    assert all(r == {**r, "default": False, "forced": None, "name": False, "badges": "", "options": "", "settings": True, "style_editor": None}
                for r in states[0]["setup"]["rows"])
     assert states[0]["setup"]["rows"][0]["summary"].startswith("[Source 1] [V-0] MPEG")
     assert states[0]["setup"]["current_row"] == 5  # the row just added

@@ -57,6 +57,20 @@ json run(const json &c) {
     if (op == "round_half_even") return py::round_half_even(std::stod(c["in"].get<std::string>()));
     // tests/data/pytext_lower.json: str.lower()
     if (op == "lower") return hexed(py::lower(unhex(c["in"])));
+    if (op == "casefold") return hexed(py::casefold(unhex(c["in"])));
+    if (op == "casefold_each") {
+        // every character there is, case-folded on its own: the SHA-256 of the results, a line each
+        vsg::media::Sha256 sum;
+        std::string all;
+        for (char32_t code = 0; code < 0x110000; code++) {
+            if (code >= 0xD800 && code <= 0xDFFF) continue;
+            std::string one;
+            py::append_utf8(one, code);
+            all += py::casefold(one) + "\n";
+        }
+        sum.update(std::span(reinterpret_cast<const uint8_t *>(all.data()), all.size()));
+        return sum.hex();
+    }
     if (op == "lower_each") {
         // every character there is, lowered on its own: the SHA-256 of the results, a line each
         vsg::media::Sha256 sum;

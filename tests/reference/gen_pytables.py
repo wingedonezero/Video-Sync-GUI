@@ -7,7 +7,8 @@ Which characters are decimal digits (int(), float() and a regular
 expression's \\d read them, in any script) and which str.isdigit() accepts;
 which are letters or numbers (str.isalnum()); what str.lower() needs: each
 character's lower case, and the two properties its rule for a capital sigma
-at a word's end goes by; and which are letters (str.isalpha()), capitals,
+at a word's end goes by; what str.casefold() makes of each character; and
+which are letters (str.isalpha()), capitals,
 and small or title-case letters (str.isupper() goes by the last two).
 
 The tables are those of the Python that runs this script (the file records
@@ -59,6 +60,9 @@ def main() -> None:
     lowered = [(c, ord(chr(c).lower())) for c in range(0x110000) if len(chr(c).lower()) == 1 and chr(c).lower() != chr(c)]
     longer = [c for c in range(0x110000) if len(chr(c).lower()) != 1]
     assert longer == [0x130] and chr(0x130).lower() == "i\u0307"  # pytext.cpp, lower
+    # str.casefold(): the text for comparing without regard to case. A character becomes one to three others.
+    folded = [(c, [ord(x) for x in chr(c).casefold()]) for c in range(0x110000) if not 0xD800 <= c <= 0xDFFF and chr(c).casefold() != chr(c)]
+    assert all(1 <= len(to) <= 3 and 0 not in to for _, to in folded)
     after_letter = lambda c: ("A" + chr(c) + "\u03a3").lower().endswith("\u03c2")  # noqa: E731
     alone = lambda c: (chr(c) + "\u03a3").lower().endswith("\u03c2")  # noqa: E731
     ignorable = ranges(lambda c: after_letter(c) and not alone(c))
@@ -87,7 +91,10 @@ def main() -> None:
             "// Characters the final-sigma rule looks past (case-ignorable), as ranges in rising order.\n"
             f"const char32_t kCaseIgnorableRanges[{len(ignorable)}][2] = {{\n" + rows([f"{{0x{a:04X}, 0x{b:04X}}}" for a, b in ignorable], 6) + "\n};\n\n"
             "// Characters that are cased and not case-ignorable, as ranges in rising order.\n"
-            f"const char32_t kCasedRanges[{len(cased)}][2] = {{\n" + rows([f"{{0x{a:04X}, 0x{b:04X}}}" for a, b in cased], 6) + "\n};\n"
+            f"const char32_t kCasedRanges[{len(cased)}][2] = {{\n" + rows([f"{{0x{a:04X}, 0x{b:04X}}}" for a, b in cased], 6) + "\n};\n\n"
+            "// str.casefold() of one character, where it is not itself: {character, what it becomes (one to three characters, then 0)}, in rising order.\n"
+            f"const char32_t kCasefold[{len(folded)}][4] = {{\n"
+            + rows(["{" + ", ".join(f"0x{v:04X}" for v in [c, *to, 0, 0][:4]) + "}" for c, to in folded], 4) + "\n};\n"
             "#endif\n\n"
             "#ifdef VSG_PYTABLES_LETTERS\n"
             "// Characters str.isalpha() accepts, as ranges in rising order.\n"
@@ -99,7 +106,7 @@ def main() -> None:
             "#endif\n")
     OUT.write_text(text, encoding="utf-8")
     print(f"{OUT.relative_to(ROOT)}: {len(text)} bytes; {len(decimal)} ranges of decimal digits, {len(digit)} of isdigit, {len(alnum)} of isalnum; "
-          f"{len(lowered)} lower-case pairs, {len(ignorable)} ranges of case-ignorable, {len(cased)} of cased; "
+          f"{len(lowered)} lower-case pairs, {len(ignorable)} ranges of case-ignorable, {len(cased)} of cased, {len(folded)} case-folded; "
           f"{len(alpha)} of isalpha, {len(upper)} of capitals, {len(lower_or_title)} of small and title-case letters")
 
 

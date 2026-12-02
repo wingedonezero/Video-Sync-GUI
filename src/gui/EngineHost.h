@@ -42,6 +42,8 @@ class EngineHost : public QObject {
     void runLayoutClear();
     void runLayoutPaste(const vsg::jobs::LayoutData &copied, const vsg::Engine::QueueEntry &entry,
                         const std::vector<size_t> &onto);
+    // the saved track names: the list, or a name added, renamed, removed
+    void runTrackNames(const QString &action, const QString &first, const QString &second);
 
   public Q_SLOTS:
     void start(); // reads the settings; ready() when the engine can take commands

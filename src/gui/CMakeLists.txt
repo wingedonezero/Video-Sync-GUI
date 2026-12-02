@@ -25,6 +25,8 @@ add_executable(vsg-gui
     SettingsDialog.cpp SettingsDialog.h
     SettingsLayout.cpp SettingsLayout.h
     SetupDialog.cpp SetupDialog.h
+    TrackSettingsDialog.cpp TrackSettingsDialog.h
+    TrackNamesDialog.cpp TrackNamesDialog.h
     EngineHost.cpp EngineHost.h)
 
 # The GUI sees the engine's headers (and base's, which they use); it has no

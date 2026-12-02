@@ -39,7 +39,7 @@ REFERENCE = json.loads(DATA.read_text(encoding="utf-8"))
 SETUPS, PASTES = REFERENCE["setups"], REFERENCE["pastes"]
 
 REFUSED, UNREADABLE, INCOMPATIBLE = 571, 570, 573
-VIDEO_BLOCKED, NO_SUCH_TRACK, NO_SUCH_ROW, NOT_FOR_TYPE, STEP_UNKNOWN, EMPTY = 576, 577, 578, 579, 580, 581
+VIDEO_BLOCKED, NO_SUCH_TRACK, NO_SUCH_ROW, NOT_FOR_TYPE, STEP_UNKNOWN, EMPTY, SETTING_REFUSED = 576, 577, 578, 579, 580, 581, 586
 
 
 @pytest.fixture(scope="module")
@@ -63,8 +63,9 @@ def file_of(saved: dict) -> dict:
 
 def test_the_reference_is_whole():
     assert len(REFERENCE["job_ids"]) == 14 and len(REFERENCE["signatures"]) == 36
-    assert len(SETUPS) == 132 and sum(1 for c in SETUPS if c["file"] is not None) == 128
-    assert sum(len(c["steps"]) for c in SETUPS) == 1137
+    assert len(SETUPS) == 137 and sum(1 for c in SETUPS if c["file"] is not None) == 128
+    assert sum(len(c["steps"]) for c in SETUPS) == 1008
+    assert sum(1 for c in SETUPS for step in c["steps"] if "options" in step) >= 120
     kinds = {}
     for case in SETUPS:
         for step in case["steps"]:
@@ -72,7 +73,7 @@ def test_the_reference_is_whole():
     assert set(kinds) == {"add", "default", "forced", "name", "move", "remove", "options", "attachments", "chapters", "source-settings"}
     assert sum(1 for c in SETUPS if c["saved"] is not None) >= 30
     assert sum(len(c["refused"]) for c in SETUPS) >= 20
-    assert len(PASTES) == 42 and sum(1 for p in PASTES if p["compatible"]) == 27
+    assert len(PASTES) == 50 and sum(1 for p in PASTES if p["compatible"]) == 34
     assert len(REFERENCE["refusals"]) == 33
     assert len(REFERENCE["chapters"]["probes"]) == 35 and len(REFERENCE["chapters"]["checks"]) == 256
 
@@ -145,6 +146,10 @@ def test_a_step_that_cannot_be_done_says_why(native):
     assert by_name["a row that is not there"]["refused_codes"] == [NO_SUCH_ROW] * 4
     assert by_name["chapters: a DVD cannot give them"]["refused_codes"] == [STEP_UNKNOWN]
     assert by_name["source settings of a source the job has not"]["refused_codes"] == [STEP_UNKNOWN]
+    # the track settings: what the window greys out or does not show for the row's kind of track, a language it has not
+    assert by_name["track settings: what a kind of track cannot have"]["refused_codes"] == [SETTING_REFUSED] * 18
+    assert by_name["track settings on every kind of row, all at once"]["refused_codes"] == [SETTING_REFUSED] * 9
+    assert by_name["track settings: what each kind of track can have"]["refused_codes"] == []
 
 
 def test_what_the_python_window_does_wrong_is_not_done(native):
@@ -190,6 +195,31 @@ def test_a_file_that_is_no_layout_is_refused_as_python_refuses_it(native, index)
         assert got["code"] == UNREADABLE
     else:
         assert got["code"] == REFUSED and got["reason"] == want["reason"]
+
+
+def test_the_track_settings_offer_what_the_python_window_offers(native):
+    want, got = REFERENCE["track_settings"], native["track_settings"]
+    assert got["languages"] == want["languages"] and len(got["languages"]) == 27
+    assert got["languages"][0] == ["Keep Original", "", False] and [c[1] for c in got["languages"] if c[2]] == ["und", "eng"]
+    for case, offer in zip(want["offers"], got["offers"], strict=True):
+        assert offer == case["offer"], (case["type"], case["codec_id"])
+    by = {(c["type"], c["codec_id"]): c["offer"] for c in want["offers"]}
+    assert len(by) == 108 and by["audio", "A_DTS"]["to_flac"] and not by["audio", "A_AC3"]["to_flac"] and not by["audio", "A_FLAC"]["to_flac"]
+    assert by["subtitles", "S_HDMV/PGS"]["ocr"] and by["subtitles", "S_TEXT/UTF8"]["to_ass"] and by["subtitles", "S_TEXT/ASS"]["sync_exclusions"]
+    assert not any(by["video", "V_MPEG4/ISO/AVC"].values())
+
+
+def test_the_saved_track_names_are_kept_as_python_keeps_them(native):
+    want, got = REFERENCE["track_names"], native["track_names"]
+    for index, (w, g) in enumerate(zip(want["start"], got["start"], strict=True)):
+        assert g == {"done": w["done"], "shown": w["shown"], "file": w["file"]}, (index, w["op"])
+    assert sum(1 for w in want["start"] if not w["done"]) >= 14 and len(want["start"]) == 38
+    assert [g for g in got["searches"]] == [w["found"] for w in want["searches"]]
+    assert sum(1 for w in want["searches"] if w["found"]) >= 14 and any(not w["found"] for w in want["searches"])
+    # a file as it may be found: what is no name is left out; one that is not JSON gives no names (and is said)
+    for w, g in zip(want["files"], got["files"], strict=True):
+        assert g["names"] == w["names"], w["text"]
+    assert [g.get("code") for g in got["files"]] == [None, None, None, None, None, 583, 583, None]
 
 
 def test_ffprobes_answer_is_read_as_python_reads_it(native):

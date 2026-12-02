@@ -44,6 +44,8 @@ class SettingsDialog : public QDialog {
 
   Q_SIGNALS:
     void saveRequested(const SettingsDialog::Changes &changes);
+    // "Manage Saved Track Names…": the list of saved names is to be shown
+    void trackNamesRequested();
 
   private:
     struct Row {

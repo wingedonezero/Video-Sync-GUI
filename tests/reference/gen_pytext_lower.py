@@ -5,7 +5,8 @@
 Writes tests/data/pytext_lower.json: every character lowered on its own (as
 one SHA-256), and texts where the result depends on what stands around a
 capital sigma, with other scripts and with the one character that becomes
-two. `vsg-unit pytext` must give the same.
+two; and Python's str.casefold() of every character and of texts.
+`vsg-unit pytext` must give the same.
 """
 
 import hashlib
@@ -28,6 +29,11 @@ def main() -> None:
         texts.append("".join(chr(RNG.choice(pool)) for _ in range(RNG.randrange(1, 9))))
     cases = [{"op": "lower_each", "out": hashlib.sha256(each.encode("utf-8")).hexdigest()}]
     cases += [{"op": "lower", "in": t.encode("utf-8").hex(), "out": t.lower().encode("utf-8").hex()} for t in texts]
+    # str.casefold(): every character on its own, and texts
+    each_folded = "".join(chr(c).casefold() + "\n" for c in range(0x110000) if not 0xD800 <= c <= 0xDFFF)
+    cases += [{"op": "casefold_each", "out": hashlib.sha256(each_folded.encode("utf-8")).hexdigest()}]
+    cases += [{"op": "casefold", "in": t.encode("utf-8").hex(), "out": t.casefold().encode("utf-8").hex()}
+              for t in [*texts[:32], "Straße STRASSE", "ǆ ǅ Ǆ", "ﬁ ﬃ", "ΐ", "Signs & Songs [SubsPlease]", "ŉ ǰ"]]
     target = ROOT / "tests" / "data" / "pytext_lower.json"
     target.write_text(json.dumps({"cases": cases}) + "\n", encoding="utf-8")
     finals = sum("ς" in t.lower() for t in texts)

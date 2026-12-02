@@ -508,6 +508,27 @@ std::optional<double> to_float(std::string_view raw) {
     return negative ? -value : value;
 }
 
+std::string casefold(std::string_view text) {
+    std::string out;
+    for (const char32_t c : code_points(text)) {
+        size_t lo = 0;
+        size_t hi = std::size(kCasefold);
+        while (lo < hi) {
+            const size_t mid = (lo + hi) / 2;
+            if (kCasefold[mid][0] < c)
+                lo = mid + 1;
+            else
+                hi = mid;
+        }
+        if (lo < std::size(kCasefold) && kCasefold[lo][0] == c) {
+            for (size_t i = 1; i < 4 && kCasefold[lo][i] != 0; i++) append_utf8(out, kCasefold[lo][i]);
+        } else {
+            append_utf8(out, c);
+        }
+    }
+    return out;
+}
+
 std::string lower_for_compare(std::string_view text) {
     std::string out;
     out.reserve(text.size());

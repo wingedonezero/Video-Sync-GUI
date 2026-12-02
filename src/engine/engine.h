@@ -118,6 +118,13 @@ class Engine {
     Status layout_remove_sources(const std::vector<std::string> &paths);
     // from, onto: jobs of the batch counted from 1; onto empty: every other job.
     Status layout_paste_sources(const std::vector<std::string> &paths, int64_t from, const std::vector<int64_t> &onto);
+    // The saved track names (jobs/track_names.h), kept beside the settings file:
+    // "list" (all, sorted as they are shown), "find" (those that hold the
+    // text first), "add" (first), "rename" (first to second), "remove"
+    // (first). An EventTrackNames; a name that is not added, renamed or
+    // removed (empty, there already, not there) is a warning and the list
+    // stays as it is.
+    Status track_names(const std::string &action, const std::string &first = {}, const std::string &second = {});
     // Extracts tracks (all, or the given ids) into out_dir, named for role ("Source 2").
     Status extract(const std::string &path, const std::string &out_dir, const std::string &role,
                    const std::optional<std::vector<int64_t>> &track_ids);

@@ -1,5 +1,8 @@
 #include "SetupDialog.h"
 
+#include "TrackNamesDialog.h"
+#include "TrackSettingsDialog.h"
+
 #include <QAbstractItemModel>
 #include <QCheckBox>
 #include <QComboBox>
@@ -77,7 +80,6 @@ struct SetupDialog::Row : QWidget {
         style = new QPushButton(SetupDialog::tr("Style Editor..."), this);
         settings = new QPushButton(SetupDialog::tr("Settings..."), this);
         later(style);
-        later(settings);
 
         auto *top = new QHBoxLayout;
         top->addWidget(summary, 1);
@@ -158,8 +160,8 @@ struct SetupDialog::Row : QWidget {
     }
 };
 
-SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, QWidget *parent)
-    : QDialog(parent), job_(std::move(job)), setup_(std::move(setup)) {
+SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, TrackNamesLink *names, QWidget *parent)
+    : QDialog(parent), job_(std::move(job)), setup_(std::move(setup)), names_(names) {
     setWindowTitle(tr("Manual Track Selection"));
     setMinimumSize(1200, 700);
 
@@ -319,6 +321,7 @@ void SetupDialog::fillRows(int current) {
                 [this, i] { after(vsg::setup::click_forced(setup_, static_cast<size_t>(i)), i); });
         connect(row->name, &QCheckBox::clicked, this,
                 [this, i] { after(vsg::setup::click_name(setup_, static_cast<size_t>(i)), i); });
+        connect(row->settings, &QPushButton::clicked, this, [this, i] { openTrackSettings(i); });
         item->setSizeHint(row->sizeHint());
         rows_->setItemWidget(item, row);
         rowWidgets_.append(row);
@@ -441,6 +444,17 @@ QMenu *SetupDialog::rowMenu(int row) {
     return menu;
 }
 
+void SetupDialog::openTrackSettings(int row) {
+    if (row < 0 || row >= count(setup_.rows)) return;
+    auto *dialog = new TrackSettingsDialog(setup_.rows[static_cast<size_t>(row)], names_, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    // OK: the window's values onto the row, by the engine's rule; the row is then drawn from the set-up again
+    connect(dialog, &QDialog::accepted, this, [this, dialog, row] {
+        after(vsg::setup::set_track_settings(setup_, static_cast<size_t>(row), dialog->values()), row);
+    });
+    dialog->open();
+}
+
 void SetupDialog::attachmentsClicked() {
     std::vector<std::string> picked;
     for (auto it = attachments_.begin(); it != attachments_.end(); ++it)
@@ -533,6 +547,12 @@ bool SetupDialog::testStep(const QJsonObject &step) {
         }
         menu->deleteLater();
         return found;
+    }
+    if (what == QLatin1String("setup-settings")) {
+        // the row's "Settings..." button
+        if (!rowThere) return false;
+        rowWidgets_[row]->settings->click();
+        return true;
     }
     if (what == QLatin1String("setup-attachments")) {
         QCheckBox *box = attachments_.value(step.value(QStringLiteral("source")).toString());

@@ -6,6 +6,7 @@
 // finds which sources can give the chapters (ui.py, _build_chapter_source_combo).
 
 #include <algorithm>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <iterator>
@@ -280,6 +281,50 @@ Status Engine::layout_paste(const jobs::LayoutData &copied, const QueueEntry &en
     }
     log_text(LogLevel::Info, "Successfully pasted layout to {} job(s).", pasted);
     return finish("layout-paste", Status::Ok);
+}
+
+Status Engine::track_names(const std::string &action, const std::string &first, const std::string &second) {
+    begin();
+    // beside the settings file in use (.config/vsg.toml unless another is named), like the logs: a second settings
+    // file (a test, another set-up) has its own list
+    const std::string file = jobs::track_names_file(std::filesystem::path(where().logs).parent_path().string());
+    auto loaded = jobs::load_track_names(file);
+    // a file that cannot be used is said, and the list starts empty (the file stays until a name is saved)
+    if (!loaded) log_line({LogLevel::Warning, loaded.error().code, {}, loaded.error().text, false});
+    std::vector<std::string> names = loaded ? std::move(*loaded) : std::vector<std::string>();
+    bool changed = false;
+    if (action == "add") {
+        changed = jobs::add_track_name(names, first);
+        if (!changed)
+            log_msg(Msg::TrackNameRefused, LogLevel::Warning,
+                    "the name is not added: it is empty, or the list has it already: {}", first);
+    } else if (action == "rename") {
+        changed = jobs::rename_track_name(names, first, second);
+        if (!changed)
+            log_msg(Msg::TrackNameRefused, LogLevel::Warning,
+                    "the name is not renamed: {} is not in the list, or the new name is empty or another name of the "
+                    "list: {}",
+                    first, second);
+    } else if (action == "remove") {
+        changed = jobs::remove_track_name(names, first);
+        if (!changed)
+            log_msg(Msg::TrackNameRefused, LogLevel::Warning, "the name is not removed: it is not in the list: {}",
+                    first);
+    } else if (action != "list" && action != "find") {
+        log_msg(Msg::TrackNameRefused, LogLevel::Error, "track-names takes add, rename, remove or find; not {}",
+                action);
+        return finish("track-names", Status::Failed);
+    }
+    if (changed) {
+        if (auto saved = jobs::save_track_names(file, names); !saved) {
+            log_error(saved.error());
+            return finish("track-names", Status::Failed);
+        }
+    }
+    names = jobs::sorted_track_names(std::move(names));
+    if (action == "find") names = jobs::find_track_names(names, first);
+    send(EventTrackNames{file, std::move(names), changed});
+    return finish("track-names", Status::Ok);
 }
 
 Status Engine::layout_paste_sources(const std::vector<std::string> &paths, int64_t from,

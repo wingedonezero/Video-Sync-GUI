@@ -133,6 +133,9 @@ def test_the_buttons_that_open_other_windows_are_there_and_not_built(opened):
     for tab, want in zip(opened["settings"]["tabs"], REFERENCE):
         assert [(b["text"], b["group"]) for b in tab["buttons"]] == [(b["text"], b["group"]) for b in want["buttons"]], tab["title"]
         for button, python in zip(tab["buttons"], want["buttons"]):
+            if button["text"] == "Manage Saved Track Names…":  # built: tests/test_gui_track_settings.py
+                assert button["enabled"] is True and button["tooltip"] == python["tooltip"]
+                continue
             assert button["enabled"] is False
             assert button["tooltip"] == "Not built yet." + ("\n\n" + python["tooltip"] if python["tooltip"] else "")
 

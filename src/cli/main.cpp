@@ -62,6 +62,9 @@ commands:
   layout-remove <source 1> [<source 2> ...]
                              the layouts of the jobs these sources give, removed
   layout-clear               every layout removed
+  track-names [add <name> | rename <old> <new> | remove <name> | find <text>]
+                             the saved track names (offered for a subtitle track's custom name):
+                             the list, or one added, renamed or removed, or those that hold a text
   analyze <source 1> <source 2> [<source 3> ...]
                              a job's first step for the jobs these sources give (see jobs): the
                              delay of every other source against Source 1, by their audio (or by
@@ -814,6 +817,10 @@ json to_json(const vsg::EventLayoutStates &e) {
     return {{"event", "layout_states"}, {"jobs", std::move(jobs)}};
 }
 
+json to_json(const vsg::EventTrackNames &e) {
+    return {{"event", "track_names"}, {"file", e.file}, {"names", e.names}, {"changed", e.changed}};
+}
+
 json to_json(const vsg::EventTrackList &e) {
     return {{"event", "track_list"}, {"tracks", track_list_json(e.tracks)}};
 }
@@ -911,6 +918,7 @@ const Command kCommands[] = {
     {"layout-paste", 1, 64, "layout-paste takes the folders of Source 1 and the other sources, with --from <n>"},
     {"layout-remove", 1, 64, "layout-remove takes Source 1 and the other sources"},
     {"layout-clear", 0, 0, "layout-clear takes no arguments"},
+    {"track-names", 0, 3, "track-names takes nothing, or add <name>, rename <old> <new>, remove <name> or find <text>"},
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
     {"attachments", 2, 2, "attachments takes a file and a folder"},
@@ -1156,6 +1164,12 @@ int main(int argc, char **argv) {
     if (command == "layout-states") status = engine.layout_states_sources(args);
     if (command == "layout-remove") status = engine.layout_remove_sources(args);
     if (command == "layout-clear") status = engine.layout_clear();
+    if (command == "track-names") {
+        const std::string action = args.empty() ? "list" : args[0];
+        const size_t wanted = action == "list" ? args.size() : action == "rename" ? 3 : 2;
+        if (args.size() != wanted) return usage_error(known->usage);
+        status = engine.track_names(action, args.size() > 1 ? args[1] : "", args.size() > 2 ? args[2] : "");
+    }
     if (command == "layout-paste") {
         if (paste_from == 0) return usage_error(known->usage);
         status = engine.layout_paste_sources(args, paste_from, paste_onto);

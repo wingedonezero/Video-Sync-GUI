@@ -117,6 +117,11 @@ std::string lower_for_compare(std::string_view text);
 // after it, looking past marks and the like), else the usual small sigma.
 std::string lower(std::string_view text);
 
+// text.casefold(): the text made for comparing without regard to case, by
+// Unicode's full case folding (a sharp s becomes "ss", a capital sigma the
+// small one whatever its place).
+std::string casefold(std::string_view text);
+
 // text.splitlines(): as splitlines_keepends, without the line endings.
 std::vector<std::string> splitlines(std::string_view text);
 

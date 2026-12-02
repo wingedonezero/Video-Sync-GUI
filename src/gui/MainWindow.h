@@ -32,6 +32,7 @@
 class AddJobDialog;
 class SettingsDialog;
 class SetupDialog;
+class TrackNamesLink;
 class QAction;
 class QCloseEvent;
 class QLabel;
@@ -187,6 +188,7 @@ class MainWindow : public QMainWindow {
     QPointer<AddJobDialog> addDialog_;
     QPointer<SettingsDialog> settingsDialog_;
     QPointer<SetupDialog> setupDialog_;
+    TrackNamesLink *namesLink_ = nullptr; // the saved track names, between the windows that show them and the engine
 
     QJsonArray testSteps_;
     qsizetype testAt_ = 0;
