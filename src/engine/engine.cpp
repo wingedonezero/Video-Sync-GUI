@@ -486,7 +486,9 @@ Status Engine::audio_finish(const std::string &src, double delay_ms, const std::
 
 Status Engine::decode(const std::string &path, int64_t stream_index) {
     begin();
-    auto decoded = analysis::decode_audio(path, stream_index, analysis::kDefaultSampleRate, false, tool_path("ffmpeg", true), &cancel_);
+    // (with the resampler the analysis setting names, as a correlation decodes)
+    auto decoded = analysis::decode_audio(path, stream_index, analysis::kDefaultSampleRate, settings_.get_bool("analysis.use_soxr"),
+                                          tool_path("ffmpeg", true), &cancel_);
     if (!decoded) {
         log_error(decoded.error());
         return finish("decode", Status::Failed);

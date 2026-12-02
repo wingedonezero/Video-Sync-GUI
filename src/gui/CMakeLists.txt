@@ -14,6 +14,8 @@ find_package(PkgConfig REQUIRED)
 # our FFmpeg only (static): the media module inside OUR_LIBS needs it at link time
 set(ENV{PKG_CONFIG_PATH} "${FFMPEG_PKGCONFIG}")
 set(ENV{PKG_CONFIG_LIBDIR} "${FFMPEG_PKGCONFIG}")
+# asked again at every configure: what our FFmpeg links (a library added to it) is not to be taken from the cache
+unset(FF_FOUND CACHE)
 pkg_check_modules(FF REQUIRED libavformat libavcodec libswscale libswresample libavutil)
 
 add_executable(vsg-gui

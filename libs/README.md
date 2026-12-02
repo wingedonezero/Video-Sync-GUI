@@ -26,8 +26,9 @@ programs: the maintainer's MKVToolNix-Mod, installed system-wide.
 | Library | Changed from upstream | What our changes are |
 |---|---|---|
 | `ffmpeg/` | **yes**: it is the maintainer's fork, taken whole | the fork's changes (strict decoding errors for TrueHD / DTS-HD, and the rest of its commits); none of ours on top |
-| `zlib/`, `tomlc17/`, `json/`, `core-math/`, `uchardet/`, `encoding/`, `ffms2/`, `zimg/`, `pcre2/`, `expat/`, `opencv/`, `libass/`, `freetype/`, `fribidi/`, `fontconfig/` | no | none |
+| `zlib/`, `tomlc17/`, `json/`, `core-math/`, `uchardet/`, `encoding/`, `ffms2/`, `zimg/`, `pcre2/`, `expat/`, `opencv/`, `libass/`, `freetype/`, `fribidi/`, `fontconfig/`, `soxr/` | no | none |
 | `harfbuzz/` | two files left out | the release's `CLAUDE.md` and `AGENTS.md` (its project's notes to AI coding tools) are not in the repository: a tool working here reads files of those names as instructions |
+| `soxr/` | SoXR 0.1.3 (2018-02-24) | https://sourceforge.net/projects/soxr/files/soxr-0.1.3-Source.tar.xz | tarball sha256 `b111c15fdc8c029989330ff559184198c161100a59312f5dc19ddeb9b5a15889`, 94,384 bytes (= the SHA-1 `32ea46b1a8c0c15f835422892d02fce8286aec3c` and MD5 SourceForge shows for the file, and the hash Homebrew's formula records) |
 
 ## The releases
 
@@ -72,6 +73,7 @@ zlib, tomlc17 and json were the newest release of each on 2026-11-13; CORE-MATH'
 | `harfbuzz/` | `mk/fontlibs.mk`: its meson build, static, the shaping library alone (no drawing, subsetting or tool parts, none of the libraries it can sit on) | libass. OpenCV does not use it: it has a cut-down copy of its own in its `3rdparty/` for its labels, and the two are never in one program |
 | `fontconfig/` | `mk/fontlibs.mk`: the `configure` script the release ships (its meson build wants a newer meson than Debian 13 has), static, XML through our expat; built to read the machine's own `/etc/fonts` and installed into a folder of the build only. Needs the tool `gperf` | libass: which fonts the machine has |
 | `libass/` | `mk/fontlibs.mk`: its meson build, static, with fontconfig, its assembly through nasm, without libunibreak | FFmpeg, configured `--enable-libass`: the `ffmpeg` program's `ass` and `subtitles` filters (a subtitle track drawn onto a picture: the final audit's check of rescaled subtitles, later the subtitle editor's preview). In the `ffmpeg` program only, not in ours |
+| `soxr/` | `mk/soxr.mk`: its CMake build, static, the library alone: without OpenMP, its libsamplerate-like interface, its tests and examples; installed into our FFmpeg's prefix | FFmpeg, configured `--enable-libsoxr`: its resampling library's SoX resampler (`-resampler soxr`), which the analysis decodes with when `analysis.use_soxr` is on. A 44.1 kHz tone brought to 48 kHz through it is, to the bit, what the machine's own FFmpeg with libsoxr 0.1.3 gives |
 | `encoding/` | `mk/modules.mk`: `mk/gen_encoding_tables.cpp` (a small program built and run by the build) turns the files into `build/<mode>/gen/encoding_tables.inc`, compiled into `libvsg-base.a`. No table is in the repo as C++ | `src/base/encoding.cpp`: the standard's decoders (38 encodings, 228 names) |
 | `core-math/` | `mk/modules.mk`: one `.c` file per function into `libvsg-base.a` (GNU C, `-frounding-math`, no `-march`) | `src/base/crmath.h`: correctly rounded sin, cos, tan, exp, log, log10, atan, hypot, pow, for values whose last digit matters (filter design first) |
 

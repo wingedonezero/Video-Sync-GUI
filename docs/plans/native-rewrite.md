@@ -268,6 +268,15 @@ first, so the rewrite is nearly whole, then come back to these.
   showing mkvmerge's options). Most belong to the job and come
   with it; some are choices the commands take as options today (the OCR
   language, a subtitle's rounding).
+- **Our FFmpeg against the fork's own build** (`build.sh` of the fork, the
+  FFmpeg the Python app is run with). Ours has SoXR since 2026-12-02 (the
+  first run on a real file failed without it: the maintainer's settings
+  have "Use SoXR" on) and iconv. Still only in the fork's: bzip2 and LZMA
+  (Matroska tracks compressed that way), Rubberband (the `rubberband`
+  filter: the PAL and linear drift corrections and stepping's resample
+  engine: needed by piece 8; maintainer, 2026-12-02: "we'll need that
+  too", later) and libdvdnav / libdvdread (a DVD read as a disc: not
+  this app's). Ours has libass, which the fork's build has not.
 - **The maintainer's own Python settings are not carried over.** Of the
   native settings that have a Python counterpart, 39 are set otherwise
   in the settings file of the Python app in use (sync mode
@@ -1978,6 +1987,24 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 - **zimg releases**: 3.0.5 (2023-06, the system's) and 3.0.6 (2025-08:
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
+
+#### SoXR in our FFmpeg, notes (2026-12-02)
+
+- **Found by the first run on a real file**: a job failed at its first
+  decode ("Requested resampling engine is unavailable"). `libs/soxr`
+  (0.1.3, as published), `mk/soxr.mk`, FFmpeg `--enable-libsoxr`.
+- **Installed into our FFmpeg's prefix**, so that whatever links our
+  FFmpeg statically finds it where FFmpeg's own pkg-config file points;
+  FFmpeg's configure wants the maths library named for a static SoXR
+  (`--extra-libs=-lm`). The GUI's CMake build asks FFmpeg's link list
+  again at every configure (it kept the old one in its cache).
+- **`vsg decode` took no notice of `analysis.use_soxr`** (it always
+  decoded with FFmpeg's own resampler); it reads the setting now, as its
+  help says ("as the correlation gets it").
+- **Same samples as the machine's FFmpeg**: a 44.1 kHz tone resampled by
+  ours, by `/usr/bin/ffmpeg` and by the fork's own build is the same to
+  the bit (`tests/test_ffmpeg_soxr.py`).
+- Whole suite, debug build: 1,820 passed, 2 skipped.
 
 #### GUI, step 4: the analysis step, notes (2026-12-02)
 
