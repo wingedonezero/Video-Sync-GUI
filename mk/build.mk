@@ -87,6 +87,7 @@ include mk/uchardet.mk
 include mk/expat.mk
 include mk/fontlibs.mk
 include mk/soxr.mk
+include mk/rubberband.mk
 include mk/ffmpeg.mk
 include mk/ffms2.mk
 include mk/zimg.mk

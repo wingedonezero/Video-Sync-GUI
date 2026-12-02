@@ -4,14 +4,14 @@
 # (mk/fontlibs.mk), which gives the `ffmpeg` program its ass and subtitles
 # filters: a subtitle track drawn onto a picture. SoXR is ours too
 # (mk/soxr.mk, installed into this prefix): the resampler `-resampler soxr`
-# asks for; iconv is the C library's. FFmpeg's own make is run every time
+# asks for, and so is Rubberband (mk/rubberband.mk, the same): the
+# `rubberband` filter. iconv is the C library's. FFmpeg's own make is run every time
 # (it rebuilds only what changed); configure only when its arguments change.
 #
 # Against the fork's own build.sh (the FFmpeg the Python app is run with):
-# that one has no libass, and has what this one has not: Rubberband (the
-# tempo filter of the drift corrections and of stepping's resampling: wanted
-# here, later), the DVD libraries (libdvdnav, libdvdread: a DVD read as a
-# disc, which this app does not do), and two this app has no use for: bzip2
+# that one has no libass, and has what this one has not: the DVD libraries
+# (libdvdnav, libdvdread: a DVD read as a disc, which this app does not do),
+# and two this app has no use for: bzip2
 # (FFmpeg reading a Matroska track stored bzip2-compressed; mkvmerge only
 # writes tracks plain or zlib-compressed, and zlib is in) and LZMA (FFmpeg's
 # TIFF picture decoder).
@@ -20,7 +20,7 @@ FFMPEG_SRC := $(LIBS)/ffmpeg
 FFMPEG     := $(BUILD)/ffmpeg/install
 FFMPEG_PCS := $(PC)/zlib.pc
 
-FFMPEG_ARGS := --prefix=$(FFMPEG) --enable-gpl --disable-autodetect --enable-zlib --enable-iconv --enable-libass --enable-libsoxr \
+FFMPEG_ARGS := --prefix=$(FFMPEG) --enable-gpl --disable-autodetect --enable-zlib --enable-iconv --enable-libass --enable-libsoxr --enable-librubberband \
   --extra-cflags=-I$(FFMPEG)/include --extra-ldflags=-L$(FFMPEG)/lib --extra-libs=-lm \
   --enable-static --disable-shared --enable-pic --disable-doc --disable-ffplay \
   --pkg-config=pkg-config --pkg-config-flags=--static
@@ -33,9 +33,9 @@ FFMPEG_LISTS := $(FFMPEG_SRC)/libavcodec/parsers.c $(FFMPEG_SRC)/libavcodec/allc
   $(FFMPEG_SRC)/libavcodec/bitstream_filters.c $(FFMPEG_SRC)/libavformat/allformats.c \
   $(FFMPEG_SRC)/libavformat/protocols.c
 
-$(BUILD)/ffmpeg/build/ffbuild/config.mak: $(BUILD)/ffmpeg/args $(FFMPEG_PCS) $(ZLIB_LIB) $(BUILD)/libass/.installed $(BUILD)/soxr/.installed $(FFMPEG_SRC)/configure $(FFMPEG_LISTS)
+$(BUILD)/ffmpeg/build/ffbuild/config.mak: $(BUILD)/ffmpeg/args $(FFMPEG_PCS) $(ZLIB_LIB) $(BUILD)/libass/.installed $(BUILD)/soxr/.installed $(BUILD)/rubberband/.installed $(FFMPEG_SRC)/configure $(FFMPEG_LISTS)
 	@mkdir -p $(BUILD)/ffmpeg/build
-	cd $(BUILD)/ffmpeg/build && $(FONTLIBS_ENV) $(FFMPEG_SRC)/configure $(FFMPEG_ARGS)
+	cd $(BUILD)/ffmpeg/build && $(FFMPEG_PC) $(FFMPEG_SRC)/configure $(FFMPEG_ARGS)
 	touch $@
 
 .PHONY: ffmpeg-make

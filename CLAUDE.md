@@ -250,8 +250,9 @@ host's, and so is enchant (the spell checker; `libenchant-2-dev`). torch is a
 pinned prebuilt package outside the repo. MKVToolNix is the installed
 MKVToolNix-Mod. Our `ffmpeg` is built with libass (and FreeType, FriBidi,
 HarfBuzz, fontconfig from `libs/`): it has the `ass` and `subtitles`
-filters; and with SoXR (`libs/soxr`): `-resampler soxr`, for
-`analysis.use_soxr`. Tools of the host the build needs: nasm, pkg-config, cmake, meson,
+filters; with SoXR (`libs/soxr`): `-resampler soxr`, for
+`analysis.use_soxr`; and with Rubberband (`libs/rubberband`): the
+`rubberband` filter, for the corrections to come. Tools of the host the build needs: nasm, pkg-config, cmake, meson,
 ninja, gperf, python3.
 
 ## Commands (Python app)

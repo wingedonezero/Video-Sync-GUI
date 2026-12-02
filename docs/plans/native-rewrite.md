@@ -271,16 +271,21 @@ first, so the rewrite is nearly whole, then come back to these.
 - **Our FFmpeg against the fork's own build** (`build.sh` of the fork, the
   FFmpeg the Python app is run with). Ours has SoXR since 2026-12-02 (the
   first run on a real file failed without it: the maintainer's settings
-  have "Use SoXR" on) and iconv. Still only in the fork's: Rubberband
-  (the `rubberband` filter: the PAL and linear drift corrections and
-  stepping's resample engine: needed by piece 8; maintainer, 2026-12-02:
-  "we'll need that too", later); libdvdnav / libdvdread (a DVD read as a
-  disc: not this app's); and two this app has no use for: bzip2, which
-  FFmpeg uses only to read a Matroska track that is stored
-  bzip2-compressed (mkvmerge writes tracks plain or zlib-compressed and
-  nothing else, and zlib is in ours), and LZMA, which FFmpeg uses only
-  in its TIFF picture decoder. Ours has libass, which the fork's build
-  has not.
+  have "Use SoXR" on), iconv, and Rubberband 3.3.0 (the `rubberband`
+  filter: the PAL and linear drift corrections and stepping's resample
+  engine; added on the maintainer's word, 2026-12-02, used by nothing
+  native until piece 8). Ours is built on Rubberband's own FFT and
+  resampler; the machine's, which the Python app's FFmpeg links, is the
+  same release on FFTW and libsamplerate. On a tone at tempo 1.25 the
+  two FFmpegs gave the same samples to the bit; whether that holds for
+  the corrections' real use is to be checked when they are ported, and
+  if not, those two libraries are added. Still only in the fork's:
+  libdvdnav / libdvdread (a DVD read as a disc: not this app's); and
+  two this app has no use for: bzip2, which FFmpeg uses only to read a
+  Matroska track that is stored bzip2-compressed (mkvmerge writes tracks
+  plain or zlib-compressed and nothing else, and zlib is in ours), and
+  LZMA, which FFmpeg uses only in its TIFF picture decoder. Ours has
+  libass, which the fork's build has not.
 - **The maintainer's own Python settings are not carried over.** Of the
   native settings that have a Python counterpart, 39 are set otherwise
   in the settings file of the Python app in use (sync mode
