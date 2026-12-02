@@ -191,7 +191,13 @@ EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, 
         if (tool.bundled) ffmpeg_tools.push_back(std::move(found));
     }
     say(std::format("=== Starting Job: {} ===", done.name));
-    for (const media::ToolInfo &tool : ffmpeg_tools) say(std::format("[Tools] {}: {} ({})", tool.name, tool.path, tool.version));
+    for (const media::ToolInfo &tool : ffmpeg_tools) {
+        // the build alone, as the Python app writes it (tool_version): of
+        // "ffmpeg version n9.0.2-9-gcfc00ad114d Copyright ..." the third word
+        const std::vector<std::string> words = py::split(tool.version);
+        const std::string build = words.size() >= 3 && words[1] == "version" ? words[2] : tool.version.empty() ? "unknown version" : tool.version;
+        say(std::format("[Tools] {}: {} ({})", tool.name, tool.path, build));
+    }
 
     // ---- the job's work folder ----
     const auto now = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
