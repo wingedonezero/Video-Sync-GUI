@@ -47,6 +47,8 @@ class EngineHost : public QObject {
     void eventReady(const vsg::Event &event);
     // The engine is up; the kept window size, to restore.
     void ready(int windowWidth, int windowHeight);
+    // The settings the window itself goes by, as they stand when the engine is up.
+    void windowSettings(bool logAutoscroll);
     void failedToStart();
 
   private:

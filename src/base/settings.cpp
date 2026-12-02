@@ -29,6 +29,8 @@ const std::vector<SettingDef> &table() {
          "Keep a tool's output out of the log: only its progress (thinned out, see progress_step)\n"
          "and, when it fails, its last lines. Off: every line a tool prints is logged.",
          false},
+        {"log", "autoscroll", SettingKind::Bool, "true", 0, 0, {},
+         "The window's log follows its newest line. Off: it stays where it was scrolled to.", false},
         {"log", "tail_lines", SettingKind::Int, "0", 0, 100000, {},
          "In compact mode, also log this many of a tool's last lines when it succeeds. 0: none.", false},
         {"log", "error_tail", SettingKind::Int, "20", 0, 100000, {},

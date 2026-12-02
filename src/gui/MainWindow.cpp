@@ -23,6 +23,7 @@
 #include <QMimeData>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QSplitter>
 #include <QStatusBar>
 #include <QTextCharFormat>
@@ -143,6 +144,7 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
     // while the window is being drawn must not change the window right then.
     connect(host_, &EngineHost::eventReady, this, &MainWindow::onEvent, Qt::QueuedConnection);
     connect(host_, &EngineHost::ready, this, &MainWindow::onReady);
+    connect(host_, &EngineHost::windowSettings, this, [this](bool logAutoscroll) { autoscroll_ = logAutoscroll; });
     connect(host_, &EngineHost::failedToStart, this, [this] {
         statusBar()->showMessage(tr("The engine could not start: see the log."));
         if (start_.smokeTest || testing_ || !start_.testScript.isEmpty()) QApplication::exit(1);
@@ -321,6 +323,7 @@ void MainWindow::onEvent(const vsg::Event &event) {
             return;
         }
         if (settingsDialog_) settingsDialog_->stored(text(setting->name), text(setting->value));
+        if (setting->name == "log.autoscroll") autoscroll_ = setting->value == "true"; // changed in the settings window: from now on
     }
     if (const auto *started = std::get_if<vsg::EventJobStarted>(&event)) {
         jobStarted(*started); // the row shows it; the job's own lines follow in the log
@@ -785,11 +788,13 @@ void MainWindow::appendLine(const QString &line, vsg::LogLevel level) {
     case vsg::LogLevel::Detail: format.setForeground(palette().color(QPalette::Disabled, QPalette::Text)); break;
     case vsg::LogLevel::Info: break;
     }
-    QTextCursor cursor = log_->textCursor();
+    // added at the end without touching where the view or a selection is
+    QScrollBar *bar = log_->verticalScrollBar();
+    const int at = bar->value();
+    QTextCursor cursor(log_->document());
     cursor.movePosition(QTextCursor::End);
     cursor.insertText(line + QLatin1Char('\n'), format);
-    log_->setTextCursor(cursor);
-    log_->ensureCursorVisible();
+    bar->setValue(autoscroll_ ? bar->maximum() : at);
 }
 
 // ------------------------------------------------------- the tests' steps
@@ -880,6 +885,17 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         if (!settingsDialog_) return false;
         settingsDialog_->reject();
         return true;
+    }
+    if (what == QLatin1String("menu")) {
+        // an entry of the menus, by its text without the shortcut mark
+        const QString wanted = step.value(QStringLiteral("text")).toString();
+        const QList<QAction *> actions = findChildren<QAction *>();
+        for (QAction *action : actions) {
+            if (QString(action->text()).remove(QLatin1Char('&')) != wanted) continue;
+            action->trigger(); // does nothing while the entry is off, as for a user
+            return true;
+        }
+        return false;
     }
     if (what == QLatin1String("stop-at")) {
         // Stop pressed as that job of the next run begins (counted from 1)
@@ -986,5 +1002,7 @@ QJsonObject MainWindow::state() const {
             {QStringLiteral("dialog"), dialog},
             {QStringLiteral("settings"), settingsDialog_ ? QJsonValue(settingsDialog_->state()) : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("status"), statusBar()->currentMessage()},
-            {QStringLiteral("log"), log_->toPlainText()}};
+            {QStringLiteral("log"), log_->toPlainText()},
+            {QStringLiteral("log_at_end"), log_->verticalScrollBar()->value() == log_->verticalScrollBar()->maximum()},
+            {QStringLiteral("log_can_scroll"), log_->verticalScrollBar()->maximum() > 0}};
 }

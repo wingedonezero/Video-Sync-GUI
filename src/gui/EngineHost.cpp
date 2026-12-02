@@ -18,6 +18,7 @@ void EngineHost::start() {
         return;
     }
     const vsg::Settings &config = engine_->config();
+    Q_EMIT windowSettings(config.get_bool("log.autoscroll"));
     Q_EMIT ready(static_cast<int>(config.get_int("gui.window_width")),
                static_cast<int>(config.get_int("gui.window_height")));
 }

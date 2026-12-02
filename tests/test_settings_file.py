@@ -13,6 +13,7 @@ INVALID, REMOVED, ADDED, BAD_VALUE, UNKNOWN = 101, 102, 103, 104, 105
 DEFAULTS = {
     "log.level": "info",
     "log.compact": "true",
+    "log.autoscroll": "true",
     "log.tail_lines": "0",
     "log.error_tail": "20",
     "log.progress_step": "20",

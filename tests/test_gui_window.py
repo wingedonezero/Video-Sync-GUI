@@ -211,3 +211,17 @@ def test_a_step_that_cannot_be_done_ends_the_run(tmp_path):
                           env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
     assert done.returncode == 3 and "step 1 cannot be done" in done.stderr
     assert VSG.exists()
+
+
+def test_the_log_follows_its_newest_line_unless_told_not_to(tmp_path):
+    """The setting log.autoscroll, read when the window opens and again when it is changed in the settings window."""
+    listing = {"do": "menu", "text": "List the Settings"}  # a hundred lines and more: the log has to scroll
+    follows, stays = window(tmp_path / "a", [dict(listing), dict(STATE),
+                                             {"do": "press", "button": "settings"}, {"do": "set-value", "name": "log.autoscroll", "value": "false"},
+                                             {"do": "save-settings"}, dict(listing), dict(STATE)])
+    assert follows["log_can_scroll"] and follows["log_at_end"] is True
+    assert stays["log_at_end"] is False and stays["log"].count("log.autoscroll = ") == 3  # listed twice, and said once as it was stored
+    # the stored setting counts at the next start
+    (off,) = window(tmp_path / "a", [dict(listing), dict(STATE)])
+    assert off["log_can_scroll"] and off["log_at_end"] is False
+    assert "log.autoscroll = false   (changed)" in off["log"]

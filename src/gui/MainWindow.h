@@ -136,6 +136,7 @@ class MainWindow : public QMainWindow {
 
     QList<QueueEntry> queue_;
     bool filling_ = false;
+    bool autoscroll_ = true; // the log follows its newest line (the setting log.autoscroll)
     bool running_ = false;  // the queue is being worked through: it cannot be changed meanwhile
     bool stopping_ = false; // Stop was pressed
     int analyzed_ = 0, failed_ = 0;

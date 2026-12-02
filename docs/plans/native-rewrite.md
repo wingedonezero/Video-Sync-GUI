@@ -253,7 +253,8 @@ first, so the rewrite is nearly whole, then come back to these.
   status line "Analyzed" lasting beyond the run (a row's status and
   delays are the window's until the queue is changed).
 - **63 of the Python options window's 141 settings have no native
-  setting yet** (59 since the analysis step, 2026-12-02); the settings
+  setting yet** (58 since the analysis step and the log's autoscroll,
+  2026-12-02); the settings
   window shows each greyed out, and `NOT_BUILT` in
   `tests/test_gui_settings.py` is the list, which the test keeps true.
   By tab: Storage & Tools 4 (reports folder, VideoDiff path, FFmpeg
@@ -263,10 +264,18 @@ first, so the rewrite is nearly whole, then come back to these.
   to the video's end, raw values, SSIM input size, run in a subprocess,
   the three audits and reports), Chapters 5 (all), OCR 5 (enabled, the
   two engines, language, output format), Merge Behavior 4 (trim audio to
-  the video, the three post-merge steps), Logging 3 (autoscroll, the two
-  ways of showing mkvmerge's options). Most belong to the job and come
+  the video, the three post-merge steps), Logging 2 (the two ways of
+  showing mkvmerge's options). Most belong to the job and come
   with it; some are choices the commands take as options today (the OCR
   language, a subtitle's rounding).
+- **The maintainer's own Python settings are not carried over.** Of the
+  native settings that have a Python counterpart, 39 are set otherwise
+  in the settings file of the Python app in use (sync mode
+  allow_negative, the analysis languages, the delay mode, the minimum
+  match, the window length, ...); the native app starts from the
+  defaults, which are the Python app's. A command that reads a Python
+  `settings.json` and stores what has a native setting was offered
+  (2026-12-02), not built.
 - **One setting is there and read by nothing yet**:
   `video_verified.debug_report`. The command writes its report where
   `--report-folder` says; the setting is for the job, which will decide
