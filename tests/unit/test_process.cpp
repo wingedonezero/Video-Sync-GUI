@@ -26,8 +26,8 @@ struct Captured {
 TEST(process_lines_and_exit_code) {
     Captured c;
     // A last line without a newline, a CRLF line, and both streams.
-    auto status = vsg::run_process(
-        {"/bin/sh", "-c", "printf 'one\\ntwo\\r\\nlast'; printf 'problem\\n' >&2; exit 3"}, c.options);
+    auto status =
+        vsg::run_process({"/bin/sh", "-c", "printf 'one\\ntwo\\r\\nlast'; printf 'problem\\n' >&2; exit 3"}, c.options);
     CHECK(status.has_value());
     if (!status) return;
     CHECK(status->exited);

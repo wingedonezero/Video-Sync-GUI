@@ -43,12 +43,13 @@ enum class FoundBy {
 };
 
 struct DecodedFile {
-    std::string text;       // UTF-8, without a mark
-    std::string encoding;   // the Encoding Standard's name ("UTF-8", "Shift_JIS", "windows-1251"), or "UTF-32LE" / "UTF-32BE"
+    std::string text; // UTF-8, without a mark
+    std::string
+        encoding; // the Encoding Standard's name ("UTF-8", "Shift_JIS", "windows-1251"), or "UTF-32LE" / "UTF-32BE"
     FoundBy found_by = FoundBy::Utf8;
     bool had_mark = false;
-    int64_t replaced = 0;   // places that were no text in that encoding and became U+FFFD
-    std::string detector;   // what uchardet answered, when it was asked ("" for no answer)
+    int64_t replaced = 0; // places that were no text in that encoding and became U+FFFD
+    std::string detector; // what uchardet answered, when it was asked ("" for no answer)
 };
 
 DecodedFile decode_file(std::string_view bytes);

@@ -13,8 +13,8 @@ constexpr size_t kHeaderSize = 13;
 constexpr uint8_t kPresentation = 0x16;
 
 int64_t be32(std::span<const uint8_t> data, size_t at) {
-    return static_cast<int64_t>(static_cast<uint32_t>(data[at]) << 24 | static_cast<uint32_t>(data[at + 1]) << 16 | static_cast<uint32_t>(data[at + 2]) << 8 |
-                                data[at + 3]);
+    return static_cast<int64_t>(static_cast<uint32_t>(data[at]) << 24 | static_cast<uint32_t>(data[at + 1]) << 16 |
+                                static_cast<uint32_t>(data[at + 2]) << 8 | data[at + 3]);
 }
 
 void put_be32(std::vector<uint8_t> &data, size_t at, int64_t value) {
@@ -91,8 +91,8 @@ std::vector<PgsDisplayEvent> extract_pgs_events(std::span<const PgsSegment> segm
     return events;
 }
 
-Result<PgsShift> shift_pgs(std::span<const uint8_t> data, double delay_ms, const FrameMapping *mapping, bool frame_alignment_audit, bool drop_negative,
-                           std::vector<std::string> *log) {
+Result<PgsShift> shift_pgs(std::span<const uint8_t> data, double delay_ms, const FrameMapping *mapping,
+                           bool frame_alignment_audit, bool drop_negative, std::vector<std::string> *log) {
     const auto say = [log](std::string line) {
         if (log) log->push_back(std::move(line));
     };
@@ -113,12 +113,14 @@ Result<PgsShift> shift_pgs(std::span<const uint8_t> data, double delay_ms, const
     }
 
     const bool need_events = mapping != nullptr || (drop_negative && delay_ms < 0.5);
-    const std::vector<PgsDisplayEvent> events = need_events ? extract_pgs_events(segments, data) : std::vector<PgsDisplayEvent>();
+    const std::vector<PgsDisplayEvent> events =
+        need_events ? extract_pgs_events(segments, data) : std::vector<PgsDisplayEvent>();
 
     int64_t applied_ms = py::round_half_even(delay_ms);
     if (mapping) {
         std::vector<double> endpoints;
-        for (const PgsDisplayEvent &e : events) endpoints.push_back(static_cast<double>(e.start_pts_ticks) / kPgsTicksPerMs);
+        for (const PgsDisplayEvent &e : events)
+            endpoints.push_back(static_cast<double>(e.start_pts_ticks) / kPgsTicksPerMs);
         for (const PgsDisplayEvent &e : events)
             if (e.end_pts_ticks) endpoints.push_back(static_cast<double>(*e.end_pts_ticks) / kPgsTicksPerMs);
         result.delay_choice = choose_uniform_delay(endpoints, delay_ms, *mapping);
@@ -130,9 +132,11 @@ Result<PgsShift> shift_pgs(std::span<const uint8_t> data, double delay_ms, const
     if (delta_ticks < 0 && drop_negative)
         for (const PgsDisplayEvent &e : events)
             if (e.start_pts_ticks + delta_ticks < 0) {
-                for (int64_t i = e.start_segment_index; i <= e.end_segment_index; i++) dropped[static_cast<size_t>(i)] = true;
+                for (int64_t i = e.start_segment_index; i <= e.end_segment_index; i++)
+                    dropped[static_cast<size_t>(i)] = true;
                 result.events_dropped++;
-                say(std::format("[PGSTiming] dropping event @ {:.3f} ms (would shift to {:.3f} ms)", static_cast<double>(e.start_pts_ticks) / kPgsTicksPerMs,
+                say(std::format("[PGSTiming] dropping event @ {:.3f} ms (would shift to {:.3f} ms)",
+                                static_cast<double>(e.start_pts_ticks) / kPgsTicksPerMs,
                                 static_cast<double>(e.start_pts_ticks + delta_ticks) / kPgsTicksPerMs));
             }
 
@@ -145,7 +149,8 @@ Result<PgsShift> shift_pgs(std::span<const uint8_t> data, double delay_ms, const
         const auto endpoint = [&](const char *role, size_t event, int64_t ticks) {
             const double source_ms = static_cast<double>(ticks) / kPgsTicksPerMs;
             const double shifted_ms = source_ms + static_cast<double>(applied_ms);
-            return audit_endpoint(role, static_cast<int64_t>(event), source_ms, shifted_ms, py::round_half_even(shifted_ms), delay_ms, *mapping);
+            return audit_endpoint(role, static_cast<int64_t>(event), source_ms, shifted_ms,
+                                  py::round_half_even(shifted_ms), delay_ms, *mapping);
         };
         for (size_t e = 0; e < events.size(); e++) {
             if (dropped[static_cast<size_t>(events[e].start_segment_index)]) continue;
@@ -177,11 +182,13 @@ Result<PgsShift> shift_pgs(std::span<const uint8_t> data, double delay_ms, const
             continue;
         }
         const size_t at = result.data.size();
-        result.data.insert(result.data.end(), data.begin() + static_cast<ptrdiff_t>(segment.header_offset), data.begin() + static_cast<ptrdiff_t>(segment.end_offset));
+        result.data.insert(result.data.end(), data.begin() + static_cast<ptrdiff_t>(segment.header_offset),
+                           data.begin() + static_cast<ptrdiff_t>(segment.end_offset));
         const int64_t new_pts = std::max<int64_t>(segment.pts_ticks + delta_ticks, 0);
         const int64_t new_dts = std::max<int64_t>(segment.dts_ticks + delta_ticks, 0);
         if (new_pts > UINT32_MAX || (segment.dts_ticks > 0 && new_dts > UINT32_MAX))
-            return fail(Msg::BitmapShiftFailed, std::format("a PGS time moved by {:+d} ms no longer fits the format's 32 bits", applied_ms));
+            return fail(Msg::BitmapShiftFailed,
+                        std::format("a PGS time moved by {:+d} ms no longer fits the format's 32 bits", applied_ms));
         put_be32(result.data, at + 2, new_pts);
         if (segment.dts_ticks > 0) put_be32(result.data, at + 6, new_dts);
         result.segments_shifted++;
@@ -194,16 +201,19 @@ Result<PgsShift> shift_pgs(std::span<const uint8_t> data, double delay_ms, const
     result.latest_pts_ms = static_cast<double>(latest) / kPgsTicksPerMs;
 
     if (result.delay_choice) say(describe_delay_choice("PGSTiming", *result.delay_choice));
-    say(std::format("[PGSTiming] shifted {}/{} segments by {:+d} ms (requested {:+.3f} ms), dropped {} event(s) / {} segment(s), invalid {}",
-                    result.segments_shifted, segments.size(), applied_ms, delay_ms, result.events_dropped, result.segments_dropped, walked.invalid));
+    say(std::format("[PGSTiming] shifted {}/{} segments by {:+d} ms (requested {:+.3f} ms), dropped {} event(s) / {} "
+                    "segment(s), invalid {}",
+                    result.segments_shifted, segments.size(), applied_ms, delay_ms, result.events_dropped,
+                    result.segments_dropped, walked.invalid));
     if (result.tier2) {
         const Tier2FrameAlignment &t = *result.tier2;
         const int64_t drifted = t.starts_drifted + t.ends_drifted;
-        say(std::format("[PGSTiming] frame audit ({:.3f} fps, frame_shift {:+d}): {}/{} starts on target, {}/{} ends on target{}", t.target_fps, t.frame_shift,
-                        t.starts_on_target, t.starts_total, t.ends_on_target, t.ends_total,
-                        drifted > 0 ? std::format(" — {} endpoint(s) drifted (max start ±{} ms, max end ±{} ms)", drifted, t.max_start_drift_ms,
-                                                  t.max_end_drift_ms)
-                                    : std::string()));
+        say(std::format(
+            "[PGSTiming] frame audit ({:.3f} fps, frame_shift {:+d}): {}/{} starts on target, {}/{} ends on target{}",
+            t.target_fps, t.frame_shift, t.starts_on_target, t.starts_total, t.ends_on_target, t.ends_total,
+            drifted > 0 ? std::format(" — {} endpoint(s) drifted (max start ±{} ms, max end ±{} ms)", drifted,
+                                      t.max_start_drift_ms, t.max_end_drift_ms)
+                        : std::string()));
     }
     return result;
 }

@@ -73,8 +73,8 @@ double probe_fps(const std::string &video, const std::string &ffprobe, const med
 // extracting_note is the line to log before the read starts (the tool runner
 // logs ffmpeg's command as it runs); the result's log holds what follows.
 Note extracting_note(const std::string &video, double sample_fps, double native_fps);
-FrameHashes extract_frame_hashes(const std::string &video, double sample_fps, double native_fps, const std::string &ffmpeg,
-                                 const std::atomic<bool> *cancel = nullptr);
+FrameHashes extract_frame_hashes(const std::string &video, double sample_fps, double native_fps,
+                                 const std::string &ffmpeg, const std::atomic<bool> *cancel = nullptr);
 
 // A frame of the reference and the frame of the target taken as the same picture.
 struct FrameMatch {
@@ -122,8 +122,9 @@ std::vector<Note> videodiff_intro(const VideoDiffSettings &settings);
 // log, also when it fails. ref_path and target_path are for the error's
 // words. VideoDiffNoFrames when a video gave none, VideoDiffTooFewMatches
 // when fewer frames matched than the settings ask.
-Result<VideoDiffResult> analyze_frames(const FrameHashes &ref, const FrameHashes &target, const VideoDiffSettings &settings,
-                                       const std::string &ref_path, const std::string &target_path, std::vector<Note> &log);
+Result<VideoDiffResult> analyze_frames(const FrameHashes &ref, const FrameHashes &target,
+                                       const VideoDiffSettings &settings, const std::string &ref_path,
+                                       const std::string &target_path, std::vector<Note> &log);
 
 } // namespace vsg::analysis
 

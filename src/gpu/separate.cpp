@@ -26,16 +26,18 @@ namespace {
 using torch::Tensor;
 
 // The library's defaults for a Demucs model, which the Python app never changes.
-constexpr int64_t kShifts = 2;     // runs of the model, each on the mix moved by a different amount
-constexpr double kOverlap = 0.25;  // how much of a segment the next one covers again
-constexpr float kPeak = 0.9f;      // a stem louder than this is lowered to it
-constexpr float kSilent = 1e-6f;   // a stem that peaks below this is not written by the library
+constexpr int64_t kShifts = 2;    // runs of the model, each on the mix moved by a different amount
+constexpr double kOverlap = 0.25; // how much of a segment the next one covers again
+constexpr float kPeak = 0.9f;     // a stem louder than this is lowered to it
+constexpr float kSilent = 1e-6f;  // a stem that peaks below this is not written by the library
 
 // How far each run moves the mix, in samples, out of at most `most`. The
 // Python library draws these at random (random.randint(0, most)), so its
 // answer differs from run to run; here they are spread evenly, the same
 // every time: 0 and a quarter second for the two runs.
-int64_t shift_of(int64_t run, int64_t most) { return run * most / kShifts; }
+int64_t shift_of(int64_t run, int64_t most) {
+    return run * most / kShifts;
+}
 
 // apply.py, TensorChunk.padded: `length` samples of `whole` from `offset`,
 // widened to `target` samples about their middle. The extra samples are the
@@ -79,7 +81,8 @@ Tensor apply_split(const HTDemucs &model, const Tensor &whole, int64_t offset, i
     Tensor sum_weight = torch::zeros({length});
     // A triangle: 1 at the ends of a segment, most in its middle.
     const torch::TensorOptions on = torch::TensorOptions().device(device);
-    Tensor weight = torch::cat({torch::arange(1, segment / 2 + 1, on), torch::arange(segment - segment / 2, 0, -1, on)});
+    Tensor weight =
+        torch::cat({torch::arange(1, segment / 2 + 1, on), torch::arange(segment - segment / 2, 0, -1, on)});
     weight = torch::pow(weight / weight.max(), 1.0);
     for (int64_t at = 0; at < length; at += stride) {
         const int64_t chunk = std::min(length - at, segment);
@@ -124,8 +127,8 @@ struct Failure {
 // stems: one stem after another in the model's order, each its left channel
 // then its right, `samples` each. They are changed in place. mono gets the
 // answer. peaks: every stem's largest sample before it is lowered.
-std::optional<Failure> finish_stems(float *stems, const std::vector<std::string> &sources, int64_t samples, bool vocals_wanted,
-                                    std::vector<float> &mono, nlohmann::json &peaks) {
+std::optional<Failure> finish_stems(float *stems, const std::vector<std::string> &sources, int64_t samples,
+                                    bool vocals_wanted, std::vector<float> &mono, nlohmann::json &peaks) {
     // The library writes the stems in this order, and the app adds the ones
     // that are not vocals in the order they were written.
     static const std::array<const char *, 4> order = {"bass", "drums", "other", "vocals"};
@@ -185,15 +188,19 @@ int task_separate(const char *request_path) {
     if (target != "vocals" && target != "instrumental") throw std::runtime_error("unknown target " + target);
     const bool vocals_wanted = target == "vocals";
     if (request.contains("memory_share"))
-        ::setenv("PYTORCH_ALLOC_CONF", ("per_process_memory_fraction:" + std::to_string(request.at("memory_share").get<double>())).c_str(), 0);
+        ::setenv("PYTORCH_ALLOC_CONF",
+                 ("per_process_memory_fraction:" + std::to_string(request.at("memory_share").get<double>())).c_str(),
+                 0);
 
     struct Window {
         int64_t start, end, from, to;
     };
     std::vector<Window> windows;
     for (const nlohmann::json &w : request.at("windows")) {
-        const Window window{w.at("start").get<int64_t>(), w.at("end").get<int64_t>(), w.at("from").get<int64_t>(), w.at("to").get<int64_t>()};
-        if (window.from < 0 || window.from > window.start || window.start >= window.end || window.end > window.to || window.to > samples)
+        const Window window{w.at("start").get<int64_t>(), w.at("end").get<int64_t>(), w.at("from").get<int64_t>(),
+                            w.at("to").get<int64_t>()};
+        if (window.from < 0 || window.from > window.start || window.start >= window.end || window.end > window.to ||
+            window.to > samples)
             throw std::runtime_error("a window of the request does not lie in the signal");
         windows.push_back(window);
     }
@@ -220,7 +227,8 @@ int task_separate(const char *request_path) {
         file.emplace(request.at("weights").get<std::string>());
         model.emplace(*file, device);
         if (model->sources() != sources)
-            throw std::runtime_error("this model's stems are not drums, bass, other and vocals: the app cannot name them");
+            throw std::runtime_error(
+                "this model's stems are not drums, bass, other and vocals: the app cannot name them");
         progress.total = 0;
         for (const Window &w : windows) progress.total += runs_for(*model, w.to - w.from);
     } else if (windows.size() != 1) {
@@ -235,8 +243,11 @@ int task_separate(const char *request_path) {
         const float *x = signal + w.from;
         Tensor stems; // (stems, 2, length), on the CPU, at the mix's own level
         if (stems_given) {
-            const Input given(request.at("stems").get<std::string>(), sources.size() * 2 * static_cast<size_t>(length) * sizeof(float));
-            stems = torch::from_blob(const_cast<void *>(given.data()), {static_cast<int64_t>(sources.size()), 2, length}, torch::kFloat32).clone();
+            const Input given(request.at("stems").get<std::string>(),
+                              sources.size() * 2 * static_cast<size_t>(length) * sizeof(float));
+            stems = torch::from_blob(const_cast<void *>(given.data()),
+                                     {static_cast<int64_t>(sources.size()), 2, length}, torch::kFloat32)
+                        .clone();
         } else {
             // The library refuses a file of nothing but zeros.
             if (std::all_of(x, x + length, [](float v) { return v == 0.0f; })) {
@@ -260,7 +271,8 @@ int task_separate(const char *request_path) {
             stems = (stems * spread + mean).contiguous();
         }
         if (request.contains("stems_dir")) {
-            const std::string path = request.at("stems_dir").get<std::string>() + "/window" + std::to_string(index) + ".f32";
+            const std::string path =
+                request.at("stems_dir").get<std::string>() + "/window" + std::to_string(index) + ".f32";
             std::ofstream written(path, std::ios::binary | std::ios::trunc);
             written.write(static_cast<const char *>(stems.data_ptr()), static_cast<std::streamsize>(stems.nbytes()));
             if (!written) throw std::runtime_error("cannot write " + path);
@@ -273,7 +285,10 @@ int task_separate(const char *request_path) {
         std::copy_n(mono.begin() + (w.start - w.from), w.end - w.start, answer + w.start);
         done.push_back({{"peaks", peaks}});
     }
-    vsg::worker::send_result({{"device", !stems_given && device.is_cuda() ? "cuda" : "cpu"}, {"sources", sources}, {"failed", failed}, {"windows", done}});
+    vsg::worker::send_result({{"device", !stems_given && device.is_cuda() ? "cuda" : "cpu"},
+                              {"sources", sources},
+                              {"failed", failed},
+                              {"windows", done}});
     return 0;
 }
 

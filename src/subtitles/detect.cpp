@@ -112,7 +112,8 @@ DecodedFile decode_file(std::string_view bytes) {
     // 4. an older encoding
     const std::string answer = ask_uchardet(bytes);
     const std::string_view name = standard_name(answer);
-    DecodedFile out = name.empty() ? decoded(bytes, "windows-1252", FoundBy::Fallback, false) : decoded(bytes, name, FoundBy::Detector, false);
+    DecodedFile out = name.empty() ? decoded(bytes, "windows-1252", FoundBy::Fallback, false)
+                                   : decoded(bytes, name, FoundBy::Detector, false);
     out.detector = answer;
     return out;
 }

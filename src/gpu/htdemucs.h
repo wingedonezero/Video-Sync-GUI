@@ -39,7 +39,8 @@ class HTDemucs {
     // Returns (batch, stems, 2, samples). When taps is given, the value after
     // each stage is added to it under the stage's name (for comparing with
     // the Python model stage by stage).
-    torch::Tensor forward(const torch::Tensor &mix, std::vector<std::pair<std::string, torch::Tensor>> *taps = nullptr) const;
+    torch::Tensor forward(const torch::Tensor &mix,
+                          std::vector<std::pair<std::string, torch::Tensor>> *taps = nullptr) const;
 
     const std::vector<std::string> &sources() const { return sources_; }
     int64_t samplerate() const { return samplerate_; }
@@ -65,8 +66,8 @@ class HTDemucs {
     torch::Tensor norm(const torch::Tensor &x, const std::string &name, int64_t groups) const;
     torch::Tensor dconv(torch::Tensor x, const std::string &name) const;
     torch::Tensor encode(torch::Tensor x, const std::string &name, bool freq) const;
-    std::pair<torch::Tensor, torch::Tensor> decode(torch::Tensor x, const torch::Tensor &skip, int64_t length, const std::string &name,
-                                                   bool freq, bool last) const;
+    std::pair<torch::Tensor, torch::Tensor> decode(torch::Tensor x, const torch::Tensor &skip, int64_t length,
+                                                   const std::string &name, bool freq, bool last) const;
     torch::Tensor spec(const torch::Tensor &x) const;
     torch::Tensor ispec(torch::Tensor z, int64_t length) const;
     torch::Tensor self_layer(torch::Tensor x, const std::string &name) const;

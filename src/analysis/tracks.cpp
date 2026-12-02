@@ -9,24 +9,28 @@ namespace vsg::analysis {
 namespace {
 
 constexpr std::pair<std::string_view, std::string_view> kLang2To3[] = {
-    {"en", "eng"}, {"ja", "jpn"}, {"jp", "jpn"}, {"zh", "zho"}, {"cn", "zho"}, {"es", "spa"}, {"de", "deu"}, {"fr", "fra"},
-    {"it", "ita"}, {"pt", "por"}, {"ru", "rus"}, {"ko", "kor"}, {"ar", "ara"}, {"tr", "tur"}, {"pl", "pol"}, {"nl", "nld"},
-    {"sv", "swe"}, {"no", "nor"}, {"fi", "fin"}, {"da", "dan"}, {"cs", "ces"}, {"sk", "slk"}, {"sl", "slv"}, {"hu", "hun"},
-    {"el", "ell"}, {"he", "heb"}, {"id", "ind"}, {"vi", "vie"}, {"th", "tha"}, {"hi", "hin"}, {"ur", "urd"}, {"fa", "fas"},
-    {"uk", "ukr"}, {"ro", "ron"}, {"bg", "bul"}, {"sr", "srp"}, {"hr", "hrv"}, {"ms", "msa"}, {"bn", "ben"}, {"ta", "tam"},
-    {"te", "tel"},
+    {"en", "eng"}, {"ja", "jpn"}, {"jp", "jpn"}, {"zh", "zho"}, {"cn", "zho"}, {"es", "spa"}, {"de", "deu"},
+    {"fr", "fra"}, {"it", "ita"}, {"pt", "por"}, {"ru", "rus"}, {"ko", "kor"}, {"ar", "ara"}, {"tr", "tur"},
+    {"pl", "pol"}, {"nl", "nld"}, {"sv", "swe"}, {"no", "nor"}, {"fi", "fin"}, {"da", "dan"}, {"cs", "ces"},
+    {"sk", "slk"}, {"sl", "slv"}, {"hu", "hun"}, {"el", "ell"}, {"he", "heb"}, {"id", "ind"}, {"vi", "vie"},
+    {"th", "tha"}, {"hi", "hin"}, {"ur", "urd"}, {"fa", "fas"}, {"uk", "ukr"}, {"ro", "ron"}, {"bg", "bul"},
+    {"sr", "srp"}, {"hr", "hrv"}, {"ms", "msa"}, {"bn", "ben"}, {"ta", "tam"}, {"te", "tel"},
 };
 
 // The order matters for the names found by their start (A_AC3 before A_EAC3 never clash; A_PCM takes A_PCM/INT/LIT).
 constexpr std::pair<std::string_view, std::string_view> kCodecNames[] = {
-    {"A_FLAC", "FLAC"}, {"A_AAC", "AAC"},   {"A_AC3", "AC3"},       {"A_EAC3", "E-AC3"}, {"A_DTS", "DTS"},
+    {"A_FLAC", "FLAC"},     {"A_AAC", "AAC"},   {"A_AC3", "AC3"},       {"A_EAC3", "E-AC3"}, {"A_DTS", "DTS"},
     {"A_TRUEHD", "TrueHD"}, {"A_OPUS", "Opus"}, {"A_VORBIS", "Vorbis"}, {"A_PCM", "PCM"},    {"A_MP3", "MP3"},
 };
 
 // A track's language as the comparisons use it: trimmed, lower case.
-std::string lang_key(std::string_view text) { return py::lower_ascii(py::strip(text)); }
+std::string lang_key(std::string_view text) {
+    return py::lower_ascii(py::strip(text));
+}
 
-std::string codec_id_of(const media::MkvTrack &track) { return track.has_codec_id ? track.codec_id : "unknown"; }
+std::string codec_id_of(const media::MkvTrack &track) {
+    return track.has_codec_id ? track.codec_id : "unknown";
+}
 
 std::string codec_name_of(const std::string &codec_id) {
     for (const auto &[id, name] : kCodecNames)
@@ -38,10 +42,16 @@ std::string codec_name_of(const std::string &codec_id) {
     return out;
 }
 
-Note info(std::string text) { return {LogLevel::Info, Msg::None, std::move(text)}; }
-Note warn(Msg code, std::string text) { return {LogLevel::Warning, code, std::move(text)}; }
+Note info(std::string text) {
+    return {LogLevel::Info, Msg::None, std::move(text)};
+}
+Note warn(Msg code, std::string text) {
+    return {LogLevel::Warning, code, std::move(text)};
+}
 
-double ms(Ms value) { return static_cast<double>(value.value); }
+double ms(Ms value) {
+    return static_cast<double>(value.value);
+}
 
 } // namespace
 
@@ -75,7 +85,8 @@ std::string format_track_details(const media::MkvTrack &track, size_t index) {
     case 8: channel_text = "7.1"; break;
     default: channel_text = std::format("{}ch", channels);
     }
-    std::string out = std::format("Track {}: {}, {} {}", index, track.language, codec_name_of(codec_id_of(track)), channel_text);
+    std::string out =
+        std::format("Track {}: {}, {} {}", index, track.language, codec_name_of(codec_id_of(track)), channel_text);
     if (!track.track_name.empty()) out += std::format(", '{}'", track.track_name);
     return out;
 }
@@ -84,7 +95,8 @@ TrackChoice select_audio_track(const std::vector<media::MkvTrack> &audio_tracks,
                                std::optional<int64_t> explicit_index, std::string_view source_label) {
     TrackChoice out;
     if (audio_tracks.empty()) {
-        out.log.push_back(warn(Msg::AnalysisNoAudioTrack, std::format("[WARN] No audio tracks found in {}.", source_label)));
+        out.log.push_back(
+            warn(Msg::AnalysisNoAudioTrack, std::format("[WARN] No audio tracks found in {}.", source_label)));
         return out;
     }
     std::optional<size_t> selected;
@@ -96,11 +108,12 @@ TrackChoice select_audio_track(const std::vector<media::MkvTrack> &audio_tracks,
             out.log.push_back(info(std::format("[{}] Selected (explicit): {}", source_label,
                                                format_track_details(audio_tracks[*selected], *selected))));
         } else {
-            out.log.push_back(warn(Msg::AnalysisTrackIndexInvalid,
-                                   std::format("[WARN] Invalid track index {}, falling back to first track", *explicit_index)));
-            selected = 0;
             out.log.push_back(
-                info(std::format("[{}] Selected (fallback): {}", source_label, format_track_details(audio_tracks[0], 0))));
+                warn(Msg::AnalysisTrackIndexInvalid,
+                     std::format("[WARN] Invalid track index {}, falling back to first track", *explicit_index)));
+            selected = 0;
+            out.log.push_back(info(
+                std::format("[{}] Selected (fallback): {}", source_label, format_track_details(audio_tracks[0], 0))));
         }
     } else if (!language.empty()) {
         for (size_t idx = 0; idx < audio_tracks.size(); idx++)
@@ -115,12 +128,16 @@ TrackChoice select_audio_track(const std::vector<media::MkvTrack> &audio_tracks,
     if (!selected) {
         selected = 0;
         reason = "first";
-        out.log.push_back(
-            info(std::format("[{}] Selected (first track): {}", source_label, format_track_details(audio_tracks[0], 0))));
+        out.log.push_back(info(
+            std::format("[{}] Selected (first track): {}", source_label, format_track_details(audio_tracks[0], 0))));
     }
     const media::MkvTrack &track = audio_tracks[*selected];
-    out.track = TrackSelection{track.id,       *selected,                         reason,
-                               track.language, codec_name_of(codec_id_of(track)), track.audio_channels.value_or(2),
+    out.track = TrackSelection{track.id,
+                               *selected,
+                               reason,
+                               track.language,
+                               codec_name_of(codec_id_of(track)),
+                               track.audio_channels.value_or(2),
                                format_track_details(track, *selected)};
     return out;
 }
@@ -136,8 +153,7 @@ ContainerDelays container_delay_info(const media::MkvInfo &file, std::string_vie
     const std::string label = source_label.empty() ? std::string() : std::string(source_label) + " ";
     for (const media::MkvTrack &track : file.tracks)
         if (track.container_delay.value != 0 && (track.type == "video" || track.type == "audio"))
-            out.log.push_back(
-                              info(std::format("[Container Delay] {}{} track {} has container delay: {:+.1f}ms", label,
+            out.log.push_back(info(std::format("[Container Delay] {}{} track {} has container delay: {:+.1f}ms", label,
                                                py::capitalize_ascii(track.type), track.id, ms(track.container_delay))));
     // The first video track defines the timeline.
     for (const media::MkvTrack &track : file.tracks)
@@ -169,9 +185,11 @@ DelayChain calculate_delay_chain(Ms correlation_delay, double correlation_delay_
     out.log.push_back(info(std::format("[Delay Calculation]   Correlation delay: {:+.6f}ms (raw) → {:+d}ms (rounded)",
                                        correlation_delay_raw, correlation_delay.value)));
     if (container_delay.value != 0) {
-        out.log.push_back(info(std::format("[Delay Calculation]   + Container delay:  {:+.6f}ms", ms(container_delay))));
-        out.log.push_back(info(std::format("[Delay Calculation]   = Final delay:      {:+.6f}ms (raw) → {:+d}ms (rounded)",
-                                           out.final_raw_ms, out.final_delay.value)));
+        out.log.push_back(
+            info(std::format("[Delay Calculation]   + Container delay:  {:+.6f}ms", ms(container_delay))));
+        out.log.push_back(
+            info(std::format("[Delay Calculation]   = Final delay:      {:+.6f}ms (raw) → {:+d}ms (rounded)",
+                             out.final_raw_ms, out.final_delay.value)));
     }
     return out;
 }
@@ -185,13 +203,15 @@ TrackDelay find_actual_correlation_track_delay(const ContainerDelayInfo &contain
     for (const media::MkvTrack &track : info_in->tracks)
         if (track.type == "audio") audio.push_back(&track);
 
-    if (correlation_ref_track && *correlation_ref_track >= 0 && *correlation_ref_track < static_cast<int64_t>(audio.size())) {
+    if (correlation_ref_track && *correlation_ref_track >= 0 &&
+        *correlation_ref_track < static_cast<int64_t>(audio.size())) {
         const int64_t id = audio[static_cast<size_t>(*correlation_ref_track)]->id;
         const Ms delay = container.audio_delay(id);
         if (delay != default_delay) {
-            out.log.push_back(info(std::format("[Container Delay Override] Using Source 1 audio index {} (track ID {}) delay: "
-                                               "{:+.3f}ms (global reference was {:+.3f}ms)",
-                                               *correlation_ref_track, id, ms(delay), ms(default_delay))));
+            out.log.push_back(
+                info(std::format("[Container Delay Override] Using Source 1 audio index {} (track ID {}) delay: "
+                                 "{:+.3f}ms (global reference was {:+.3f}ms)",
+                                 *correlation_ref_track, id, ms(delay), ms(default_delay))));
             out.delay = delay;
         }
     } else if (!ref_lang.empty()) {
@@ -199,10 +219,10 @@ TrackDelay find_actual_correlation_track_delay(const ContainerDelayInfo &contain
             if (lang_key(audio[i]->language) == lang_key(ref_lang)) {
                 const Ms delay = container.audio_delay(audio[i]->id);
                 if (delay != default_delay) {
-                    out.log.push_back(
-                        info(std::format("[Container Delay Override] Using Source 1 audio index {} (track ID {}, lang={}) delay: "
-                                         "{:+.3f}ms (global reference was {:+.3f}ms)",
-                                         i, audio[i]->id, ref_lang, ms(delay), ms(default_delay))));
+                    out.log.push_back(info(std::format(
+                        "[Container Delay Override] Using Source 1 audio index {} (track ID {}, lang={}) delay: "
+                        "{:+.3f}ms (global reference was {:+.3f}ms)",
+                        i, audio[i]->id, ref_lang, ms(delay), ms(default_delay))));
                     out.delay = delay;
                 }
                 break; // only the first track in that language is looked at

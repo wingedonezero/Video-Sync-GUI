@@ -25,7 +25,9 @@
 
 namespace {
 
-QString text(const std::string &s) { return QString::fromStdString(s); }
+QString text(const std::string &s) {
+    return QString::fromStdString(s);
+}
 
 // The digits after the point in a number written as text ("0.75": 2).
 int decimalsOf(const QString &number) {
@@ -88,8 +90,19 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
     QStringList tabTitles;
     QStringList placed;
     for (const LayoutRow &row : pythonLayout()) {
-        Row made{QString::fromUtf8(row.tab), QString::fromUtf8(row.group), QString::fromUtf8(row.heading), QString::fromUtf8(row.python), {},
-                 QString::fromUtf8(row.label), QString::fromUtf8(row.kind), false, nullptr, {}, row.step, row.decimals, QString::fromUtf8(row.suffix)};
+        Row made{QString::fromUtf8(row.tab),
+                 QString::fromUtf8(row.group),
+                 QString::fromUtf8(row.heading),
+                 QString::fromUtf8(row.python),
+                 {},
+                 QString::fromUtf8(row.label),
+                 QString::fromUtf8(row.kind),
+                 false,
+                 nullptr,
+                 {},
+                 row.step,
+                 row.decimals,
+                 QString::fromUtf8(row.suffix)};
         made.native = nativeFor(made.python, names);
         made.built = !made.native.isEmpty();
         if (made.built) placed.append(made.native);
@@ -101,11 +114,24 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
         const QString native = QString::fromLatin1(place.native);
         if (!names.contains(native) || placed.contains(native)) continue;
         placed.append(native);
-        extra.append({QString::fromUtf8(place.tab), QString::fromUtf8(place.group), {}, {}, native, QString::fromUtf8(place.label), {}, true, nullptr, {}, 0, 0, {}});
+        extra.append({QString::fromUtf8(place.tab),
+                      QString::fromUtf8(place.group),
+                      {},
+                      {},
+                      native,
+                      QString::fromUtf8(place.label),
+                      {},
+                      true,
+                      nullptr,
+                      {},
+                      0,
+                      0,
+                      {}});
     }
     // a setting nobody gave a place: never out of reach
     for (const QString &native : std::as_const(names))
-        if (!placed.contains(native)) extra.append({tr("Other"), {}, {}, {}, native, native + QLatin1Char(':'), {}, true, nullptr, {}, 0, 0, {}});
+        if (!placed.contains(native))
+            extra.append({tr("Other"), {}, {}, {}, native, native + QLatin1Char(':'), {}, true, nullptr, {}, 0, 0, {}});
     for (const Row &row : std::as_const(extra))
         if (!tabTitles.contains(row.tab)) tabTitles.append(row.tab);
 
@@ -168,7 +194,9 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                 }
                 auto *button = new QPushButton(QString::fromUtf8(python.text));
                 button->setEnabled(false);
-                button->setToolTip(tr("Not built yet.") + (python.tooltip[0] ? QLatin1String("\n\n") + QString::fromUtf8(python.tooltip) : QString()));
+                button->setToolTip(
+                    tr("Not built yet.") +
+                    (python.tooltip[0] ? QLatin1String("\n\n") + QString::fromUtf8(python.tooltip) : QString()));
                 form->addRow(button);
                 buttons_.append({title, box, QString::fromUtf8(python.text), button});
             }
@@ -190,11 +218,13 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                 if (first || row.group != group) startBox(row.group);
                 if (row.heading != heading) {
                     heading = row.heading;
-                    if (!heading.isEmpty()) form->addRow(new QLabel(QStringLiteral("<b>%1</b>").arg(heading.toHtmlEscaped())));
+                    if (!heading.isEmpty())
+                        form->addRow(new QLabel(QStringLiteral("<b>%1</b>").arg(heading.toHtmlEscaped())));
                 }
             }
 
-            const bool asked = row.label.endsWith(QLatin1Char(':')); // a label beside the control, not the control's own text
+            const bool asked =
+                row.label.endsWith(QLatin1Char(':')); // a label beside the control, not the control's own text
             if (!row.built) {
                 ++missing;
                 QWidget *shown = nullptr;
@@ -221,8 +251,11 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
             const vsg::EventSetting setting = byName.value(row.native);
             row.kind = text(setting.kind);
             row.original = text(setting.value);
-            QString tip = text(setting.help) + QLatin1String("\n\n") + tr("Default: %1").arg(setting.default_value.empty() ? tr("(empty)") : text(setting.default_value));
-            if (!setting.least.empty()) tip += QLatin1Char('\n') + tr("From %1 to %2").arg(text(setting.least), text(setting.most));
+            QString tip =
+                text(setting.help) + QLatin1String("\n\n") +
+                tr("Default: %1").arg(setting.default_value.empty() ? tr("(empty)") : text(setting.default_value));
+            if (!setting.least.empty())
+                tip += QLatin1Char('\n') + tr("From %1 to %2").arg(text(setting.least), text(setting.most));
             tip += QLatin1Char('\n') + tr("Setting: %1").arg(row.native);
 
             QWidget *field = nullptr; // what goes into the form
@@ -255,17 +288,20 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                 row.decimals = std::max(row.decimals, 1);
                 box->setDecimals(row.decimals);
                 const bool ranged = !setting.least.empty();
-                box->setRange(ranged ? text(setting.least).toDouble() : -1e12, ranged ? text(setting.most).toDouble() : 1e12);
+                box->setRange(ranged ? text(setting.least).toDouble() : -1e12,
+                              ranged ? text(setting.most).toDouble() : 1e12);
                 box->setSingleStep(row.step > 0 ? row.step : std::pow(10.0, -row.decimals));
                 box->setSuffix(row.suffix);
                 box->setValue(row.original.toDouble());
                 row.editor = field = box;
             } else {
                 auto *edit = new QLineEdit(row.original);
-                // an empty text setting has a meaning of its own (a default place, the program on PATH): the help says which
+                // an empty text setting has a meaning of its own (a default place, the program on PATH): the help says
+                // which
                 if (setting.default_value.empty()) edit->setPlaceholderText(tr("(empty: see the tip)"));
                 row.editor = field = edit;
-                if (const Pick pick = row.kind == QLatin1String("text") ? pickOf(row.native) : Pick::None; pick != Pick::None) {
+                if (const Pick pick = row.kind == QLatin1String("text") ? pickOf(row.native) : Pick::None;
+                    pick != Pick::None) {
                     auto *holder = new QWidget;
                     auto *line = new QHBoxLayout(holder);
                     line->setContentsMargins(0, 0, 0, 0);
@@ -274,8 +310,10 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                     line->addWidget(edit, 1);
                     line->addWidget(browse);
                     connect(browse, &QPushButton::clicked, this, [this, edit, pick] {
-                        const QString path = pick == Pick::Folder ? QFileDialog::getExistingDirectory(this, tr("Select Folder"), edit->text())
-                                                                  : QFileDialog::getOpenFileName(this, tr("Select Program"), edit->text());
+                        const QString path =
+                            pick == Pick::Folder
+                                ? QFileDialog::getExistingDirectory(this, tr("Select Folder"), edit->text())
+                                : QFileDialog::getOpenFileName(this, tr("Select Program"), edit->text());
                         if (!path.isEmpty()) edit->setText(path);
                     });
                     field = holder;
@@ -294,10 +332,12 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
         addButtons();
         column->addStretch();
 
-        const QString said = python == 0      ? tr("These settings are the native app's own; the Python window has no such tab.")
-                             : missing == 0   ? tr("All %1 settings of this tab are here.").arg(python)
-                             : missing == python ? tr("None of the %1 settings of this tab is built yet.").arg(python)
-                                              : tr("%1 of the %2 settings of this tab are not built yet (greyed out).").arg(missing).arg(python);
+        const QString said =
+            python == 0    ? tr("These settings are the native app's own; the Python window has no such tab.")
+            : missing == 0 ? tr("All %1 settings of this tab are here.").arg(python)
+            : missing == python
+                ? tr("None of the %1 settings of this tab is built yet.").arg(python)
+                : tr("%1 of the %2 settings of this tab are not built yet (greyed out).").arg(missing).arg(python);
         summary->setText(said);
         summaries_.append(said);
         missingInAll += missing;
@@ -306,7 +346,8 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
         auto *scroll = new QScrollArea;
         scroll->setWidgetResizable(true);
         scroll->setWidget(page);
-        tabs_->addTab(scroll, QString(title).replace(QLatin1Char('&'), QLatin1String("&&"))); // an & alone would mark a shortcut letter
+        tabs_->addTab(scroll, QString(title).replace(QLatin1Char('&'),
+                                                     QLatin1String("&&"))); // an & alone would mark a shortcut letter
         titles_.append(title);
     }
 
@@ -314,15 +355,18 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
     for (const LayoutRow &python : pythonLayout()) {
         for (Row &row : rows_) {
             if (row.built || row.python != QString::fromUtf8(python.python) || !row.editor) continue;
-            const QString tip = tr("Not built yet.") + (python.tooltip[0] ? QLatin1String("\n\n") + QString::fromUtf8(python.tooltip) : QString());
+            const QString tip =
+                tr("Not built yet.") +
+                (python.tooltip[0] ? QLatin1String("\n\n") + QString::fromUtf8(python.tooltip) : QString());
             row.editor->setToolTip(tip);
         }
     }
 
-    footer_ = new QLabel(tr("%1 of the Python app's %2 settings are here; %3 are not built yet. Hover over a row to see what it is.")
-                             .arg(pythonInAll - missingInAll)
-                             .arg(pythonInAll)
-                             .arg(missingInAll));
+    footer_ = new QLabel(
+        tr("%1 of the Python app's %2 settings are here; %3 are not built yet. Hover over a row to see what it is.")
+            .arg(pythonInAll - missingInAll)
+            .arg(pythonInAll)
+            .arg(missingInAll));
     footer_->setWordWrap(true);
     layout->addWidget(footer_);
 
@@ -342,7 +386,8 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
 
 QString SettingsDialog::valueOf(const Row &row) const {
     if (!row.built || !row.editor) return {};
-    if (const auto *box = qobject_cast<const QCheckBox *>(row.editor)) return box->isChecked() ? QStringLiteral("true") : QStringLiteral("false");
+    if (const auto *box = qobject_cast<const QCheckBox *>(row.editor))
+        return box->isChecked() ? QStringLiteral("true") : QStringLiteral("false");
     if (const auto *box = qobject_cast<const QComboBox *>(row.editor)) return box->currentText();
     if (const auto *box = qobject_cast<const QSpinBox *>(row.editor)) return QString::number(box->value());
     if (const auto *box = qobject_cast<const QDoubleSpinBox *>(row.editor)) {
@@ -402,7 +447,7 @@ bool SettingsDialog::setValue(const QString &name, const QString &value) {
             bool isNumber = false;
             const double typed = value.toDouble(&isNumber);
             if (!isNumber) return false; // a number box takes no letters
-            decimal->setValue(typed); // held to the range and to its decimals, as for a user
+            decimal->setValue(typed);    // held to the range and to its decimals, as for a user
         } else if (auto *edit = qobject_cast<QLineEdit *>(row.editor)) {
             edit->setText(value);
         } else {
@@ -426,22 +471,23 @@ QJsonObject SettingsDialog::state() const {
         QJsonArray rows;
         for (const Row &row : rows_) {
             if (row.tab != titles_.value(i)) continue;
-            rows.append(QJsonObject{{QStringLiteral("python"), row.python},
-                                    {QStringLiteral("native"), row.native},
-                                    {QStringLiteral("group"), row.group},
-                                    {QStringLiteral("heading"), row.heading},
-                                    {QStringLiteral("label"), row.label},
-                                    {QStringLiteral("kind"), row.kind},
-                                    {QStringLiteral("built"), row.built},
-                                    {QStringLiteral("enabled"), row.editor && row.editor->isEnabledTo(tabs_)},
-                                    {QStringLiteral("value"), valueOf(row)},
-                                    {QStringLiteral("box"), qobject_cast<const QAbstractSpinBox *>(row.editor)
-                                                                ? QJsonValue(QJsonObject{{QStringLiteral("step"), boxStep(row.editor)},
-                                                                                         {QStringLiteral("decimals"), row.decimals},
-                                                                                         {QStringLiteral("suffix"), boxSuffix(row.editor)},
-                                                                                         {QStringLiteral("shown"), boxText(row.editor)}})
-                                                                : QJsonValue(QJsonValue::Null)},
-                                    {QStringLiteral("tooltip"), row.editor ? row.editor->toolTip() : QString()}});
+            rows.append(QJsonObject{
+                {QStringLiteral("python"), row.python},
+                {QStringLiteral("native"), row.native},
+                {QStringLiteral("group"), row.group},
+                {QStringLiteral("heading"), row.heading},
+                {QStringLiteral("label"), row.label},
+                {QStringLiteral("kind"), row.kind},
+                {QStringLiteral("built"), row.built},
+                {QStringLiteral("enabled"), row.editor && row.editor->isEnabledTo(tabs_)},
+                {QStringLiteral("value"), valueOf(row)},
+                {QStringLiteral("box"), qobject_cast<const QAbstractSpinBox *>(row.editor)
+                                            ? QJsonValue(QJsonObject{{QStringLiteral("step"), boxStep(row.editor)},
+                                                                     {QStringLiteral("decimals"), row.decimals},
+                                                                     {QStringLiteral("suffix"), boxSuffix(row.editor)},
+                                                                     {QStringLiteral("shown"), boxText(row.editor)}})
+                                            : QJsonValue(QJsonValue::Null)},
+                {QStringLiteral("tooltip"), row.editor ? row.editor->toolTip() : QString()}});
         }
         QJsonArray buttons;
         for (const Button &button : buttons_)

@@ -80,29 +80,33 @@ struct RescaleGeometry {
 // pixel aspect of the target's stored pixels; layout_res: the script's
 // LayoutRes; source_size: the stored size of the script's own video. Every
 // size must be above 0.
-RescaleGeometry rescale_geometry(Size play_res, Size target, std::optional<Ratio> source_dar = std::nullopt, Ratio target_sar = {1, 1},
-                                 std::optional<Size> layout_res = std::nullopt, std::optional<Size> source_size = std::nullopt, bool scaled_borders = true);
+RescaleGeometry rescale_geometry(Size play_res, Size target, std::optional<Ratio> source_dar = std::nullopt,
+                                 Ratio target_sar = {1, 1}, std::optional<Size> layout_res = std::nullopt,
+                                 std::optional<Size> source_size = std::nullopt, bool scaled_borders = true);
 
 // The parts of a rescale that work on one text:
 // a line's text, every override tag scaled (drawings after \p too);
 std::string scale_override_tags(const std::string &text, const RescaleGeometry &geometry);
 // a drawing's coordinates (the numbers alternate x and y, a command letter starts again at x);
-std::string scale_drawing(const std::string &drawing, double scale_x, double scale_y, double offset_x = 0.0, double offset_y = 0.0);
+std::string scale_drawing(const std::string &drawing, double scale_x, double scale_y, double offset_x = 0.0,
+                          double offset_y = 0.0);
 // the pixel values of a "Scroll up", "Scroll down" or "Banner" effect.
 std::string scale_effect(const std::string &effect, const RescaleGeometry &geometry);
 
 // Rescales a track to the target video's stored size. A script without a
 // PlayRes only gets one. Fails (SubtitleValueInvalid) when PlayResX or
 // PlayResY is no whole number, where the Python app stops with an error.
-Result<OperationResult> apply_rescale(Data &data, Size target, std::vector<std::string> &log, std::optional<Ratio> source_dar = std::nullopt,
-                                      Ratio target_sar = {1, 1}, std::optional<Size> source_size = std::nullopt);
+Result<OperationResult> apply_rescale(Data &data, Size target, std::vector<std::string> &log,
+                                      std::optional<Ratio> source_dar = std::nullopt, Ratio target_sar = {1, 1},
+                                      std::optional<Size> source_size = std::nullopt);
 
 // One style's changes: the style's name, and field names with their new values, in order.
 using StylePatch = std::pair<std::string, Fields>;
 OperationResult apply_style_patch(Data &data, const std::vector<StylePatch> &patches, std::vector<std::string> &log);
 
 // Font names replaced in the styles: old name, new name.
-OperationResult apply_font_replacement(Data &data, const std::vector<std::pair<std::string, std::string>> &replacements, std::vector<std::string> &log);
+OperationResult apply_font_replacement(Data &data, const std::vector<std::pair<std::string, std::string>> &replacements,
+                                       std::vector<std::string> &log);
 
 // Every style's font size times a factor between 0.1 and 10.
 OperationResult apply_size_multiplier(Data &data, double multiplier, std::vector<std::string> &log);
@@ -110,7 +114,8 @@ OperationResult apply_size_multiplier(Data &data, double multiplier, std::vector
 // Keeps only the lines of these styles (mode "include") or drops them (any
 // other mode). A line whose place is in forced_exclude always goes, one in
 // forced_include always stays.
-OperationResult apply_style_filter(Data &data, const std::vector<std::string> &styles, const std::string &mode, const std::vector<int64_t> &forced_include,
+OperationResult apply_style_filter(Data &data, const std::vector<std::string> &styles, const std::string &mode,
+                                   const std::vector<int64_t> &forced_include,
                                    const std::vector<int64_t> &forced_exclude, std::vector<std::string> &log);
 
 // A colour as the style editor has it (#AARRGGBB, alpha 255 opaque) and as

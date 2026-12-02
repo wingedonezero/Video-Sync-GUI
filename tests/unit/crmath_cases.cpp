@@ -36,15 +36,24 @@ int run_crmath_cases(const char *path) {
         const std::string f = c["f"];
         const double x = from_bits(c["x"]);
         double y = 0;
-        if (f == "sin") y = cr::sin(x);
-        else if (f == "cos") y = cr::cos(x);
-        else if (f == "tan") y = cr::tan(x);
-        else if (f == "exp") y = cr::exp(x);
-        else if (f == "log") y = cr::log(x);
-        else if (f == "log10") y = cr::log10(x);
-        else if (f == "atan") y = cr::atan(x);
-        else if (f == "pow") y = cr::pow(x, from_bits(c["y"]));
-        else y = cr::hypot(x, from_bits(c["y"]));
+        if (f == "sin")
+            y = cr::sin(x);
+        else if (f == "cos")
+            y = cr::cos(x);
+        else if (f == "tan")
+            y = cr::tan(x);
+        else if (f == "exp")
+            y = cr::exp(x);
+        else if (f == "log")
+            y = cr::log(x);
+        else if (f == "log10")
+            y = cr::log10(x);
+        else if (f == "atan")
+            y = cr::atan(x);
+        else if (f == "pow")
+            y = cr::pow(x, from_bits(c["y"]));
+        else
+            y = cr::hypot(x, from_bits(c["y"]));
         if (std::isnan(y))
             std::printf("nan\n");
         else

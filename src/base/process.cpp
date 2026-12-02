@@ -111,7 +111,8 @@ Result<ExitStatus> run_process(const std::vector<std::string> &argv, const Proce
     // of connected sockets, the child's end and ours.
     int input[2] = {-1, -1};
     if (options.on_stdin && ::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, input) != 0)
-        return fail(Msg::ProcessStartFailed, std::format("cannot create a channel to the program: {}", std::strerror(errno)));
+        return fail(Msg::ProcessStartFailed,
+                    std::format("cannot create a channel to the program: {}", std::strerror(errno)));
 
     std::vector<char *> args;
     for (const auto &a : argv) args.push_back(const_cast<char *>(a.c_str()));

@@ -78,8 +78,9 @@ struct PgsShift {
 // start before 0 is dropped whole (drop_negative), or its times are put at 0.
 // Fails with BitmapShiftFailed when a moved time no longer fits the format's
 // 32 bits (the Python code raises there).
-Result<PgsShift> shift_pgs(std::span<const uint8_t> data, double delay_ms, const FrameMapping *mapping = nullptr, bool frame_alignment_audit = false,
-                           bool drop_negative = true, std::vector<std::string> *log = nullptr);
+Result<PgsShift> shift_pgs(std::span<const uint8_t> data, double delay_ms, const FrameMapping *mapping = nullptr,
+                           bool frame_alignment_audit = false, bool drop_negative = true,
+                           std::vector<std::string> *log = nullptr);
 
 } // namespace vsg::subtitles
 

@@ -61,7 +61,7 @@ void install_crash_handler() {
     void *warm[1];
     ::backtrace(warm, 1);
 
-    struct sigaction action {};
+    struct sigaction action{};
     action.sa_handler = on_fatal_signal;
     sigemptyset(&action.sa_mask);
     action.sa_flags = SA_NODEFER;

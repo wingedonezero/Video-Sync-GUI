@@ -23,8 +23,12 @@ std::optional<std::string> text_field(const json &object, const char *key, std::
     return found->get<std::string>();
 }
 
-std::string lower(std::string_view text) { return py::lower_ascii(text); }
-std::string upper(std::string_view text) { return py::upper_ascii(text); }
+std::string lower(std::string_view text) {
+    return py::lower_ascii(text);
+}
+std::string upper(std::string_view text) {
+    return py::upper_ascii(text);
+}
 
 // "a/b" split at its one slash; nothing when there are more.
 std::optional<std::pair<std::string, std::string>> two_parts(const std::string &text) {
@@ -39,7 +43,8 @@ struct Classified {
 };
 
 // The Python app's _classify_content_type.
-Classified classify(const VideoProperties &props, const std::optional<MediaInfoProps> &mi, std::vector<std::string> &log) {
+Classified classify(const VideoProperties &props, const std::optional<MediaInfoProps> &mi,
+                    std::vector<std::string> &log) {
     const std::string codec = props.codec_name.value_or("");
     const bool is_mpeg2 = codec == "mpeg2video" || codec == "mpeg1video";
     if (!is_mpeg2) {
@@ -51,7 +56,8 @@ Classified classify(const VideoProperties &props, const std::optional<MediaInfoP
         return {"progressive", "high"};
     }
     if (mi) {
-        const std::string fps_mode = mi->fps_mode.value_or(""), scan_type = mi->scan_type.value_or(""), scan_order = mi->scan_order.value_or("");
+        const std::string fps_mode = mi->fps_mode.value_or(""), scan_type = mi->scan_type.value_or(""),
+                          scan_order = mi->scan_order.value_or("");
         const bool vfr = upper(fps_mode) == "VFR";
         const bool pulldown = lower(scan_order).find("pulldown") != std::string::npos;
         const bool interlaced = lower(scan_type) == "interlaced";
@@ -62,11 +68,13 @@ Classified classify(const VideoProperties &props, const std::optional<MediaInfoP
                 confidence = "medium";
                 log.push_back("[ContentType] NOTE: MediaInfo=VFR+Pulldown but ffprobe=interlaced – trusting MediaInfo");
             }
-            log.push_back(std::format("[ContentType] Soft telecine detected (MediaInfo: {}, {})", fps_mode, scan_order));
+            log.push_back(
+                std::format("[ContentType] Soft telecine detected (MediaInfo: {}, {})", fps_mode, scan_order));
             return {"soft_telecine", confidence};
         }
         if (vfr) {
-            log.push_back(std::format("[ContentType] VFR MPEG-2 without standard pulldown (ScanOrder: {})", scan_order));
+            log.push_back(
+                std::format("[ContentType] VFR MPEG-2 without standard pulldown (ScanOrder: {})", scan_order));
             return {"soft_telecine", "medium"};
         }
         if (interlaced) {
@@ -106,7 +114,8 @@ int64_t whole(double x) {
     return static_cast<int64_t>(x);
 }
 
-void fill_from_ffprobe(VideoProperties &props, const json &data, const std::function<ToolAnswer()> &ask_mediainfo, std::vector<std::string> &log) {
+void fill_from_ffprobe(VideoProperties &props, const json &data, const std::function<ToolAnswer()> &ask_mediainfo,
+                       std::vector<std::string> &log) {
     const json &stream = data["streams"][0];
     if (!stream.is_object()) throw Unreadable{"the first stream is not an object"};
     props.detection_source = "ffprobe";
@@ -121,7 +130,8 @@ void fill_from_ffprobe(VideoProperties &props, const json &data, const std::func
     std::pair<int64_t, int64_t> r_fraction;
     if (r_text->find('/') != std::string::npos) {
         const auto parts = two_parts(*r_text);
-        const std::optional<int64_t> num = parts ? py::to_int(parts->first) : std::nullopt, den = parts ? py::to_int(parts->second) : std::nullopt;
+        const std::optional<int64_t> num = parts ? py::to_int(parts->first) : std::nullopt,
+                                     den = parts ? py::to_int(parts->second) : std::nullopt;
         if (!num || !den) throw Unreadable{std::format("r_frame_rate {} is no fraction", py::repr_str(*r_text))};
         if (*den != 0) r_fps = py::int_true_divide(*num, *den);
         r_fraction = {*num, *den};
@@ -136,7 +146,8 @@ void fill_from_ffprobe(VideoProperties &props, const json &data, const std::func
     double a_fps = r_fps;
     if (avg_text->find('/') != std::string::npos) {
         const auto parts = two_parts(*avg_text);
-        const std::optional<int64_t> num = parts ? py::to_int(parts->first) : std::nullopt, den = parts ? py::to_int(parts->second) : std::nullopt;
+        const std::optional<int64_t> num = parts ? py::to_int(parts->first) : std::nullopt,
+                                     den = parts ? py::to_int(parts->second) : std::nullopt;
         if (!num || !den) throw Unreadable{std::format("avg_frame_rate {} is no fraction", py::repr_str(*avg_text))};
         if (*den != 0) a_fps = py::int_true_divide(*num, *den);
     } else if (!avg_text->empty()) {
@@ -220,7 +231,8 @@ void fill_from_ffprobe(VideoProperties &props, const json &data, const std::func
     if (!codec) throw Unreadable{"codec_name is not text"};
     const bool dvd_codec = *codec == "mpeg2video" || *codec == "mpeg1video";
     const bool dvd_width = props.width == 720 || props.width == 704;
-    props.is_dvd = dvd_codec && dvd_width && (props.height == 480 || props.height == 486 || props.height == 576 || props.height == 578);
+    props.is_dvd = dvd_codec && dvd_width &&
+                   (props.height == 480 || props.height == 486 || props.height == 576 || props.height == 578);
     props.codec_name = *codec;
 
     // mediainfo, for what an MPEG-2 stream's picture headers say
@@ -260,39 +272,55 @@ void fill_from_ffprobe(VideoProperties &props, const json &data, const std::func
     if (props.is_vfr) {
         // (an original rate of 0 counts as none, as in Python)
         if (props.original_fps && *props.original_fps != 0 && props.original_fps_fraction)
-            log.push_back(std::format("[VideoProps] FPS: {:.3f} (VFR avg), Original: {:.3f} ({}/{})", props.fps, *props.original_fps,
-                                      props.original_fps_fraction->first, props.original_fps_fraction->second));
+            log.push_back(std::format("[VideoProps] FPS: {:.3f} (VFR avg), Original: {:.3f} ({}/{})", props.fps,
+                                      *props.original_fps, props.original_fps_fraction->first,
+                                      props.original_fps_fraction->second));
         else
             log.push_back(std::format("[VideoProps] FPS: {:.3f} (VFR)", props.fps));
     } else {
-        log.push_back(std::format("[VideoProps] FPS: {:.3f} ({}/{})", props.fps, props.fps_fraction.first, props.fps_fraction.second));
+        log.push_back(std::format("[VideoProps] FPS: {:.3f} ({}/{})", props.fps, props.fps_fraction.first,
+                                  props.fps_fraction.second));
     }
     log.push_back(std::format("[VideoProps] Resolution: {}x{}", props.width, props.height));
     log.push_back(std::format("[VideoProps] Scan: {}, Field order: {}", props.scan_type, props.field_order));
     log.push_back(std::format("[VideoProps] Duration: {:.0f}ms, Frames: ~{}", props.duration_ms, props.frame_count));
-    log.push_back(std::format("[VideoProps] Content type: {}{}{} [confidence: {}]", props.content_type, props.is_dvd ? " (DVD)" : "",
-                              props.is_sd && !props.is_dvd ? " (SD)" : "", kind.confidence));
+    log.push_back(std::format("[VideoProps] Content type: {}{}{} [confidence: {}]", props.content_type,
+                              props.is_dvd ? " (DVD)" : "", props.is_sd && !props.is_dvd ? " (SD)" : "",
+                              kind.confidence));
     log.push_back(std::format("[VideoProps] Detection source: {}", props.detection_source));
 }
 
 } // namespace
 
 std::vector<std::string> video_properties_command(const std::string &ffprobe, const std::string &video) {
-    return {ffprobe, "-v", "quiet", "-select_streams", "v:0", "-show_entries",
-            "stream=r_frame_rate,avg_frame_rate,field_order,nb_frames,duration,codec_name,width,height", "-show_entries", "format=duration",
-            "-show_entries", "stream_side_data=", "-of", "json", video};
+    return {ffprobe,
+            "-v",
+            "quiet",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=r_frame_rate,avg_frame_rate,field_order,nb_frames,duration,codec_name,width,height",
+            "-show_entries",
+            "format=duration",
+            "-show_entries",
+            "stream_side_data=",
+            "-of",
+            "json",
+            video};
 }
 
 std::vector<std::string> mediainfo_command(const std::string &mediainfo, const std::string &video) {
     // (mediainfo turns each "\n" of the template into a line end itself)
     return {mediainfo,
-            "--Inform=Video;mi_fps=%FrameRate%\\nmi_fps_mode=%FrameRate_Mode%\\nmi_scan_type=%ScanType%\\nmi_scan_order=%ScanOrder%\\n"
+            "--Inform=Video;mi_fps=%FrameRate%\\nmi_fps_mode=%FrameRate_Mode%\\nmi_scan_type=%ScanType%\\nmi_scan_"
+            "order=%ScanOrder%\\n"
             "mi_original_fps=%FrameRate_Original%\\nmi_codec=%Format%\\n",
             video};
 }
 
 std::vector<std::string> video_fps_command(const std::string &ffprobe, const std::string &video) {
-    return {ffprobe, "-v", "quiet", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "json", video};
+    return {ffprobe, "-v",   "quiet", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+            "-of",   "json", video};
 }
 
 MediaInfoProps parse_mediainfo(std::string_view output) {
@@ -300,7 +328,8 @@ MediaInfoProps parse_mediainfo(std::string_view output) {
     for (const std::string &line : py::splitlines(py::strip(output))) {
         const size_t equals = line.find('=');
         if (equals == std::string::npos) continue;
-        const std::string key = py::strip(std::string_view(line).substr(0, equals)), value = py::strip(std::string_view(line).substr(equals + 1));
+        const std::string key = py::strip(std::string_view(line).substr(0, equals)),
+                          value = py::strip(std::string_view(line).substr(equals + 1));
         if (value.empty()) continue;
         if (key == "mi_fps" || key == "mi_original_fps") {
             // a value that is no number leaves the field as it was
@@ -321,8 +350,8 @@ MediaInfoProps parse_mediainfo(std::string_view output) {
     return props;
 }
 
-VideoProperties video_properties(std::string_view name, const ToolAnswer &ffprobe, const std::function<ToolAnswer()> &mediainfo,
-                                 std::vector<std::string> &log) {
+VideoProperties video_properties(std::string_view name, const ToolAnswer &ffprobe,
+                                 const std::function<ToolAnswer()> &mediainfo, std::vector<std::string> &log) {
     log.push_back(std::format("[VideoProps] Detecting properties for: {}", name));
     VideoProperties props;
     if (!ffprobe.output) {
@@ -363,14 +392,16 @@ double video_fps(std::string_view name, const ToolAnswer &ffprobe, std::vector<s
     const json data = json::parse(*ffprobe.output, nullptr, false);
     if (data.is_discarded() || !data.is_object()) return failed("ffprobe's answer is not the JSON asked for");
     const auto streams = data.find("streams");
-    if (streams == data.end() || !streams->is_array() || streams->empty() || !(*streams)[0].is_object()) return failed("no video stream");
+    if (streams == data.end() || !streams->is_array() || streams->empty() || !(*streams)[0].is_object())
+        return failed("no video stream");
     const auto rate = (*streams)[0].find("r_frame_rate");
     if (rate == (*streams)[0].end() || !rate->is_string()) return failed("no r_frame_rate");
     const std::string text = rate->get<std::string>();
     double fps = 0;
     if (text.find('/') != std::string::npos) {
         const auto parts = two_parts(text);
-        const std::optional<double> num = parts ? py::to_float(parts->first) : std::nullopt, den = parts ? py::to_float(parts->second) : std::nullopt;
+        const std::optional<double> num = parts ? py::to_float(parts->first) : std::nullopt,
+                                    den = parts ? py::to_float(parts->second) : std::nullopt;
         if (!num || !den || *den == 0) return failed(std::format("r_frame_rate {} is no rate", py::repr_str(text)));
         fps = *num / *den;
     } else {
@@ -390,7 +421,8 @@ std::optional<std::pair<int64_t, int64_t>> frame_clock_rate(const VideoPropertie
     return props.fps_fraction;
 }
 
-VideoComparison compare_video_properties(const VideoProperties &source, const VideoProperties &target, std::vector<std::string> &log) {
+VideoComparison compare_video_properties(const VideoProperties &source, const VideoProperties &target,
+                                         std::vector<std::string> &log) {
     const std::string rule = "[VideoProps] ─────────────────────────────────────────";
     log.push_back(rule);
     log.push_back("[VideoProps] Comparing source vs target properties...");
@@ -399,7 +431,9 @@ VideoComparison compare_video_properties(const VideoProperties &source, const Vi
     result.pair_type = src_type + "+" + tgt_type;
     result.content_type_match = src_type == tgt_type;
     const double source_fps = source.fps, target_fps = target.fps;
-    const auto shown = [](const VideoProperties &p) { return p.is_dvd ? std::string("DVD") : p.codec_name.value_or("?"); };
+    const auto shown = [](const VideoProperties &p) {
+        return p.is_dvd ? std::string("DVD") : p.codec_name.value_or("?");
+    };
     log.push_back(std::format("[VideoProps] Source: {} @ {:.3f}fps ({})", src_type, source_fps, shown(source)));
     log.push_back(std::format("[VideoProps] Target: {} @ {:.3f}fps ({})", tgt_type, target_fps, shown(target)));
 
@@ -410,7 +444,8 @@ VideoComparison compare_video_properties(const VideoProperties &source, const Vi
         log.push_back(std::format("[VideoProps] FPS: MATCH ({:.3f} ≈ {:.3f})", source_fps, target_fps));
     } else {
         result.fps_match = false;
-        log.push_back(std::format("[VideoProps] FPS: MISMATCH ({:.3f} vs {:.3f}, diff={:.2f}%)", source_fps, target_fps, diff_pct));
+        log.push_back(std::format("[VideoProps] FPS: MISMATCH ({:.3f} vs {:.3f}, diff={:.2f}%)", source_fps, target_fps,
+                                  diff_pct));
     }
 
     // A PAL disc of film runs 25/23.976 faster
@@ -447,12 +482,15 @@ VideoComparison compare_video_properties(const VideoProperties &source, const Vi
                                  (std::fabs(target_fps - 29.970) < 0.1 && std::fabs(source_fps - 23.976) < 0.1);
         if (is_29_vs_23) {
             result.strategy = "cross-fps";
-            log.push_back(std::format("[VideoProps] Pair: {} → cross-fps (29.970↔23.976, 5:4 ratio)", result.pair_type));
-            result.warnings.push_back("Cross-FPS pair detected (29.970↔23.976) — frame mapping not yet implemented, will use correlation");
+            log.push_back(
+                std::format("[VideoProps] Pair: {} → cross-fps (29.970↔23.976, 5:4 ratio)", result.pair_type));
+            result.warnings.push_back(
+                "Cross-FPS pair detected (29.970↔23.976) — frame mapping not yet implemented, will use correlation");
         } else {
             result.strategy = "timestamp-based";
             log.push_back(std::format("[VideoProps] Pair: {} → timestamp-based", result.pair_type));
-            result.warnings.push_back(std::format("Mixed content types ({}) with non-standard FPS ratio", result.pair_type));
+            result.warnings.push_back(
+                std::format("Mixed content types ({}) with non-standard FPS ratio", result.pair_type));
         }
     } else if (result.pair_type.find("soft_telecine") != std::string::npos) {
         result.strategy = "timestamp-based";
@@ -462,10 +500,12 @@ VideoComparison compare_video_properties(const VideoProperties &source, const Vi
 
     // the lower confidence of the two (the source's when they are level)
     const auto rank = [](const std::string &c) { return c == "high" ? 3 : c == "medium" ? 2 : c == "low" ? 1 : 0; };
-    const std::string src_conf = source.detection_confidence.value_or("unknown"), tgt_conf = target.detection_confidence.value_or("unknown");
+    const std::string src_conf = source.detection_confidence.value_or("unknown"),
+                      tgt_conf = target.detection_confidence.value_or("unknown");
     result.detection_confidence = rank(tgt_conf) < rank(src_conf) ? tgt_conf : src_conf;
 
-    log.push_back(std::format("[VideoProps] Strategy: {} (pair: {}, confidence: {})", result.strategy, result.pair_type, result.detection_confidence));
+    log.push_back(std::format("[VideoProps] Strategy: {} (pair: {}, confidence: {})", result.strategy, result.pair_type,
+                              result.detection_confidence));
     for (const std::string &warning : result.warnings) log.push_back(std::format("[VideoProps] ⚠ {}", warning));
     log.push_back(rule);
     return result;
@@ -473,7 +513,8 @@ VideoComparison compare_video_properties(const VideoProperties &source, const Vi
 
 namespace {
 
-ToolAnswer ask(const std::vector<std::string> &command, const ToolLogOptions &options, const std::atomic<bool> *cancel) {
+ToolAnswer ask(const std::vector<std::string> &command, const ToolLogOptions &options,
+               const std::atomic<bool> *cancel) {
     Result<std::string> printed = run_tool(command, options, cancel);
     return {true, printed ? std::optional<std::string>(std::move(*printed)) : std::nullopt};
 }
@@ -484,17 +525,22 @@ void log_all(const std::vector<std::string> &lines) {
 
 } // namespace
 
-VideoProperties detect_video_properties(const std::string &video, const std::string &ffprobe, const std::string &mediainfo,
-                                        const ToolLogOptions &options, const std::atomic<bool> *cancel) {
+VideoProperties detect_video_properties(const std::string &video, const std::string &ffprobe,
+                                        const std::string &mediainfo, const ToolLogOptions &options,
+                                        const std::atomic<bool> *cancel) {
     const ToolAnswer probed = ask(video_properties_command(ffprobe, video), options, cancel);
-    const auto ask_mediainfo = [&] { return mediainfo.empty() ? ToolAnswer{false, std::nullopt} : ask(mediainfo_command(mediainfo, video), options, cancel); };
+    const auto ask_mediainfo = [&] {
+        return mediainfo.empty() ? ToolAnswer{false, std::nullopt}
+                                 : ask(mediainfo_command(mediainfo, video), options, cancel);
+    };
     std::vector<std::string> lines;
     VideoProperties props = video_properties(py::path_name(video), probed, ask_mediainfo, lines);
     log_all(lines);
     return props;
 }
 
-double detect_video_fps(const std::string &video, const std::string &ffprobe, const ToolLogOptions &options, const std::atomic<bool> *cancel) {
+double detect_video_fps(const std::string &video, const std::string &ffprobe, const ToolLogOptions &options,
+                        const std::atomic<bool> *cancel) {
     std::vector<std::string> lines;
     const double fps = video_fps(py::path_name(video), ask(video_fps_command(ffprobe, video), options, cancel), lines);
     log_all(lines);

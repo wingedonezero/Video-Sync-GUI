@@ -1,10 +1,10 @@
 #include "base/pytext.h"
 
+#include <charconv>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <format>
-#include <charconv>
-#include <cstdint>
 
 namespace vsg::py {
 
@@ -61,7 +61,9 @@ bool is_continuation(std::string_view bytes, size_t i, unsigned char low = 0x80,
 
 } // namespace
 
-int64_t round_half_even(double x) { return static_cast<int64_t>(std::nearbyint(x)); }
+int64_t round_half_even(double x) {
+    return static_cast<int64_t>(std::nearbyint(x));
+}
 
 double round_digits(double x, int ndigits) {
     if (!std::isfinite(x)) return x;
@@ -360,9 +362,13 @@ std::string lower(std::string_view text) {
     return out;
 }
 
-bool is_alnum(char32_t c) { return in_ranges(kIsAlnumRanges, c); }
+bool is_alnum(char32_t c) {
+    return in_ranges(kIsAlnumRanges, c);
+}
 
-bool is_alpha(char32_t c) { return in_ranges(kIsAlphaRanges, c); }
+bool is_alpha(char32_t c) {
+    return in_ranges(kIsAlphaRanges, c);
+}
 
 bool is_upper(std::string_view text) {
     bool capital = false;
@@ -418,7 +424,8 @@ std::optional<int64_t> to_int(std::string_view raw) {
         }
         const int digit = decimal_digit(text[i]);
         if (digit < 0) return std::nullopt;
-        if (__builtin_mul_overflow(value, 10, &value) || __builtin_sub_overflow(value, digit, &value)) return std::nullopt;
+        if (__builtin_mul_overflow(value, 10, &value) || __builtin_sub_overflow(value, digit, &value))
+            return std::nullopt;
         last_was_digit = true;
     }
     if (!last_was_digit) return std::nullopt;
@@ -447,7 +454,8 @@ std::optional<double> to_float(std::string_view raw) {
         bool last_was_digit = false;
         while (i < text.size()) {
             if (text[i] == U'_') {
-                if (!last_was_digit || i + 1 >= text.size() || decimal_digit(text[i + 1]) < 0) return static_cast<size_t>(-1);
+                if (!last_was_digit || i + 1 >= text.size() || decimal_digit(text[i + 1]) < 0)
+                    return static_cast<size_t>(-1);
                 last_was_digit = false;
                 i++;
                 continue;
@@ -530,8 +538,8 @@ std::vector<std::string> splitlines(std::string_view text) {
         while (last > 0 && (static_cast<unsigned char>(line[last - 1]) & 0xC0) == 0x80) last--;
         if (last == 0) continue;
         const Decoded d = decode_at(line, last - 1);
-        if (d.code == '\n' || d.code == '\r' || d.code == 0x0B || d.code == 0x0C || (d.code >= 0x1C && d.code <= 0x1E) ||
-            d.code == 0x85 || d.code == 0x2028 || d.code == 0x2029)
+        if (d.code == '\n' || d.code == '\r' || d.code == 0x0B || d.code == 0x0C ||
+            (d.code >= 0x1C && d.code <= 0x1E) || d.code == 0x85 || d.code == 0x2028 || d.code == 0x2029)
             line.resize(last - 1);
     }
     return out;

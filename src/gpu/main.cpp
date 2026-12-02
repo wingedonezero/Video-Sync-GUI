@@ -114,7 +114,8 @@ std::string checksum(const torch::Tensor &tensor) {
 
 // A value of the file as JSON. Tensors go to `tensors` under their path
 // ("state.encoder.0.conv.weight") and leave their path in their place.
-nlohmann::json describe(const vsg::gpu::Checkpoint &file, const vsg::gpu::Value &value, const std::string &path, nlohmann::json &tensors) {
+nlohmann::json describe(const vsg::gpu::Checkpoint &file, const vsg::gpu::Value &value, const std::string &path,
+                        nlohmann::json &tensors) {
     using vsg::gpu::Value;
     switch (value.kind) {
     case Value::Kind::None: return nullptr;
@@ -127,13 +128,15 @@ nlohmann::json describe(const vsg::gpu::Checkpoint &file, const vsg::gpu::Value 
     case Value::Kind::Tuple:
     case Value::Kind::List: {
         nlohmann::json list = nlohmann::json::array();
-        for (size_t i = 0; i < value.items.size(); i++) list.push_back(describe(file, *value.items[i], path + "." + std::to_string(i), tensors));
+        for (size_t i = 0; i < value.items.size(); i++)
+            list.push_back(describe(file, *value.items[i], path + "." + std::to_string(i), tensors));
         return list;
     }
     case Value::Kind::Dict: {
         nlohmann::json object = nlohmann::json::object();
         for (const auto &[key, item] : value.pairs) {
-            const std::string name = key->kind == Value::Kind::Text ? key->text : describe(file, *key, path, tensors).dump();
+            const std::string name =
+                key->kind == Value::Kind::Text ? key->text : describe(file, *key, path, tensors).dump();
             object[name] = describe(file, *item, path.empty() ? name : path + "." + name, tensors);
         }
         return object;
@@ -142,10 +145,14 @@ nlohmann::json describe(const vsg::gpu::Checkpoint &file, const vsg::gpu::Value 
         if (vsg::gpu::Checkpoint::is_tensor(value)) {
             const torch::Tensor tensor = file.tensor(value);
             std::vector<int64_t> shape(tensor.sizes().begin(), tensor.sizes().end());
-            tensors.push_back({{"name", path}, {"dtype", torch::toString(tensor.scalar_type())}, {"shape", shape}, {"checksum", checksum(tensor)}});
+            tensors.push_back({{"name", path},
+                               {"dtype", torch::toString(tensor.scalar_type())},
+                               {"shape", shape},
+                               {"checksum", checksum(tensor)}});
             return {{"tensor", path}};
         }
-        nlohmann::json call = {{"call", value.items[0]->text}, {"args", describe(file, *value.items[1], path, tensors)}};
+        nlohmann::json call = {{"call", value.items[0]->text},
+                               {"args", describe(file, *value.items[1], path, tensors)}};
         if (value.items.size() > 2) call["state"] = describe(file, *value.items[2], path, tensors);
         return call;
     }
@@ -161,10 +168,13 @@ nlohmann::json describe(const vsg::gpu::Checkpoint &file, const vsg::gpu::Value 
 int task_htdemucs_forward(const char *request_path) {
     std::ifstream in(request_path, std::ios::binary);
     if (!in) throw std::runtime_error(std::string("cannot read the request ") + request_path);
-    const nlohmann::json request = nlohmann::json::parse(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
+    const nlohmann::json request =
+        nlohmann::json::parse(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
     const int64_t channels = request.at("channels").get<int64_t>(), samples = request.at("samples").get<int64_t>();
     if (request.contains("memory_share"))
-        ::setenv("PYTORCH_ALLOC_CONF", ("per_process_memory_fraction:" + std::to_string(request.at("memory_share").get<double>())).c_str(), 0);
+        ::setenv("PYTORCH_ALLOC_CONF",
+                 ("per_process_memory_fraction:" + std::to_string(request.at("memory_share").get<double>())).c_str(),
+                 0);
     torch::NoGradGuard no_grad;
     const torch::Device device(torch::cuda::is_available() ? torch::kCUDA : torch::kCPU);
     const vsg::gpu::Checkpoint file(request.at("weights").get<std::string>());
@@ -174,7 +184,8 @@ int task_htdemucs_forward(const char *request_path) {
         at::globalContext().setSDPUseFlash(true);
         at::globalContext().setSDPUseMemEfficient(true);
     }
-    const vsg::gpu::Input input(request.at("input").get<std::string>(), static_cast<size_t>(channels * samples) * sizeof(float));
+    const vsg::gpu::Input input(request.at("input").get<std::string>(),
+                                static_cast<size_t>(channels * samples) * sizeof(float));
     const torch::Tensor mix =
         torch::from_blob(const_cast<void *>(input.data()), {1, channels, samples}, torch::kFloat32).to(device);
     std::vector<std::pair<std::string, torch::Tensor>> taps;
@@ -190,11 +201,14 @@ int task_htdemucs_forward(const char *request_path) {
     nlohmann::json stages = nlohmann::json::array();
     for (const auto &[name, value] : taps) {
         const torch::Tensor on_cpu = value.to(torch::kCPU);
-        stages.push_back({{"name", name}, {"shape", std::vector<int64_t>(on_cpu.sizes().begin(), on_cpu.sizes().end())}, {"checksum", checksum(on_cpu)}});
+        stages.push_back({{"name", name},
+                          {"shape", std::vector<int64_t>(on_cpu.sizes().begin(), on_cpu.sizes().end())},
+                          {"checksum", checksum(on_cpu)}});
         if (request.contains("tap_dir")) write(request.at("tap_dir").get<std::string>() + "/" + name + ".f32", on_cpu);
     }
     if (request.contains("output")) write(request.at("output").get<std::string>(), out);
-    vsg::worker::send_result({{"device", device.is_cuda() ? "cuda" : "cpu"}, {"sources", model.sources()}, {"stages", stages}});
+    vsg::worker::send_result(
+        {{"device", device.is_cuda() ? "cuda" : "cpu"}, {"sources", model.sources()}, {"stages", stages}});
     return 0;
 }
 

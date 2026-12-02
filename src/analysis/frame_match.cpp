@@ -29,7 +29,9 @@ struct Log {
     void warn(Msg code, std::string text) const { add({LogLevel::Warning, code, kTag + std::move(text)}); }
 };
 
-double rate(const Rational &fps) { return static_cast<double>(fps.num()) / static_cast<double>(fps.den()); }
+double rate(const Rational &fps) {
+    return static_cast<double>(fps.num()) / static_cast<double>(fps.den());
+}
 
 // collections.Counter(values).most_common(1)[0]: the value seen most often,
 // the one seen first among equals.
@@ -95,7 +97,8 @@ TimelineProbe probe_timeline(int64_t num_frames, double fps, double start_pts_s,
     return {false, num_frames, missing, hi, time_s(hi)};
 }
 
-SlideScores cosine_slide(std::span<const float> source, std::span<const float> target, int64_t dim, float match_threshold) {
+SlideScores cosine_slide(std::span<const float> source, std::span<const float> target, int64_t dim,
+                         float match_threshold) {
     SlideScores out;
     if (dim <= 0) return out;
     const size_t d = static_cast<size_t>(dim);
@@ -136,7 +139,8 @@ SlideScores cosine_slide(std::span<const float> source, std::span<const float> t
         // numpy's mean of 32-bit floats: their 32-bit sum over the count, the
         // division done in 64 bits and the answer cut back to 32
         const float total = s_rows ? np::sum(std::span<const float>(pair_sims)) : 0.0F;
-        out.scores[p] = static_cast<double>(static_cast<float>(static_cast<double>(total) / static_cast<double>(s_rows)));
+        out.scores[p] =
+            static_cast<double>(static_cast<float>(static_cast<double>(total) / static_cast<double>(s_rows)));
         out.match_counts[p] = matches;
     }
     return out;
@@ -150,19 +154,24 @@ double score_gradient(std::span<const double> scores, int64_t best_pos) {
     for (int64_t delta = 1; delta <= 5; delta++)
         for (const int64_t sign : {-1, 1}) {
             const int64_t pos = best_pos + sign * delta;
-            if (pos >= 0 && pos < count) gradients.push_back((peak - scores[static_cast<size_t>(pos)]) / static_cast<double>(delta));
+            if (pos >= 0 && pos < count)
+                gradients.push_back((peak - scores[static_cast<size_t>(pos)]) / static_cast<double>(delta));
         }
     return gradients.empty() ? 0.0 : np::mean(gradients);
 }
 
 FrameMatchResult unknown_backend(const MatchInputs &inputs, const std::string &backend_name, const std::string &error) {
     FrameMatchResult match = fallback(inputs, "fallback-unknown-backend", backend_name, error);
-    Log{match.log, inputs.on_note}.warn(Msg::FrameMatchFallback, std::format("Unknown backend '{}': {}", backend_name, error));
+    Log{match.log, inputs.on_note}.warn(Msg::FrameMatchFallback,
+                                        std::format("Unknown backend '{}': {}", backend_name, error));
     return match;
 }
 
-FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &backend, const std::function<Result<MatchClips>()> &open, const Clock &clock) {
-    const Clock now = clock ? clock : Clock([] { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); });
+FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &backend,
+                              const std::function<Result<MatchClips>()> &open, const Clock &clock) {
+    const Clock now = clock ? clock : Clock([] {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    });
     std::vector<Note> notes;
     const Log log{notes, inputs.on_note};
     const auto give_up = [&](std::string reason, std::string error = {}) {
@@ -186,8 +195,8 @@ FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &bac
     const int64_t window_sec = inputs.settings.video_verified_window_seconds;
     const int64_t slide_range_sec = inputs.settings.video_verified_slide_range_seconds;
     const int64_t num_positions = inputs.settings.video_verified_num_positions;
-    log.info(std::format("Window: {}s, Slide: ±{}s, Positions: {}, Batch: {}", window_sec, slide_range_sec, num_positions,
-                         inputs.settings.video_verified_batch_size));
+    log.info(std::format("Window: {}s, Slide: ±{}s, Positions: {}, Batch: {}", window_sec, slide_range_sec,
+                         num_positions, inputs.settings.video_verified_batch_size));
 
     // ---- the two videos ----
     const Result<MatchClips> clips = open();
@@ -208,8 +217,10 @@ FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &bac
     const double src_start_pts_s = source.start_pts_s;
     const double tgt_start_pts_s = target.start_pts_s;
 
-    log.info(std::format("Source: {}f @ {:.3f}fps, {}x{}  start_pts={:+.6f}s", source.frames, src_fps, source.width, source.height, src_start_pts_s));
-    log.info(std::format("Target: {}f @ {:.3f}fps, {}x{}  start_pts={:+.6f}s", target.frames, tgt_fps, target.width, target.height, tgt_start_pts_s));
+    log.info(std::format("Source: {}f @ {:.3f}fps, {}x{}  start_pts={:+.6f}s", source.frames, src_fps, source.width,
+                         source.height, src_start_pts_s));
+    log.info(std::format("Target: {}f @ {:.3f}fps, {}x{}  start_pts={:+.6f}s", target.frames, tgt_fps, target.width,
+                         target.height, tgt_start_pts_s));
 
     // ---- do frame numbers and times agree? ----
     // A file with missing frame slots keeps its times but its frame numbers no
@@ -218,20 +229,27 @@ FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &bac
     // real times. This check is to tell which kind of file each is.
     const TimelineProbe src_probe = probe_timeline(source.frames, src_fps, src_start_pts_s, source.time_s);
     const TimelineProbe tgt_probe = probe_timeline(target.frames, tgt_fps, tgt_start_pts_s, target.time_s);
-    for (const auto &[label, probe] : {std::pair<const char *, const TimelineProbe &>{"Source", src_probe}, {"Target", tgt_probe}}) {
+    for (const auto &[label, probe] :
+         {std::pair<const char *, const TimelineProbe &>{"Source", src_probe}, {"Target", tgt_probe}}) {
         if (probe.ok && *probe.ok) {
             log.info(std::format("Timeline integrity: {} OK (no pts gaps)", label));
         } else if (!probe.ok) {
-            log.warn(Msg::FrameMatchTimeline,
-                     std::format("⚠ Timeline integrity: {} timestamps unavailable — cannot verify frame-index ↔ wall-clock mapping", label));
+            log.warn(
+                Msg::FrameMatchTimeline,
+                std::format(
+                    "⚠ Timeline integrity: {} timestamps unavailable — cannot verify frame-index ↔ wall-clock mapping",
+                    label));
         } else {
             const std::string where = probe.first_divergence_time_s
-                                          ? std::format("first gap at ~{:.3f}s (frame index {})", *probe.first_divergence_time_s, *probe.first_divergence_index)
+                                          ? std::format("first gap at ~{:.3f}s (frame index {})",
+                                                        *probe.first_divergence_time_s, *probe.first_divergence_index)
                                           : std::string("location unknown");
             log.warn(Msg::FrameMatchTimeline,
-                     std::format("⚠ Timeline integrity: {} has {} {} frame slot(s) — {}", label, std::abs(probe.missing_slots),
-                                 probe.missing_slots > 0 ? "missing" : "extra", where));
-            log.info(std::format("  {} frame indices diverge from wall-clock after this point; offsets will be computed from real timestamps.", label));
+                     std::format("⚠ Timeline integrity: {} has {} {} frame slot(s) — {}", label,
+                                 std::abs(probe.missing_slots), probe.missing_slots > 0 ? "missing" : "extra", where));
+            log.info(std::format("  {} frame indices diverge from wall-clock after this point; offsets will be "
+                                 "computed from real timestamps.",
+                                 label));
         }
     }
 
@@ -248,17 +266,21 @@ FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &bac
         log.info(std::format("  Source start_pts: {:+.6f}s", src_start_pts_s));
         log.info(std::format("  Target start_pts: {:+.6f}s", tgt_start_pts_s));
         log.info(std::format("  Delta:            {:+.6f}s = {:+d} frames", pts_delta_s, pts_delta_frames));
-        log.info(std::format("  Action: target window center shifted by {:+d} frames so search is centered on wall-clock equality", pts_delta_frames));
+        log.info(std::format(
+            "  Action: target window center shifted by {:+d} frames so search is centered on wall-clock equality",
+            pts_delta_frames));
         log.info("  Cause:  source has non-zero PTS origin (container metadata preserves a wall-clock offset)");
         log.info("  Output: matcher will return a WALL-CLOCK offset, which is what sub timing uses");
-        log.info("  REVIEW: this source will be flagged in the final audit — please verify subs manually in the output");
+        log.info(
+            "  REVIEW: this source will be flagged in the final audit — please verify subs manually in the output");
         log.info("─────────────────────────────────────");
     }
 
     // ---- the two rates must be the same ----
     const double fps_ratio = std::max(src_fps, tgt_fps) / std::min(src_fps, tgt_fps);
     if (fps_ratio > 1.01) {
-        log.warn(Msg::FrameMatchFallback, std::format("WARNING: FPS mismatch ({:.3f} vs {:.3f}), ratio={:.4f}", src_fps, tgt_fps, fps_ratio));
+        log.warn(Msg::FrameMatchFallback,
+                 std::format("WARNING: FPS mismatch ({:.3f} vs {:.3f}), ratio={:.4f}", src_fps, tgt_fps, fps_ratio));
         log.info("Cross-fps matching not yet supported in production");
         log.info("Falling back to audio correlation");
         FrameMatchResult match = give_up("fallback-cross-fps");
@@ -328,19 +350,24 @@ FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &bac
         // (a window of no frames: the Python backends start by taking the
         // first frame number of the list, and Python's words for that failing
         // are these)
-        Result<FrameDescriptors> src_desc = src_frames.empty() ? Result<FrameDescriptors>(fail(Msg::FrameMatchPositionFailed, "list index out of range"))
-                                                               : backend.describe(false, src_frames);
-        Result<FrameDescriptors> tgt_desc = src_desc ? backend.describe(true, tgt_frames) : Result<FrameDescriptors>(std::unexpected(src_desc.error()));
+        Result<FrameDescriptors> src_desc =
+            src_frames.empty()
+                ? Result<FrameDescriptors>(fail(Msg::FrameMatchPositionFailed, "list index out of range"))
+                : backend.describe(false, src_frames);
+        Result<FrameDescriptors> tgt_desc =
+            src_desc ? backend.describe(true, tgt_frames) : Result<FrameDescriptors>(std::unexpected(src_desc.error()));
         if (src_desc && tgt_desc) {
             const auto wrong = [](const FrameDescriptors &d, size_t rows) {
                 return d.dim <= 0 || d.values.size() != rows * static_cast<size_t>(d.dim);
             };
-            if (wrong(*src_desc, src_frames.size()) || wrong(*tgt_desc, tgt_frames.size()) || src_desc->dim != tgt_desc->dim)
+            if (wrong(*src_desc, src_frames.size()) || wrong(*tgt_desc, tgt_frames.size()) ||
+                src_desc->dim != tgt_desc->dim)
                 tgt_desc = fail(Msg::FrameMatchPositionFailed, "the descriptors are not one row per frame");
         }
         if (!src_desc || !tgt_desc) {
             const Error &error = src_desc ? tgt_desc.error() : src_desc.error();
-            log.warn(Msg::FrameMatchPositionFailed, std::format("  [{}/{}] {:.0f}% — BACKEND ERROR: {}", i + 1, num_positions, pct, error.text));
+            log.warn(Msg::FrameMatchPositionFailed,
+                     std::format("  [{}/{}] {:.0f}% — BACKEND ERROR: {}", i + 1, num_positions, pct, error.text));
             continue;
         }
         SlideScores slide = cosine_slide(src_desc->values, tgt_desc->values, src_desc->dim);
@@ -379,14 +406,18 @@ FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &bac
         const int64_t matches = slide.match_counts[static_cast<size_t>(best_pos)];
         const int64_t total = static_cast<int64_t>(src_frames.size());
 
-        results.push_back({pct, src_start, offset_frames, offset_ms, index_offset_frames, divergence_frames, pts_based, score, matches, total, gradient, dt});
+        results.push_back({pct, src_start, offset_frames, offset_ms, index_offset_frames, divergence_frames, pts_based,
+                           score, matches, total, gradient, dt});
 
-        const std::string divergence_note = divergence_frames != 0
-                                                ? std::format(" [timeline-gap corrected from index {:+d}f]", index_offset_frames)
-                                                : (pts_based ? "" : " [index-math: timestamps unavailable]");
-        log.info(std::format("  [{}/{}] {:.0f}% @{}f → offset={:+d}f ({:+.1f}ms) score={:.4f} match={}/{} grad={:.4f}/f ({:.1f}s){}", i + 1, num_positions, pct,
-                             src_start, offset_frames, offset_ms, score, matches, total, gradient, dt, divergence_note));
-        landscapes.push_back({pct, std::move(slide.scores), std::move(slide.match_counts), best_pos, tgt_window_start, src_start, divergence_frames});
+        const std::string divergence_note =
+            divergence_frames != 0 ? std::format(" [timeline-gap corrected from index {:+d}f]", index_offset_frames)
+                                   : (pts_based ? "" : " [index-math: timestamps unavailable]");
+        log.info(std::format(
+            "  [{}/{}] {:.0f}% @{}f → offset={:+d}f ({:+.1f}ms) score={:.4f} match={}/{} grad={:.4f}/f ({:.1f}s){}",
+            i + 1, num_positions, pct, src_start, offset_frames, offset_ms, score, matches, total, gradient, dt,
+            divergence_note));
+        landscapes.push_back({pct, std::move(slide.scores), std::move(slide.match_counts), best_pos, tgt_window_start,
+                              src_start, divergence_frames});
     }
 
     const double dt_total = now() - t_total_start;
@@ -429,31 +460,38 @@ FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &bac
     const double min_score = *std::min_element(scores_list.begin(), scores_list.end());
     const double max_score = *std::max_element(scores_list.begin(), scores_list.end());
     const double mean_gradient = np::mean(gradients);
-    const std::string confidence =
-        consensus_ratio >= 0.9 && mean_score >= 0.98 ? "HIGH" : consensus_ratio >= 0.7 && mean_score >= 0.95 ? "MEDIUM" : "LOW";
+    const std::string confidence = consensus_ratio >= 0.9 && mean_score >= 0.98   ? "HIGH"
+                                   : consensus_ratio >= 0.7 && mean_score >= 0.95 ? "MEDIUM"
+                                                                                  : "LOW";
 
     log.info("═══════════════════════════════════════");
     log.info("RESULTS SUMMARY");
     log.info("═══════════════════════════════════════");
-    log.info(std::format("Consensus: {:+d}f = {:+.1f}ms ({}/{} positions)", consensus_frames, consensus_ms, consensus_count, count));
+    log.info(std::format("Consensus: {:+d}f = {:+.1f}ms ({}/{} positions)", consensus_frames, consensus_ms,
+                         consensus_count, count));
 
     // one line on the timeline in every case, so "normal" is said, not left out
     if (timeline_correction_applied) {
         log.warn(Msg::FrameMatchTimeline,
-                 std::format("⚠ TIMELINE GAP CORRECTION APPLIED: frame-index match was {:+d}f ({:+.1f}ms) but real timestamps give {:+d}f ({:+.1f}ms)",
-                             index_consensus_frames, static_cast<double>(index_consensus_frames) * src_frame_dur_ms, consensus_frames, consensus_ms));
-        log.info("  A container has dropped/extra frame slots; the wall-clock (timestamp) offset is authoritative for subtitles.");
+                 std::format("⚠ TIMELINE GAP CORRECTION APPLIED: frame-index match was {:+d}f ({:+.1f}ms) but real "
+                             "timestamps give {:+d}f ({:+.1f}ms)",
+                             index_consensus_frames, static_cast<double>(index_consensus_frames) * src_frame_dur_ms,
+                             consensus_frames, consensus_ms));
+        log.info("  A container has dropped/extra frame slots; the wall-clock (timestamp) offset is authoritative for "
+                 "subtitles.");
     } else if (positions_pts_based == count) {
         log.info("Timeline check: OK — frame-index and wall-clock offsets agree at all positions");
     }
     if (positions_pts_based < count)
         log.warn(Msg::FrameMatchTimeline,
-                 std::format("⚠ Timeline check: {}/{} position(s) had no timestamps and used frame-index math", count - positions_pts_based, count));
+                 std::format("⚠ Timeline check: {}/{} position(s) had no timestamps and used frame-index math",
+                             count - positions_pts_based, count));
     if (divergence_inconsistent) {
         std::string list;
         for (const int64_t d : divergences) list += (list.empty() ? "" : ", ") + std::to_string(d);
-        log.warn(Msg::FrameMatchTimeline,
-                 std::format("⚠ Timeline divergence is INCONSISTENT across positions ([{}]) — possible mid-file timestamp anomaly; verify output manually", list));
+        log.warn(Msg::FrameMatchTimeline, std::format("⚠ Timeline divergence is INCONSISTENT across positions ([{}]) — "
+                                                      "possible mid-file timestamp anomaly; verify output manually",
+                                                      list));
     }
     log.info(std::format("Mean score: {:.4f}, Range: [{:.4f}, {:.4f}]", mean_score, min_score, max_score));
     log.info(std::format("Mean gradient: {:.4f}/frame", mean_gradient));
@@ -472,12 +510,14 @@ FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &bac
         const int64_t slides = static_cast<int64_t>(land.scores.size());
         const int64_t best_off_f = labelled_offset(land, land.best_pos, pts_delta_frames);
         log.info(std::format("  Landscape {:.0f}%: peak {:+d}f ({:+.1f}ms) score={:.4f}", land.position_pct, best_off_f,
-                             static_cast<double>(best_off_f) * src_frame_dur_ms, land.scores[static_cast<size_t>(land.best_pos)]));
+                             static_cast<double>(best_off_f) * src_frame_dur_ms,
+                             land.scores[static_cast<size_t>(land.best_pos)]));
         for (int64_t delta = -5; delta <= 5; delta++) {
             const int64_t pos = land.best_pos + delta;
             if (pos < 0 || pos >= slides) continue;
             const int64_t off_f = labelled_offset(land, pos, pts_delta_frames);
-            log.info(std::format("    {:+4d}f ({:+7.1f}ms): {:.4f}{}", off_f, static_cast<double>(off_f) * src_frame_dur_ms, land.scores[static_cast<size_t>(pos)],
+            log.info(std::format("    {:+4d}f ({:+7.1f}ms): {:.4f}{}", off_f,
+                                 static_cast<double>(off_f) * src_frame_dur_ms, land.scores[static_cast<size_t>(pos)],
                                  delta == 0 ? " ★" : ""));
         }
     }
@@ -521,7 +561,8 @@ FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &bac
         std::string key = inputs.source_key.empty() ? std::string("unknown") : inputs.source_key;
         std::erase(key, ' ');
         const std::string path =
-            py::path_join(inputs.debug_folder, std::format("{}_{}_{}_sliding.txt", py::path_stem(inputs.target_video), key, backend.name));
+            py::path_join(inputs.debug_folder,
+                          std::format("{}_{}_{}_sliding.txt", py::path_stem(inputs.target_video), key, backend.name));
         std::error_code failed;
         std::filesystem::create_directories(inputs.debug_folder, failed);
         std::ofstream out(path, std::ios::binary | std::ios::trunc);
@@ -537,8 +578,9 @@ FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &bac
 
     log.info(std::format("Video-verified offset: {:+.3f}ms ({})", match.video_offset_ms, backend.name));
     if (pts_correction_applied)
-        log.info(std::format("  (wall-clock; raw frame-index match included {:+d}f / {:+.1f}ms of PTS label offset which has been removed)", pts_delta_frames,
-                             pts_delta_s * 1000));
+        log.info(std::format("  (wall-clock; raw frame-index match included {:+d}f / {:+.1f}ms of PTS label offset "
+                             "which has been removed)",
+                             pts_delta_frames, pts_delta_s * 1000));
     log.info(std::format("+ Global shift: {:+.3f}ms", global_shift_ms));
     log.info(std::format("= Final offset: {:+.3f}ms", match.final_offset_ms));
     log.info("═══════════════════════════════════════");
@@ -561,38 +603,43 @@ std::string frame_match_report(const MatchInputs &inputs, const FrameMatchResult
     lines.push_back(std::format("Target FPS: {:.3f}", match.target_fps.value_or(0)));
     lines.push_back(std::format("Frame duration: {:.2f}ms", src_frame_dur_ms));
     lines.push_back(std::format("Audio correlation: {:+.3f}ms", match.audio_correlation_ms));
-    if (match.pts_delta_frames != 0) lines.push_back(std::format("PTS delta correction applied: {:+d} frames", match.pts_delta_frames));
+    if (match.pts_delta_frames != 0)
+        lines.push_back(std::format("PTS delta correction applied: {:+d} frames", match.pts_delta_frames));
     lines.push_back("");
 
     // the check of frame numbers against times, so the report can be read without the job's log
     lines.push_back(light);
     lines.push_back("TIMELINE INTEGRITY (frame-index <-> wall-clock)");
     lines.push_back(light);
-    for (const auto &[label, probe] : {std::pair<const char *, const TimelineProbe &>{"Source", match.timeline_src}, {"Target", match.timeline_tgt}}) {
+    for (const auto &[label, probe] : {std::pair<const char *, const TimelineProbe &>{"Source", match.timeline_src},
+                                       {"Target", match.timeline_tgt}}) {
         if (!probe.ok) {
             lines.push_back(std::format("  {}: UNVERIFIED (container timestamps unavailable)", label));
         } else if (*probe.ok) {
             lines.push_back(std::format("  {}: OK (no pts gaps)", label));
         } else {
-            const std::string where =
-                probe.first_divergence_time_s
-                    ? std::format(" — first gap at ~{:.3f}s (frame index {})", *probe.first_divergence_time_s, *probe.first_divergence_index)
-                    : std::string();
-            lines.push_back(
-                std::format("  {}: {} {} frame slot(s){}", label, std::abs(probe.missing_slots), probe.missing_slots > 0 ? "missing" : "extra", where));
+            const std::string where = probe.first_divergence_time_s
+                                          ? std::format(" — first gap at ~{:.3f}s (frame index {})",
+                                                        *probe.first_divergence_time_s, *probe.first_divergence_index)
+                                          : std::string();
+            lines.push_back(std::format("  {}: {} {} frame slot(s){}", label, std::abs(probe.missing_slots),
+                                        probe.missing_slots > 0 ? "missing" : "extra", where));
         }
     }
     const double consensus_ms = match.video_offset_ms;
     if (match.timeline_correction_frames != 0) {
-        lines.push_back(std::format("  GAP CORRECTION APPLIED: frame-index consensus was {:+d}f ({:+.1f}ms); real timestamps give {:+d}f ({:+.1f}ms)",
-                                    match.index_consensus_frames, static_cast<double>(match.index_consensus_frames) * src_frame_dur_ms, match.frame_offset,
-                                    consensus_ms));
+        lines.push_back(std::format("  GAP CORRECTION APPLIED: frame-index consensus was {:+d}f ({:+.1f}ms); real "
+                                    "timestamps give {:+d}f ({:+.1f}ms)",
+                                    match.index_consensus_frames,
+                                    static_cast<double>(match.index_consensus_frames) * src_frame_dur_ms,
+                                    match.frame_offset, consensus_ms));
         lines.push_back("  Offsets below are wall-clock (timestamp-based) values — authoritative for subtitles.");
     } else {
         lines.push_back("  No correction needed: frame-index and wall-clock offsets agree.");
     }
     lines.push_back("");
-    lines.push_back(std::format("RESULT: {:+d}f = {:+.1f}ms ({}/{} consensus)", match.frame_offset, consensus_ms, match.consensus_count, match.positions.size()));
+    lines.push_back(std::format("RESULT: {:+d}f = {:+.1f}ms ({}/{} consensus)", match.frame_offset, consensus_ms,
+                                match.consensus_count, match.positions.size()));
     lines.push_back(std::format("Confidence: {}", match.confidence));
     lines.push_back(std::format("Mean score: {:.4f}", match.mean_score));
     lines.push_back(std::format("Total time: {:.1f}s", match.total_time_s));
@@ -602,10 +649,13 @@ std::string frame_match_report(const MatchInputs &inputs, const FrameMatchResult
     lines.push_back("PER-POSITION RESULTS");
     lines.push_back(light);
     for (const MatchPosition &r : match.positions) {
-        const std::string note = r.divergence_frames != 0 ? std::format(" [gap-corrected from index {:+d}f]", r.index_offset_frames)
-                                                          : (r.pts_based ? "" : " [index-math]");
-        lines.push_back(std::format("  {:5.1f}% @{:6d}f: offset={:+4d}f ({:+8.1f}ms) score={:.4f} match={}/{} grad={:.4f}/f ({:.1f}s){}", r.position_pct,
-                                    r.src_start, r.offset_frames, r.offset_ms, r.score, r.matches, r.total, r.gradient, r.time_s, note));
+        const std::string note = r.divergence_frames != 0
+                                     ? std::format(" [gap-corrected from index {:+d}f]", r.index_offset_frames)
+                                     : (r.pts_based ? "" : " [index-math]");
+        lines.push_back(std::format(
+            "  {:5.1f}% @{:6d}f: offset={:+4d}f ({:+8.1f}ms) score={:.4f} match={}/{} grad={:.4f}/f ({:.1f}s){}",
+            r.position_pct, r.src_start, r.offset_frames, r.offset_ms, r.score, r.matches, r.total, r.gradient,
+            r.time_s, note));
     }
     lines.push_back("");
 
@@ -616,8 +666,10 @@ std::string frame_match_report(const MatchInputs &inputs, const FrameMatchResult
         const int64_t slides = static_cast<int64_t>(land.scores.size());
         const int64_t best_off_f = labelled_offset(land, land.best_pos, match.pts_delta_frames);
         lines.push_back("");
-        lines.push_back(std::format("  Position {:.0f}% (src={}) — peak: {:+d}f ({:+.1f}ms) score={:.4f}", land.position_pct, land.src_start, best_off_f,
-                                    static_cast<double>(best_off_f) * src_frame_dur_ms, land.scores[static_cast<size_t>(land.best_pos)]));
+        lines.push_back(std::format("  Position {:.0f}% (src={}) — peak: {:+d}f ({:+.1f}ms) score={:.4f}",
+                                    land.position_pct, land.src_start, best_off_f,
+                                    static_cast<double>(best_off_f) * src_frame_dur_ms,
+                                    land.scores[static_cast<size_t>(land.best_pos)]));
         for (int64_t delta = -15; delta <= 15; delta++) {
             const int64_t pos = land.best_pos + delta;
             if (pos < 0 || pos >= slides) continue;
@@ -627,8 +679,9 @@ std::string frame_match_report(const MatchInputs &inputs, const FrameMatchResult
             const double bar_value = std::max(0.0, (score - 0.3) * 60);
             std::string bar;
             for (int64_t b = 0; b < static_cast<int64_t>(bar_value); b++) bar += "█";
-            lines.push_back(
-                std::format("    {:+4d}f ({:+7.1f}ms): {:.4f} {}{}", off_f, static_cast<double>(off_f) * src_frame_dur_ms, score, bar, delta == 0 ? " ★" : ""));
+            lines.push_back(std::format("    {:+4d}f ({:+7.1f}ms): {:.4f} {}{}", off_f,
+                                        static_cast<double>(off_f) * src_frame_dur_ms, score, bar,
+                                        delta == 0 ? " ★" : ""));
         }
     }
     std::string text;
@@ -636,19 +689,25 @@ std::string frame_match_report(const MatchInputs &inputs, const FrameMatchResult
     return text;
 }
 
-bool wants_cross_check(const FrameMatchResult &primary, const std::string &primary_backend, const std::string &cross_backend, std::vector<Note> &log) {
+bool wants_cross_check(const FrameMatchResult &primary, const std::string &primary_backend,
+                       const std::string &cross_backend, std::vector<Note> &log) {
     if (primary.reason.starts_with("fallback")) {
         log.push_back({LogLevel::Warning, Msg::FrameMatchFallback,
-                       std::format("[VideoVerified] ⚠ Video verification FAILED ({}) — using audio-only correlation; skipping cross-check", primary.reason)});
+                       std::format("[VideoVerified] ⚠ Video verification FAILED ({}) — using audio-only correlation; "
+                                   "skipping cross-check",
+                                   primary.reason)});
         return false;
     }
     if (cross_backend == "none" || cross_backend == primary_backend) return false;
-    log.push_back({LogLevel::Info, Msg::None, std::format("[VideoVerified] Cross-check enabled — running second pass with backend={}", cross_backend)});
+    log.push_back(
+        {LogLevel::Info, Msg::None,
+         std::format("[VideoVerified] Cross-check enabled — running second pass with backend={}", cross_backend)});
     return true;
 }
 
-CrossCheck cross_check(const FrameMatchResult &primary, const FrameMatchResult &cross, const std::string &primary_backend, const std::string &cross_backend,
-                       int64_t tolerance_frames, std::vector<Note> &log) {
+CrossCheck cross_check(const FrameMatchResult &primary, const FrameMatchResult &cross,
+                       const std::string &primary_backend, const std::string &cross_backend, int64_t tolerance_frames,
+                       std::vector<Note> &log) {
     CrossCheck out;
     out.backend = cross_backend;
     out.offset_ms = cross.final_offset_ms;
@@ -665,16 +724,20 @@ CrossCheck cross_check(const FrameMatchResult &primary, const FrameMatchResult &
         out.agreed = out.diff_frames <= static_cast<double>(tolerance_frames);
     }
     if (out.failed) {
-        log.push_back({LogLevel::Warning, Msg::FrameMatchCrossCheck,
-                       std::format("[VideoVerified] ⚠ Cross-check backend {} FAILED ({}) — primary result stands unconfirmed", cross_backend,
-                                   cross.reason.empty() ? "no result" : cross.reason)});
+        log.push_back(
+            {LogLevel::Warning, Msg::FrameMatchCrossCheck,
+             std::format("[VideoVerified] ⚠ Cross-check backend {} FAILED ({}) — primary result stands unconfirmed",
+                         cross_backend, cross.reason.empty() ? "no result" : cross.reason)});
     } else if (!out.agreed) {
         log.push_back({LogLevel::Warning, Msg::FrameMatchCrossCheck,
-                       std::format("[VideoVerified] ⚠ Cross-check disagreement: primary={} {:+.1f}ms vs cross={} {}ms (diff={:.1f} frames, tolerance={})",
-                                   primary_backend, primary.final_offset_ms, cross_backend, py::repr_float(cross.final_offset_ms), out.diff_frames,
-                                   tolerance_frames)});
+                       std::format("[VideoVerified] ⚠ Cross-check disagreement: primary={} {:+.1f}ms vs cross={} {}ms "
+                                   "(diff={:.1f} frames, tolerance={})",
+                                   primary_backend, primary.final_offset_ms, cross_backend,
+                                   py::repr_float(cross.final_offset_ms), out.diff_frames, tolerance_frames)});
     } else {
-        log.push_back({LogLevel::Info, Msg::None, std::format("[VideoVerified] ✓ Cross-check agreed: both backends within {} frame(s)", tolerance_frames)});
+        log.push_back(
+            {LogLevel::Info, Msg::None,
+             std::format("[VideoVerified] ✓ Cross-check agreed: both backends within {} frame(s)", tolerance_frames)});
     }
     return out;
 }

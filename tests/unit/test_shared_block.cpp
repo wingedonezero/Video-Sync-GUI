@@ -58,12 +58,12 @@ TEST(shared_block_is_gone_when_released) {
         auto block = SharedBlock::create(4096, "vsg-test");
         CHECK(block.has_value());
         path = block->path();
-        struct stat info {};
+        struct stat info{};
         CHECK(stat(path.c_str(), &info) == 0 && info.st_size == 4096);
         SharedBlock moved = std::move(*block);
         CHECK(moved.size() == 4096 && moved.path() == path);
     }
     // the handle is closed: the path names nothing now
-    struct stat info {};
+    struct stat info{};
     CHECK(stat(path.c_str(), &info) != 0);
 }

@@ -19,7 +19,9 @@ struct C {
     double re, im;
 };
 
-C mul(C a, C b) { return {a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re}; }
+C mul(C a, C b) {
+    return {a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re};
+}
 
 // Smith's method, as numpy's division loop does it. Dividing by a real
 // number therefore multiplies by its reciprocal.
@@ -90,7 +92,9 @@ std::vector<C> poly(const std::vector<C> &roots) {
     return a;
 }
 
-std::unexpected<Error> refused(std::string text) { return fail(Msg::AnalysisFilterInvalid, std::move(text)); }
+std::unexpected<Error> refused(std::string text) {
+    return fail(Msg::AnalysisFilterInvalid, std::move(text));
+}
 
 } // namespace
 
@@ -174,8 +178,9 @@ std::vector<float> lfilter(const FilterCoefficients &filter, std::span<const flo
 std::vector<Note> apply_bandpass(std::vector<float> &waveform, int64_t sample_rate, double lowcut, double highcut,
                                  int64_t order) {
     auto failed = [](const std::string &why) {
-        return std::vector<Note>{{LogLevel::Warning, Msg::AnalysisFilterInvalid,
-                                  std::format("[FILTER WARNING] Band-pass filter failed ({}), using unfiltered waveform", why)}};
+        return std::vector<Note>{
+            {LogLevel::Warning, Msg::AnalysisFilterInvalid,
+             std::format("[FILTER WARNING] Band-pass filter failed ({}), using unfiltered waveform", why)}};
     };
     const double nyquist = 0.5 * static_cast<double>(sample_rate);
     if (nyquist == 0.0) return failed("float division by zero"); // Python's words for it
@@ -230,11 +235,13 @@ std::vector<float> fir_filter(std::span<const double> h, std::span<const float> 
     return out;
 }
 
-std::vector<Note> apply_lowpass(std::vector<float> &waveform, int64_t sample_rate, int64_t cutoff_hz, int64_t num_taps) {
+std::vector<Note> apply_lowpass(std::vector<float> &waveform, int64_t sample_rate, int64_t cutoff_hz,
+                                int64_t num_taps) {
     if (cutoff_hz <= 0) return {};
     auto failed = [](const std::string &why) {
-        return std::vector<Note>{{LogLevel::Warning, Msg::AnalysisFilterInvalid,
-                                  std::format("[FILTER WARNING] Low-pass filter failed ({}), using unfiltered waveform", why)}};
+        return std::vector<Note>{
+            {LogLevel::Warning, Msg::AnalysisFilterInvalid,
+             std::format("[FILTER WARNING] Low-pass filter failed ({}), using unfiltered waveform", why)}};
     };
     const double nyquist = static_cast<double>(sample_rate) / 2;
     const double hz = std::min(static_cast<double>(cutoff_hz), nyquist - 1);
@@ -253,10 +260,11 @@ std::vector<Note> apply_filtering(std::vector<float> &ref, std::vector<float> &t
     if (settings.filtering_method == "Dialogue Band-Pass Filter") {
         log.push_back({LogLevel::Info, Msg::None, "Applying Dialogue Band-Pass filter..."});
         for (std::vector<float> *signal : {&ref, &tgt})
-            add(apply_bandpass(*signal, sample_rate, settings.filter_bandpass_lowcut_hz, settings.filter_bandpass_highcut_hz,
-                               settings.filter_bandpass_order));
+            add(apply_bandpass(*signal, sample_rate, settings.filter_bandpass_lowcut_hz,
+                               settings.filter_bandpass_highcut_hz, settings.filter_bandpass_order));
     } else if (settings.filtering_method == "Low-Pass Filter" && settings.audio_bandlimit_hz > 0) {
-        log.push_back({LogLevel::Info, Msg::None, std::format("Applying Low-Pass filter at {} Hz...", settings.audio_bandlimit_hz)});
+        log.push_back({LogLevel::Info, Msg::None,
+                       std::format("Applying Low-Pass filter at {} Hz...", settings.audio_bandlimit_hz)});
         for (std::vector<float> *signal : {&ref, &tgt})
             add(apply_lowpass(*signal, sample_rate, settings.audio_bandlimit_hz, settings.filter_lowpass_taps));
     }

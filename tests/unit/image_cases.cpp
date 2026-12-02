@@ -36,19 +36,20 @@ int image_subs_file(const char *path) {
             palette = json::array();
             for (const Rgba &c : sub.palette) palette.push_back({c[0], c[1], c[2], c[3]});
         }
-        subtitles.push_back({sub.index, sub.start_ms, sub.end_ms, sub.x, sub.y, sub.width, sub.height, sub.frame_width, sub.frame_height, sub.is_forced,
-                             image.width, image.height, sum.hex(), objects, palette});
+        subtitles.push_back({sub.index, sub.start_ms, sub.end_ms, sub.x, sub.y, sub.width, sub.height, sub.frame_width,
+                             sub.frame_height, sub.is_forced, image.width, image.height, sum.hex(), objects, palette});
     }
-    std::printf("%s\n", json{{"format", parsed.format},
-                             {"frame_size", {parsed.frame_width, parsed.frame_height}},
-                             {"language", parsed.language},
-                             {"entry_count", parsed.entry_count},
-                             {"normalize", {parsed.normalize_total, parsed.normalized_to_full_frame, parsed.normalize_clamped}},
-                             {"errors", parsed.errors},
-                             {"warnings", parsed.warnings},
-                             {"success", parsed.success()},
-                             {"subtitles", subtitles}}
-                                .dump()
-                                .c_str());
+    std::printf("%s\n",
+                json{{"format", parsed.format},
+                     {"frame_size", {parsed.frame_width, parsed.frame_height}},
+                     {"language", parsed.language},
+                     {"entry_count", parsed.entry_count},
+                     {"normalize", {parsed.normalize_total, parsed.normalized_to_full_frame, parsed.normalize_clamped}},
+                     {"errors", parsed.errors},
+                     {"warnings", parsed.warnings},
+                     {"success", parsed.success()},
+                     {"subtitles", subtitles}}
+                    .dump()
+                    .c_str());
     return 0;
 }

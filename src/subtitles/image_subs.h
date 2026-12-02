@@ -77,11 +77,11 @@ struct ImageParse {
     std::string format; // "VobSub" or "PGS"; empty when the file could not be read at all
     int frame_width = 0;
     int frame_height = 0;
-    std::string language;              // VobSub: the index file's "id:"
-    int64_t entry_count = 0;           // VobSub: timestamp lines of the index; PGS: display sets
-    int64_t normalize_total = 0;       // VobSub: pictures looked at for laying on the full frame,
+    std::string language;                 // VobSub: the index file's "id:"
+    int64_t entry_count = 0;              // VobSub: timestamp lines of the index; PGS: display sets
+    int64_t normalize_total = 0;          // VobSub: pictures looked at for laying on the full frame,
     int64_t normalized_to_full_frame = 0; // those that were laid on it,
-    int64_t normalize_clamped = 0;     // and of those the ones that had to be cut to fit
+    int64_t normalize_clamped = 0;        // and of those the ones that had to be cut to fit
     std::vector<std::string> errors;
     std::vector<std::string> warnings;
 

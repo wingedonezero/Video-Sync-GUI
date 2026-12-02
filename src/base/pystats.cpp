@@ -185,7 +185,8 @@ double rounded(const Whole &whole, bool more, int64_t exponent, bool negative) {
         lost = below_half_lost;
         if (half && (lost || (mantissa & 1))) mantissa++;
     }
-    const double value = std::ldexp(static_cast<double>(mantissa), static_cast<int>(std::max<int64_t>(drop, 0) + exponent));
+    const double value =
+        std::ldexp(static_cast<double>(mantissa), static_cast<int>(std::max<int64_t>(drop, 0) + exponent));
     return negative ? -value : value;
 }
 

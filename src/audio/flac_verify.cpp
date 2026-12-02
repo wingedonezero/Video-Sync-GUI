@@ -16,12 +16,15 @@ namespace {
 
 constexpr int64_t kZeroChunkSamples = 1 << 16;
 
-std::unexpected<Error> failed(std::string text) { return fail(Msg::AudioFinishFailed, std::move(text)); }
+std::unexpected<Error> failed(std::string text) {
+    return fail(Msg::AudioFinishFailed, std::move(text));
+}
 
 std::vector<std::string> decode_command(const std::string &ffmpeg, const std::string &path, int stream_index) {
     std::vector<std::string> cmd = {ffmpeg, "-v", "error", "-nostdin"};
     cmd.insert(cmd.end(), strict_decode_args().begin(), strict_decode_args().end());
-    cmd.insert(cmd.end(), {"-i", path, "-map", std::format("0:a:{}", stream_index), "-f", "s32le", "-c:a", "pcm_s32le", "-"});
+    cmd.insert(cmd.end(),
+               {"-i", path, "-map", std::format("0:a:{}", stream_index), "-f", "s32le", "-c:a", "pcm_s32le", "-"});
     return cmd;
 }
 
@@ -34,7 +37,8 @@ std::unexpected<Error> decode_failed(const Error &error) {
 
 // Hands whole sample frames on, keeping the start of one whose rest has not
 // arrived yet.
-template <class Use> void whole_frames(std::vector<uint8_t> &pending, size_t frame_bytes, std::span<const uint8_t> bytes, Use use) {
+template <class Use>
+void whole_frames(std::vector<uint8_t> &pending, size_t frame_bytes, std::span<const uint8_t> bytes, Use use) {
     if (!pending.empty()) {
         const size_t need = std::min(frame_bytes - pending.size(), bytes.size());
         pending.insert(pending.end(), bytes.begin(), bytes.begin() + static_cast<ptrdiff_t>(need));
@@ -153,8 +157,9 @@ Result<ExpectedOutput> scan_expected(const std::string &source, int stream_index
                                      const EditPlan &plan, const FlacTools &tools) {
     if (format.channels < 1) return failed("the source has no channels"); // Python: division by zero
     ExpectedScan scan(format, plan);
-    const auto ran = media::stream_tool(decode_command(tools.ffmpeg, source, stream_index), "ffmpeg",
-                                        [&](std::span<const uint8_t> bytes) { scan.feed(bytes); }, tools.cancel);
+    const auto ran = media::stream_tool(
+        decode_command(tools.ffmpeg, source, stream_index), "ffmpeg",
+        [&](std::span<const uint8_t> bytes) { scan.feed(bytes); }, tools.cancel);
     if (!ran) return decode_failed(ran.error());
     return scan.finish();
 }
@@ -169,7 +174,8 @@ Result<StreamInfo> parse_streaminfo(std::span<const uint8_t> head, const std::st
     info.sample_rate = i[10] << 12 | i[11] << 4 | i[12] >> 4;
     info.channels = ((i[12] >> 1) & 0x07) + 1;
     info.bits = (((i[12] & 0x01) << 4) | (i[13] >> 4)) + 1;
-    info.total_samples = static_cast<int64_t>(i[13] & 0x0F) << 32 | static_cast<int64_t>(i[14]) << 24 | i[15] << 16 | i[16] << 8 | i[17];
+    info.total_samples =
+        static_cast<int64_t>(i[13] & 0x0F) << 32 | static_cast<int64_t>(i[14]) << 24 | i[15] << 16 | i[16] << 8 | i[17];
     info.md5.assign(i.begin() + 18, i.end());
     return info;
 }
@@ -186,9 +192,9 @@ Result<std::vector<uint8_t>> canonical_bytes(std::span<const uint8_t> s32_frames
     std::vector<uint8_t> out;
     out.reserve(s32_frames.size() / 4 * static_cast<size_t>(width));
     for (size_t at = 0; at + 4 <= s32_frames.size(); at += 4) {
-        const auto sample = static_cast<int32_t>(static_cast<uint32_t>(s32_frames[at]) | static_cast<uint32_t>(s32_frames[at + 1]) << 8 |
-                                                 static_cast<uint32_t>(s32_frames[at + 2]) << 16 |
-                                                 static_cast<uint32_t>(s32_frames[at + 3]) << 24);
+        const auto sample = static_cast<int32_t>(
+            static_cast<uint32_t>(s32_frames[at]) | static_cast<uint32_t>(s32_frames[at + 1]) << 8 |
+            static_cast<uint32_t>(s32_frames[at + 2]) << 16 | static_cast<uint32_t>(s32_frames[at + 3]) << 24);
         const int32_t value = sample >> (32 - bits); // the sign is carried down
         for (int b = 0; b < width; b++) out.push_back(static_cast<uint8_t>(value >> (8 * b)));
     }
@@ -226,36 +232,39 @@ Result<OutputCheck> check_output(const std::string &out, const ExpectedOutput &e
     check.output_samples = Samples(count);
     if (count != expected.output_samples.value)
         check.problems.push_back(std::format("decoded {} samples, plan says {}", count, expected.output_samples.value));
-    if (digest.hex() != expected.sha256) check.problems.emplace_back("decoded samples differ from the source/edit plan");
+    if (digest.hex() != expected.sha256)
+        check.problems.emplace_back("decoded samples differ from the source/edit plan");
 
     const auto info = read_streaminfo(out);
     if (!info) return std::unexpected(info.error());
     if (info->total_samples != count)
         check.problems.push_back(std::format("STREAMINFO says {} samples, decoded {}", info->total_samples, count));
     const auto sum = md5.digest();
-    if (!std::equal(info->md5.begin(), info->md5.end(), sum.begin(), sum.end())) check.problems.emplace_back("STREAMINFO MD5 does not match the decoded audio");
+    if (!std::equal(info->md5.begin(), info->md5.end(), sum.begin(), sum.end()))
+        check.problems.emplace_back("STREAMINFO MD5 does not match the decoded audio");
     if (info->sample_rate != format.sample_rate || info->channels != format.channels || info->bits != format.out_bits())
-        check.problems.push_back(std::format("format {} Hz/{} ch/{}-bit, expected {} Hz/{} ch/{}-bit", info->sample_rate,
-                                             info->channels, info->bits, format.sample_rate, format.channels,
-                                             format.out_bits()));
+        check.problems.push_back(std::format("format {} Hz/{} ch/{}-bit, expected {} Hz/{} ch/{}-bit",
+                                             info->sample_rate, info->channels, info->bits, format.sample_rate,
+                                             format.channels, format.out_bits()));
 
-    const auto probed = media::run_tool(
-        {tools.ffprobe, "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channel_layout", "-of", "json", out},
-        tools.log, tools.cancel);
+    const auto probed = media::run_tool({tools.ffprobe, "-v", "error", "-select_streams", "a:0", "-show_entries",
+                                         "stream=channel_layout", "-of", "json", out},
+                                        tools.log, tools.cancel);
     if (!probed && probed.error().code == Msg::ToolCancelled) return std::unexpected(probed.error());
     std::optional<std::string> layout;
     if (probed) {
         const nlohmann::json parsed = nlohmann::json::parse(*probed, nullptr, false);
-        if (parsed.is_object() && parsed.contains("streams") && parsed["streams"].is_array() && !parsed["streams"].empty() &&
-            parsed["streams"][0].is_object() && parsed["streams"][0].contains("channel_layout") &&
-            parsed["streams"][0]["channel_layout"].is_string())
+        if (parsed.is_object() && parsed.contains("streams") && parsed["streams"].is_array() &&
+            !parsed["streams"].empty() && parsed["streams"][0].is_object() &&
+            parsed["streams"][0].contains("channel_layout") && parsed["streams"][0]["channel_layout"].is_string())
             layout = parsed["streams"][0]["channel_layout"].get<std::string>();
     }
     const auto want = output_layout(format);
     if (!want) return std::unexpected(want.error());
     if (layout != *want)
         check.problems.push_back(std::format("channel layout reads back as {}, expected {}",
-                                             layout ? py::repr_str(*layout) : std::string("None"), py::repr_str(*want)));
+                                             layout ? py::repr_str(*layout) : std::string("None"),
+                                             py::repr_str(*want)));
     return check;
 }
 

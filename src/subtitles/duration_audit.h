@@ -27,9 +27,9 @@ struct ClampAction {
     int64_t event_index = 0;
     std::string action; // "clamped" or "dropped"
     double start_ms = 0;
-    double end_ms = 0;                 // the end before
-    std::optional<double> new_end_ms;  // the end after (a clamped line only)
-    std::string text_preview;          // the first 40 characters, line breaks as spaces
+    double end_ms = 0;                // the end before
+    std::optional<double> new_end_ms; // the end after (a clamped line only)
+    std::string text_preview;         // the first 40 characters, line breaks as spaces
 };
 
 struct ClampResult {
@@ -63,8 +63,8 @@ struct DurationAudit {
     bool has_overflow() const { return events_overflow > 0; }
 };
 
-DurationAudit audit_subtitle_duration(const std::vector<Event> &events, std::optional<double> video_duration_ms, const std::string &track_label,
-                                      const ClampResult *clamp = nullptr);
+DurationAudit audit_subtitle_duration(const std::vector<Event> &events, std::optional<double> video_duration_ms,
+                                      const std::string &track_label, const ClampResult *clamp = nullptr);
 
 } // namespace vsg::subtitles
 

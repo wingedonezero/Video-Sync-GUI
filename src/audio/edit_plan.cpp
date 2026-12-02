@@ -12,7 +12,8 @@ Result<EditPlan> EditPlan::make(std::vector<EditOp> ops, std::optional<Samples> 
     for (const EditOp &op : ops) {
         if (const Silence *silence = std::get_if<Silence>(&op)) {
             if (silence->samples.value <= 0)
-                return fail(Msg::AudioPlanInvalid, std::format("silence must be positive, got {}", silence->samples.value));
+                return fail(Msg::AudioPlanInvalid,
+                            std::format("silence must be positive, got {}", silence->samples.value));
             continue;
         }
         const Take &take = std::get<Take>(op);

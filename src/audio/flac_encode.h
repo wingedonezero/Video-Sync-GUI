@@ -58,9 +58,9 @@ Result<SourceFormat> probe_source_format(const std::string &path, int stream_ind
 // The -filter_complex graph for a plan; its result is labelled [out].
 Result<std::string> build_filter_graph(int stream_index, const SourceFormat &format, const EditPlan &plan);
 // The whole ffmpeg command, tools.ffmpeg first.
-Result<std::vector<std::string>> build_encode_command(const std::string &ffmpeg, const std::string &source, int stream_index,
-                                                      const SourceFormat &format, const EditPlan &plan, const Tags &tags,
-                                                      const std::string &out);
+Result<std::vector<std::string>> build_encode_command(const std::string &ffmpeg, const std::string &source,
+                                                      int stream_index, const SourceFormat &format,
+                                                      const EditPlan &plan, const Tags &tags, const std::string &out);
 // Runs it; true when ffmpeg succeeded and the file is there and not empty.
 Result<bool> encode(const std::string &source, int stream_index, const SourceFormat &format, const EditPlan &plan,
                     const Tags &tags, const std::string &out, const FlacTools &tools);

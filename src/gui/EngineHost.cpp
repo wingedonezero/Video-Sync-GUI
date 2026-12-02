@@ -20,18 +20,28 @@ void EngineHost::start() {
     const vsg::Settings &config = engine_->config();
     Q_EMIT windowSettings(config.get_bool("log.autoscroll"));
     Q_EMIT ready(static_cast<int>(config.get_int("gui.window_width")),
-               static_cast<int>(config.get_int("gui.window_height")));
+                 static_cast<int>(config.get_int("gui.window_height")));
 }
 
-void EngineHost::runSettings() { engine_->settings(); }
+void EngineHost::runSettings() {
+    engine_->settings();
+}
 
-void EngineHost::runTools() { engine_->tools(); }
+void EngineHost::runTools() {
+    engine_->tools();
+}
 
-void EngineHost::runProbe(const QString &path) { engine_->probe(path.toStdString()); }
+void EngineHost::runProbe(const QString &path) {
+    engine_->probe(path.toStdString());
+}
 
-void EngineHost::runGpuInfo() { engine_->gpu_info(); }
+void EngineHost::runGpuInfo() {
+    engine_->gpu_info();
+}
 
-void EngineHost::runMuxOptions(const QString &planPath) { engine_->mux_options(planPath.toStdString()); }
+void EngineHost::runMuxOptions(const QString &planPath) {
+    engine_->mux_options(planPath.toStdString());
+}
 
 void EngineHost::runJobs(const QStringList &fields) {
     std::vector<std::string> paths;
@@ -39,7 +49,9 @@ void EngineHost::runJobs(const QStringList &fields) {
     engine_->jobs(paths);
 }
 
-void EngineHost::runTrackList(const std::string &path, const std::string &role) { engine_->track_list(path, role); }
+void EngineHost::runTrackList(const std::string &path, const std::string &role) {
+    engine_->track_list(path, role);
+}
 
 void EngineHost::runSet(const QList<QPair<QString, QString>> &changes) {
     std::vector<std::pair<std::string, std::string>> pairs;
@@ -47,11 +59,17 @@ void EngineHost::runSet(const QList<QPair<QString, QString>> &changes) {
     engine_->set_settings(pairs);
 }
 
-void EngineHost::runAnalyze(const std::vector<vsg::Engine::QueueEntry> &queue) { engine_->analyze(queue); }
+void EngineHost::runAnalyze(const std::vector<vsg::Engine::QueueEntry> &queue) {
+    engine_->analyze(queue);
+}
 
-void EngineHost::runSetup(const vsg::jobs::Job &job) { engine_->setup(job); }
+void EngineHost::runSetup(const vsg::jobs::Job &job) {
+    engine_->setup(job);
+}
 
-void EngineHost::runSetupSave(const vsg::jobs::Job &job, const vsg::jobs::Setup &setup) { engine_->setup_save(job, setup); }
+void EngineHost::runSetupSave(const vsg::jobs::Job &job, const vsg::jobs::Setup &setup) {
+    engine_->setup_save(job, setup);
+}
 
 void EngineHost::storeSetting(const QString &name, const QString &value) {
     engine_->store_setting(name.toStdString(), value.toStdString());

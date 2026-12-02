@@ -103,8 +103,9 @@ struct FrameAudit {
 // will be written with ("floor", "round", "ceil"; anything else is floor).
 // `log` gets the audit's own lines; `when` is the time put on the report
 // (the present when left out).
-FrameAudit run_frame_audit(const Data &data, const FrameGrid &grid, const std::string &rounding_mode, double offset_ms, const std::string &job_name,
-                           std::vector<std::string> *log = nullptr, const std::tm *when = nullptr);
+FrameAudit run_frame_audit(const Data &data, const FrameGrid &grid, const std::string &rounding_mode, double offset_ms,
+                           const std::string &job_name, std::vector<std::string> *log = nullptr,
+                           const std::tm *when = nullptr);
 
 // The report as text, and the name of its file:
 // "<job name, every character that is no letter, number, '.', '_' or '-' made '_'>_<date>_<time>_frame_audit.txt".
@@ -113,7 +114,8 @@ std::string frame_audit_report_name(const FrameAudit &audit);
 
 // Writes the report into `folder` (made when it is not there) and gives the
 // file's path. Fails with SubtitleWriteFailed.
-Result<std::string> write_frame_audit_report(const FrameAudit &audit, const std::string &folder, std::vector<std::string> *log = nullptr);
+Result<std::string> write_frame_audit_report(const FrameAudit &audit, const std::string &folder,
+                                             std::vector<std::string> *log = nullptr);
 
 // The lines the sync step logs after an audit: how many starts and ends stay
 // on their frames, and when some do not, how many lines, the rounding mode

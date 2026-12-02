@@ -17,7 +17,9 @@ namespace vsg::analysis {
 
 namespace {
 
-Note info(std::string text) { return {LogLevel::Info, Msg::None, std::move(text)}; }
+Note info(std::string text) {
+    return {LogLevel::Info, Msg::None, std::move(text)};
+}
 
 const std::string kRule(60, '=');
 
@@ -47,13 +49,25 @@ uint64_t dhash(std::span<const uint8_t> frame) {
 }
 
 std::vector<std::string> frame_command(const std::string &ffmpeg, const std::string &video, double fps) {
-    return {ffmpeg, "-i", video, "-vf", std::format("fps={},scale={}:{}:flags=area,format=gray", py::repr_float(fps), kHashFrameSide,
-                                                    kHashFrameSide),
-            "-f", "rawvideo", "-pix_fmt", "gray", "-v", "error", "-nostdin", "pipe:1"};
+    return {
+        ffmpeg,
+        "-i",
+        video,
+        "-vf",
+        std::format("fps={},scale={}:{}:flags=area,format=gray", py::repr_float(fps), kHashFrameSide, kHashFrameSide),
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "gray",
+        "-v",
+        "error",
+        "-nostdin",
+        "pipe:1"};
 }
 
 std::vector<std::string> probe_fps_command(const std::string &ffprobe, const std::string &video) {
-    return {ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", video};
+    return {ffprobe, "-v",      "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+            "-of",   "csv=p=0", video};
 }
 
 namespace {
@@ -93,13 +107,14 @@ double probe_fps(const std::string &video, const std::string &ffprobe, const med
 }
 
 Note extracting_note(const std::string &video, double sample_fps, double native_fps) {
-    return info(sample_fps <= 0
-                    ? std::format("[VideoDiff] Extracting at native rate ({:.3f}fps) from: {}", native_fps, py::path_name(video))
-                    : std::format("[VideoDiff] Extracting frames at {}fps from: {}", py::repr_float(sample_fps), py::path_name(video)));
+    return info(sample_fps <= 0 ? std::format("[VideoDiff] Extracting at native rate ({:.3f}fps) from: {}", native_fps,
+                                              py::path_name(video))
+                                : std::format("[VideoDiff] Extracting frames at {}fps from: {}",
+                                              py::repr_float(sample_fps), py::path_name(video)));
 }
 
-FrameHashes extract_frame_hashes(const std::string &video, double sample_fps, double native_fps, const std::string &ffmpeg,
-                                 const std::atomic<bool> *cancel) {
+FrameHashes extract_frame_hashes(const std::string &video, double sample_fps, double native_fps,
+                                 const std::string &ffmpeg, const std::atomic<bool> *cancel) {
     FrameHashes out;
     // (at the video's own rate the fps filter still runs: it evens out
     // uneven frame times and drops the repeated frames of a pulldown)
@@ -120,7 +135,9 @@ FrameHashes extract_frame_hashes(const std::string &video, double sample_fps, do
         },
         cancel);
     // (the tool runner has logged what ffmpeg wrote and how it ended)
-    if (!ran) out.log.push_back({LogLevel::Warning, Msg::VideoDiffExtractWarning, std::format("[VideoDiff] ffmpeg warning: {}", ran.error().text)});
+    if (!ran)
+        out.log.push_back({LogLevel::Warning, Msg::VideoDiffExtractWarning,
+                           std::format("[VideoDiff] ffmpeg warning: {}", ran.error().text)});
     const double duration_s = fps > 0 ? static_cast<double>(out.hashes.size()) / fps : 0.0;
     out.log.push_back(info(std::format("[VideoDiff] Extracted {} frames ({:.1f}s)", out.hashes.size(), duration_s)));
     return out;
@@ -205,22 +222,30 @@ bool detect_speed_drift(std::span<const FrameMatch> matches, const std::vector<b
 }
 
 std::vector<Note> videodiff_intro(const VideoDiffSettings &settings) {
-    const std::string rate = settings.videodiff_sample_fps <= 0 ? "native" : py::repr_float(settings.videodiff_sample_fps) + "fps";
+    const std::string rate =
+        settings.videodiff_sample_fps <= 0 ? "native" : py::repr_float(settings.videodiff_sample_fps) + "fps";
     return {info(kRule), info("[VideoDiff] Starting native frame-based analysis"), info(kRule),
             info(std::format("\n[VideoDiff] Step 1: Frame extraction (sample rate: {})", rate))};
 }
 
-Result<VideoDiffResult> analyze_frames(const FrameHashes &ref, const FrameHashes &target, const VideoDiffSettings &settings,
-                                       const std::string &ref_path, const std::string &target_path, std::vector<Note> &log) {
-    if (ref.hashes.empty()) return fail(Msg::VideoDiffNoFrames, std::format("[VideoDiff] No frames extracted from reference: {}", ref_path));
+Result<VideoDiffResult> analyze_frames(const FrameHashes &ref, const FrameHashes &target,
+                                       const VideoDiffSettings &settings, const std::string &ref_path,
+                                       const std::string &target_path, std::vector<Note> &log) {
+    if (ref.hashes.empty())
+        return fail(Msg::VideoDiffNoFrames,
+                    std::format("[VideoDiff] No frames extracted from reference: {}", ref_path));
     if (target.hashes.empty())
-        return fail(Msg::VideoDiffNoFrames, std::format("[VideoDiff] No frames extracted from target: {}", target_path));
+        return fail(Msg::VideoDiffNoFrames,
+                    std::format("[VideoDiff] No frames extracted from target: {}", target_path));
     const int64_t max_hamming = settings.videodiff_match_threshold;
     log.push_back(info(std::format("\n[VideoDiff] Step 2: Frame matching (max hamming distance: {})", max_hamming)));
-    const std::vector<FrameMatch> matches = match_frames(ref.hashes, ref.timestamps_ms, target.hashes, target.timestamps_ms, max_hamming);
-    log.push_back(info(std::format("[VideoDiff] Matched {} frame pairs (threshold ≤{} bits)", matches.size(), max_hamming)));
+    const std::vector<FrameMatch> matches =
+        match_frames(ref.hashes, ref.timestamps_ms, target.hashes, target.timestamps_ms, max_hamming);
+    log.push_back(
+        info(std::format("[VideoDiff] Matched {} frame pairs (threshold ≤{} bits)", matches.size(), max_hamming)));
     const int64_t matched = static_cast<int64_t>(matches.size());
-    const int64_t ref_frames = static_cast<int64_t>(ref.hashes.size()), target_frames = static_cast<int64_t>(target.hashes.size());
+    const int64_t ref_frames = static_cast<int64_t>(ref.hashes.size()),
+                  target_frames = static_cast<int64_t>(target.hashes.size());
     if (matched < settings.videodiff_min_matches)
         return fail(Msg::VideoDiffTooFewMatches,
                     std::format("[VideoDiff] Insufficient frame matches: {} (minimum: {})\n"
@@ -238,7 +263,7 @@ Result<VideoDiffResult> analyze_frames(const FrameHashes &ref, const FrameHashes
                                 matched, settings.videodiff_min_matches, ref_frames, target_frames, max_hamming));
 
     log.push_back(info(std::format("\n[VideoDiff] Step 3: RANSAC offset estimation (inlier threshold: {:.0f}ms)",
-                                       settings.videodiff_inlier_threshold_ms)));
+                                   settings.videodiff_inlier_threshold_ms)));
     const RansacOffset fit = ransac_offset(matches, 2000, settings.videodiff_inlier_threshold_ms);
     VideoDiffResult r;
     r.inlier_count = std::count(fit.inliers.begin(), fit.inliers.end(), true);
@@ -250,22 +275,24 @@ Result<VideoDiffResult> analyze_frames(const FrameHashes &ref, const FrameHashes
     r.ref_frames_extracted = ref_frames;
     r.target_frames_extracted = target_frames;
     r.speed_drift_detected = detect_speed_drift(matches, fit.inliers, fit.offset_ms);
-    r.confidence = r.inlier_count >= 100 && r.inlier_ratio >= 0.85 && r.mean_residual_ms < 30.0   ? "HIGH"
+    r.confidence = r.inlier_count >= 100 && r.inlier_ratio >= 0.85 && r.mean_residual_ms < 30.0  ? "HIGH"
                    : r.inlier_count >= 50 && r.inlier_ratio >= 0.70 && r.mean_residual_ms < 50.0 ? "MEDIUM"
-                                                                                                    : "LOW";
+                                                                                                 : "LOW";
 
     const int64_t fewer = std::min(ref_frames, target_frames);
     log.push_back(info("\n" + kRule));
     log.push_back(info("[VideoDiff] RESULTS"));
     log.push_back(info(kRule));
     log.push_back(info(std::format("  Offset: {}ms (raw: {:.3f}ms)", r.offset.value, r.raw_offset_ms)));
-    log.push_back(info(std::format("  Matched frames: {} / {} ({:.1f}%)", matched, fewer, py::int_true_divide(matched, fewer) * 100)));
+    log.push_back(info(
+        std::format("  Matched frames: {} / {} ({:.1f}%)", matched, fewer, py::int_true_divide(matched, fewer) * 100)));
     log.push_back(info(std::format("  Inliers: {} / {} ({:.1f}%)", r.inlier_count, matched, r.inlier_ratio * 100)));
     log.push_back(info(std::format("  Mean residual: {:.1f}ms", r.mean_residual_ms)));
     log.push_back(info(std::format("  Confidence: {}", r.confidence)));
     if (r.speed_drift_detected)
-        log.push_back(info("  WARNING: Speed drift detected - videos may have different frame rates (e.g. PAL vs NTSC). Offset is "
-                               "still valid but timing may drift over the duration of the video."));
+        log.push_back(info(
+            "  WARNING: Speed drift detected - videos may have different frame rates (e.g. PAL vs NTSC). Offset is "
+            "still valid but timing may drift over the duration of the video."));
     log.push_back(info(kRule));
     return r;
 }

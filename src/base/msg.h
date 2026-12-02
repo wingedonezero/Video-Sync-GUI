@@ -25,7 +25,7 @@ enum class Msg : int {
     FileUnreadable = 120,
     FileWriteFailed = 121,
     SharedMemoryFailed = 122,
-    FolderNotMade = 123,      // a folder the app keeps things in could not be made
+    FolderNotMade = 123, // a folder the app keeps things in could not be made
 
     // 200: processes and external tools
     ProcessStartFailed = 200,
@@ -40,9 +40,10 @@ enum class Msg : int {
     MediaNoStreamInfo = 301,
     MkvInfoUnreadable = 302,
     MkvInfoInvalid = 303,
-    FrameIndexFailed = 304,    // a video's frames could not be indexed (unreadable, no video track, cannot be decoded)
+    FrameIndexFailed = 304, // a video's frames could not be indexed (unreadable, no video track, cannot be decoded)
     FrameIndexCancelled = 305,
-    FrameReadFailed = 306,     // one picture of a video could not be given (not decoded, a pixel format or colour marking that cannot be turned into RGB)
+    FrameReadFailed = 306, // one picture of a video could not be given (not decoded, a pixel format or colour marking
+                           // that cannot be turned into RGB)
 
     // 400: GPU worker
     GpuWorkerMissing = 400,
@@ -72,19 +73,19 @@ enum class Msg : int {
     JobStopped = 563,                 // the queue was stopped: the running job was ended and the rest not started
     AnalysisSourceSkipped = 564,      // a source could not be analysed (no track list, no audio track) and has no delay
     // 570: a job's layout and its set-up
-    LayoutUnreadable = 570,           // a layout file cannot be read or is not JSON
-    LayoutRefused = 571,              // a layout file does not hold what a layout must (the text says what)
-    LayoutSaveFailed = 572,           // a layout file could not be written or removed
-    LayoutIncompatible = 573,         // a layout is not pasted: the two jobs' tracks are not the same, track for track
-    LayoutNone = 574,                 // the job has no layout (nothing to show, nothing to copy)
-    LayoutNotInBatch = 575,           // a layout is pasted only between jobs added together from folders
-    SetupVideoBlocked = 576,          // video is taken from Source 1 only
-    SetupNoSuchTrack = 577,           // the source has no track with that id
-    SetupNoSuchRow = 578,             // the set-up has no row with that number
-    SetupNotForType = 579,            // the step is not one for that kind of track (Forced on audio, ...)
-    SetupStepUnknown = 580,           // a set-up step is not one there is, or lacks what it needs
-    SetupEmpty = 581,                 // a set-up with no track is not saved
-    LayoutJobUnclear = 582,           // the sources give several jobs and none was picked, or there is no job of that number
+    LayoutUnreadable = 570,   // a layout file cannot be read or is not JSON
+    LayoutRefused = 571,      // a layout file does not hold what a layout must (the text says what)
+    LayoutSaveFailed = 572,   // a layout file could not be written or removed
+    LayoutIncompatible = 573, // a layout is not pasted: the two jobs' tracks are not the same, track for track
+    LayoutNone = 574,         // the job has no layout (nothing to show, nothing to copy)
+    LayoutNotInBatch = 575,   // a layout is pasted only between jobs added together from folders
+    SetupVideoBlocked = 576,  // video is taken from Source 1 only
+    SetupNoSuchTrack = 577,   // the source has no track with that id
+    SetupNoSuchRow = 578,     // the set-up has no row with that number
+    SetupNotForType = 579,    // the step is not one for that kind of track (Forced on audio, ...)
+    SetupStepUnknown = 580,   // a set-up step is not one there is, or lacks what it needs
+    SetupEmpty = 581,         // a set-up with no track is not saved
+    LayoutJobUnclear = 582,   // the sources give several jobs and none was picked, or there is no job of that number
 
     // 600: audio
     AudioPlanInvalid = 600,
@@ -118,40 +119,49 @@ enum class Msg : int {
     FrameMatchFallback = 740,       // the frames of two videos were not matched; the audio delay stands
     FrameMatchPositionFailed = 741, // one place of the video could not be scored
     FrameMatchPtsDelta = 742,       // the two videos' first frames are at different times; the match allows for it
-    FrameMatchTimeline = 743,       // a video's frame numbers and frame times part ways (holes), or its times cannot be read
-    FrameMatchCrossCheck = 744,     // the second way of describing frames failed, or gives another answer
-    FrameMatchModelMissing = 745,   // the model that describes frames is not in the model folder
-    FrameMatchReportFailed = 746,   // the matcher's report could not be written
+    FrameMatchTimeline = 743, // a video's frame numbers and frame times part ways (holes), or its times cannot be read
+    FrameMatchCrossCheck = 744,   // the second way of describing frames failed, or gives another answer
+    FrameMatchModelMissing = 745, // the model that describes frames is not in the model folder
+    FrameMatchReportFailed = 746, // the matcher's report could not be written
 
     // 800: subtitles
     SubtitleFormatUnsupported = 800, // a file name's ending is none the app reads, or writes
     SubtitleUnreadable = 801,        // the bytes cannot be read as text in the encoding found for them
     SubtitleValueInvalid = 802,      // a number in a style or an event that is no number
     SubtitleWriteFailed = 803,       // a time or a number that cannot be written, or the file cannot be written
-    SubtitleEncodingGuessed = 804,   // the file is neither marked nor UTF-8: its encoding is the detector's judgement, or the stand-in
-    SubtitleBytesReplaced = 805,     // bytes that are no text in the file's encoding were replaced
-    FrameTimesInvalid = 806,         // a video's frame times are no frame list (fewer than two, two at one time, not as many as frames)
-    BitmapShiftFailed = 807,         // an image subtitle track could not be moved by its delay (a time that no longer fits the format)
+    SubtitleEncodingGuessed =
+        804, // the file is neither marked nor UTF-8: its encoding is the detector's judgement, or the stand-in
+    SubtitleBytesReplaced = 805, // bytes that are no text in the file's encoding were replaced
+    FrameTimesInvalid =
+        806, // a video's frame times are no frame list (fewer than two, two at one time, not as many as frames)
+    BitmapShiftFailed =
+        807, // an image subtitle track could not be moved by its delay (a time that no longer fits the format)
     // 850: OCR
-    OcrXmlUnreadable = 850,          // an XML word or rule list is no well-formed XML, or cannot be opened
-    OcrListUnreadable = 851,         // a word list, rule file or settings file of the OCR dictionaries cannot be read
-    OcrSpellUnavailable = 852,       // the machine has no spell-check dictionary for the language: unknown words are not looked for
-    OcrPatternInvalid = 853,         // a rule's pattern is no regular expression (Python refuses it too): the rule is left out
-    OcrPatternNotCarried = 854,      // a rule's pattern or replacement uses what is not carried over from Python: the rule is left out
-    OcrReplacementInvalid = 855,     // a rule's replacement text is one Python refuses (a group that is not there, a bad escape)
-    OcrPatternRunFailed = 856,       // a pattern could not be matched against a line (PCRE2 gave up)
-    OcrDebugNotWritten = 857,        // a file of the OCR debug folder could not be written
-    OcrReportNotWritten = 858,       // the OCR report could not be written
-    OcrTrackFailed = 859,            // an image subtitle track could not be turned into text (unreadable, empty, no answer for a subtitle)
-    OcrCancelled = 860,              // the OCR run was stopped
-    OcrFontNotFound = 861,           // the OCR font is not in the fonts folder: positioned lines keep their size
-    OcrModelMissing = 862,           // the OCR model's files are not where the settings say
+    OcrXmlUnreadable = 850,  // an XML word or rule list is no well-formed XML, or cannot be opened
+    OcrListUnreadable = 851, // a word list, rule file or settings file of the OCR dictionaries cannot be read
+    OcrSpellUnavailable =
+        852, // the machine has no spell-check dictionary for the language: unknown words are not looked for
+    OcrPatternInvalid = 853, // a rule's pattern is no regular expression (Python refuses it too): the rule is left out
+    OcrPatternNotCarried =
+        854, // a rule's pattern or replacement uses what is not carried over from Python: the rule is left out
+    OcrReplacementInvalid =
+        855, // a rule's replacement text is one Python refuses (a group that is not there, a bad escape)
+    OcrPatternRunFailed = 856, // a pattern could not be matched against a line (PCRE2 gave up)
+    OcrDebugNotWritten = 857,  // a file of the OCR debug folder could not be written
+    OcrReportNotWritten = 858, // the OCR report could not be written
+    OcrTrackFailed =
+        859, // an image subtitle track could not be turned into text (unreadable, empty, no answer for a subtitle)
+    OcrCancelled = 860,    // the OCR run was stopped
+    OcrFontNotFound = 861, // the OCR font is not in the fonts folder: positioned lines keep their size
+    OcrModelMissing = 862, // the OCR model's files are not where the settings say
 
     // 900: command line
     UsageError = 900,
 };
 
-constexpr int number(Msg m) { return static_cast<int>(m); }
+constexpr int number(Msg m) {
+    return static_cast<int>(m);
+}
 
 } // namespace vsg
 

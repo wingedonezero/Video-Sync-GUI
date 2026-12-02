@@ -41,12 +41,13 @@ namespace vsg::ocr {
 
 struct WordListConfig {
     std::string name;
-    std::string source = "user"; // "user", "se" (Subtitle Edit), "built" (made by the app), "system" (the spell checker)
+    std::string source =
+        "user"; // "user", "se" (Subtitle Edit), "built" (made by the app), "system" (the spell checker)
     bool enabled = true;
-    bool validates_known = true;       // its words are not reported as unknown
-    bool protects_from_fix = true;     // its words are left alone by the fix-ups
-    bool accepts_as_fix_result = true; // a fix may turn a word into one of its words
-    int64_t order = 100;               // lower is asked first
+    bool validates_known = true;          // its words are not reported as unknown
+    bool protects_from_fix = true;        // its words are left alone by the fix-ups
+    bool accepts_as_fix_result = true;    // a fix may turn a word into one of its words
+    int64_t order = 100;                  // lower is asked first
     std::optional<std::string> file_path; // under the OCR folder
 };
 
@@ -82,10 +83,12 @@ struct ValidationStats {
 // comments), in lower case.
 std::unordered_set<std::string> load_text_wordlist(const std::string &path, Notes *notes = nullptr);
 // The text of every <word> element of a Subtitle Edit XML list, in lower case.
-std::unordered_set<std::string> load_se_xml_wordlist(const std::string &path, const std::string &element_name = "word", Notes *notes = nullptr);
+std::unordered_set<std::string> load_se_xml_wordlist(const std::string &path, const std::string &element_name = "word",
+                                                     Notes *notes = nullptr);
 // A Subtitle Edit names file: its names in lower case, without the ones its
 // blacklist holds (second: the blacklist as written).
-std::pair<std::unordered_set<std::string>, std::unordered_set<std::string>> load_se_names_xml(const std::string &path, Notes *notes = nullptr);
+std::pair<std::unordered_set<std::string>, std::unordered_set<std::string>> load_se_names_xml(const std::string &path,
+                                                                                              Notes *notes = nullptr);
 
 class ValidationManager {
   public:
@@ -100,7 +103,8 @@ class ValidationManager {
     // languages' dictionaries opened. `spell_checker` may be null; it is
     // the caller's and must outlive the manager. `languages`: the ones to
     // look for; the app's six when not given.
-    void initialize(SpellChecker *spell_checker, Notes *notes = nullptr, const std::vector<std::pair<std::string, std::string>> *languages = nullptr);
+    void initialize(SpellChecker *spell_checker, Notes *notes = nullptr,
+                    const std::vector<std::pair<std::string, std::string>> *languages = nullptr);
 
     std::vector<WordListConfig> load_config(Notes *notes = nullptr) const;
     void add_word_list(WordListConfig config, std::unordered_set<std::string> words);

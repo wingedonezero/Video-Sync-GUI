@@ -38,12 +38,12 @@ struct BitmapEvent {
 // Where one start or end landed.
 struct EndpointAudit {
     int64_t event_index = 0;
-    std::string role;                   // "start" or "end"
-    double source_ms = 0;               // before the move
-    double shifted_ms = 0;              // after it: what is written to the file
+    std::string role;      // "start" or "end"
+    double source_ms = 0;  // before the move
+    double shifted_ms = 0; // after it: what is written to the file
     int64_t source_frame = 0;
-    int64_t target_frame = 0;           // the frame it was meant for
-    int64_t actual_frame = 0;           // the frame it is on
+    int64_t target_frame = 0; // the frame it was meant for
+    int64_t actual_frame = 0; // the frame it is on
     bool on_target = false;
     int64_t would_be_correction_ms = 0; // the smallest whole-ms nudge that would put it right
 };
@@ -62,14 +62,14 @@ struct Tier1Sanity {
     bool video_duration_known = false;
 
     bool has_any() const {
-        return events_dropped_pre_shift + events_clamped_start + events_overflow_video + events_zero_duration + events_negative_duration +
-                   events_excessive_duration + monotonicity_violations >
+        return events_dropped_pre_shift + events_clamped_start + events_overflow_video + events_zero_duration +
+                   events_negative_duration + events_excessive_duration + monotonicity_violations >
                0;
     }
 };
 
-Tier1Sanity tier1_sanity(std::span<const BitmapEvent> events, std::optional<double> video_duration_ms = std::nullopt, int64_t events_dropped_pre_shift = 0,
-                         int64_t events_clamped_start = 0);
+Tier1Sanity tier1_sanity(std::span<const BitmapEvent> events, std::optional<double> video_duration_ms = std::nullopt,
+                         int64_t events_dropped_pre_shift = 0, int64_t events_clamped_start = 0);
 
 // How many starts and ends landed on the frame they were meant for.
 struct Tier2FrameAlignment {
@@ -119,8 +119,8 @@ struct FrameMapping {
 struct UniformDelayChoice {
     double requested_ms = 0; // the delay at microsecond precision
     int64_t applied_ms = 0;
-    int64_t plain_round_ms = 0; // what plain rounding (mkvmerge --sync) would write
-    std::string method;         // "exact", "floor" or "ceil"
+    int64_t plain_round_ms = 0;  // what plain rounding (mkvmerge --sync) would write
+    std::string method;          // "exact", "floor" or "ceil"
     int64_t on_target = 0;       // starts and ends on their intended frame with applied_ms
     int64_t plain_on_target = 0; // ... with plain_round_ms
     int64_t total = 0;           // those that could be judged
@@ -131,7 +131,8 @@ struct UniformDelayChoice {
 // The delay rounded down or up, whichever keeps more of the given times on
 // their intended frame; on a tie, down for a whole-frame delay and up for a
 // delay from the audio.
-UniformDelayChoice choose_uniform_delay(std::span<const double> endpoints_ms, double delay_ms, const FrameMapping &mapping);
+UniformDelayChoice choose_uniform_delay(std::span<const double> endpoints_ms, double delay_ms,
+                                        const FrameMapping &mapping);
 
 // One log line: the delay asked for and applied, and how many times are on their frame.
 std::string describe_delay_choice(const std::string &tag, const UniformDelayChoice &choice);
@@ -144,8 +145,8 @@ std::optional<int64_t> pick_integer_ms_in_frame(double desired_ms, int64_t targe
 
 // One start or end judged after the move (both formats' tier 2 use it).
 // `rounded_shift` is the whole number the correction is counted from.
-EndpointAudit audit_endpoint(const std::string &role, int64_t event_index, double source_ms, double shifted_ms, int64_t rounded_shift, double requested_ms,
-                             const FrameMapping &mapping);
+EndpointAudit audit_endpoint(const std::string &role, int64_t event_index, double source_ms, double shifted_ms,
+                             int64_t rounded_shift, double requested_ms, const FrameMapping &mapping);
 
 } // namespace vsg::subtitles
 

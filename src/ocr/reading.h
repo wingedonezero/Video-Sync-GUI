@@ -98,23 +98,25 @@ struct Reading {
     // question gave a text: "paddle_empty", then what the picture is with
     // that text's box.
     std::vector<PixelCheck> checks;
-    bool recovered = false;            // the text came from the second question
-    std::vector<SpottedLine> spotted;  // the model's lines in reading order
-    std::vector<Line> model_lines;     // the same as lines with the model's own boxes
-    std::vector<Line> lines;           // with the boxes shrunk to the pixels
-    std::vector<Region> regions;       // empty: the picture gives no event
-    std::string raw_text;              // every line's text, one per line
+    bool recovered = false;           // the text came from the second question
+    std::vector<SpottedLine> spotted; // the model's lines in reading order
+    std::vector<Line> model_lines;    // the same as lines with the model's own boxes
+    std::vector<Line> lines;          // with the boxes shrunk to the pixels
+    std::vector<Region> regions;      // empty: the picture gives no event
+    std::string raw_text;             // every line's text, one per line
 };
 
 // Reads one picture. `pgs_objects`: the disc's objects of a Blu-ray
 // subtitle (it may be an empty list); null for a DVD subtitle. Fails only
 // when the first question to the model fails; a failed second question
 // counts as no text.
-Result<Reading> read_picture(const subtitles::RgbaImage &image, const std::vector<subtitles::PgsObject> *pgs_objects, const Recogniser &recogniser);
+Result<Reading> read_picture(const subtitles::RgbaImage &image, const std::vector<subtitles::PgsObject> *pgs_objects,
+                             const Recogniser &recogniser);
 
 // The two groupings on their own.
 std::vector<Region> group_lines(const std::vector<Line> &lines, int64_t frame_width, int64_t frame_height);
-std::vector<Region> group_lines_pgs(const std::vector<Line> &lines, const std::vector<subtitles::PgsObject> &objects, int64_t frame_width, int64_t frame_height);
+std::vector<Region> group_lines_pgs(const std::vector<Line> &lines, const std::vector<subtitles::PgsObject> &objects,
+                                    int64_t frame_width, int64_t frame_height);
 // Where a Blu-ray object as a whole sits: "bot", "top" or "pos".
 std::string pgs_object_zone(const subtitles::PgsObject &object, int64_t frame_width, int64_t frame_height);
 
@@ -135,7 +137,8 @@ struct TextFix {
 // The fix-ups: a line's text as read, the confidence the pipeline gives
 // every line (90), the subtitle's start as text. A failure leaves the line
 // as it was read.
-using TextProcessor = std::function<Result<TextFix>(const std::string &text, double confidence, const std::string &timestamp)>;
+using TextProcessor =
+    std::function<Result<TextFix>(const std::string &text, double confidence, const std::string &timestamp)>;
 
 // Which Blu-ray lines keep the colour they have on the disc, by zone.
 struct KeepColours {
@@ -147,8 +150,8 @@ struct KeepColours {
 // One line through the fix-ups, for the report and the debug folder.
 struct ProcessedLine {
     std::string raw;
-    TextFix fix;        // as the processor gave it; empty when it failed
-    std::string error;  // the processor's failure, when it failed
+    TextFix fix;       // as the processor gave it; empty when it failed
+    std::string error; // the processor's failure, when it failed
 };
 
 // One event to be (the Python app's OCRSubtitleResult, the fields the
@@ -184,8 +187,9 @@ std::string timestamp_text(int64_t ms);
 
 // The results of one read picture, one per region. `subtitle` gives the
 // number, times and forced mark; `image` is the picture that was read.
-std::vector<OcrResult> results_of(const Reading &reading, const subtitles::ImageSubtitle &subtitle, const subtitles::RgbaImage &image, bool is_pgs,
-                                  const KeepColours &keep, const TextProcessor &process);
+std::vector<OcrResult> results_of(const Reading &reading, const subtitles::ImageSubtitle &subtitle,
+                                  const subtitles::RgbaImage &image, bool is_pgs, const KeepColours &keep,
+                                  const TextProcessor &process);
 
 } // namespace vsg::ocr
 

@@ -23,15 +23,20 @@ void count_fix(TextFix &result, const std::string &name, int64_t times) {
     result.fixes_applied.emplace_back(name, times);
 }
 
-bool blank(const std::string &text) { return py::strip(text).empty(); }
+bool blank(const std::string &text) {
+    return py::strip(text).empty();
+}
 
-bool ascii_letter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+bool ascii_letter(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
 
 // text.split("\\N"): the lines of a subtitle
 std::vector<std::string> subtitle_lines(const std::string &text) {
     std::vector<std::string> lines;
     size_t at = 0;
-    for (size_t next; (next = text.find("\\N", at)) != std::string::npos; at = next + 2) lines.push_back(text.substr(at, next - at));
+    for (size_t next; (next = text.find("\\N", at)) != std::string::npos; at = next + 2)
+        lines.push_back(text.substr(at, next - at));
     lines.push_back(text.substr(at));
     return lines;
 }
@@ -75,7 +80,8 @@ PostProcessor::PostProcessor(const std::string &config_dir, PostProcessConfig co
         if (spell_checker_) {
             for (const std::string &word : custom_words) spell_checker_->add_to_session(word);
         } else if (notes) {
-            notes->push_back({LogLevel::Warning, Msg::OcrSpellUnavailable, "[OCR] Enchant dictionary not found, spell checking disabled"});
+            notes->push_back({LogLevel::Warning, Msg::OcrSpellUnavailable,
+                              "[OCR] Enchant dictionary not found, spell checking disabled"});
         }
     }
     validation_ = std::make_unique<ValidationManager>(config_dir);
@@ -101,7 +107,9 @@ PostProcessor::PostProcessor(const std::string &config_dir, PostProcessConfig co
         } else if (rule.rule_type == "regex") {
             Result<PyRegex> regex = PyRegex::compile(rule.pattern, RegexDialect::Re);
             if (!regex) {
-                if (notes) notes->push_back({LogLevel::Warning, regex.error().code, "replacement rule left out: " + regex.error().text});
+                if (notes)
+                    notes->push_back(
+                        {LogLevel::Warning, regex.error().code, "replacement rule left out: " + regex.error().text});
                 continue;
             }
             put(regex_rules_, {rule.pattern, std::move(*regex), dollar_groups(rule.replacement, RegexDialect::Re)});
@@ -119,7 +127,8 @@ PostProcessor::PostProcessor(const std::string &config_dir, PostProcessConfig co
     if (!std::filesystem::exists(se_dir, error)) {
         // made for the user to put Subtitle Edit's files in
         std::filesystem::create_directories(se_dir, error);
-        if (notes) notes->push_back({LogLevel::Info, Msg::None, "Created Subtitle Edit dictionaries directory: " + se_dir});
+        if (notes)
+            notes->push_back({LogLevel::Info, Msg::None, "Created Subtitle Edit dictionaries directory: " + se_dir});
         return;
     }
     const SeConfig se_config = load_se_config(config_dir, notes);
@@ -129,16 +138,19 @@ PostProcessor::PostProcessor(const std::string &config_dir, PostProcessConfig co
     if (spell_checker_) {
         for (const std::string &word : dictionaries.all_valid_words()) spell_checker_->add_to_session(word);
     }
-    const size_t replacements = dictionaries.replacement_count(), names = dictionaries.names.size(), split_words = dictionaries.word_split_list.size();
-    se_corrector_ = std::make_unique<SeCorrector>(std::move(dictionaries), spell_checker_.get(), validation_.get(), notes);
+    const size_t replacements = dictionaries.replacement_count(), names = dictionaries.names.size(),
+                 split_words = dictionaries.word_split_list.size();
+    se_corrector_ =
+        std::make_unique<SeCorrector>(std::move(dictionaries), spell_checker_.get(), validation_.get(), notes);
     if (notes)
         notes->push_back({LogLevel::Info, Msg::None,
-                          "Loaded Subtitle Edit dictionaries: " + std::to_string(replacements) + " rules, " + std::to_string(names) + " names, " +
-                              std::to_string(split_words) + " split words"});
+                          "Loaded Subtitle Edit dictionaries: " + std::to_string(replacements) + " rules, " +
+                              std::to_string(names) + " names, " + std::to_string(split_words) + " split words"});
 }
 
 TextProcessor PostProcessor::as_text_processor() {
-    return [this](const std::string &text, double confidence, const std::string &) { return process(text, confidence); };
+    return
+        [this](const std::string &text, double confidence, const std::string &) { return process(text, confidence); };
 }
 
 Result<TextFix> PostProcessor::process(const std::string &text, double confidence) {
@@ -195,13 +207,15 @@ bool PostProcessor::is_garbage_line(const std::string &raw, double confidence) c
 
     // read with very little confidence, and mostly one- and two-letter "words"
     if (confidence < config_.garbage_confidence_threshold && words.size() >= 3) {
-        const auto short_words = std::ranges::count_if(words, [&](const std::string &w) { return characters_of(w) <= 2; });
+        const auto short_words =
+            std::ranges::count_if(words, [&](const std::string &w) { return characters_of(w) <= 2; });
         if (static_cast<double>(short_words) / static_cast<double>(words.size()) > 0.6) return true;
     }
     // a run of short "words" in capitals, and they are most of the line
     const Result<bool> run = short_word_sequence_->search(text);
     if (run && *run) {
-        const auto capitals = std::ranges::count_if(words, [&](const std::string &w) { return characters_of(w) <= 2 && py::is_upper(w); });
+        const auto capitals = std::ranges::count_if(
+            words, [&](const std::string &w) { return characters_of(w) <= 2 && py::is_upper(w); });
         if (capitals >= 3 && static_cast<double>(capitals) / static_cast<double>(words.size()) > 0.5) return true;
     }
     // mostly capitals, with many spaces
@@ -277,12 +291,18 @@ Result<std::string> PostProcessor::apply_replacement_rules(std::string text, Tex
         }
         return true;
     };
-    if (const Result<bool> ok = apply(word_rules_, [](const Compiled &r) { return r.name + "→" + r.replacement; }); !ok) return std::unexpected(ok.error());
-    if (const Result<bool> ok = apply(word_start_rules_, [](const Compiled &r) { return r.name + "→" + r.replacement + " (word start)"; }); !ok)
+    if (const Result<bool> ok = apply(word_rules_, [](const Compiled &r) { return r.name + "→" + r.replacement; }); !ok)
         return std::unexpected(ok.error());
-    if (const Result<bool> ok = apply(word_end_rules_, [](const Compiled &r) { return r.name + "→" + r.replacement + " (word end)"; }); !ok)
+    if (const Result<bool> ok =
+            apply(word_start_rules_, [](const Compiled &r) { return r.name + "→" + r.replacement + " (word start)"; });
+        !ok)
         return std::unexpected(ok.error());
-    if (const Result<bool> ok = apply(regex_rules_, [](const Compiled &r) { return "regex:" + r.name; }); !ok) return std::unexpected(ok.error());
+    if (const Result<bool> ok =
+            apply(word_end_rules_, [](const Compiled &r) { return r.name + "→" + r.replacement + " (word end)"; });
+        !ok)
+        return std::unexpected(ok.error());
+    if (const Result<bool> ok = apply(regex_rules_, [](const Compiled &r) { return "regex:" + r.name; }); !ok)
+        return std::unexpected(ok.error());
     return text;
 }
 
@@ -294,7 +314,8 @@ Result<std::string> PostProcessor::apply_confidence_rules(std::string text, doub
             changed = py_replace(text, rule.pattern, rule.replacement);
         } else if (rule.rule_type == "word_middle" || rule.rule_type == "word") {
             const std::string escaped = re_escape(rule.pattern);
-            const PyRegex regex = own_pattern(rule.rule_type == "word" ? "\\b" + escaped + "\\b" : kWordMiddleBefore + escaped + kWordMiddleAfter);
+            const PyRegex regex = own_pattern(
+                rule.rule_type == "word" ? "\\b" + escaped + "\\b" : kWordMiddleBefore + escaped + kWordMiddleAfter);
             Result<std::string> replaced = regex.sub(rule.replacement, text);
             if (!replaced) return std::unexpected(replaced.error());
             changed = std::move(*replaced);
@@ -314,7 +335,8 @@ Result<std::string> PostProcessor::apply_confidence_rules(std::string text, doub
 bool PostProcessor::is_valid_word(const std::string &word) {
     if (validation_->is_known_word(word).is_known) return true;
     if (!spell_checker_) return false;
-    return spell_checker_->check(word) || spell_checker_->check(py::lower_ascii(word)) || spell_checker_->check(py::capitalize_ascii(word));
+    return spell_checker_->check(word) || spell_checker_->check(py::lower_ascii(word)) ||
+           spell_checker_->check(py::capitalize_ascii(word));
 }
 
 std::vector<std::string> PostProcessor::find_unknown_words(const std::string &text) {

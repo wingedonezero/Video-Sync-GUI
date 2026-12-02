@@ -12,7 +12,9 @@ namespace {
 
 using Bytes = std::span<const uint8_t>;
 
-uint32_t be16(Bytes b, size_t p) { return static_cast<uint32_t>(b[p] << 8 | b[p + 1]); }
+uint32_t be16(Bytes b, size_t p) {
+    return static_cast<uint32_t>(b[p] << 8 | b[p + 1]);
+}
 
 uint32_t be32(Bytes b, size_t p) {
     return static_cast<uint32_t>(b[p]) << 24 | static_cast<uint32_t>(b[p + 1]) << 16 |
@@ -203,7 +205,8 @@ constexpr uint32_t kDtsXll = 0x41A29547;
 constexpr uint32_t kDtsLbr = 0x0A801921;
 constexpr int kLbrSyncOnly = 1;
 constexpr int kLbrDecoderInit = 2;
-constexpr int64_t kDtsCoreRates[16] = {0, 8000, 16000, 32000, 0, 0, 11025, 22050, 44100, 0, 0, 12000, 24000, 48000, 0, 0};
+constexpr int64_t kDtsCoreRates[16] = {0,     8000, 16000, 32000, 0,     0,     11025, 22050,
+                                       44100, 0,    0,     12000, 24000, 48000, 0,     0};
 constexpr int64_t kDtsRefClocks[3] = {32000, 44100, 48000};
 
 struct Exss {
@@ -360,8 +363,8 @@ FrameMap parse_aac(Bytes b) {
         const int raw_blocks = b[pos + 6] & 3;
         const size_t header_len = b[pos + 1] & 1 ? 7 : 9;
         if (raw_blocks) {
-            out.problems.push_back(std::format("ADTS frame with {} raw data blocks at byte {} (mkvmerge times it as one)",
-                                               raw_blocks + 1, pos));
+            out.problems.push_back(std::format(
+                "ADTS frame with {} raw data blocks at byte {} (mkvmerge times it as one)", raw_blocks + 1, pos));
             return out;
         }
         if (!rate || length <= header_len) {
@@ -430,7 +433,8 @@ std::optional<MpaHeader> mpa_header(Bytes b, size_t pos) {
 }
 
 bool has_text(Bytes b, size_t pos, std::string_view text) {
-    return pos + text.size() <= b.size() && std::equal(text.begin(), text.end(), b.begin() + static_cast<ptrdiff_t>(pos));
+    return pos + text.size() <= b.size() &&
+           std::equal(text.begin(), text.end(), b.begin() + static_cast<ptrdiff_t>(pos));
 }
 
 FrameMap parse_mpa(Bytes b) {
@@ -487,7 +491,8 @@ const char *family_name(FrameFamily family) {
 }
 
 std::optional<FrameFamily> family_from_name(std::string_view name) {
-    for (FrameFamily family : {FrameFamily::Ac3, FrameFamily::TrueHd, FrameFamily::Dts, FrameFamily::Aac, FrameFamily::Mpa})
+    for (FrameFamily family :
+         {FrameFamily::Ac3, FrameFamily::TrueHd, FrameFamily::Dts, FrameFamily::Aac, FrameFamily::Mpa})
         if (name == family_name(family)) return family;
     return std::nullopt;
 }

@@ -48,11 +48,14 @@ std::string hexed(const std::string &text) {
 
 const json *g_timelines = nullptr;
 
-FrameTable table_of(const std::string &name) { return *FrameTable::from_timestamps((*g_timelines)[name].get<std::vector<double>>(), "ffms2 index"); }
+FrameTable table_of(const std::string &name) {
+    return *FrameTable::from_timestamps((*g_timelines)[name].get<std::vector<double>>(), "ffms2 index");
+}
 
 std::unique_ptr<FrameGrid> grid_of(const json &spec) {
     if (spec.is_null()) return nullptr;
-    if (spec.contains("clock")) return std::make_unique<FrameClock>(spec["clock"][0].get<int64_t>(), spec["clock"][1].get<int64_t>());
+    if (spec.contains("clock"))
+        return std::make_unique<FrameClock>(spec["clock"][0].get<int64_t>(), spec["clock"][1].get<int64_t>());
     return std::make_unique<FrameTable>(table_of(spec["table"].get<std::string>()));
 }
 
@@ -70,30 +73,50 @@ std::vector<Event> events_of(const json &lines) {
     return events;
 }
 
-json optional_whole(const std::optional<int64_t> &x) { return x ? json(*x) : json(nullptr); }
+json optional_whole(const std::optional<int64_t> &x) {
+    return x ? json(*x) : json(nullptr);
+}
 
 json after(const std::vector<Event> &events) {
     json out = json::array();
     for (const Event &e : events) {
         json sync = nullptr;
         if (e.sync)
-            sync = {bits(e.sync->original_start_ms), bits(e.sync->original_end_ms), bits(e.sync->start_adjustment_ms), bits(e.sync->end_adjustment_ms),
-                    e.sync->snapped_to_frame, optional_whole(e.sync->target_frame_start), optional_whole(e.sync->target_frame_end)};
+            sync = {bits(e.sync->original_start_ms),
+                    bits(e.sync->original_end_ms),
+                    bits(e.sync->start_adjustment_ms),
+                    bits(e.sync->end_adjustment_ms),
+                    e.sync->snapped_to_frame,
+                    optional_whole(e.sync->target_frame_start),
+                    optional_whole(e.sync->target_frame_end)};
         out.push_back({bits(e.start_ms), bits(e.end_ms), sync});
     }
     return out;
 }
 
-json fields(const Fields &all) { return unit::fields_json(all); }
+json fields(const Fields &all) {
+    return unit::fields_json(all);
+}
 
 json stats(const SurgicalStats &s) {
-    return {s.total_events,        s.total_timing_points, s.starts_adjusted,           s.ends_adjusted,               s.ends_coordinated,
-            s.durations_preserved, s.durations_changed,   s.points_identical_to_floor, s.points_different_from_floor, s.events_with_adjustments};
+    return {s.total_events,           s.total_timing_points,       s.starts_adjusted,
+            s.ends_adjusted,          s.ends_coordinated,          s.durations_preserved,
+            s.durations_changed,      s.points_identical_to_floor, s.points_different_from_floor,
+            s.events_with_adjustments};
 }
 
 json audit(const DurationAudit &a) {
-    return {a.track_label, a.video_duration_ms ? json(bits(*a.video_duration_ms)) : json(nullptr), a.events_total, a.events_overflow, a.events_start_past_video,
-            bits(a.max_end_ms), bits(a.overflow_ms), a.clamp_applied, a.events_clamped, a.events_dropped, a.has_overflow()};
+    return {a.track_label,
+            a.video_duration_ms ? json(bits(*a.video_duration_ms)) : json(nullptr),
+            a.events_total,
+            a.events_overflow,
+            a.events_start_past_video,
+            bits(a.max_end_ms),
+            bits(a.overflow_ms),
+            a.clamp_applied,
+            a.events_clamped,
+            a.events_dropped,
+            a.has_overflow()};
 }
 
 json run(const json &c) {
@@ -107,7 +130,8 @@ json run(const json &c) {
         } else {
             const json &s = c["shift"];
             const auto source = grid_of(s["source"]), target = grid_of(s["target"]);
-            FrameShift shift{source.get(), target.get(), s["frames"].get<int64_t>(), std::nullopt, s["per_frame"].get<bool>()};
+            FrameShift shift{source.get(), target.get(), s["frames"].get<int64_t>(), std::nullopt,
+                             s["per_frame"].get<bool>()};
             if (!s["source_end"].is_null()) shift.source_end = s["source_end"].get<int64_t>();
             count = apply_delay_to_events(data, c["delay"], c["snapped"], &shift);
         }
@@ -122,7 +146,8 @@ json run(const json &c) {
         const json &d = c["details"];
         MatchDetails details;
         details.reason = d.value("reason", "");
-        if (d.contains("index_consensus_frames")) details.index_consensus_frames = d["index_consensus_frames"].get<int64_t>();
+        if (d.contains("index_consensus_frames"))
+            details.index_consensus_frames = d["index_consensus_frames"].get<int64_t>();
         details.pts_delta_frames = d.value("pts_delta_frames", int64_t{0});
         if (d.contains("video_offset_ms")) details.video_offset_ms = d["video_offset_ms"].get<double>();
         if (d.contains("source_fps")) details.source_fps = d["source_fps"].get<double>();
@@ -139,8 +164,11 @@ json run(const json &c) {
             target.get(), clock ? &*clock : nullptr, details, c["global_shift"], c["fallback"], log, warnings);
         json made = nullptr;
         if (shift) {
-            const auto kind = [](const FrameGrid *grid) { return dynamic_cast<const FrameClock *>(grid) ? "clock" : "table"; };
-            made = {kind(shift->source), kind(shift->target), shift->frames, optional_whole(shift->source_end), shift->per_frame, shift->coverage()};
+            const auto kind = [](const FrameGrid *grid) {
+                return dynamic_cast<const FrameClock *>(grid) ? "clock" : "table";
+            };
+            made = {kind(shift->source), kind(shift->target), shift->frames, optional_whole(shift->source_end),
+                    shift->per_frame,    shift->coverage()};
         }
         return {{"shift", made}, {"log", log}, {"warnings", warnings}, {"source_read", read}};
     }
@@ -151,9 +179,11 @@ json run(const json &c) {
         const OperationResult result = time_based_sync(data, c["delay"], c["raw"], log);
         const OperationRecord &record = data.operations.at(0);
         return {{"result",
-                 {result.success, result.operation, result.events_affected, result.styles_affected, result.summary, fields(result.details),
-                  result.error ? json(*result.error) : json(nullptr)}},
-                {"record", {record.operation, fields(record.parameters), record.events_affected, record.styles_affected, record.summary}},
+                 {result.success, result.operation, result.events_affected, result.styles_affected, result.summary,
+                  fields(result.details), result.error ? json(*result.error) : json(nullptr)}},
+                {"record",
+                 {record.operation, fields(record.parameters), record.events_affected, record.styles_affected,
+                  record.summary}},
                 {"log", log},
                 {"events", after(data.events)}};
     }
@@ -169,8 +199,10 @@ json run(const json &c) {
                     data->events[i].end_ms = c["times"][i][1];
                 }
                 SurgicalStats done;
-                const auto bytes = std::string(kind) == "ass" ? ass_bytes(*data, mode, grid.get(), &done) : srt_bytes(*data, mode, grid.get(), &done);
-                out[std::string(kind) + ":" + mode] = bytes ? json{hexed(*bytes), grid ? stats(done) : json(nullptr)} : json{{"fails", true}};
+                const auto bytes = std::string(kind) == "ass" ? ass_bytes(*data, mode, grid.get(), &done)
+                                                              : srt_bytes(*data, mode, grid.get(), &done);
+                out[std::string(kind) + ":" + mode] =
+                    bytes ? json{hexed(*bytes), grid ? stats(done) : json(nullptr)} : json{{"fails", true}};
             }
         return out;
     }
@@ -181,11 +213,14 @@ json run(const json &c) {
         const ClampResult result = clamp_events_to_video_end(events, *duration);
         json actions = json::array(), left = json::array();
         for (const ClampAction &a : result.actions)
-            actions.push_back({a.event_index, a.action, bits(a.start_ms), bits(a.end_ms), a.new_end_ms ? json(bits(*a.new_end_ms)) : json(nullptr), a.text_preview});
+            actions.push_back({a.event_index, a.action, bits(a.start_ms), bits(a.end_ms),
+                               a.new_end_ms ? json(bits(*a.new_end_ms)) : json(nullptr), a.text_preview});
         for (const Event &e : events) left.push_back({bits(e.start_ms), bits(e.end_ms), e.is_comment, e.text});
         return {{"audit", audit(audit_subtitle_duration(before, duration, "Track 3"))},
                 {"audit_unknown", audit(audit_subtitle_duration(before, std::nullopt, "Track 3"))},
-                {"clamp", {bits(result.video_duration_ms), result.clamp_target_ms, result.events_clamped, result.events_dropped, result.touched(), actions}},
+                {"clamp",
+                 {bits(result.video_duration_ms), result.clamp_target_ms, result.events_clamped, result.events_dropped,
+                  result.touched(), actions}},
                 {"events", left},
                 {"audit_after", audit(audit_subtitle_duration(events, duration, "ASS (jpn)", &result))}};
     }

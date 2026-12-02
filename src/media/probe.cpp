@@ -29,8 +29,8 @@ void ffmpeg_log(void *context, int level, const char *format, va_list args) {
     std::string text(line);
     while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) text.pop_back();
     if (text.empty()) return;
-    log_line({level <= AV_LOG_ERROR ? LogLevel::Warning : LogLevel::Detail, Msg::None, "ffmpeg", std::move(text),
-              false});
+    log_line(
+        {level <= AV_LOG_ERROR ? LogLevel::Warning : LogLevel::Detail, Msg::None, "ffmpeg", std::move(text), false});
 }
 
 void route_ffmpeg_log() {

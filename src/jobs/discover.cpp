@@ -20,10 +20,11 @@ enum class Kind { Missing, File, Folder, Other, Unreadable };
 // Python calls a path that cannot be looked at for want of permission an
 // error, not a missing one.
 Kind kind_of(const std::string &path, int *error = nullptr) {
-    struct stat info {};
+    struct stat info{};
     if (::stat(path.c_str(), &info) != 0) {
         if (error) *error = errno;
-        return errno == ENOENT || errno == ENOTDIR || errno == EBADF || errno == ELOOP ? Kind::Missing : Kind::Unreadable;
+        return errno == ENOENT || errno == ENOTDIR || errno == EBADF || errno == ELOOP ? Kind::Missing
+                                                                                       : Kind::Unreadable;
     }
     if (S_ISREG(info.st_mode)) return Kind::File;
     if (S_ISDIR(info.st_mode)) return Kind::Folder;
@@ -59,7 +60,9 @@ std::u32string name_characters(std::string_view name) {
     return out;
 }
 
-bool is_stand_in(char32_t c) { return c >= 0xDC80 && c <= 0xDCFF; }
+bool is_stand_in(char32_t c) {
+    return c >= 0xDC80 && c <= 0xDCFF;
+}
 
 // text.lower() of such characters: the stand-ins have no case and end a
 // word, so the text between them is lowered piece by piece.
@@ -131,20 +134,26 @@ bool is_video_name(std::string_view name) {
     return suffix == ".mkv" || suffix == ".mp4" || suffix == ".m4v";
 }
 
-std::string source_name(size_t position) { return std::format("Source {}", position + 1); }
+std::string source_name(size_t position) {
+    return std::format("Source {}", position + 1);
+}
 
 } // namespace
 
-bool queue_name_less(const std::string &a, const std::string &b) { return key_less(natural_key(a), natural_key(b)); }
+bool queue_name_less(const std::string &a, const std::string &b) {
+    return key_less(natural_key(a), natural_key(b));
+}
 
 void sort_for_queue(std::vector<Job> &jobs) {
     std::vector<std::pair<std::vector<Piece>, Job>> keyed;
     keyed.reserve(jobs.size());
     for (Job &job : jobs) {
-        std::vector<Piece> key = natural_key(job.sources.empty() ? std::string() : py::path_name(job.sources.front().path));
+        std::vector<Piece> key =
+            natural_key(job.sources.empty() ? std::string() : py::path_name(job.sources.front().path));
         keyed.emplace_back(std::move(key), std::move(job));
     }
-    std::stable_sort(keyed.begin(), keyed.end(), [](const auto &a, const auto &b) { return key_less(a.first, b.first); });
+    std::stable_sort(keyed.begin(), keyed.end(),
+                     [](const auto &a, const auto &b) { return key_less(a.first, b.first); });
     for (size_t i = 0; i < jobs.size(); ++i) jobs[i] = std::move(keyed[i].second);
 }
 
@@ -152,16 +161,21 @@ Result<Found> discover_jobs(const std::vector<std::string> &paths) {
     // the dialog: every field without the space around it, the empty ones not sources
     std::vector<Source> given;
     for (size_t i = 0; i < paths.size(); ++i)
-        if (std::string path = py::strip(paths[i]); !path.empty()) given.push_back({source_name(i), py::path_str(path)});
-    if (given.empty() || given.front().name != "Source 1") return fail(Msg::JobsSource1Missing, "Source 1 (the reference) is not given");
+        if (std::string path = py::strip(paths[i]); !path.empty())
+            given.push_back({source_name(i), py::path_str(path)});
+    if (given.empty() || given.front().name != "Source 1")
+        return fail(Msg::JobsSource1Missing, "Source 1 (the reference) is not given");
 
     const std::string &first = given.front().path;
     int error = 0;
     const Kind first_kind = kind_of(first, &error);
-    if (first_kind == Kind::Missing) return fail(Msg::JobsSource1NotFound, std::format("Source 1 does not exist: {}", first));
+    if (first_kind == Kind::Missing)
+        return fail(Msg::JobsSource1NotFound, std::format("Source 1 does not exist: {}", first));
     if (first_kind == Kind::Unreadable)
-        return fail(Msg::JobsSourceUnreadable, std::format("Source 1 cannot be looked at: {}: {}", first, std::strerror(error)));
-    if (first_kind == Kind::Other) return fail(Msg::JobsSource1NotFileOrFolder, std::format("Source 1 is neither a file nor a folder: {}", first));
+        return fail(Msg::JobsSourceUnreadable,
+                    std::format("Source 1 cannot be looked at: {}: {}", first, std::strerror(error)));
+    if (first_kind == Kind::Other)
+        return fail(Msg::JobsSource1NotFileOrFolder, std::format("Source 1 is neither a file nor a folder: {}", first));
 
     Found found;
     if (first_kind == Kind::File) {
@@ -170,13 +184,15 @@ Result<Found> discover_jobs(const std::vector<std::string> &paths) {
         for (size_t i = 1; i < given.size(); ++i) {
             const Kind kind = kind_of(given[i].path, &error);
             if (kind == Kind::Unreadable)
-                return fail(Msg::JobsSourceUnreadable,
-                            std::format("{} cannot be looked at: {}: {}", given[i].name, given[i].path, std::strerror(error)));
+                return fail(Msg::JobsSourceUnreadable, std::format("{} cannot be looked at: {}: {}", given[i].name,
+                                                                   given[i].path, std::strerror(error)));
             if (kind == Kind::File) {
                 job.sources.push_back(given[i]);
             } else {
-                found.left_out.push_back({Msg::JobsSourceLeftOut, std::format("{} is left out: Source 1 is a file and {} is {}", given[i].name,
-                                                                              given[i].path, kind == Kind::Missing ? "not there" : "not a file")});
+                found.left_out.push_back(
+                    {Msg::JobsSourceLeftOut,
+                     std::format("{} is left out: Source 1 is a file and {} is {}", given[i].name, given[i].path,
+                                 kind == Kind::Missing ? "not there" : "not a file")});
             }
         }
         found.jobs.push_back(std::move(job));
@@ -187,17 +203,22 @@ Result<Found> discover_jobs(const std::vector<std::string> &paths) {
     for (size_t i = 1; i < given.size(); ++i) {
         const Kind kind = kind_of(given[i].path, &error);
         if (kind == Kind::Unreadable)
-            return fail(Msg::JobsSourceUnreadable, std::format("{} cannot be looked at: {}: {}", given[i].name, given[i].path, std::strerror(error)));
+            return fail(Msg::JobsSourceUnreadable, std::format("{} cannot be looked at: {}: {}", given[i].name,
+                                                               given[i].path, std::strerror(error)));
         if (kind == Kind::File)
-            return fail(Msg::JobsSourcesMixed,
-                        std::format("Source 1 is a folder, so every other source must be a folder too: {} is a file ({})", given[i].name, given[i].path));
+            return fail(
+                Msg::JobsSourcesMixed,
+                std::format("Source 1 is a folder, so every other source must be a folder too: {} is a file ({})",
+                            given[i].name, given[i].path));
     }
     found.batch = true;
     found.folder = first;
 
     std::vector<std::string> names;
     DIR *dir = ::opendir(first.c_str());
-    if (!dir) return fail(Msg::JobsSourceUnreadable, std::format("Source 1's folder cannot be read: {}: {}", first, std::strerror(errno)));
+    if (!dir)
+        return fail(Msg::JobsSourceUnreadable,
+                    std::format("Source 1's folder cannot be read: {}: {}", first, std::strerror(errno)));
     errno = 0;
     for (const dirent *entry; (entry = ::readdir(dir)) != nullptr; errno = 0) {
         const std::string name = entry->d_name;
@@ -206,7 +227,9 @@ Result<Found> discover_jobs(const std::vector<std::string> &paths) {
     }
     const int read_error = errno;
     ::closedir(dir);
-    if (read_error != 0) return fail(Msg::JobsSourceUnreadable, std::format("Source 1's folder cannot be read: {}: {}", first, std::strerror(read_error)));
+    if (read_error != 0)
+        return fail(Msg::JobsSourceUnreadable,
+                    std::format("Source 1's folder cannot be read: {}: {}", first, std::strerror(read_error)));
 
     // sorted(...) of paths in one folder: by name, character by character
     std::vector<std::pair<std::u32string, std::string>> videos;
@@ -214,7 +237,8 @@ Result<Found> discover_jobs(const std::vector<std::string> &paths) {
         if (!is_video_name(name)) continue;
         const Kind kind = kind_of(py::path_join(first, name), &error);
         if (kind == Kind::Unreadable)
-            return fail(Msg::JobsSourceUnreadable, std::format("{} cannot be looked at: {}", py::path_join(first, name), std::strerror(error)));
+            return fail(Msg::JobsSourceUnreadable,
+                        std::format("{} cannot be looked at: {}", py::path_join(first, name), std::strerror(error)));
         if (kind == Kind::File) videos.emplace_back(name_characters(name), name);
     }
     std::sort(videos.begin(), videos.end());
@@ -225,7 +249,8 @@ Result<Found> discover_jobs(const std::vector<std::string> &paths) {
             const std::string match = py::path_join(given[i].path, name);
             const Kind kind = kind_of(match, &error);
             if (kind == Kind::Unreadable)
-                return fail(Msg::JobsSourceUnreadable, std::format("{} cannot be looked at: {}", match, std::strerror(error)));
+                return fail(Msg::JobsSourceUnreadable,
+                            std::format("{} cannot be looked at: {}", match, std::strerror(error)));
             if (kind == Kind::File) job.sources.push_back({given[i].name, match});
         }
         found.jobs.push_back(std::move(job));

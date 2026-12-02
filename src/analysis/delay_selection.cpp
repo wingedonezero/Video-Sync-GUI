@@ -40,7 +40,8 @@ class Counts {
     // As Python prints a dict: {-1001: 5, -1000: 3}
     std::string text() const {
         std::string out = "{";
-        for (const auto &[value, count] : items_) out += std::format("{}{}: {}", out.size() > 1 ? ", " : "", value, count);
+        for (const auto &[value, count] : items_)
+            out += std::format("{}{}: {}", out.size() > 1 ? ", " : "", value, count);
         return out + "}";
     }
 
@@ -48,11 +49,17 @@ class Counts {
     std::vector<std::pair<int64_t, int64_t>> items_;
 };
 
-bool near(int64_t a, int64_t b) { return std::llabs(a - b) <= 1; }
+bool near(int64_t a, int64_t b) {
+    return std::llabs(a - b) <= 1;
+}
 
-double mean(const std::vector<double> &values) { return py::sum(values) / static_cast<double>(values.size()); }
+double mean(const std::vector<double> &values) {
+    return py::sum(values) / static_cast<double>(values.size());
+}
 
-Note info(std::string text) { return {LogLevel::Info, Msg::None, std::move(text)}; }
+Note info(std::string text) {
+    return {LogLevel::Info, Msg::None, std::move(text)};
+}
 
 // "the first N percent of the accepted windows", at least 3 of them
 size_t early_count_of(size_t accepted, double pct) {
@@ -107,9 +114,10 @@ EarlyCluster find_early_cluster_delay(const std::vector<WindowResult> &accepted,
         if (cluster.presence_pct >= min_presence_pct) qualifying.push_back(std::move(cluster));
     }
     if (qualifying.empty()) {
-        out.log.push_back(info(std::format("[Early Cluster] No cluster met minimum presence ({:.1f}%) in first {} windows "
-                                           "({:.0f}% early region)",
-                                           min_presence_pct, early_windows, early_pct)));
+        out.log.push_back(
+            info(std::format("[Early Cluster] No cluster met minimum presence ({:.1f}%) in first {} windows "
+                             "({:.0f}% early region)",
+                             min_presence_pct, early_windows, early_pct)));
         return out;
     }
     std::stable_sort(qualifying.begin(), qualifying.end(),
@@ -119,16 +127,19 @@ EarlyCluster find_early_cluster_delay(const std::vector<WindowResult> &accepted,
     const int64_t rounded_avg = py::round_half_even(raw_avg);
     out.log.push_back(info(std::format(
         "[Early Cluster] Found {} qualifying cluster(s) in first {} windows ({:.0f}% early region), selected earliest: "
-        "{:+d}ms with {}/{} early windows ({:.1f}% presence), total {} matching windows, raw avg: {:+.6f}ms -> rounded to "
+        "{:+d}ms with {}/{} early windows ({:.1f}% presence), total {} matching windows, raw avg: {:+.6f}ms -> rounded "
+        "to "
         "{:+d}ms",
-        qualifying.size(), early_windows, early_pct, winner.delay, winner.early_presence, early_windows, winner.presence_pct,
-        winner.raw_values.size(), raw_avg, rounded_avg)));
+        qualifying.size(), early_windows, early_pct, winner.delay, winner.early_presence, early_windows,
+        winner.presence_pct, winner.raw_values.size(), raw_avg, rounded_avg)));
     out.raw = raw_avg;
     out.rounded = rounded_avg;
     return out;
 }
 
-void append(std::vector<Note> &to, const std::vector<Note> &from) { to.insert(to.end(), from.begin(), from.end()); }
+void append(std::vector<Note> &to, const std::vector<Note> &from) {
+    to.insert(to.end(), from.begin(), from.end());
+}
 
 } // namespace
 
@@ -153,9 +164,10 @@ FirstStable find_first_stable_segment_delay(std::span<const WindowResult> result
             if (near(delay, top_delay)) cluster_count += count;
         early_agreement = static_cast<double>(cluster_count) / static_cast<double>(early_windows) * 100;
         if (early_agreement < 60.0) {
-            out.log.push_back(info(std::format("[First Stable] No dominant delay in first {} windows ({:.0f}% early region) "
-                                               "(best: {:+d}ms at {:.0f}% agreement)",
-                                               early_windows, early_pct, top_delay, early_agreement)));
+            out.log.push_back(
+                info(std::format("[First Stable] No dominant delay in first {} windows ({:.0f}% early region) "
+                                 "(best: {:+d}ms at {:.0f}% agreement)",
+                                 early_windows, early_pct, top_delay, early_agreement)));
             return out;
         }
     }
@@ -165,24 +177,24 @@ FirstStable find_first_stable_segment_delay(std::span<const WindowResult> result
         if (near(r.delay.value, top_delay)) matching_raw.push_back(r.raw_delay_ms);
     const double raw_avg = mean(matching_raw);
     const int64_t rounded_avg = py::round_half_even(raw_avg);
-    out.log.push_back(info(std::format("[First Stable] Dominant delay in first {} windows ({:.0f}% early region): {:+d}ms "
-                                       "({:.0f}% agreement), averaged {} matching windows -> {:+d}ms (raw: {:+.6f}ms)",
-                                       early_windows, early_pct, top_delay, early_agreement, matching_raw.size(), rounded_avg,
-                                       raw_avg)));
+    out.log.push_back(info(
+        std::format("[First Stable] Dominant delay in first {} windows ({:.0f}% early region): {:+d}ms "
+                    "({:.0f}% agreement), averaged {} matching windows -> {:+d}ms (raw: {:+.6f}ms)",
+                    early_windows, early_pct, top_delay, early_agreement, matching_raw.size(), rounded_avg, raw_avg)));
     out.raw = raw_avg;
     out.rounded = rounded_avg;
     return out;
 }
 
-Selected calculate_delay(std::span<const WindowResult> results, const DelaySettings &settings, std::string_view delay_mode,
-                         std::string_view role_tag) {
+Selected calculate_delay(std::span<const WindowResult> results, const DelaySettings &settings,
+                         std::string_view delay_mode, std::string_view role_tag) {
     Selected out;
     const std::vector<WindowResult> accepted = accepted_of(results);
     const size_t total_windows = results.size();
 
     // The least number of accepted windows: a share of all of them, and 10 at the very least.
-    const int64_t min_accepted =
-        std::max<int64_t>(10, static_cast<int64_t>(static_cast<double>(total_windows) * settings.min_accepted_pct / 100.0));
+    const int64_t min_accepted = std::max<int64_t>(
+        10, static_cast<int64_t>(static_cast<double>(total_windows) * settings.min_accepted_pct / 100.0));
     if (static_cast<int64_t>(accepted.size()) < min_accepted) {
         const double actual_pct =
             total_windows ? static_cast<double>(accepted.size()) / static_cast<double>(total_windows) * 100 : 0.0;
@@ -244,8 +256,9 @@ Selected calculate_delay(std::span<const WindowResult> results, const DelaySetti
         const double raw_avg = mean(raw_delays);
         winner = py::round_half_even(raw_avg);
         winner_raw = raw_avg;
-        out.log.push_back(info(std::format("[Delay Selection] Average of {} raw values: {:+.6f}ms -> rounded to {:+d}ms",
-                                           raw_delays.size(), raw_avg, winner)));
+        out.log.push_back(
+            info(std::format("[Delay Selection] Average of {} raw values: {:+.6f}ms -> rounded to {:+d}ms",
+                             raw_delays.size(), raw_avg, winner)));
         method_label = "average";
     } else if (delay_mode == "Mode (Clustered)") {
         const int64_t mode_winner = counts.top().first;
@@ -259,10 +272,11 @@ Selected calculate_delay(std::span<const WindowResult> results, const DelaySetti
         const double raw_avg = mean(cluster_raw);
         winner = py::round_half_even(raw_avg);
         winner_raw = raw_avg;
-        out.log.push_back(info(std::format("[Delay Selection] Mode (Clustered): most common = {:+d}ms, cluster [{} to {}] "
-                                           "contains {}/{} windows (breakdown: {}), raw avg: {:+.6f}ms -> rounded to {:+d}ms",
-                                           mode_winner, mode_winner - 1, mode_winner + 1, cluster_raw.size(), accepted.size(),
-                                           cluster_counts.text(), raw_avg, winner)));
+        out.log.push_back(
+            info(std::format("[Delay Selection] Mode (Clustered): most common = {:+d}ms, cluster [{} to {}] "
+                             "contains {}/{} windows (breakdown: {}), raw avg: {:+.6f}ms -> rounded to {:+d}ms",
+                             mode_winner, mode_winner - 1, mode_winner + 1, cluster_raw.size(), accepted.size(),
+                             cluster_counts.text(), raw_avg, winner)));
         method_label = "mode (clustered)";
     } else { // "Mode (Most Common)", and any name not known
         winner = counts.top().first;
@@ -270,13 +284,14 @@ Selected calculate_delay(std::span<const WindowResult> results, const DelaySetti
         for (const WindowResult &r : accepted)
             if (r.delay.value == winner) matching_raw.push_back(r.raw_delay_ms);
         winner_raw = mean(matching_raw);
-        out.log.push_back(info(std::format("[Delay Selection] Mode (Most Common): {:+d}ms ({}/{} windows), raw avg: {:+.6f}ms",
-                                           winner, counts.of(winner), accepted.size(), winner_raw)));
+        out.log.push_back(
+            info(std::format("[Delay Selection] Mode (Most Common): {:+d}ms ({}/{} windows), raw avg: {:+.6f}ms",
+                             winner, counts.of(winner), accepted.size(), winner_raw)));
         method_label = "mode";
     }
 
-    out.log.push_back(info(std::format("{} delay determined: {:+d}ms (raw: {:+.6f}ms) [{}]", py::capitalize_ascii(role_tag),
-                                       winner, winner_raw, method_label)));
+    out.log.push_back(info(std::format("{} delay determined: {:+d}ms (raw: {:+.6f}ms) [{}]",
+                                       py::capitalize_ascii(role_tag), winner, winner_raw, method_label)));
     out.delay = DelayCalculation{Ms(winner), winner_raw, method_label, static_cast<int64_t>(accepted.size()),
                                  static_cast<int64_t>(total_windows)};
     return out;

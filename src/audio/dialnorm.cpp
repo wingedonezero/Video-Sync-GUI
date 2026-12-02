@@ -71,7 +71,9 @@ class BitReader {
     bool overrun_ = false;
 };
 
-bool fits(std::span<const uint8_t> data, size_t bit, size_t n) { return bit + n <= data.size() * 8; }
+bool fits(std::span<const uint8_t> data, size_t bit, size_t n) {
+    return bit + n <= data.size() * 8;
+}
 
 void put_bits(std::span<uint8_t> data, size_t bit, int n, unsigned value) {
     for (int i = 0; i < n; i++) {
@@ -125,7 +127,8 @@ bool checksums_ok(std::span<const uint8_t> frame, bool is_eac3) {
     // hold them, the bytes that are there (as Python's slices give).
     auto stored = [&](size_t from, size_t to) {
         unsigned value = 0;
-        for (size_t i = std::min(from, frame.size()); i < std::min(to, frame.size()); i++) value = value << 8 | frame[i];
+        for (size_t i = std::min(from, frame.size()); i < std::min(to, frame.size()); i++)
+            value = value << 8 | frame[i];
         return value;
     };
     if (!is_eac3 && (frame.size() < 4 || stored(2, 4) != ac3_crc1(frame))) return false;

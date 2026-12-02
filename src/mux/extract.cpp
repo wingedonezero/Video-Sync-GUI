@@ -62,7 +62,7 @@ std::string pcm_codec_for(std::optional<int64_t> bit_depth) {
 
 // A file's size, or nothing when it does not exist.
 std::optional<int64_t> file_size(const std::string &path) {
-    struct stat st {};
+    struct stat st{};
     if (::stat(path.c_str(), &st) != 0) return std::nullopt;
     return static_cast<int64_t>(st.st_size);
 }
@@ -78,7 +78,7 @@ struct Spec { // one track mkvextract is asked for
     std::string path;
 };
 
-struct AcmJob { // one A_MS/ACM track ffmpeg takes out
+struct AcmJob {          // one A_MS/ACM track ffmpeg takes out
     int64_t audio_index; // its place among the audio tracks, for ffmpeg's -map 0:a:N
     int64_t id;
     std::string out;
@@ -104,9 +104,8 @@ std::string extraction_failed_report(const std::string &mkv, const std::string &
         const std::string kind = py::capitalize_ascii(track->type);
         const auto size = file_size(spec.path);
         if (size && *size > 0) {
-            successful.push_back(std::format("  ✓ {} (ID {}, {}, {}, {}) [{:.1f} MB]", name, spec.id, kind,
-                                             track->lang, track->codec_id,
-                                             static_cast<double>(*size) / (1024.0 * 1024.0)));
+            successful.push_back(std::format("  ✓ {} (ID {}, {}, {}, {}) [{:.1f} MB]", name, spec.id, kind, track->lang,
+                                             track->codec_id, static_cast<double>(*size) / (1024.0 * 1024.0)));
         } else {
             failed.push_back(std::format("  ✗ {} (ID {}, {}, {}, {}) - {}", name, spec.id, kind, track->lang,
                                          track->codec_id, size ? "empty (0 bytes)" : "not created"));
@@ -196,8 +195,8 @@ Result<std::vector<ExtractedTrack>> extract_tracks(const std::string &mkv, const
             std::find(specific_tracks->begin(), specific_tracks->end(), track.id) == specific_tracks->end())
             continue;
 
-        std::string path = py::path_join(
-            temp_dir, std::format("{}_track_{}_{}.{}", safe_role, stem, track.id, extension_for(track.type, track.codec_id)));
+        std::string path = py::path_join(temp_dir, std::format("{}_track_{}_{}.{}", safe_role, stem, track.id,
+                                                               extension_for(track.type, track.codec_id)));
         ExtractedTrack record{track.id, track.type, track.language, track.track_name, path, track.codec_id, role};
 
         if (track.type == "audio" && py::upper_ascii(track.codec_id).find("A_MS/ACM") != std::string::npos) {
@@ -322,7 +321,8 @@ bool is_font(const std::string &content_type, const std::string &file_name) {
 
 Result<std::vector<std::string>> extract_attachments(const std::string &mkv, const std::string &temp_dir,
                                                      const ExtractTools &tools, const std::string &role,
-                                                     const media::ToolLogOptions &log, const std::atomic<bool> *cancel) {
+                                                     const media::ToolLogOptions &log,
+                                                     const std::atomic<bool> *cancel) {
     std::vector<std::string> files;
     auto info = media::read_mkv_info(tools.mkvmerge, mkv, log, cancel);
     if (!info) return files; // nothing readable: no attachments, as the Python app answers

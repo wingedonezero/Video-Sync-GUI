@@ -19,6 +19,9 @@ namespace vsg {
 namespace {
 
 // The settings the program has. Order here is the order in the file.
+// (Laid out by hand, a setting's facts on one line and its help below: the
+// formatter would put every fact on a line of its own.)
+// clang-format off
 const std::vector<SettingDef> &table() {
     static const std::vector<SettingDef> defs = {
         {"log", "level", SettingKind::Choice, "info", 0, 0, {"info", "detail"},
@@ -287,8 +290,11 @@ const std::vector<SettingDef> &table() {
     };
     return defs;
 }
+// clang-format on
 
-std::string full_name(const SettingDef &d) { return std::string(d.group) + "." + std::string(d.key); }
+std::string full_name(const SettingDef &d) {
+    return std::string(d.group) + "." + std::string(d.key);
+}
 
 int find(std::string_view name) {
     const auto &defs = table();
@@ -326,8 +332,7 @@ Result<std::string> checked(const SettingDef &d, std::string_view raw) {
         if (ec != std::errc() || end != raw.data() + raw.size())
             return fail(Msg::SettingBadValue, std::format("{}: '{}' is not a whole number", full_name(d), raw));
         if (v < d.min || v > d.max)
-            return fail(Msg::SettingBadValue,
-                        std::format("{}: {} is outside {} to {}", full_name(d), v, d.min, d.max));
+            return fail(Msg::SettingBadValue, std::format("{}: {} is outside {} to {}", full_name(d), v, d.min, d.max));
         return std::to_string(v);
     }
     case SettingKind::Choice:
@@ -337,7 +342,8 @@ Result<std::string> checked(const SettingDef &d, std::string_view raw) {
     case SettingKind::Text: return std::string(raw);
     case SettingKind::Number: {
         double v = 0;
-        if (!to_number(raw, v)) return fail(Msg::SettingBadValue, std::format("{}: '{}' is not a number", full_name(d), raw));
+        if (!to_number(raw, v))
+            return fail(Msg::SettingBadValue, std::format("{}: '{}' is not a number", full_name(d), raw));
         if (v < d.low || v > d.high)
             return fail(Msg::SettingBadValue, std::format("{}: {} is outside {} to {}", full_name(d), py::repr_float(v),
                                                           py::repr_float(d.low), py::repr_float(d.high)));
@@ -368,7 +374,9 @@ std::string toml_string(std::string_view s) {
 }
 
 std::string toml_value(const SettingDef &d, const std::string &value) {
-    return (d.kind == SettingKind::Bool || d.kind == SettingKind::Int || d.kind == SettingKind::Number) ? value : toml_string(value);
+    return (d.kind == SettingKind::Bool || d.kind == SettingKind::Int || d.kind == SettingKind::Number)
+               ? value
+               : toml_string(value);
 }
 
 // A TOML value of the file as the text checked() takes; false when its type
@@ -420,7 +428,9 @@ Settings::Settings() {
     for (const SettingDef &d : table()) values_.emplace_back(d.def);
 }
 
-std::span<const SettingDef> Settings::defs() { return table(); }
+std::span<const SettingDef> Settings::defs() {
+    return table();
+}
 
 std::string Settings::render() const {
     std::string out = "# vsg settings. This file is written by the program: it adds new settings at\n"
@@ -448,7 +458,8 @@ std::string Settings::render() const {
             out += '\n';
         }
         if (d.kind == SettingKind::Int) out += std::format("# range: {} to {}\n", d.min, d.max);
-        if (d.kind == SettingKind::Number) out += std::format("# range: {} to {}\n", py::repr_float(d.low), py::repr_float(d.high));
+        if (d.kind == SettingKind::Number)
+            out += std::format("# range: {} to {}\n", py::repr_float(d.low), py::repr_float(d.high));
         out += std::format("# default: {}\n", toml_value(d, std::string(d.def)));
         out += std::format("{} = {}\n", d.key, toml_value(d, values_[i]));
     }
@@ -467,8 +478,7 @@ Result<void> Settings::write_file() const {
     std::string fresh = path_ + ".new";
     if (auto r = write_text(fresh, text); !r) return r;
     if (std::rename(fresh.c_str(), path_.c_str()) != 0)
-        return fail(Msg::SettingsFileWriteFailed,
-                    std::format("cannot replace {}: {}", path_, std::strerror(errno)));
+        return fail(Msg::SettingsFileWriteFailed, std::format("cannot replace {}: {}", path_, std::strerror(errno)));
     log_msg(Msg::SettingsFileWritten, LogLevel::Detail, "Settings file written: {}", path_);
     return {};
 }
@@ -510,9 +520,8 @@ Result<void> Settings::load(const std::string &path) {
             seen[i] = true;
             std::string raw;
             if (!as_text(defs[i], table_value.u.tab.value[k], raw)) {
-                log_msg(Msg::SettingBadValue, LogLevel::Error,
-                        "Settings file: {} must be {}: the default ({}) is used", name, kind_name(defs[i].kind),
-                        defs[i].def);
+                log_msg(Msg::SettingBadValue, LogLevel::Error, "Settings file: {} must be {}: the default ({}) is used",
+                        name, kind_name(defs[i].kind), defs[i].def);
                 continue;
             }
             auto value = checked(defs[i], raw);
@@ -573,7 +582,9 @@ double Settings::get_number(std::string_view name) const {
     return v;
 }
 
-bool Settings::get_bool(std::string_view name) const { return values_[must_find(name, SettingKind::Bool)] == "true"; }
+bool Settings::get_bool(std::string_view name) const {
+    return values_[must_find(name, SettingKind::Bool)] == "true";
+}
 
 const std::string &Settings::get_text(std::string_view name) const {
     int index = find(name);

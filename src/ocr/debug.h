@@ -61,22 +61,27 @@ struct DebugPgsObject {
 
 class OcrDebugger {
   public:
-    OcrDebugger(std::string logs_dir, std::string base_name, std::string timestamp, bool enabled, double low_confidence_threshold = 60.0);
+    OcrDebugger(std::string logs_dir, std::string base_name, std::string timestamp, bool enabled,
+                double low_confidence_threshold = 60.0);
 
     bool enabled() const { return enabled_; }
     std::string debug_dir() const;
 
     // `text`: after the fix-ups (the text as read until set_processed_text gives the fixed one).
-    void add_subtitle(int64_t index, const std::string &start_time, const std::string &end_time, const std::string &text, double confidence,
-                      const subtitles::RgbaImage *image, const std::optional<std::string> &raw_ocr_text = std::nullopt);
+    void add_subtitle(int64_t index, const std::string &start_time, const std::string &end_time,
+                      const std::string &text, double confidence, const subtitles::RgbaImage *image,
+                      const std::optional<std::string> &raw_ocr_text = std::nullopt);
     void set_processed_text(int64_t index, const std::string &text);
     void add_unknown_word(int64_t index, const std::string &word);
-    void add_fix(int64_t index, const std::string &fix_name, const std::string &description, const std::string &original_text);
+    void add_fix(int64_t index, const std::string &fix_name, const std::string &description,
+                 const std::string &original_text);
     void add_paddle_line_image(int64_t index, RgbImage image);
     void add_pixel_line_image(int64_t index, RgbImage image);
     void add_region_image(int64_t index, RgbImage image);
-    void add_verification_result(int64_t index, const std::string &status, const std::vector<std::pair<std::string, int64_t>> &details = {});
-    // A picture whose text came from the second question to the model. Counted even when not enabled, as the Python app does.
+    void add_verification_result(int64_t index, const std::string &status,
+                                 const std::vector<std::pair<std::string, int64_t>> &details = {});
+    // A picture whose text came from the second question to the model. Counted even when not enabled, as the Python app
+    // does.
     void count_recovered();
     void add_grouping_data(int64_t index, std::vector<DebugGroup> groups);
     void add_pgs_object_data(int64_t index, std::vector<DebugPgsObject> objects);

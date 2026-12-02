@@ -12,7 +12,9 @@ namespace {
 using torch::Tensor;
 namespace F = torch::nn::functional;
 
-[[noreturn]] void unsupported(const std::string &what) { throw std::runtime_error("this HTDemucs model is not one the app can run: " + what); }
+[[noreturn]] void unsupported(const std::string &what) {
+    throw std::runtime_error("this HTDemucs model is not one the app can run: " + what);
+}
 
 // A setting of the model, from the weights file.
 const Value &setting(const Value &kwargs, const char *name) {
@@ -63,13 +65,15 @@ Tensor sin_embedding_2d(int64_t d_model, int64_t height, int64_t width, double m
     if (d_model % 4 != 0) unsupported("the transformer's width is not a multiple of 4");
     Tensor pe = torch::zeros({d_model, height, width});
     const int64_t d = d_model / 2;
-    Tensor div_term = torch::exp(torch::arange(0.0, static_cast<double>(d), 2) * -(cr::log(max_period) / static_cast<double>(d)));
+    Tensor div_term =
+        torch::exp(torch::arange(0.0, static_cast<double>(d), 2) * -(cr::log(max_period) / static_cast<double>(d)));
     Tensor pos_w = torch::arange(0.0, static_cast<double>(width)).unsqueeze(1);
     Tensor pos_h = torch::arange(0.0, static_cast<double>(height)).unsqueeze(1);
     pe.slice(0, 0, d, 2).copy_(torch::sin(pos_w * div_term).transpose(0, 1).unsqueeze(1).repeat({1, height, 1}));
     pe.slice(0, 1, d, 2).copy_(torch::cos(pos_w * div_term).transpose(0, 1).unsqueeze(1).repeat({1, height, 1}));
     pe.slice(0, d, d_model, 2).copy_(torch::sin(pos_h * div_term).transpose(0, 1).unsqueeze(2).repeat({1, 1, width}));
-    pe.slice(0, d + 1, d_model, 2).copy_(torch::cos(pos_h * div_term).transpose(0, 1).unsqueeze(2).repeat({1, 1, width}));
+    pe.slice(0, d + 1, d_model, 2)
+        .copy_(torch::cos(pos_h * div_term).transpose(0, 1).unsqueeze(2).repeat({1, 1, width}));
     return pe.unsqueeze(0);
 }
 
@@ -230,7 +234,8 @@ Tensor HTDemucs::encode(Tensor x, const std::string &name, bool freq) const {
 
 // hdemucs.py, HDecLayer.forward: one decoder layer. Returns its output and
 // what it was before the last convolution.
-std::pair<Tensor, Tensor> HTDemucs::decode(Tensor x, const Tensor &skip, int64_t length, const std::string &name, bool freq, bool last) const {
+std::pair<Tensor, Tensor> HTDemucs::decode(Tensor x, const Tensor &skip, int64_t length, const std::string &name,
+                                           bool freq, bool last) const {
     x = x + skip;
     Tensor y = freq ? torch::conv2d(x, w(name + ".rewrite.weight"), w(name + ".rewrite.bias"), 1, context_)
                     : torch::conv1d(x, w(name + ".rewrite.weight"), w(name + ".rewrite.bias"), 1, context_);
@@ -248,10 +253,12 @@ std::pair<Tensor, Tensor> HTDemucs::decode(Tensor x, const Tensor &skip, int64_t
     const int64_t pad = kernel_size_ / 4;
     Tensor z;
     if (freq) {
-        z = norm(torch::conv_transpose2d(y, w(name + ".conv_tr.weight"), w(name + ".conv_tr.bias"), {stride_, 1}), name + ".norm2", norm_groups_);
+        z = norm(torch::conv_transpose2d(y, w(name + ".conv_tr.weight"), w(name + ".conv_tr.bias"), {stride_, 1}),
+                 name + ".norm2", norm_groups_);
         z = z.slice(-2, pad, z.size(-2) - pad);
     } else {
-        z = norm(torch::conv_transpose1d(y, w(name + ".conv_tr.weight"), w(name + ".conv_tr.bias"), stride_), name + ".norm2", norm_groups_);
+        z = norm(torch::conv_transpose1d(y, w(name + ".conv_tr.weight"), w(name + ".conv_tr.bias"), stride_),
+                 name + ".norm2", norm_groups_);
         z = z.slice(-1, pad, pad + length);
     }
     if (!last) z = torch::gelu(z);
@@ -280,9 +287,11 @@ Tensor HTDemucs::spec(const Tensor &mix) const {
     const int64_t batch = x.size(0), channels = x.size(1), length = x.size(2);
     Tensor rows = x.reshape({-1, length});
     const Tensor window = torch::hann_window(nfft_).to(rows.device(), rows.scalar_type());
-    rows = F::pad(rows.view({1, rows.size(0), length}), F::PadFuncOptions({nfft_ / 2, nfft_ / 2}).mode(torch::kReflect));
+    rows =
+        F::pad(rows.view({1, rows.size(0), length}), F::PadFuncOptions({nfft_ / 2, nfft_ / 2}).mode(torch::kReflect));
     rows = rows.view({rows.size(1), rows.size(2)});
-    Tensor z = torch::stft(rows, nfft_, hl, nfft_, window, /*normalized=*/true, /*onesided=*/std::nullopt, /*return_complex=*/true);
+    Tensor z = torch::stft(rows, nfft_, hl, nfft_, window, /*normalized=*/true, /*onesided=*/std::nullopt,
+                           /*return_complex=*/true);
     z = z.view({batch, channels, z.size(-2), z.size(-1)});
     z = z.slice(-2, 0, z.size(-2) - 1); // the highest frequency is left out
     return z.slice(-1, 2, 2 + le);
@@ -300,7 +309,8 @@ Tensor HTDemucs::ispec(Tensor z, int64_t length) const {
     const int64_t n_fft = 2 * freqs - 2;
     Tensor rows = z.view({-1, freqs, frames});
     const Tensor window = torch::hann_window(n_fft).to(rows.device(), torch::kFloat32);
-    Tensor x = torch::istft(rows, n_fft, hl, n_fft, window, /*center=*/true, /*normalized=*/true, /*onesided=*/std::nullopt, le);
+    Tensor x = torch::istft(rows, n_fft, hl, n_fft, window, /*center=*/true, /*normalized=*/true,
+                            /*onesided=*/std::nullopt, le);
     std::vector<int64_t> out_shape(shape.begin(), shape.end() - 2);
     out_shape.push_back(x.size(-1));
     x = x.view(out_shape);
@@ -314,17 +324,19 @@ Tensor HTDemucs::ispec(Tensor z, int64_t length) const {
 Tensor HTDemucs::self_layer(Tensor x, const std::string &name) const {
     const int64_t dim = x.size(-1);
     Tensor n = torch::layer_norm(x, {dim}, w(name + ".norm1.weight"), w(name + ".norm1.bias"), 1e-5);
-    Tensor attended = std::get<0>(at::_native_multi_head_attention(n, n, n, dim, t_heads_, w(name + ".self_attn.in_proj_weight"),
-                                                                   w(name + ".self_attn.in_proj_bias"), w(name + ".self_attn.out_proj.weight"),
-                                                                   w(name + ".self_attn.out_proj.bias"), std::nullopt, /*need_weights=*/false,
-                                                                   /*average_attn_weights=*/true, std::nullopt));
+    Tensor attended = std::get<0>(
+        at::_native_multi_head_attention(n, n, n, dim, t_heads_, w(name + ".self_attn.in_proj_weight"),
+                                         w(name + ".self_attn.in_proj_bias"), w(name + ".self_attn.out_proj.weight"),
+                                         w(name + ".self_attn.out_proj.bias"), std::nullopt, /*need_weights=*/false,
+                                         /*average_attn_weights=*/true, std::nullopt));
     x = x + w(name + ".gamma_1.scale") * attended;
     n = torch::layer_norm(x, {dim}, w(name + ".norm2.weight"), w(name + ".norm2.bias"), 1e-5);
-    Tensor fed = torch::linear(torch::gelu(torch::linear(n, w(name + ".linear1.weight"), w(name + ".linear1.bias"))), w(name + ".linear2.weight"),
-                           w(name + ".linear2.bias"));
+    Tensor fed = torch::linear(torch::gelu(torch::linear(n, w(name + ".linear1.weight"), w(name + ".linear1.bias"))),
+                               w(name + ".linear2.weight"), w(name + ".linear2.bias"));
     x = x + w(name + ".gamma_2.scale") * fed;
     // norm_out: a GroupNorm of one group over the channels, which are last here
-    return torch::group_norm(x.transpose(1, 2), 1, w(name + ".norm_out.weight"), w(name + ".norm_out.bias"), 1e-5).transpose(1, 2);
+    return torch::group_norm(x.transpose(1, 2), 1, w(name + ".norm_out.weight"), w(name + ".norm_out.bias"), 1e-5)
+        .transpose(1, 2);
 }
 
 // transformer.py, CrossTransformerEncoderLayer.forward (norm first): a
@@ -368,10 +380,11 @@ Tensor HTDemucs::cross_layer(const Tensor &q_in, const Tensor &k_in, const std::
 
     Tensor x = q_in + w(name + ".gamma_1.scale") * attended;
     Tensor n = torch::layer_norm(x, {dim}, w(name + ".norm3.weight"), w(name + ".norm3.bias"), 1e-5);
-    Tensor fed = torch::linear(torch::gelu(torch::linear(n, w(name + ".linear1.weight"), w(name + ".linear1.bias"))), w(name + ".linear2.weight"),
-                           w(name + ".linear2.bias"));
+    Tensor fed = torch::linear(torch::gelu(torch::linear(n, w(name + ".linear1.weight"), w(name + ".linear1.bias"))),
+                               w(name + ".linear2.weight"), w(name + ".linear2.bias"));
     x = x + w(name + ".gamma_2.scale") * fed;
-    return torch::group_norm(x.transpose(1, 2), 1, w(name + ".norm_out.weight"), w(name + ".norm_out.bias"), 1e-5).transpose(1, 2);
+    return torch::group_norm(x.transpose(1, 2), 1, w(name + ".norm_out.weight"), w(name + ".norm_out.bias"), 1e-5)
+        .transpose(1, 2);
 }
 
 // transformer.py, CrossTransformerEncoder.forward.
@@ -395,7 +408,8 @@ std::pair<Tensor, Tensor> HTDemucs::cross_transformer(Tensor x, Tensor xt, Taps 
     xt = xt + torch::mul(pos, t_weight_pos_embed_);
 
     for (int64_t i = 0; i < t_layers_; i++) {
-        const std::string layer = name + ".layers." + std::to_string(i), layer_t = name + ".layers_t." + std::to_string(i);
+        const std::string layer = name + ".layers." + std::to_string(i),
+                          layer_t = name + ".layers_t." + std::to_string(i);
         if (i % 2 == 0) {
             x = self_layer(x, layer);
             xt = self_layer(xt, layer_t);

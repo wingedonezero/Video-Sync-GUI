@@ -34,7 +34,9 @@ void put_le(std::vector<uint8_t> &out, uint64_t value, int bytes) {
     for (int i = 0; i < bytes; i++) out.push_back(static_cast<uint8_t>(value >> (8 * i)));
 }
 
-std::unexpected<Error> invalid(std::string text) { return fail(Msg::AudioOggInvalid, std::move(text)); }
+std::unexpected<Error> invalid(std::string text) {
+    return fail(Msg::AudioOggInvalid, std::move(text));
+}
 
 // One packet as one page, appended to out.
 Result<void> add_page(std::vector<uint8_t> &out, uint8_t flags, int64_t granule, uint32_t serial, uint32_t sequence,
@@ -105,7 +107,9 @@ Result<OggOpus> parse_ogg_opus(std::span<const uint8_t> data) {
     const size_t size = data.size();
     // Bytes from..to, as far as there are any (a file cut off inside a page
     // gives what is there, as Python's slices do).
-    auto part = [&](size_t from, size_t to) { return data.subspan(std::min(from, size), std::min(to, size) - std::min(from, size)); };
+    auto part = [&](size_t from, size_t to) {
+        return data.subspan(std::min(from, size), std::min(to, size) - std::min(from, size));
+    };
 
     size_t pos = 0;
     std::optional<uint32_t> serial;
@@ -164,12 +168,13 @@ Result<OggOpus> read_ogg_opus(const std::string &path) {
     return parse_ogg_opus(file->bytes());
 }
 
-Result<std::vector<uint8_t>> build_ogg_opus(const OggOpus &stream, std::span<const OpusPacket> packets, Samples pre_skip,
-                                            Samples end_granule) {
+Result<std::vector<uint8_t>> build_ogg_opus(const OggOpus &stream, std::span<const OpusPacket> packets,
+                                            Samples pre_skip, Samples end_granule) {
     if (pre_skip.value < 0 || pre_skip.value > 0xFFFF)
         return invalid(std::format("pre-skip {} does not fit in 16 bits", pre_skip.value));
     // The Python app stops with a struct.error on a head this short.
-    if (stream.head.size() < 12) return invalid(std::format("OpusHead of {} bytes has no pre-skip", stream.head.size()));
+    if (stream.head.size() < 12)
+        return invalid(std::format("OpusHead of {} bytes has no pre-skip", stream.head.size()));
     OpusPacket head = stream.head;
     head[10] = static_cast<uint8_t>(pre_skip.value & 0xFF);
     head[11] = static_cast<uint8_t>(pre_skip.value >> 8);

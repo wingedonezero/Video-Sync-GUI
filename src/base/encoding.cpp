@@ -51,8 +51,12 @@ struct Out {
     }
 };
 
-bool in(int byte, int low, int high) { return byte >= low && byte <= high; }
-bool ascii(int byte) { return byte >= 0 && byte <= 0x7F; }
+bool in(int byte, int low, int high) {
+    return byte >= low && byte <= high;
+}
+bool ascii(int byte) {
+    return byte >= 0 && byte <= 0x7F;
+}
 
 template <class Table> char32_t cell(const Table &table, size_t size, int64_t pointer) {
     return pointer >= 0 && static_cast<size_t>(pointer) < size ? static_cast<char32_t>(table[pointer]) : 0;
@@ -98,7 +102,8 @@ void gb18030(Queue &q, Out &out) {
                 out.error();
                 continue;
             }
-            const int64_t pointer = (first - 0x81) * (10 * 126 * 10) + (second - 0x30) * (10 * 126) + (third - 0x81) * 10 + byte - 0x30;
+            const int64_t pointer =
+                (first - 0x81) * (10 * 126 * 10) + (second - 0x30) * (10 * 126) + (third - 0x81) * 10 + byte - 0x30;
             const char32_t c = gb18030_range(pointer);
             first = second = third = 0;
             // (pointer 0 is U+0080, which the range gives; nothing gives U+0000)
@@ -127,7 +132,8 @@ void gb18030(Queue &q, Out &out) {
             first = 0;
             const int offset = byte < 0x7F ? 0x40 : 0x41;
             char32_t c = 0;
-            if (in(byte, 0x40, 0x7E) || in(byte, 0x80, 0xFE)) c = cell(kGb18030, kGb18030Size, (lead - 0x81) * 190 + (byte - offset));
+            if (in(byte, 0x40, 0x7E) || in(byte, 0x80, 0xFE))
+                c = cell(kGb18030, kGb18030Size, (lead - 0x81) * 190 + (byte - offset));
             if (c) {
                 out.put(c);
                 continue;
@@ -501,7 +507,8 @@ Text decode_utf32(std::string_view bytes, bool big_endian) {
     size_t i = 0;
     for (; i + 4 <= bytes.size(); i += 4) {
         const auto b = [&](size_t k) { return static_cast<uint32_t>(static_cast<unsigned char>(bytes[i + k])); };
-        const uint32_t c = big_endian ? (b(0) << 24) | (b(1) << 16) | (b(2) << 8) | b(3) : (b(3) << 24) | (b(2) << 16) | (b(1) << 8) | b(0);
+        const uint32_t c = big_endian ? (b(0) << 24) | (b(1) << 16) | (b(2) << 8) | b(3)
+                                      : (b(3) << 24) | (b(2) << 16) | (b(1) << 8) | b(0);
         if (c > 0x10FFFF || (c >= 0xD800 && c <= 0xDFFF))
             out.error();
         else

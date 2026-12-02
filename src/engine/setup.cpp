@@ -18,17 +18,22 @@ namespace vsg {
 
 namespace {
 
-std::string name_of(const jobs::Job &job) { return job.sources.empty() ? std::string() : py::path_name(job.sources.front().path); }
+std::string name_of(const jobs::Job &job) {
+    return job.sources.empty() ? std::string() : py::path_name(job.sources.front().path);
+}
 
 } // namespace
 
-std::string Engine::layouts_folder() const { return jobs::layouts_folder(where().temp); }
+std::string Engine::layouts_folder() const {
+    return jobs::layouts_folder(where().temp);
+}
 
 jobs::TrackInfo Engine::job_tracks(const jobs::Job &job) {
     const media::TrackListTools tools{tool_path("mkvmerge", false), tool_path("ffprobe", true)};
     jobs::TrackInfo tracks;
     for (const jobs::Source &source : job.sources)
-        tracks.emplace_back(source.name, media::list_tracks(source.name, source.path, tools, tool_log_options(), &cancel_));
+        tracks.emplace_back(source.name,
+                            media::list_tracks(source.name, source.path, tools, tool_log_options(), &cancel_));
     return tracks;
 }
 
@@ -43,7 +48,9 @@ std::vector<jobs::ChapterChoice> Engine::chapter_choices(const jobs::TrackInfo &
         files.emplace_back(source, std::move(file));
     }
     std::vector<jobs::ChapterChoice> choices;
-    for (mux::ChapterChoice &c : mux::chapter_choices(files, [&](const std::string &file) { return mux::probe_chapter_video(file, ffprobe, tool_log_options(), &cancel_); }))
+    for (mux::ChapterChoice &c : mux::chapter_choices(files, [&](const std::string &file) {
+             return mux::probe_chapter_video(file, ffprobe, tool_log_options(), &cancel_);
+         }))
         choices.push_back({std::move(c.source), c.usable, std::move(c.why_not), c.probed});
     return choices;
 }
@@ -62,8 +69,12 @@ Result<jobs::Job> Engine::job_of(const std::vector<std::string> &paths, int64_t 
     if (!entry) return std::unexpected(entry.error());
     const int64_t count = static_cast<int64_t>(entry->jobs.size());
     if (number == 0 && count == 1) return entry->jobs.front();
-    if (number == 0) return fail(Msg::LayoutJobUnclear, std::format("these sources give {} jobs: say which with --job (1 to {}, as jobs lists them)", count, count));
-    if (number < 1 || number > count) return fail(Msg::LayoutJobUnclear, std::format("there is no job {}: these sources give {}", number, count));
+    if (number == 0)
+        return fail(Msg::LayoutJobUnclear,
+                    std::format("these sources give {} jobs: say which with --job (1 to {}, as jobs lists them)", count,
+                                count));
+    if (number < 1 || number > count)
+        return fail(Msg::LayoutJobUnclear, std::format("there is no job {}: these sources give {}", number, count));
     return entry->jobs[static_cast<size_t>(number - 1)];
 }
 
@@ -228,10 +239,12 @@ Status Engine::layout_clear() {
 Status Engine::layout_paste(const jobs::LayoutData &copied, const QueueEntry &entry, const std::vector<size_t> &onto) {
     begin();
     // only between jobs added together from folders: the same sources' folders, file by file
-    const bool of_this_batch = std::any_of(entry.jobs.begin(), entry.jobs.end(), [&](const jobs::Job &job) { return jobs::job_id(job) == copied.job_id; });
+    const bool of_this_batch = std::any_of(entry.jobs.begin(), entry.jobs.end(),
+                                           [&](const jobs::Job &job) { return jobs::job_id(job) == copied.job_id; });
     if (!entry.batch || !of_this_batch) {
         log_msg(Msg::LayoutNotInBatch, LogLevel::Error,
-                "A layout is pasted only onto jobs of the batch it was copied in (the jobs added together from the same folders).");
+                "A layout is pasted only onto jobs of the batch it was copied in (the jobs added together from the "
+                "same folders).");
         return finish("layout-paste", Status::Failed);
     }
     std::vector<size_t> targets = onto;
@@ -241,7 +254,8 @@ Status Engine::layout_paste(const jobs::LayoutData &copied, const QueueEntry &en
     int64_t pasted = 0;
     for (const size_t index : targets) {
         if (index >= entry.jobs.size()) {
-            log_msg(Msg::LayoutJobUnclear, LogLevel::Error, "there is no job {}: the batch has {}", index + 1, entry.jobs.size());
+            log_msg(Msg::LayoutJobUnclear, LogLevel::Error, "there is no job {}: the batch has {}", index + 1,
+                    entry.jobs.size());
             continue;
         }
         if (cancel_.load()) break;
@@ -260,26 +274,34 @@ Status Engine::layout_paste(const jobs::LayoutData &copied, const QueueEntry &en
         ++pasted;
     }
     if (pasted == 0) {
-        log_msg(Msg::LayoutIncompatible, LogLevel::Error, "Could not paste layout to any selected jobs due to incompatible track structures.");
+        log_msg(Msg::LayoutIncompatible, LogLevel::Error,
+                "Could not paste layout to any selected jobs due to incompatible track structures.");
         return finish("layout-paste", Status::Failed);
     }
     log_text(LogLevel::Info, "Successfully pasted layout to {} job(s).", pasted);
     return finish("layout-paste", Status::Ok);
 }
 
-Status Engine::layout_paste_sources(const std::vector<std::string> &paths, int64_t from, const std::vector<int64_t> &onto) {
+Status Engine::layout_paste_sources(const std::vector<std::string> &paths, int64_t from,
+                                    const std::vector<int64_t> &onto) {
     const auto entry = entry_of(paths);
     const int64_t count = entry ? static_cast<int64_t>(entry->jobs.size()) : 0;
     Error error;
-    if (!entry) error = entry.error();
-    else if (from < 1 || from > count) error = {Msg::LayoutJobUnclear, std::format("there is no job {} to copy from: these sources give {}", from, count)};
+    if (!entry)
+        error = entry.error();
+    else if (from < 1 || from > count)
+        error = {Msg::LayoutJobUnclear,
+                 std::format("there is no job {} to copy from: these sources give {}", from, count)};
     std::optional<jobs::LayoutData> copied;
     if (error.code == Msg::None) {
         const jobs::Job &job = entry->jobs[static_cast<size_t>(from - 1)];
         auto saved = jobs::load_layout(layouts_folder(), jobs::job_id(job));
-        if (!saved) error = saved.error();
-        else if (!*saved) error = {Msg::LayoutNone, std::format("{} has no layout to copy: it is not set up", name_of(job))};
-        else copied = std::move(**saved);
+        if (!saved)
+            error = saved.error();
+        else if (!*saved)
+            error = {Msg::LayoutNone, std::format("{} has no layout to copy: it is not set up", name_of(job))};
+        else
+            copied = std::move(**saved);
     }
     if (error.code != Msg::None) {
         begin();
@@ -292,7 +314,8 @@ Status Engine::layout_paste_sources(const std::vector<std::string> &paths, int64
             if (i != from) targets.push_back(static_cast<size_t>(i - 1));
     } else {
         // a number that is no job's is said by the paste itself
-        for (const int64_t n : onto) targets.push_back(n >= 1 ? static_cast<size_t>(n - 1) : static_cast<size_t>(count));
+        for (const int64_t n : onto)
+            targets.push_back(n >= 1 ? static_cast<size_t>(n - 1) : static_cast<size_t>(count));
     }
     return layout_paste(*copied, *entry, targets);
 }

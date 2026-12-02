@@ -11,10 +11,10 @@ namespace vsg::ocr {
 namespace {
 
 // ---- the pixel check's numbers ----
-constexpr int kPixelThreshold = 10;     // alpha above this is a pixel of the subtitle
-constexpr int64_t kBoxMargin = 5;       // a box covers this much around itself
+constexpr int kPixelThreshold = 10; // alpha above this is a pixel of the subtitle
+constexpr int64_t kBoxMargin = 5;   // a box covers this much around itself
 constexpr int64_t kMinOutsidePixels = 50;
-constexpr int64_t kBleedDistance = 8;   // this much further out still counts as the box's own bleed
+constexpr int64_t kBleedDistance = 8; // this much further out still counts as the box's own bleed
 
 // ---- the grouping's numbers, from 51,145 DVD subtitles of 8 shows ----
 constexpr int64_t kMaxBotEdge = 120; // the bottom line's lower edge within this of the frame's bottom
@@ -31,10 +31,12 @@ constexpr const char *kArrow = "\xE2\x86\x92"; // U+2192
 // slices fill it (a rectangle is cut to the picture; one that is inside out is nothing).
 class Cover {
   public:
-    Cover(int64_t width, int64_t height) : width_(width), height_(height), cells_(static_cast<size_t>(width * height), 0) {}
+    Cover(int64_t width, int64_t height)
+        : width_(width), height_(height), cells_(static_cast<size_t>(width * height), 0) {}
     void fill(int64_t x1, int64_t y1, int64_t x2, int64_t y2) {
         for (int64_t y = std::max<int64_t>(y1, 0); y < std::min(y2, height_); y++)
-            for (int64_t x = std::max<int64_t>(x1, 0); x < std::min(x2, width_); x++) cells_[static_cast<size_t>(y * width_ + x)] = 1;
+            for (int64_t x = std::max<int64_t>(x1, 0); x < std::min(x2, width_); x++)
+                cells_[static_cast<size_t>(y * width_ + x)] = 1;
     }
     bool at(int64_t x, int64_t y) const { return cells_[static_cast<size_t>(y * width_ + x)] != 0; }
 
@@ -58,12 +60,14 @@ CanGroup can_group(const Line &upper, const Line &lower) {
     const int64_t height_diff = std::abs(upper.height() - lower.height());
     if (height_diff > kMaxHeightDiff) return {false, 0.0, std::format("h_diff={}px>{}", height_diff, kMaxHeightDiff)};
     const int64_t centre_diff = std::abs(upper.center_x() - lower.center_x());
-    if (static_cast<double>(centre_diff) > kMaxCentreDiff) return {false, 0.0, std::format("cx_diff={:.0f}>{:.1f}", static_cast<double>(centre_diff), kMaxCentreDiff)};
+    if (static_cast<double>(centre_diff) > kMaxCentreDiff)
+        return {false, 0.0, std::format("cx_diff={:.0f}>{:.1f}", static_cast<double>(centre_diff), kMaxCentreDiff)};
     // 1 for a perfect fit, falling to 0 at each limit
     const double gap_c = std::max(0.0, 1.0 - static_cast<double>(gap) / static_cast<double>(kMaxGap));
     const double height_c = std::max(0.0, 1.0 - static_cast<double>(height_diff) / static_cast<double>(kMaxHeightDiff));
     const double centre_c = std::max(0.0, 1.0 - static_cast<double>(centre_diff) / kMaxCentreDiff);
-    return {true, gap_c * height_c * centre_c, std::format("gap={} h={} cx={:.0f}", gap, height_diff, static_cast<double>(centre_diff))};
+    return {true, gap_c * height_c * centre_c,
+            std::format("gap={} h={} cx={:.0f}", gap, height_diff, static_cast<double>(centre_diff))};
 }
 
 // top first, then positioned lines from the top down, then bottom
@@ -111,7 +115,9 @@ std::vector<Region> group_lines(const std::vector<Line> &lines, int64_t frame_wi
     const size_t n = lines.size();
     const double mid_y = static_cast<double>(frame_height) / 2.0;
     const double frame_centre = static_cast<double>(frame_width) / 2.0;
-    const auto off_centre = [&](const Line &line) { return std::fabs(static_cast<double>(line.center_x()) - frame_centre); };
+    const auto off_centre = [&](const Line &line) {
+        return std::fabs(static_cast<double>(line.center_x()) - frame_centre);
+    };
     const auto name = [](const Line &line) { return "L" + std::to_string(line.line_id); };
 
     if (n == 1) {
@@ -131,7 +137,8 @@ std::vector<Region> group_lines(const std::vector<Line> &lines, int64_t frame_wi
     if (frame_height - anchor.y2 <= kMaxBotEdge && off_centre(anchor) <= kMaxCentreOff) {
         std::vector<size_t> members = {n - 1};
         double confidence = 1.0;
-        std::vector<std::string> reasons = {std::format("bot-anchor: {} y2={} dist={}", name(anchor), anchor.y2, frame_height - anchor.y2)};
+        std::vector<std::string> reasons = {
+            std::format("bot-anchor: {} y2={} dist={}", name(anchor), anchor.y2, frame_height - anchor.y2)};
         for (size_t i = n - 1; i-- > 0;) {
             const Line &line = lines[i];
             if (static_cast<double>(line.y1) < mid_y) {
@@ -197,7 +204,8 @@ std::vector<Region> group_lines(const std::vector<Line> &lines, int64_t frame_wi
 
     // every other line stands alone at its own place
     for (size_t i = 0; i < n; i++)
-        if (!grouped.contains(i)) regions.push_back({"pos", {lines[i]}, 1.0, {std::string("ungrouped") + kArrow + "pos: " + name(lines[i])}});
+        if (!grouped.contains(i))
+            regions.push_back({"pos", {lines[i]}, 1.0, {std::string("ungrouped") + kArrow + "pos: " + name(lines[i])}});
 
     sort_regions(regions);
     return regions;
@@ -206,17 +214,20 @@ std::vector<Region> group_lines(const std::vector<Line> &lines, int64_t frame_wi
 std::string pgs_object_zone(const subtitles::PgsObject &object, int64_t frame_width, int64_t frame_height) {
     // from 55,645 Blu-ray display sets: no object held lines of two zones
     const int64_t bottom = object.pgs_y + object.obj_h;
-    const double off_centre = std::fabs(static_cast<double>(object.pgs_x + Line::floor_half(object.obj_w)) - static_cast<double>(frame_width) / 2.0);
+    const double off_centre = std::fabs(static_cast<double>(object.pgs_x + Line::floor_half(object.obj_w)) -
+                                        static_cast<double>(frame_width) / 2.0);
     const bool is_bot = frame_height - bottom <= 260 && object.obj_h <= 300 && off_centre <= 200;
     const bool is_top = object.pgs_y <= 200 && bottom <= 350 && object.obj_h <= 250 && off_centre <= 200;
     return is_bot ? "bot" : is_top ? "top" : "pos";
 }
 
-std::vector<Region> group_lines_pgs(const std::vector<Line> &lines, const std::vector<subtitles::PgsObject> &objects, int64_t frame_width, int64_t frame_height) {
+std::vector<Region> group_lines_pgs(const std::vector<Line> &lines, const std::vector<subtitles::PgsObject> &objects,
+                                    int64_t frame_width, int64_t frame_height) {
     std::vector<Region> regions;
     if (lines.empty()) return regions;
     std::vector<std::string> object_zones;
-    for (const subtitles::PgsObject &object : objects) object_zones.push_back(pgs_object_zone(object, frame_width, frame_height));
+    for (const subtitles::PgsObject &object : objects)
+        object_zones.push_back(pgs_object_zone(object, frame_width, frame_height));
 
     // a line has the zone of the first object its centre lies in; of none: positioned
     std::vector<const Line *> bot, top, pos;
@@ -224,7 +235,8 @@ std::vector<Region> group_lines_pgs(const std::vector<Line> &lines, const std::v
         std::string zone = "pos";
         for (size_t i = 0; i < objects.size(); i++) {
             const subtitles::PgsObject &o = objects[i];
-            if (o.pgs_y <= line.center_y() && line.center_y() <= o.pgs_y + o.obj_h && o.pgs_x <= line.center_x() && line.center_x() <= o.pgs_x + o.obj_w) {
+            if (o.pgs_y <= line.center_y() && line.center_y() <= o.pgs_y + o.obj_h && o.pgs_x <= line.center_x() &&
+                line.center_x() <= o.pgs_x + o.obj_w) {
                 zone = object_zones[i];
                 break;
             }
@@ -239,7 +251,8 @@ std::vector<Region> group_lines_pgs(const std::vector<Line> &lines, const std::v
     };
     together("bot", bot);
     together("top", top);
-    for (const Line *line : pos) regions.push_back({"pos", {*line}, 1.0, {"pgs-pos: L" + std::to_string(line->line_id)}});
+    for (const Line *line : pos)
+        regions.push_back({"pos", {*line}, 1.0, {"pgs-pos: L" + std::to_string(line->line_id)}});
     sort_regions(regions);
     return regions;
 }
@@ -256,10 +269,13 @@ std::vector<int> line_colour(const subtitles::RgbaImage &image, int64_t x1, int6
     return {median_cut(channels[0]), median_cut(channels[1]), median_cut(channels[2])};
 }
 
-Result<Reading> read_picture(const subtitles::RgbaImage &image, const std::vector<subtitles::PgsObject> *pgs_objects, const Recogniser &recogniser) {
+Result<Reading> read_picture(const subtitles::RgbaImage &image, const std::vector<subtitles::PgsObject> *pgs_objects,
+                             const Recogniser &recogniser) {
     Reading out;
     const int64_t frame_width = image.width, frame_height = image.height;
-    const auto alpha = [&](int64_t x, int64_t y) { return image.pixels[static_cast<size_t>((y * frame_width + x) * 4 + 3)]; };
+    const auto alpha = [&](int64_t x, int64_t y) {
+        return image.pixels[static_cast<size_t>((y * frame_width + x) * 4 + 3)];
+    };
     const auto is_pixel = [&](int64_t x, int64_t y) { return alpha(x, y) > kPixelThreshold; };
 
     // 1. the model's lines, in reading order (a line without a box last)
@@ -267,7 +283,9 @@ Result<Reading> read_picture(const subtitles::RgbaImage &image, const std::vecto
     if (!answer) return std::unexpected(answer.error());
     out.spotted = parse_spotting(*answer, frame_width, frame_height);
     std::stable_sort(out.spotted.begin(), out.spotted.end(), [](const SpottedLine &a, const SpottedLine &b) {
-        const auto key = [](const SpottedLine &line) { return line.box ? std::pair{line.box->y1, line.box->x1} : std::pair<int64_t, int64_t>{9999, 9999}; };
+        const auto key = [](const SpottedLine &line) {
+            return line.box ? std::pair{line.box->y1, line.box->x1} : std::pair<int64_t, int64_t>{9999, 9999};
+        };
         return key(a) < key(b);
     });
 
@@ -304,8 +322,9 @@ Result<Reading> read_picture(const subtitles::RgbaImage &image, const std::vecto
     Cover covered(frame_width, frame_height);
     for (const SpottedLine &line : out.spotted)
         if (line.box)
-            covered.fill(std::max<int64_t>(0, line.box->x1 - kBoxMargin), std::max<int64_t>(0, line.box->y1 - kBoxMargin), std::min(frame_width, line.box->x2 + kBoxMargin),
-                         std::min(frame_height, line.box->y2 + kBoxMargin));
+            covered.fill(
+                std::max<int64_t>(0, line.box->x1 - kBoxMargin), std::max<int64_t>(0, line.box->y1 - kBoxMargin),
+                std::min(frame_width, line.box->x2 + kBoxMargin), std::min(frame_height, line.box->y2 + kBoxMargin));
     int64_t outside = 0;
     for (int64_t y = 0; y < frame_height; y++)
         for (int64_t x = 0; x < frame_width; x++)
@@ -316,8 +335,8 @@ Result<Reading> read_picture(const subtitles::RgbaImage &image, const std::vecto
         const int64_t margin = kBoxMargin + kBleedDistance;
         for (const SpottedLine &line : out.spotted)
             if (line.box)
-                wider.fill(std::max<int64_t>(0, line.box->x1 - margin), std::max<int64_t>(0, line.box->y1 - margin), std::min(frame_width, line.box->x2 + margin),
-                           std::min(frame_height, line.box->y2 + margin));
+                wider.fill(std::max<int64_t>(0, line.box->x1 - margin), std::max<int64_t>(0, line.box->y1 - margin),
+                           std::min(frame_width, line.box->x2 + margin), std::min(frame_height, line.box->y2 + margin));
         int64_t remaining = 0;
         for (int64_t y = 0; y < frame_height; y++)
             for (int64_t x = 0; x < frame_width; x++)
@@ -352,7 +371,8 @@ Result<Reading> read_picture(const subtitles::RgbaImage &image, const std::vecto
     }
 
     // 3.5. the groups
-    out.regions = pgs_objects ? group_lines_pgs(out.lines, *pgs_objects, frame_width, frame_height) : group_lines(out.lines, frame_width, frame_height);
+    out.regions = pgs_objects ? group_lines_pgs(out.lines, *pgs_objects, frame_width, frame_height)
+                              : group_lines(out.lines, frame_width, frame_height);
 
     for (const SpottedLine &line : out.spotted) {
         if (!out.raw_text.empty()) out.raw_text += '\n';
@@ -366,8 +386,9 @@ std::string timestamp_text(int64_t ms) {
     return std::format("{:02d}:{:02d}:{:02d}.{:03d}", ms / 3600000, ms % 3600000 / 60000, ms % 60000 / 1000, ms % 1000);
 }
 
-std::vector<OcrResult> results_of(const Reading &reading, const subtitles::ImageSubtitle &subtitle, const subtitles::RgbaImage &image, bool is_pgs,
-                                  const KeepColours &keep, const TextProcessor &process) {
+std::vector<OcrResult> results_of(const Reading &reading, const subtitles::ImageSubtitle &subtitle,
+                                  const subtitles::RgbaImage &image, bool is_pgs, const KeepColours &keep,
+                                  const TextProcessor &process) {
     std::vector<OcrResult> results;
     const std::string timestamp = timestamp_text(subtitle.start_ms);
     for (const Region &region : reading.regions) {
@@ -382,13 +403,15 @@ std::vector<OcrResult> results_of(const Reading &reading, const subtitles::Image
                 done.fix = std::move(*fixed);
                 text = done.fix.text;
                 for (const auto &[name, count] : done.fix.fixes_applied) {
-                    const auto found = std::find_if(result.fixes_applied.begin(), result.fixes_applied.end(), [&](const auto &entry) { return entry.first == name; });
+                    const auto found = std::find_if(result.fixes_applied.begin(), result.fixes_applied.end(),
+                                                    [&](const auto &entry) { return entry.first == name; });
                     if (found == result.fixes_applied.end())
                         result.fixes_applied.emplace_back(name, count);
                     else
                         found->second += count;
                 }
-                result.unknown_words.insert(result.unknown_words.end(), done.fix.unknown_words.begin(), done.fix.unknown_words.end());
+                result.unknown_words.insert(result.unknown_words.end(), done.fix.unknown_words.begin(),
+                                            done.fix.unknown_words.end());
             } else {
                 done.error = fixed.error().text;
             }
@@ -402,10 +425,12 @@ std::vector<OcrResult> results_of(const Reading &reading, const subtitles::Image
         }
 
         // a Blu-ray line may keep the colour it has on the disc
-        const bool keep_colours = is_pgs && ((region.zone == "bot" && keep.bot) || (region.zone == "top" && keep.top) || (region.zone == "pos" && keep.pos));
+        const bool keep_colours = is_pgs && ((region.zone == "bot" && keep.bot) || (region.zone == "top" && keep.top) ||
+                                             (region.zone == "pos" && keep.pos));
         if (keep_colours) {
             for (const Line &line : region.lines)
-                if (std::vector<int> colour = line_colour(image, line.x1, line.y1, line.x2, line.y2); !colour.empty()) result.subtitle_colors.push_back(std::move(colour));
+                if (std::vector<int> colour = line_colour(image, line.x1, line.y1, line.x2, line.y2); !colour.empty())
+                    result.subtitle_colors.push_back(std::move(colour));
             if (!result.subtitle_colors.empty()) result.dominant_color = result.subtitle_colors.front();
         }
 

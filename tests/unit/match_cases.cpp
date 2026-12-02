@@ -36,9 +36,13 @@ std::string bits(double x) {
     return text;
 }
 
-double unbits(const std::string &hex) { return std::bit_cast<double>(static_cast<uint64_t>(std::stoull(hex, nullptr, 16))); }
+double unbits(const std::string &hex) {
+    return std::bit_cast<double>(static_cast<uint64_t>(std::stoull(hex, nullptr, 16)));
+}
 
-json opt_bits(const std::optional<double> &x) { return x ? json(bits(*x)) : json(nullptr); }
+json opt_bits(const std::optional<double> &x) {
+    return x ? json(bits(*x)) : json(nullptr);
+}
 
 // ---- the made-up descriptors ----
 
@@ -57,7 +61,8 @@ float unit_value(uint64_t seed, uint64_t a, uint64_t b) {
 
 std::vector<float> row(uint64_t seed, int64_t a, int64_t dim) {
     std::vector<float> out(static_cast<size_t>(dim));
-    for (int64_t b = 0; b < dim; b++) out[static_cast<size_t>(b)] = unit_value(seed, static_cast<uint64_t>(a), static_cast<uint64_t>(b));
+    for (int64_t b = 0; b < dim; b++)
+        out[static_cast<size_t>(b)] = unit_value(seed, static_cast<uint64_t>(a), static_cast<uint64_t>(b));
     return out;
 }
 
@@ -103,16 +108,20 @@ MatchClip clip_of(const json &spec) {
 
 json probe_json(const TimelineProbe &p) {
     return json::array({p.ok ? json(*p.ok) : json(nullptr), p.num_frames, p.missing_slots,
-                        p.first_divergence_index ? json(*p.first_divergence_index) : json(nullptr), opt_bits(p.first_divergence_time_s)});
+                        p.first_divergence_index ? json(*p.first_divergence_index) : json(nullptr),
+                        opt_bits(p.first_divergence_time_s)});
 }
 
 // The Python app's "details" of a run.
 json details_json(const FrameMatchResult &m) {
-    json d = {{"reason", m.reason}, {"backend", m.backend}, {"audio_correlation_ms", bits(m.audio_correlation_ms)},
-              {"video_offset_ms", bits(m.video_offset_ms)}, {"final_offset_ms", bits(m.final_offset_ms)}};
+    json d = {{"reason", m.reason},
+              {"backend", m.backend},
+              {"audio_correlation_ms", bits(m.audio_correlation_ms)},
+              {"video_offset_ms", bits(m.video_offset_ms)},
+              {"final_offset_ms", bits(m.final_offset_ms)}};
     if (!m.matched()) {
-        if (m.reason == "fallback-video-open-failed" || m.reason == "fallback-backend-weights-missing" || m.reason == "fallback-backend-load-failed" ||
-            m.reason == "fallback-unknown-backend")
+        if (m.reason == "fallback-video-open-failed" || m.reason == "fallback-backend-weights-missing" ||
+            m.reason == "fallback-backend-load-failed" || m.reason == "fallback-unknown-backend")
             d["error"] = m.error;
         if (m.reason == "fallback-cross-fps") {
             d["source_fps"] = bits(*m.source_fps);
@@ -189,15 +198,19 @@ json run_match(const json &c) {
     const json target = c["target"];
     const int64_t dim = c["descriptors"]["dim"];
     const uint64_t seed = c["descriptors"]["seed"];
-    const float noise[2] = {static_cast<float>(c["descriptors"]["noise"][0].get<double>()), static_cast<float>(c["descriptors"]["noise"][1].get<double>())};
+    const float noise[2] = {static_cast<float>(c["descriptors"]["noise"][0].get<double>()),
+                            static_cast<float>(c["descriptors"]["noise"][1].get<double>())};
 
     MatchBackend backend;
     backend.name = c.value("backend", std::string("sscd_mixup"));
-    backend.display_name = backend.name == "sscd_mixup" ? "SSCD disc_mixup" : backend.name == "phash" ? "pHash (GPU)" : backend.name;
+    backend.display_name = backend.name == "sscd_mixup" ? "SSCD disc_mixup"
+                           : backend.name == "phash"    ? "pHash (GPU)"
+                                                        : backend.name;
     backend.load = [&c]() -> vsg::Result<void> {
         if (!c.contains("load_error")) return {};
         const bool missing = c["load_error"]["kind"] == "missing";
-        return vsg::fail(missing ? vsg::Msg::FrameMatchModelMissing : vsg::Msg::GpuWorkerFailed, c["load_error"]["text"].get<std::string>());
+        return vsg::fail(missing ? vsg::Msg::FrameMatchModelMissing : vsg::Msg::GpuWorkerFailed,
+                         c["load_error"]["text"].get<std::string>());
     };
     int64_t scored = 0; // the Python backend is asked once per place: for both windows
     std::map<std::pair<int, int64_t>, std::vector<float>> cache;
@@ -205,7 +218,8 @@ json run_match(const json &c) {
         if (!is_target) {
             const int64_t call = scored++;
             for (const json &failing : c.value("fail_scored", json::array()))
-                if (failing["call"].get<int64_t>() == call) return vsg::fail(vsg::Msg::GpuWorkerFailed, failing["text"].get<std::string>());
+                if (failing["call"].get<int64_t>() == call)
+                    return vsg::fail(vsg::Msg::GpuWorkerFailed, failing["text"].get<std::string>());
         }
         const json &spec = is_target ? target : source;
         const int which = is_target ? 1 : 0;
@@ -228,19 +242,25 @@ json run_match(const json &c) {
         return MatchClips{clip_of(source), clip_of(target)};
     };
     int64_t readings = 0;
-    const FrameMatchResult match = match_frames(inputs, backend, open, [&readings] { return static_cast<double>(++readings) * 0.25; });
+    const FrameMatchResult match =
+        match_frames(inputs, backend, open, [&readings] { return static_cast<double>(++readings) * 0.25; });
 
     json reports = json::object();
     if (!match.report_path.empty()) {
         std::ifstream in(match.report_path, std::ios::binary);
-        reports[vsg::py::path_name(match.report_path)] = std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        reports[vsg::py::path_name(match.report_path)] =
+            std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     }
-    return {{"final_offset_ms", bits(match.final_offset_ms)}, {"details", details_json(match)}, {"log", log_json(match.log)}, {"reports", reports}};
+    return {{"final_offset_ms", bits(match.final_offset_ms)},
+            {"details", details_json(match)},
+            {"log", log_json(match.log)},
+            {"reports", reports}};
 }
 
 json run_probe(const json &c) {
     const json clip = c["clip"];
-    return probe_json(probe_timeline(clip["frames"], unbits(c["fps"]), unbits(c["start"]), [&clip](int64_t n) { return time_of(clip, n); }));
+    return probe_json(probe_timeline(clip["frames"], unbits(c["fps"]), unbits(c["start"]),
+                                     [&clip](int64_t n) { return time_of(clip, n); }));
 }
 
 json run_slide(const json &c) {
@@ -299,8 +319,12 @@ json run_cross(const json &c) {
     if (wants_cross_check(primary, c["primary_name"], c["cross_name"], log)) {
         runs = 2;
         const CrossCheck found = cross_check(primary, cross, c["primary_name"], c["cross_name"], c["tolerance"], log);
-        check = {{"backend", found.backend},        {"offset_ms", bits(found.offset_ms)},     {"agreed", found.agreed},
-                 {"failed", found.failed},          {"failed_reason", found.failed_reason},   {"diff_frames", bits(found.diff_frames)},
+        check = {{"backend", found.backend},
+                 {"offset_ms", bits(found.offset_ms)},
+                 {"agreed", found.agreed},
+                 {"failed", found.failed},
+                 {"failed_reason", found.failed_reason},
+                 {"diff_frames", bits(found.diff_frames)},
                  {"tolerance_frames", found.tolerance_frames}};
     }
     return {{"runs", runs}, {"offset", bits(primary.final_offset_ms)}, {"log", log_json(log)}, {"check", check}};

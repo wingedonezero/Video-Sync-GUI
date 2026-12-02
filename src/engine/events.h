@@ -15,21 +15,21 @@
 #include "analysis/delay_selection.h"
 #include "analysis/dense.h"
 #include "analysis/diagnosis.h"
-#include "analysis/sync_stability.h"
 #include "analysis/frame_match.h"
+#include "analysis/sync_stability.h"
 #include "analysis/videodiff.h"
 #include "audio/finisher.h"
 #include "audio/frames.h"
 #include "audio/ogg_opus.h"
 #include "audio/passthrough.h"
 #include "audio/samples.h"
-#include "base/log.h"
-#include "media/probe.h"
 #include "base/folders.h"
+#include "base/log.h"
 #include "jobs/discover.h"
 #include "jobs/layout.h"
 #include "jobs/setup.h"
 #include "media/mkv_info.h"
+#include "media/probe.h"
 #include "media/tools.h"
 #include "media/track_list.h"
 #include "media/video_properties.h"
@@ -291,7 +291,7 @@ struct EventVideoDiff {
 struct EventFrameMatch {
     std::string source, target;
     double total_delay_ms = 0, global_shift_ms = 0; // what was given: the audio delay, and the global shift in it
-    analysis::FrameMatchResult match;                     // the first backend's answer: the one that stands
+    analysis::FrameMatchResult match;               // the first backend's answer: the one that stands
     // The second backend's, when one ran: its answer and how the two compare.
     std::optional<analysis::FrameMatchResult> cross_match;
     std::optional<analysis::CrossCheck> cross_check;
@@ -299,14 +299,14 @@ struct EventFrameMatch {
 
 // An image subtitle track turned into text.                   (JSON "ocr")
 struct EventOcr {
-    std::string input;  // the track's file (.idx or .sup)
-    std::string format; // "vobsub" or "pgs"
-    std::string output, json_out;      // the files written; empty when not asked for
-    std::string report_path, debug_dir; // empty when not written
-    int64_t subtitles = 0;   // pictures in the track
-    int64_t results = 0;     // events read from them
-    int64_t events = 0;      // events in the track, repeats merged
-    int64_t sized_lines = 0; // positioned lines sized to their disc boxes
+    std::string input;                                                   // the track's file (.idx or .sup)
+    std::string format;                                                  // "vobsub" or "pgs"
+    std::string output, json_out;                                        // the files written; empty when not asked for
+    std::string report_path, debug_dir;                                  // empty when not written
+    int64_t subtitles = 0;                                               // pictures in the track
+    int64_t results = 0;                                                 // events read from them
+    int64_t events = 0;                                                  // events in the track, repeats merged
+    int64_t sized_lines = 0;                                             // positioned lines sized to their disc boxes
     std::vector<std::pair<std::string, int64_t>> verification, grouping; // the pixel check's and the grouping's counts
     double average_confidence = 0;
     int64_t total_fixes = 0, unknown_words = 0;
@@ -317,7 +317,7 @@ struct EventOcr {
 // A subtitle file as read, and the file written from it if one was.  (JSON "subtitles")
 struct EventSubtitles {
     std::string path;
-    std::string format;   // "ass", "ssa", "srt", "vtt"
+    std::string format;         // "ass", "ssa", "srt", "vtt"
     std::string encoding;       // what the file is in, by the Encoding Standard's name ("UTF-8", "Shift_JIS")
     std::string encoding_found; // how that was found: "mark", "pattern", "utf-8", "detector", "fallback"
     std::string detector;       // the detector's own answer, when it was asked
@@ -332,7 +332,7 @@ struct EventSubtitles {
     std::string written;                                       // the file written; empty when none was asked for
     std::string rounding;                                      // how its times were rounded
     int64_t written_bytes = 0;
-    std::optional<double> delay_ms;                            // the delay its lines were moved by, when one was asked for
+    std::optional<double> delay_ms; // the delay its lines were moved by, when one was asked for
     int64_t lines_moved = 0;
     // what was done to the track on the way (a rescale, a size change), in order
     struct Operation {
@@ -340,8 +340,8 @@ struct EventSubtitles {
         int64_t events_affected = 0, styles_affected = 0;
     };
     std::vector<Operation> operations;
-    std::string frame_grid;                                    // the frame grid the file was written with (its label); empty: none
-    subtitles::SurgicalStats surgical;                         // what writing with that grid did
+    std::string frame_grid;            // the frame grid the file was written with (its label); empty: none
+    subtitles::SurgicalStats surgical; // what writing with that grid did
 };
 
 // What a video is.                                            (JSON "video_properties")
@@ -383,11 +383,12 @@ struct EventResult {
     Status status = Status::Ok;
 };
 
-using Event =
-    std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
-                 EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventJobStarted, EventJobFinished, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
-                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
-                 EventVideoComparison, EventFrameTable, EventToolOutput, EventResult>;
+using Event = std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions,
+                           EventTracks, EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout,
+                           EventLayoutStates, EventJobStarted, EventJobFinished, EventExtracted, EventAttachments,
+                           EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish,
+                           EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles,
+                           EventVideoProperties, EventVideoComparison, EventFrameTable, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

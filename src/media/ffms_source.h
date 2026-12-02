@@ -37,7 +37,8 @@ struct OpenedVideo {
 // track; the video opened with that many decoding threads (0: ffms2 chooses).
 // An index file that proves of no use is removed and the whole tried once
 // more. Fails with FrameIndexFailed or FrameIndexCancelled.
-Result<OpenedVideo> open_indexed_video(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel, int threads);
+Result<OpenedVideo> open_indexed_video(const std::string &video, const std::string &index_path,
+                                       const std::atomic<bool> *cancel, int threads);
 
 } // namespace vsg::media::detail
 

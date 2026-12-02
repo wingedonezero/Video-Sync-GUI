@@ -11,11 +11,11 @@
 #define VSG_ENGINE_ENGINE_H
 
 #include <atomic>
-#include <functional>
 #include <cstdint>
+#include <functional>
 #include <optional>
-#include <string>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "base/settings.h"
@@ -50,12 +50,12 @@ class Engine {
     Status init(const EngineOptions &options);
 
     // Commands. Each ends with an EventResult.
-    Status settings();                     // every setting in effect
+    Status settings(); // every setting in effect
     // Changes settings and writes the settings file: pairs of name ("group.key")
     // and value. One that is refused is an error line and the others are still
     // changed; each one changed is reported as it now stands.
     Status set_settings(const std::vector<std::pair<std::string, std::string>> &changes);
-    Status tools();                        // the external programs: found, version
+    Status tools(); // the external programs: found, version
     // Where the app keeps things (base/folders.h), and which of the folders
     // are there; with make, the ones a window makes at its start are made.
     Status folders(bool make);
@@ -216,9 +216,9 @@ class Engine {
     // the ocr settings; the report and the debug folder written when those
     // are on.
     struct Ocr {
-        std::string input;        // .idx, .sub (its .idx is beside it) or .sup
-        std::string output;       // the subtitle file to write (.ass, .srt); empty: none
-        std::string json_out;     // the track with everything OCR knows of each line, as JSON; empty: none
+        std::string input;    // .idx, .sub (its .idx is beside it) or .sup
+        std::string output;   // the subtitle file to write (.ass, .srt); empty: none
+        std::string json_out; // the track with everything OCR knows of each line, as JSON; empty: none
         std::string language = "eng";
         std::string logs_folder;  // the report goes here; empty: beside the input
         std::string debug_folder; // the debug folder is made here; empty: the logs folder
@@ -244,7 +244,7 @@ class Engine {
     std::string program_ = "vsg";
     bool session_ = false;
     bool results_to_file_ = false; // --log: a command's results are written to the file too
-    Folders where() const; // the folders by the settings in effect now
+    Folders where() const;         // the folders by the settings in effect now
     bool make_folders(const Folders &folders);
 
     // the set-up and the layouts (engine/setup.cpp)
@@ -288,12 +288,14 @@ class Engine {
         std::function<void(const analysis::Diagnosis &)> after_diagnosis;
     };
     Status correlate_pair(const PairWork &work, std::optional<EventCorrelation> &out, Error &error);
-    Status videodiff_pair(const std::string &ref_path, const std::string &tgt_path, std::optional<EventVideoDiff> &out, Error &error);
+    Status videodiff_pair(const std::string &ref_path, const std::string &tgt_path, std::optional<EventVideoDiff> &out,
+                          Error &error);
 
     // analyze.cpp: the queue, a job's shell, the analysis step
     struct StepOutcome;
     Status run_queue(const std::vector<QueueEntry> &queue);
-    EventJobFinished analyze_job(const QueueEntry &entry, int64_t entry_at, int64_t job_at, int64_t number, int64_t total);
+    EventJobFinished analyze_job(const QueueEntry &entry, int64_t entry_at, int64_t job_at, int64_t number,
+                                 int64_t total);
     StepOutcome analysis_step(const jobs::Job &job);
 };
 

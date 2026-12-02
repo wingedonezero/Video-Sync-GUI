@@ -26,7 +26,8 @@ int frame_index_file(const char *video, const char *index_path, const char *time
     using nlohmann::json;
     const auto index = vsg::media::read_frame_index(video, index_path);
     if (!index) {
-        std::printf("%s\n", json{{"fails", vsg::number(index.error().code)}, {"text", index.error().text}}.dump().c_str());
+        std::printf("%s\n",
+                    json{{"fails", vsg::number(index.error().code)}, {"text", index.error().text}}.dump().c_str());
         return 0;
     }
     const std::vector<double> times = vsg::media::frame_times_ms(*index);
@@ -49,8 +50,8 @@ int frame_index_file(const char *video, const char *index_path, const char *time
                              {"built", index->built},
                              {"rebuilt", index->rebuilt},
                              {"first_times", first}}
-                                .dump()
-                                .c_str());
+                            .dump()
+                            .c_str());
     return 0;
 }
 
@@ -64,7 +65,8 @@ int frames_file(const char *video, const char *index_path, const char *numbers_p
     using nlohmann::json;
     auto reader = vsg::media::FrameReader::open(video, index_path);
     if (!reader) {
-        std::printf("%s\n", json{{"fails", vsg::number(reader.error().code)}, {"text", reader.error().text}}.dump().c_str());
+        std::printf("%s\n",
+                    json{{"fails", vsg::number(reader.error().code)}, {"text", reader.error().text}}.dump().c_str());
         return 0;
     }
     std::printf("%s\n", json{{"frames", reader->frames()},
@@ -72,14 +74,16 @@ int frames_file(const char *video, const char *index_path, const char *numbers_p
                              {"height", reader->height()},
                              {"fps", {reader->fps().num(), reader->fps().den()}},
                              {"pixel_format", reader->pixel_format()}}
-                                .dump()
-                                .c_str());
+                            .dump()
+                            .c_str());
     std::ifstream numbers(numbers_path);
     vsg::media::RgbFrame frame;
     for (int64_t n; numbers >> n;) {
         const auto marks = reader->read_rgb(n, frame);
         if (!marks) {
-            std::printf("%s\n", json{{"n", n}, {"fails", vsg::number(marks.error().code)}, {"text", marks.error().text}}.dump().c_str());
+            std::printf("%s\n", json{{"n", n}, {"fails", vsg::number(marks.error().code)}, {"text", marks.error().text}}
+                                    .dump()
+                                    .c_str());
             continue;
         }
         vsg::media::Sha256 sum;
@@ -87,7 +91,9 @@ int frames_file(const char *video, const char *index_path, const char *numbers_p
         std::printf("%s\n", json{{"n", n},
                                  {"sha256", sum.hex()},
                                  {"time", std::format("{:016x}", std::bit_cast<uint64_t>(reader->time_s(n)))},
-                                 {"marks", {marks->matrix, marks->transfer, marks->primaries, marks->range, marks->chroma_location, marks->field_based}}}
+                                 {"marks",
+                                  {marks->matrix, marks->transfer, marks->primaries, marks->range,
+                                   marks->chroma_location, marks->field_based}}}
                                 .dump()
                                 .c_str());
     }
@@ -102,7 +108,8 @@ int frames_raw(const char *video, const char *index_path, const char *first, con
     using nlohmann::json;
     auto reader = vsg::media::FrameReader::open(video, index_path);
     if (!reader) {
-        std::printf("%s\n", json{{"fails", vsg::number(reader.error().code)}, {"text", reader.error().text}}.dump().c_str());
+        std::printf("%s\n",
+                    json{{"fails", vsg::number(reader.error().code)}, {"text", reader.error().text}}.dump().c_str());
         return 0;
     }
     std::ofstream out(out_path, std::ios::binary | std::ios::trunc);
@@ -111,14 +118,18 @@ int frames_raw(const char *video, const char *index_path, const char *first, con
     for (int64_t n = std::stoll(first); n < std::stoll(last); n++, count++) {
         const auto marks = reader->read_rgb(n, frame);
         if (!marks) {
-            std::printf("%s\n", json{{"n", n}, {"fails", vsg::number(marks.error().code)}, {"text", marks.error().text}}.dump().c_str());
+            std::printf("%s\n", json{{"n", n}, {"fails", vsg::number(marks.error().code)}, {"text", marks.error().text}}
+                                    .dump()
+                                    .c_str());
             return 0;
         }
-        out.write(reinterpret_cast<const char *>(frame.planes.data()), static_cast<std::streamsize>(frame.planes.size()));
+        out.write(reinterpret_cast<const char *>(frame.planes.data()),
+                  static_cast<std::streamsize>(frame.planes.size()));
     }
     out.close();
     if (!out) return 1;
-    std::printf("%s\n", json{{"count", count}, {"width", reader->width()}, {"height", reader->height()}}.dump().c_str());
+    std::printf("%s\n",
+                json{{"count", count}, {"width", reader->width()}, {"height", reader->height()}}.dump().c_str());
     return 0;
 }
 
@@ -148,17 +159,26 @@ ToolAnswer answer_of(const json &said) {
     return {true, said["stdout"].get<std::string>()};
 }
 
-json optional_bits(const std::optional<double> &x) { return x ? json(bits(*x)) : json(nullptr); }
-json optional_text(const std::optional<std::string> &x) { return x ? json(*x) : json(nullptr); }
-json fraction(const std::pair<int64_t, int64_t> &f) { return {f.first, f.second}; }
+json optional_bits(const std::optional<double> &x) {
+    return x ? json(bits(*x)) : json(nullptr);
+}
+json optional_text(const std::optional<std::string> &x) {
+    return x ? json(*x) : json(nullptr);
+}
+json fraction(const std::pair<int64_t, int64_t> &f) {
+    return {f.first, f.second};
+}
 
 json dump(const VideoProperties &p) {
     json mediainfo = nullptr;
     if (p.mediainfo) {
         const MediaInfoProps &m = *p.mediainfo;
-        mediainfo = {{"mi_fps", optional_bits(m.fps)},           {"mi_fps_mode", optional_text(m.fps_mode)},
-                     {"mi_scan_type", optional_text(m.scan_type)}, {"mi_scan_order", optional_text(m.scan_order)},
-                     {"mi_original_fps", optional_bits(m.original_fps)}, {"mi_codec", optional_text(m.codec)}};
+        mediainfo = {{"mi_fps", optional_bits(m.fps)},
+                     {"mi_fps_mode", optional_text(m.fps_mode)},
+                     {"mi_scan_type", optional_text(m.scan_type)},
+                     {"mi_scan_order", optional_text(m.scan_order)},
+                     {"mi_original_fps", optional_bits(m.original_fps)},
+                     {"mi_codec", optional_text(m.codec)}};
     }
     return {{"fps", bits(p.fps)},
             {"fps_fraction", fraction(p.fps_fraction)},
@@ -186,7 +206,8 @@ json dump(const VideoProperties &p) {
 // starts (the reason's wording is Python's own there, and ours here).
 std::vector<std::string> comparable(std::vector<std::string> lines) {
     for (std::string &line : lines)
-        for (const char *prefix : {"[VideoProps] WARNING: Detection failed: ", "[FPS Detection] WARNING: FPS detection failed: "})
+        for (const char *prefix :
+             {"[VideoProps] WARNING: Detection failed: ", "[FPS Detection] WARNING: FPS detection failed: "})
             if (line.starts_with(prefix)) line = prefix;
     return lines;
 }
@@ -201,28 +222,29 @@ int run_video_props_cases(const char *path) {
     std::printf("%s\n", json{{"ffprobe", vsg::media::video_properties_command("ffprobe", video("ffprobe"))},
                              {"mediainfo", vsg::media::mediainfo_command("mediainfo", video("mediainfo"))},
                              {"ffprobe fps", vsg::media::video_fps_command("ffprobe", video("ffprobe fps"))}}
-                                .dump()
-                                .c_str());
+                            .dump()
+                            .c_str());
     std::map<std::string, VideoProperties> kept;
     for (const json &c : file["cases"]) {
         const std::string op = c["op"];
         json out;
         std::vector<std::string> log;
         if (op == "props") {
-            const VideoProperties props =
-                vsg::media::video_properties(c["name"].get<std::string>(), answer_of(c["ffprobe"]), [&] { return answer_of(c["mediainfo"]); }, log);
+            const VideoProperties props = vsg::media::video_properties(
+                c["name"].get<std::string>(), answer_of(c["ffprobe"]), [&] { return answer_of(c["mediainfo"]); }, log);
             const auto clock = vsg::media::frame_clock_rate(props);
             kept[c["label"].get<std::string>()] = props;
-            out = {{"props", dump(props)}, {"log", comparable(log)}, {"clock", clock ? fraction(*clock) : json(nullptr)}};
+            out = {
+                {"props", dump(props)}, {"log", comparable(log)}, {"clock", clock ? fraction(*clock) : json(nullptr)}};
         } else if (op == "fps") {
             const double fps = vsg::media::video_fps(c["name"].get<std::string>(), answer_of(c["ffprobe"]), log);
             out = {{"fps", bits(fps)}, {"log", comparable(log)}};
         } else if (op == "compare") {
-            const vsg::media::VideoComparison r =
-                vsg::media::compare_video_properties(kept.at(c["source"].get<std::string>()), kept.at(c["target"].get<std::string>()), log);
+            const vsg::media::VideoComparison r = vsg::media::compare_video_properties(
+                kept.at(c["source"].get<std::string>()), kept.at(c["target"].get<std::string>()), log);
             out = {{"result",
-                    {r.strategy, r.pair_type, r.fps_match, bits(r.fps_ratio), r.content_type_match, r.needs_scaling, bits(r.scale_factor), r.warnings,
-                     r.detection_confidence}},
+                    {r.strategy, r.pair_type, r.fps_match, bits(r.fps_ratio), r.content_type_match, r.needs_scaling,
+                     bits(r.scale_factor), r.warnings, r.detection_confidence}},
                    {"log", log}};
         }
         std::printf("%s\n", out.dump().c_str());

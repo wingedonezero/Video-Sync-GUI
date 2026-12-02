@@ -10,24 +10,29 @@
 
 namespace vsg::ocr {
 
-OcrReport::OcrReport(std::string source_file, std::string output_file, std::string timestamp, std::string language, bool suggestions)
-    : source_file_(std::move(source_file)), output_file_(std::move(output_file)), timestamp_(std::move(timestamp)), language_(std::move(language)),
-      suggestions_(suggestions) {}
+OcrReport::OcrReport(std::string source_file, std::string output_file, std::string timestamp, std::string language,
+                     bool suggestions)
+    : source_file_(std::move(source_file)), output_file_(std::move(output_file)), timestamp_(std::move(timestamp)),
+      language_(std::move(language)), suggestions_(suggestions) {}
 
 OcrReport::~OcrReport() = default;
 
 void OcrReport::add_subtitle_result(ReportSubtitle result) {
     ++total_subtitles_;
-    if (py::strip(result.text).empty()) ++failed_subtitles_;
-    else ++successful_subtitles_;
+    if (py::strip(result.text).empty())
+        ++failed_subtitles_;
+    else
+        ++successful_subtitles_;
     if (result.confidence > 0) {
         min_confidence_ = std::min(min_confidence_, result.confidence);
         max_confidence_ = std::max(max_confidence_, result.confidence);
     }
     for (const auto &[kind, count] : result.fixes_applied) {
         const auto known = std::ranges::find(fixes_by_type_, kind, &std::pair<std::string, int64_t>::first);
-        if (known == fixes_by_type_.end()) fixes_by_type_.emplace_back(kind, count);
-        else known->second += count;
+        if (known == fixes_by_type_.end())
+            fixes_by_type_.emplace_back(kind, count);
+        else
+            known->second += count;
         total_fixes_applied_ += count;
     }
     if (result.is_positioned) ++positioned_subtitles_;
@@ -53,7 +58,8 @@ std::vector<std::string> OcrReport::suggestions_for(const std::string &word) {
     return all;
 }
 
-void OcrReport::add_unknown_word(const std::string &word, const std::string &context, const std::string &timestamp, double confidence) {
+void OcrReport::add_unknown_word(const std::string &word, const std::string &context, const std::string &timestamp,
+                                 double confidence) {
     for (ReportUnknownWord &known : unknown_words_) {
         if (known.word == word) {
             ++known.occurrences;
@@ -63,7 +69,9 @@ void OcrReport::add_unknown_word(const std::string &word, const std::string &con
     unknown_words_.push_back({word, context, timestamp, confidence, 1, suggestions_for(word)});
 }
 
-void OcrReport::add_low_confidence_line(ReportLowConfidenceLine line) { low_confidence_lines_.push_back(std::move(line)); }
+void OcrReport::add_low_confidence_line(ReportLowConfidenceLine line) {
+    low_confidence_lines_.push_back(std::move(line));
+}
 
 void OcrReport::finalize() {
     if (successful_subtitles_ > 0) {
@@ -72,8 +80,12 @@ void OcrReport::finalize() {
             if (s.confidence > 0) sure.push_back(s.confidence);
         if (!sure.empty()) average_confidence_ = pystats::builtin_sum(sure) / static_cast<double>(sure.size());
     }
-    std::ranges::stable_sort(unknown_words_, [](const ReportUnknownWord &a, const ReportUnknownWord &b) { return a.occurrences > b.occurrences; });
-    std::ranges::stable_sort(low_confidence_lines_, [](const ReportLowConfidenceLine &a, const ReportLowConfidenceLine &b) { return a.confidence < b.confidence; });
+    std::ranges::stable_sort(unknown_words_, [](const ReportUnknownWord &a, const ReportUnknownWord &b) {
+        return a.occurrences > b.occurrences;
+    });
+    std::ranges::stable_sort(
+        low_confidence_lines_,
+        [](const ReportLowConfidenceLine &a, const ReportLowConfidenceLine &b) { return a.confidence < b.confidence; });
 }
 
 std::string OcrReport::json_text() const {

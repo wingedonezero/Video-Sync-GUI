@@ -71,8 +71,8 @@ struct Selected {
     std::optional<DelayCalculation> delay;
     std::vector<Note> log;
 };
-Selected calculate_delay(std::span<const WindowResult> results, const DelaySettings &settings, std::string_view delay_mode,
-                         std::string_view role_tag);
+Selected calculate_delay(std::span<const WindowResult> results, const DelaySettings &settings,
+                         std::string_view delay_mode, std::string_view role_tag);
 
 } // namespace vsg::analysis
 

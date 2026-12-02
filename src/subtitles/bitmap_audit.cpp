@@ -39,8 +39,8 @@ int64_t round_scaled(double x, int64_t num, int64_t den) {
 
 } // namespace
 
-Tier1Sanity tier1_sanity(std::span<const BitmapEvent> events, std::optional<double> video_duration_ms, int64_t events_dropped_pre_shift,
-                         int64_t events_clamped_start) {
+Tier1Sanity tier1_sanity(std::span<const BitmapEvent> events, std::optional<double> video_duration_ms,
+                         int64_t events_dropped_pre_shift, int64_t events_clamped_start) {
     Tier1Sanity out;
     out.events_total = static_cast<int64_t>(events.size());
     out.events_dropped_pre_shift = events_dropped_pre_shift;
@@ -65,7 +65,9 @@ Tier1Sanity tier1_sanity(std::span<const BitmapEvent> events, std::optional<doub
     return out;
 }
 
-int64_t FrameMapping::source_frame(double source_ms) const { return (frame_offset ? source : target)->frame_of(source_ms); }
+int64_t FrameMapping::source_frame(double source_ms) const {
+    return (frame_offset ? source : target)->frame_of(source_ms);
+}
 
 int64_t FrameMapping::intended_frame(double source_ms, double delay_ms) const {
     if (frame_offset) return source->frame_of(source_ms) + *frame_offset;
@@ -85,7 +87,8 @@ bool FrameMapping::in_target(int64_t frame) const {
     return frame >= 0 && (!frames || frame < *frames);
 }
 
-UniformDelayChoice choose_uniform_delay(std::span<const double> endpoints_ms, double delay_ms, const FrameMapping &mapping) {
+UniformDelayChoice choose_uniform_delay(std::span<const double> endpoints_ms, double delay_ms,
+                                        const FrameMapping &mapping) {
     // (at microsecond precision first, so that 1386.9999999 cannot move a millisecond)
     const double d = py::round_digits(delay_ms, 6);
     const int64_t lo = static_cast<int64_t>(std::floor(d));
@@ -94,7 +97,8 @@ UniformDelayChoice choose_uniform_delay(std::span<const double> endpoints_ms, do
     // the times whose intended frame is one of the target's
     std::vector<std::pair<double, int64_t>> wanted;
     for (const double t : endpoints_ms)
-        if (const int64_t frame = mapping.intended_frame(t, delay_ms); mapping.in_target(frame)) wanted.emplace_back(t, frame);
+        if (const int64_t frame = mapping.intended_frame(t, delay_ms); mapping.in_target(frame))
+            wanted.emplace_back(t, frame);
     const auto on_target = [&](int64_t applied) {
         int64_t count = 0;
         for (const auto &[t, frame] : wanted)
@@ -123,9 +127,13 @@ UniformDelayChoice choose_uniform_delay(std::span<const double> endpoints_ms, do
 }
 
 std::string describe_delay_choice(const std::string &tag, const UniformDelayChoice &choice) {
-    std::string line = std::format("[{}] uniform surgical delay: requested {:+.3f} ms -> {:+d} ms ({}); {}/{} event starts/ends on their intended frame", tag,
-                                   choice.requested_ms, choice.applied_ms, choice.method, choice.on_target, choice.total);
-    if (choice.changed()) line += std::format(" (plain rounding {:+d} ms would put {}/{})", choice.plain_round_ms, choice.plain_on_target, choice.total);
+    std::string line =
+        std::format("[{}] uniform surgical delay: requested {:+.3f} ms -> {:+d} ms ({}); {}/{} event starts/ends on "
+                    "their intended frame",
+                    tag, choice.requested_ms, choice.applied_ms, choice.method, choice.on_target, choice.total);
+    if (choice.changed())
+        line += std::format(" (plain rounding {:+d} ms would put {}/{})", choice.plain_round_ms, choice.plain_on_target,
+                            choice.total);
     return line;
 }
 
@@ -144,8 +152,8 @@ std::optional<int64_t> pick_integer_ms_in_frame(double desired_ms, int64_t targe
     return py::round_half_even(desired_ms);
 }
 
-EndpointAudit audit_endpoint(const std::string &role, int64_t event_index, double source_ms, double shifted_ms, int64_t rounded_shift, double requested_ms,
-                             const FrameMapping &mapping) {
+EndpointAudit audit_endpoint(const std::string &role, int64_t event_index, double source_ms, double shifted_ms,
+                             int64_t rounded_shift, double requested_ms, const FrameMapping &mapping) {
     EndpointAudit out;
     out.event_index = event_index;
     out.role = role;
@@ -156,7 +164,8 @@ EndpointAudit audit_endpoint(const std::string &role, int64_t event_index, doubl
     out.actual_frame = mapping.target->frame_of(shifted_ms);
     out.on_target = out.actual_frame == out.target_frame;
     if (!out.on_target)
-        if (const auto ms = pick_integer_ms_in_frame(shifted_ms, out.target_frame, *mapping.target)) out.would_be_correction_ms = *ms - rounded_shift;
+        if (const auto ms = pick_integer_ms_in_frame(shifted_ms, out.target_frame, *mapping.target))
+            out.would_be_correction_ms = *ms - rounded_shift;
     return out;
 }
 

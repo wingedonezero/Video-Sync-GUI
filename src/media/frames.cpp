@@ -25,12 +25,16 @@ namespace {
 // The pixel formats the plugin lets ffms2 choose among: every plane its own
 // component, at least 8 bits, in this machine's byte order.
 bool real_native_endian_planar(const AVPixFmtDescriptor &desc) {
-    if (desc.flags & (AV_PIX_FMT_FLAG_PAL | AV_PIX_FMT_FLAG_BAYER | AV_PIX_FMT_FLAG_HWACCEL | AV_PIX_FMT_FLAG_BITSTREAM)) return false;
+    if (desc.flags &
+        (AV_PIX_FMT_FLAG_PAL | AV_PIX_FMT_FLAG_BAYER | AV_PIX_FMT_FLAG_HWACCEL | AV_PIX_FMT_FLAG_BITSTREAM))
+        return false;
     int used_planes = 0;
-    for (int i = 0; i < desc.nb_components; i++) used_planes = std::max(used_planes, static_cast<int>(desc.comp[i].plane) + 1);
+    for (int i = 0; i < desc.nb_components; i++)
+        used_planes = std::max(used_planes, static_cast<int>(desc.comp[i].plane) + 1);
     if (used_planes != desc.nb_components || desc.comp[0].depth < 8) return false;
     if (desc.comp[0].depth == 8) return true;
-    return AV_PIX_FMT_YUV420P10 == AV_PIX_FMT_YUV420P10BE ? !!(desc.flags & AV_PIX_FMT_FLAG_BE) : !(desc.flags & AV_PIX_FMT_FLAG_BE);
+    return AV_PIX_FMT_YUV420P10 == AV_PIX_FMT_YUV420P10BE ? !!(desc.flags & AV_PIX_FMT_FLAG_BE)
+                                                          : !(desc.flags & AV_PIX_FMT_FLAG_BE);
 }
 
 std::vector<int> planar_formats() {
@@ -101,10 +105,11 @@ struct GraphDeleter {
 
 bool same_format(const zimg_image_format &a, const zimg_image_format &b) {
     // (the active region is never set here: it stays "the whole picture")
-    return a.width == b.width && a.height == b.height && a.pixel_type == b.pixel_type && a.subsample_w == b.subsample_w &&
-           a.subsample_h == b.subsample_h && a.color_family == b.color_family && a.matrix_coefficients == b.matrix_coefficients &&
-           a.transfer_characteristics == b.transfer_characteristics && a.color_primaries == b.color_primaries && a.depth == b.depth &&
-           a.pixel_range == b.pixel_range && a.field_parity == b.field_parity && a.chroma_location == b.chroma_location;
+    return a.width == b.width && a.height == b.height && a.pixel_type == b.pixel_type &&
+           a.subsample_w == b.subsample_w && a.subsample_h == b.subsample_h && a.color_family == b.color_family &&
+           a.matrix_coefficients == b.matrix_coefficients && a.transfer_characteristics == b.transfer_characteristics &&
+           a.color_primaries == b.color_primaries && a.depth == b.depth && a.pixel_range == b.pixel_range &&
+           a.field_parity == b.field_parity && a.chroma_location == b.chroma_location;
 }
 
 // One built conversion, kept until a frame needs another (vsresize.cpp keeps
@@ -141,7 +146,8 @@ zimg_image_format translate(const ClipFormat &f, int width, int height) {
         z.matrix_coefficients = ZIMG_MATRIX_UNSPECIFIED;
         break;
     }
-    z.pixel_type = f.is_float ? (f.bytes == 2 ? ZIMG_PIXEL_HALF : ZIMG_PIXEL_FLOAT) : (f.bytes == 1 ? ZIMG_PIXEL_BYTE : ZIMG_PIXEL_WORD);
+    z.pixel_type = f.is_float ? (f.bytes == 2 ? ZIMG_PIXEL_HALF : ZIMG_PIXEL_FLOAT)
+                              : (f.bytes == 1 ? ZIMG_PIXEL_BYTE : ZIMG_PIXEL_WORD);
     z.depth = static_cast<unsigned>(f.bits);
     z.subsample_w = static_cast<unsigned>(f.subsample_w);
     z.subsample_h = static_cast<unsigned>(f.subsample_h);
@@ -158,8 +164,10 @@ FrameMarks marks_of(const FFMS_Frame &frame) {
     m.primaries = frame.ColorPrimaries;
     m.transfer = frame.TransferCharateristics;
     if (frame.ChromaLocation > 0) m.chroma_location = frame.ChromaLocation - 1;
-    if (frame.ColorRange == FFMS_CR_MPEG) m.range = 1;
-    else if (frame.ColorRange == FFMS_CR_JPEG) m.range = 0;
+    if (frame.ColorRange == FFMS_CR_MPEG)
+        m.range = 1;
+    else if (frame.ColorRange == FFMS_CR_JPEG)
+        m.range = 0;
     m.field_based = frame.InterlacedFrame ? (frame.TopFieldFirst ? 2 : 1) : 0;
     return m;
 }
@@ -182,7 +190,8 @@ struct FrameReader::Impl {
     Aligned tmp;
     size_t tmp_size = 0;
 
-    Result<void> convert(const zimg_image_format &src_format, const zimg_image_format &dst_format, zimg_field_parity_e parity);
+    Result<void> convert(const zimg_image_format &src_format, const zimg_image_format &dst_format,
+                         zimg_field_parity_e parity);
 };
 
 FrameReader::FrameReader(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -190,21 +199,35 @@ FrameReader::FrameReader(FrameReader &&) noexcept = default;
 FrameReader &FrameReader::operator=(FrameReader &&) noexcept = default;
 FrameReader::~FrameReader() = default;
 
-const FrameIndex &FrameReader::index() const { return impl_->index; }
-int64_t FrameReader::frames() const { return impl_->frames; }
-int FrameReader::width() const { return impl_->width; }
-int FrameReader::height() const { return impl_->height; }
-Rational FrameReader::fps() const { return impl_->fps; }
-const std::string &FrameReader::pixel_format() const { return impl_->format_name; }
+const FrameIndex &FrameReader::index() const {
+    return impl_->index;
+}
+int64_t FrameReader::frames() const {
+    return impl_->frames;
+}
+int FrameReader::width() const {
+    return impl_->width;
+}
+int FrameReader::height() const {
+    return impl_->height;
+}
+Rational FrameReader::fps() const {
+    return impl_->fps;
+}
+const std::string &FrameReader::pixel_format() const {
+    return impl_->format_name;
+}
 
 double FrameReader::time_s(int64_t n) const {
     // the plugin's own line: ((double(Num) / 1000) * PTS) / Den
     const FrameIndex &index = impl_->index;
-    return ((static_cast<double>(index.time_base_num) / 1000) * static_cast<double>(index.pts[static_cast<size_t>(n)])) /
+    return ((static_cast<double>(index.time_base_num) / 1000) *
+            static_cast<double>(index.pts[static_cast<size_t>(n)])) /
            static_cast<double>(index.time_base_den);
 }
 
-Result<FrameReader> FrameReader::open(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel) {
+Result<FrameReader> FrameReader::open(const std::string &video, const std::string &index_path,
+                                      const std::atomic<bool> *cancel) {
     // (0 threads: ffms2 chooses, the plugin's default)
     Result<detail::OpenedVideo> opened = detail::open_indexed_video(video, index_path, cancel, 0);
     if (!opened) return std::unexpected(opened.error());
@@ -218,23 +241,31 @@ Result<FrameReader> FrameReader::open(const std::string &video, const std::strin
     // planar format at the picture's own size; then for that format alone.
     detail::ErrorText e;
     const FFMS_Frame *first = FFMS_GetFrame(source, 0, &e.info);
-    if (!first) return fail(Msg::FrameReadFailed, std::format("the first picture of {} cannot be decoded: {}", video, e.buffer));
+    if (!first)
+        return fail(Msg::FrameReadFailed,
+                    std::format("the first picture of {} cannot be decoded: {}", video, e.buffer));
     const int encoded_width = first->EncodedWidth;
     const int encoded_height = first->EncodedHeight;
     const std::vector<int> all = planar_formats();
     if (FFMS_SetOutputFormatV2(source, all.data(), encoded_width, encoded_height, FFMS_RESIZER_BICUBIC, &e.info))
         return fail(Msg::FrameReadFailed, std::format("{}: no planar pixel format suits its pictures", video));
     first = FFMS_GetFrame(source, 0, &e.info);
-    if (!first) return fail(Msg::FrameReadFailed, std::format("the first picture of {} cannot be decoded: {}", video, e.buffer));
+    if (!first)
+        return fail(Msg::FrameReadFailed,
+                    std::format("the first picture of {} cannot be decoded: {}", video, e.buffer));
     const int chosen[2] = {first->ConvertedPixelFormat, -1};
     if (FFMS_SetOutputFormatV2(source, chosen, encoded_width, encoded_height, FFMS_RESIZER_BICUBIC, &e.info))
         return fail(Msg::FrameReadFailed, std::format("{}: no planar pixel format suits its pictures", video));
     first = FFMS_GetFrame(source, 0, &e.info);
-    if (!first) return fail(Msg::FrameReadFailed, std::format("the first picture of {} cannot be decoded: {}", video, e.buffer));
+    if (!first)
+        return fail(Msg::FrameReadFailed,
+                    std::format("the first picture of {} cannot be decoded: {}", video, e.buffer));
 
     const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(static_cast<AVPixelFormat>(first->ConvertedPixelFormat));
     const std::optional<ClipFormat> format = desc ? clip_format(*desc) : std::nullopt;
-    if (!format) return fail(Msg::FrameReadFailed, std::format("{}: its pixel format ({}) cannot be read", video, desc ? desc->name : "unknown"));
+    if (!format)
+        return fail(Msg::FrameReadFailed,
+                    std::format("{}: its pixel format ({}) cannot be read", video, desc ? desc->name : "unknown"));
     impl->format = *format;
     impl->format_name = desc->name;
     // "Crop to obey subsampling width/height requirements"
@@ -249,7 +280,8 @@ Result<FrameReader> FrameReader::open(const std::string &video, const std::strin
 
 // One zimg run over the source planes into the RGB planes: the whole picture,
 // or one of its two fields (every second row, from row 0 or row 1).
-Result<void> FrameReader::Impl::convert(const zimg_image_format &src_format, const zimg_image_format &dst_format, zimg_field_parity_e parity) {
+Result<void> FrameReader::Impl::convert(const zimg_image_format &src_format, const zimg_image_format &dst_format,
+                                        zimg_field_parity_e parity) {
     Graph &kept = graphs[parity == ZIMG_FIELD_TOP ? 1 : parity == ZIMG_FIELD_BOTTOM ? 2 : 0];
     if (!kept.graph || !same_format(kept.src, src_format) || !same_format(kept.dst, dst_format)) {
         // the settings VapourSynth's resize.Bicubic builds when it is given
@@ -288,7 +320,8 @@ Result<void> FrameReader::Impl::convert(const zimg_image_format &src_format, con
         to.plane[p].stride = dst[p].stride * step;
         to.plane[p].mask = ZIMG_BUFFER_MAX;
     }
-    if (zimg_filter_graph_process(kept.graph.get(), &from, &to, tmp.data, nullptr, nullptr, nullptr, nullptr)) return fail(Msg::FrameReadFailed, zimg_error());
+    if (zimg_filter_graph_process(kept.graph.get(), &from, &to, tmp.data, nullptr, nullptr, nullptr, nullptr))
+        return fail(Msg::FrameReadFailed, zimg_error());
     return {};
 }
 
@@ -297,7 +330,8 @@ Result<FrameMarks> FrameReader::read_rgb(int64_t n, RgbFrame &out) {
     if (n < 0 || n >= impl.frames) return fail(Msg::FrameReadFailed, std::format("{} has no frame {}", impl.video, n));
     detail::ErrorText e;
     const FFMS_Frame *frame = FFMS_GetFrame(impl.source.get(), static_cast<int>(n), &e.info);
-    if (!frame) return fail(Msg::FrameReadFailed, std::format("frame {} of {} cannot be decoded: {}", n, impl.video, e.buffer));
+    if (!frame)
+        return fail(Msg::FrameReadFailed, std::format("frame {} of {} cannot be decoded: {}", n, impl.video, e.buffer));
     const FrameMarks marks = marks_of(*frame);
     const ClipFormat &format = impl.format;
     const int width = impl.width;
@@ -313,7 +347,8 @@ Result<FrameMarks> FrameReader::read_rgb(int64_t n, RgbFrame &out) {
         const size_t row_bytes = static_cast<size_t>(plane_width) * static_cast<size_t>(format.bytes);
         impl.src[p].make(row_bytes, static_cast<size_t>(plane_height));
         for (int y = 0; y < plane_height; y++)
-            std::memcpy(impl.src[p].data + y * impl.src[p].stride, frame->Data[from] + static_cast<ptrdiff_t>(y) * frame->Linesize[from], row_bytes);
+            std::memcpy(impl.src[p].data + y * impl.src[p].stride,
+                        frame->Data[from] + static_cast<ptrdiff_t>(y) * frame->Linesize[from], row_bytes);
     }
     for (Aligned &plane : impl.dst) plane.make(static_cast<size_t>(width), static_cast<size_t>(height));
 
@@ -324,12 +359,18 @@ Result<FrameMarks> FrameReader::read_rgb(int64_t n, RgbFrame &out) {
     // matrix_in is where the source's description starts...
     src_format.matrix_coefficients = ZIMG_MATRIX_ST170_M;
     // ...and what the frame itself says takes its place (import_frame_props)
-    if (marks.chroma_location >= 0) src_format.chroma_location = static_cast<zimg_chroma_location_e>(marks.chroma_location);
-    if (marks.range == 0) src_format.pixel_range = ZIMG_RANGE_FULL;
-    else if (marks.range == 1) src_format.pixel_range = ZIMG_RANGE_LIMITED;
-    if (marks.matrix != ZIMG_MATRIX_UNSPECIFIED) src_format.matrix_coefficients = static_cast<zimg_matrix_coefficients_e>(marks.matrix);
-    if (marks.transfer != ZIMG_TRANSFER_UNSPECIFIED) src_format.transfer_characteristics = static_cast<zimg_transfer_characteristics_e>(marks.transfer);
-    if (marks.primaries != ZIMG_PRIMARIES_UNSPECIFIED) src_format.color_primaries = static_cast<zimg_color_primaries_e>(marks.primaries);
+    if (marks.chroma_location >= 0)
+        src_format.chroma_location = static_cast<zimg_chroma_location_e>(marks.chroma_location);
+    if (marks.range == 0)
+        src_format.pixel_range = ZIMG_RANGE_FULL;
+    else if (marks.range == 1)
+        src_format.pixel_range = ZIMG_RANGE_LIMITED;
+    if (marks.matrix != ZIMG_MATRIX_UNSPECIFIED)
+        src_format.matrix_coefficients = static_cast<zimg_matrix_coefficients_e>(marks.matrix);
+    if (marks.transfer != ZIMG_TRANSFER_UNSPECIFIED)
+        src_format.transfer_characteristics = static_cast<zimg_transfer_characteristics_e>(marks.transfer);
+    if (marks.primaries != ZIMG_PRIMARIES_UNSPECIFIED)
+        src_format.color_primaries = static_cast<zimg_color_primaries_e>(marks.primaries);
     const bool interlaced = marks.field_based == 1 || marks.field_based == 2;
 
     // set_dst_colorspace: RGB out keeps its matrix; transfer and primaries are
@@ -347,7 +388,9 @@ Result<FrameMarks> FrameReader::read_rgb(int64_t n, RgbFrame &out) {
         // 8-bit RGB already, described the same way: the frame is handed on as it is
         for (int p = 0; p < 3; p++)
             for (int y = 0; y < height; y++)
-                std::memcpy(out.planes.data() + (static_cast<size_t>(p) * static_cast<size_t>(height) + static_cast<size_t>(y)) * static_cast<size_t>(width),
+                std::memcpy(out.planes.data() +
+                                (static_cast<size_t>(p) * static_cast<size_t>(height) + static_cast<size_t>(y)) *
+                                    static_cast<size_t>(width),
                             impl.src[p].data + y * impl.src[p].stride, static_cast<size_t>(width));
         return marks;
     }
@@ -358,20 +401,25 @@ Result<FrameMarks> FrameReader::read_rgb(int64_t n, RgbFrame &out) {
         src_field.height /= 2;
         dst_field.height /= 2;
         src_field.field_parity = dst_field.field_parity = ZIMG_FIELD_BOTTOM;
-        if (auto done = impl.convert(src_field, dst_field, ZIMG_FIELD_BOTTOM); !done) return std::unexpected(done.error());
+        if (auto done = impl.convert(src_field, dst_field, ZIMG_FIELD_BOTTOM); !done)
+            return std::unexpected(done.error());
         src_field.field_parity = dst_field.field_parity = ZIMG_FIELD_TOP;
         if (auto done = impl.convert(src_field, dst_field, ZIMG_FIELD_TOP); !done) return std::unexpected(done.error());
         // Two fields of half the height leave the last row of an odd height
         // unwritten. VapourSynth hands on whatever its memory held there; here
         // the row is black, so a frame is the same every time it is read.
         if (height % 2)
-            for (Aligned &plane : impl.dst) std::memset(plane.data + (height - 1) * plane.stride, 0, static_cast<size_t>(width));
+            for (Aligned &plane : impl.dst)
+                std::memset(plane.data + (height - 1) * plane.stride, 0, static_cast<size_t>(width));
     } else {
-        if (auto done = impl.convert(src_format, dst_format, ZIMG_FIELD_PROGRESSIVE); !done) return std::unexpected(done.error());
+        if (auto done = impl.convert(src_format, dst_format, ZIMG_FIELD_PROGRESSIVE); !done)
+            return std::unexpected(done.error());
     }
     for (int p = 0; p < 3; p++)
         for (int y = 0; y < height; y++)
-            std::memcpy(out.planes.data() + (static_cast<size_t>(p) * static_cast<size_t>(height) + static_cast<size_t>(y)) * static_cast<size_t>(width),
+            std::memcpy(out.planes.data() +
+                            (static_cast<size_t>(p) * static_cast<size_t>(height) + static_cast<size_t>(y)) *
+                                static_cast<size_t>(width),
                         impl.dst[p].data + y * impl.dst[p].stride, static_cast<size_t>(width));
     return marks;
 }

@@ -49,7 +49,9 @@ struct DisplaySet {
     int video_height = 1080;
 };
 
-int be16(Bytes data, size_t at) { return data[at] << 8 | data[at + 1]; }
+int be16(Bytes data, size_t at) {
+    return data[at] << 8 | data[at + 1];
+}
 
 // _parse_pcs. Nothing when the segment is too short to be one.
 std::optional<DisplaySet> parse_presentation(Bytes payload, double pts_ms) {
@@ -89,7 +91,8 @@ std::optional<DisplaySet> parse_presentation(Bytes payload, double pts_ms) {
 void parse_palette(Bytes payload, DisplaySet &ds) {
     if (payload.size() < 2) return;
     for (size_t offset = 2; offset + 5 <= payload.size(); offset += 5)
-        ds.palette[payload[offset]] = {payload[offset + 1], payload[offset + 2], payload[offset + 3], payload[offset + 4]};
+        ds.palette[payload[offset]] = {payload[offset + 1], payload[offset + 2], payload[offset + 3],
+                                       payload[offset + 4]};
 }
 
 // _parse_ods: an object's picture, which may come in several segments
@@ -209,7 +212,8 @@ std::vector<DisplaySet> parse_segments(Bytes file) {
             if (!found) break;
             continue;
         }
-        const uint32_t pts = static_cast<uint32_t>(header[2]) << 24 | static_cast<uint32_t>(header[3]) << 16 | static_cast<uint32_t>(header[4]) << 8 | header[5];
+        const uint32_t pts = static_cast<uint32_t>(header[2]) << 24 | static_cast<uint32_t>(header[3]) << 16 |
+                             static_cast<uint32_t>(header[4]) << 8 | header[5];
         const uint8_t type = header[10];
         const size_t size = static_cast<size_t>(header[11]) << 8 | header[12];
         const double pts_ms = static_cast<double>(pts) / 90.0;
@@ -226,7 +230,8 @@ std::vector<DisplaySet> parse_segments(Bytes file) {
                 epoch_objects.clear();
             } else {
                 // what the epoch has so far: the palette of this set's number, and every object
-                if (const auto kept = epoch_palettes.find(current->palette_id); kept != epoch_palettes.end()) current->palette = kept->second;
+                if (const auto kept = epoch_palettes.find(current->palette_id); kept != epoch_palettes.end())
+                    current->palette = kept->second;
                 current->objects = epoch_objects;
             }
         } else if (type == kWindow) {

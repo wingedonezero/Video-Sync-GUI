@@ -43,7 +43,9 @@ using Ns = Quantity<struct NsTag>;           // nanoseconds
 using Frames = Quantity<struct FramesTag>;   // video frames
 using Samples = Quantity<struct SamplesTag>; // audio samples
 
-constexpr Ns to_ns(Ms ms) { return Ns(ms.value * 1'000'000); }
+constexpr Ns to_ns(Ms ms) {
+    return Ns(ms.value * 1'000'000);
+}
 
 // An exact fraction, always stored in lowest terms with a positive
 // denominator. Intermediate products are computed in 128 bits; a result that
@@ -63,9 +65,7 @@ class Rational {
     constexpr Rational operator-(const Rational &o) const {
         return reduced(wide(num_) * o.den_ - wide(o.num_) * den_, wide(den_) * o.den_);
     }
-    constexpr Rational operator*(const Rational &o) const {
-        return reduced(wide(num_) * o.num_, wide(den_) * o.den_);
-    }
+    constexpr Rational operator*(const Rational &o) const { return reduced(wide(num_) * o.num_, wide(den_) * o.den_); }
     constexpr Rational operator/(const Rational &o) const {
         if (o.num_ == 0) throw std::domain_error("Rational: division by zero");
         return reduced(wide(num_) * o.den_, wide(den_) * o.num_);

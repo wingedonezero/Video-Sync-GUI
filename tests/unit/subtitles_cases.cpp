@@ -51,24 +51,49 @@ double from_bits(const json &v) {
     return text == "nan" ? std::nan("") : std::bit_cast<double>(std::stoull(text, nullptr, 16));
 }
 
-json optional_text(const std::optional<std::string> &v) { return v ? json(*v) : json(nullptr); }
-json optional_number(const std::optional<int64_t> &v) { return v ? json(*v) : json(nullptr); }
+json optional_text(const std::optional<std::string> &v) {
+    return v ? json(*v) : json(nullptr);
+}
+json optional_number(const std::optional<int64_t> &v) {
+    return v ? json(*v) : json(nullptr);
+}
 
 // Everything a Data holds, but where it was read from.
 json dump(const Data &d) {
     json info = json::array();
-    for (const InfoEntry &e : d.script_info) info.push_back(e.is_comments ? json::array({e.key, e.comments}) : json::array({e.key, e.value}));
+    for (const InfoEntry &e : d.script_info)
+        info.push_back(e.is_comments ? json::array({e.key, e.comments}) : json::array({e.key, e.value}));
     json styles = json::array();
     for (const Style &s : d.styles)
-        styles.push_back({s.name,       s.fontname,   bits(s.fontsize), s.primary_color, s.secondary_color, s.outline_color, s.back_color,
-                          s.bold,       s.italic,     s.underline,      s.strike_out,    bits(s.scale_x),   bits(s.scale_y), bits(s.spacing),
-                          bits(s.angle), s.border_style, bits(s.outline), bits(s.shadow),  s.alignment,       s.margin_l,      s.margin_r,
-                          s.margin_v,   s.encoding,   optional_text(s.original_line)});
+        styles.push_back({s.name,
+                          s.fontname,
+                          bits(s.fontsize),
+                          s.primary_color,
+                          s.secondary_color,
+                          s.outline_color,
+                          s.back_color,
+                          s.bold,
+                          s.italic,
+                          s.underline,
+                          s.strike_out,
+                          bits(s.scale_x),
+                          bits(s.scale_y),
+                          bits(s.spacing),
+                          bits(s.angle),
+                          s.border_style,
+                          bits(s.outline),
+                          bits(s.shadow),
+                          s.alignment,
+                          s.margin_l,
+                          s.margin_r,
+                          s.margin_v,
+                          s.encoding,
+                          optional_text(s.original_line)});
     json events = json::array();
     for (const Event &e : d.events)
-        events.push_back({bits(e.start_ms), bits(e.end_ms), e.text, e.style, e.layer, e.name, e.margin_l, e.margin_r, e.margin_v, e.effect,
-                          e.is_comment, e.extradata_ids, optional_number(e.original_index), optional_number(e.srt_index),
-                          optional_text(e.original_line)});
+        events.push_back({bits(e.start_ms), bits(e.end_ms), e.text, e.style, e.layer, e.name, e.margin_l, e.margin_r,
+                          e.margin_v, e.effect, e.is_comment, e.extradata_ids, optional_number(e.original_index),
+                          optional_number(e.srt_index), optional_text(e.original_line)});
     const auto embedded = [](const std::vector<Embedded> &files) {
         json out = json::array();
         for (const Embedded &f : files) out.push_back({f.name, f.data});
@@ -114,8 +139,13 @@ json change(Data &d, const json &edit) {
         for (Style &s : d.styles) {
             if (s.name != edit[1].get<std::string>()) continue;
             const std::string field = edit[2];
-            (field == "fontsize" ? s.fontsize : field == "scale_x" ? s.scale_x : field == "scale_y" ? s.scale_y : field == "spacing" ? s.spacing
-             : field == "angle" ? s.angle : field == "outline" ? s.outline : s.shadow) = from_bits(edit[3]);
+            (field == "fontsize"  ? s.fontsize
+             : field == "scale_x" ? s.scale_x
+             : field == "scale_y" ? s.scale_y
+             : field == "spacing" ? s.spacing
+             : field == "angle"   ? s.angle
+             : field == "outline" ? s.outline
+                                  : s.shadow) = from_bits(edit[3]);
         }
     } else if (what == "encoding") {
         d.encoding = edit[1].get<std::string>();
@@ -123,7 +153,8 @@ json change(Data &d, const json &edit) {
     } else if (what == "text") {
         d.events.at(edit[1].get<size_t>()).text = edit[2].get<std::string>();
     } else if (what == "srt_index") {
-        d.events.at(edit[1].get<size_t>()).srt_index = edit[2].is_null() ? std::optional<int64_t>() : edit[2].get<int64_t>();
+        d.events.at(edit[1].get<size_t>()).srt_index =
+            edit[2].is_null() ? std::optional<int64_t>() : edit[2].get<int64_t>();
     } else if (what == "comment") {
         d.events.at(edit[1].get<size_t>()).is_comment = edit[2].get<bool>();
     } else if (what == "order") {
@@ -133,12 +164,15 @@ json change(Data &d, const json &edit) {
     } else if (what == "clear_info") {
         d.script_info.clear();
     } else if (what == "format") {
-        (edit[1].get<std::string>() == "events" ? d.events_format : d.styles_format) = edit[2].get<std::vector<std::string>>();
+        (edit[1].get<std::string>() == "events" ? d.events_format : d.styles_format) =
+            edit[2].get<std::vector<std::string>>();
     }
     return nullptr;
 }
 
-json written(const vsg::Result<std::string> &bytes) { return bytes ? json(hexed(*bytes)) : json{{"fails", true}}; }
+json written(const vsg::Result<std::string> &bytes) {
+    return bytes ? json(hexed(*bytes)) : json{{"fails", true}};
+}
 
 json run(const json &c) {
     const std::string op = c["op"];
@@ -148,8 +182,9 @@ json run(const json &c) {
     if (op == "ass_time") return bits(parse_ass_time(unhex(c["in"])));
     if (op == "detect") {
         const DecodedFile file = decode_file(unhex(c["in"]));
-        return {{"encoding", file.encoding}, {"found_by", found_by_name(file.found_by)}, {"mark", file.had_mark},
-                {"replaced", file.replaced}, {"detector", file.detector}, {"text", hexed(file.text)}};
+        return {{"encoding", file.encoding}, {"found_by", found_by_name(file.found_by)},
+                {"mark", file.had_mark},     {"replaced", file.replaced},
+                {"detector", file.detector}, {"text", hexed(file.text)}};
     }
 
     // op "file": read, change, and answer what "ask" lists
@@ -161,7 +196,9 @@ json run(const json &c) {
     Data &data = *read;
     // (what the file was in: not part of what the Python app reads, checked on its own)
     json out = {{"read", dump(data)},
-                {"source", {data.source_encoding, data.source_found_by, data.source_had_mark, data.source_replaced, data.source_detector}}};
+                {"source",
+                 {data.source_encoding, data.source_found_by, data.source_had_mark, data.source_replaced,
+                  data.source_detector}}};
     if (c.contains("edits")) {
         json returned = json::array();
         for (const json &edit : c["edits"]) returned.push_back(change(data, edit));

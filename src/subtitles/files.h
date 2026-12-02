@@ -50,13 +50,16 @@ Result<Data> read_file(const std::string &path);
 // for ASS and milliseconds for SRT; `rounding` then only applies to comment
 // lines. What that did is put in `stats` when one is given. A time that is
 // not a finite number cannot be written with a grid.
-Result<std::string> ass_bytes(const Data &data, const std::string &rounding = "floor", const FrameGrid *grid = nullptr, SurgicalStats *stats = nullptr);
-Result<std::string> srt_bytes(const Data &data, const std::string &rounding = "round", const FrameGrid *grid = nullptr, SurgicalStats *stats = nullptr);
+Result<std::string> ass_bytes(const Data &data, const std::string &rounding = "floor", const FrameGrid *grid = nullptr,
+                              SurgicalStats *stats = nullptr);
+Result<std::string> srt_bytes(const Data &data, const std::string &rounding = "round", const FrameGrid *grid = nullptr,
+                              SurgicalStats *stats = nullptr);
 
 // Writes a file by its name's ending (.ass, .ssa, .srt). Without a rounding
 // it is "floor" for either kind, as the Python app's save() has it.
-Result<void> write_file(const Data &data, const std::string &path, const std::optional<std::string> &rounding = std::nullopt,
-                        const FrameGrid *grid = nullptr, SurgicalStats *stats = nullptr);
+Result<void> write_file(const Data &data, const std::string &path,
+                        const std::optional<std::string> &rounding = std::nullopt, const FrameGrid *grid = nullptr,
+                        SurgicalStats *stats = nullptr);
 
 // Tags of an SRT or WebVTT text as ASS override tags, and back.
 std::string srt_text_to_ass(const std::string &text);

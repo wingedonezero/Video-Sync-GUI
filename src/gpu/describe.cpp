@@ -52,7 +52,9 @@ Tensor picture(const uint8_t *planes, int64_t width, int64_t height, const torch
 
 // F.interpolate(x, size=(side, side), mode="bilinear", align_corners=False)
 Tensor to_square(const Tensor &x, int64_t side) {
-    return F::interpolate(x, F::InterpolateFuncOptions().size(std::vector<int64_t>{side, side}).mode(torch::kBilinear).align_corners(false));
+    return F::interpolate(
+        x,
+        F::InterpolateFuncOptions().size(std::vector<int64_t>{side, side}).mode(torch::kBilinear).align_corners(false));
 }
 
 // What turns pictures into descriptors: one of the two backends.
@@ -75,11 +77,15 @@ class SscdMixup : public Describer {
         model_ = torch::jit::load(model_path, torch::kCPU);
         model_.to(device);
         model_.eval();
-        mean_ = torch::tensor({0.485, 0.456, 0.406}, torch::TensorOptions().dtype(torch::kFloat32).device(device)).view({1, 3, 1, 1});
-        std_ = torch::tensor({0.229, 0.224, 0.225}, torch::TensorOptions().dtype(torch::kFloat32).device(device)).view({1, 3, 1, 1});
+        mean_ = torch::tensor({0.485, 0.456, 0.406}, torch::TensorOptions().dtype(torch::kFloat32).device(device))
+                    .view({1, 3, 1, 1});
+        std_ = torch::tensor({0.229, 0.224, 0.225}, torch::TensorOptions().dtype(torch::kFloat32).device(device))
+                   .view({1, 3, 1, 1});
     }
     int64_t dim() const override { return 512; }
-    Tensor prepare(const Tensor &picture) const override { return ((to_square(picture, 320) - mean_) / std_).squeeze(0); }
+    Tensor prepare(const Tensor &picture) const override {
+        return ((to_square(picture, 320) - mean_) / std_).squeeze(0);
+    }
     Tensor describe(const Tensor &batch) override { return model_.forward({batch}).toTensor().cpu(); }
 
   private:
@@ -93,12 +99,14 @@ class SscdMixup : public Describer {
 class PHash : public Describer {
   public:
     PHash(int64_t hash_size, const torch::Device &device) : hash_size_(hash_size) {
-        if (hash_size < 4) throw std::runtime_error("video_verified_hash_size must be >= 4, got " + std::to_string(hash_size));
+        if (hash_size < 4)
+            throw std::runtime_error("video_verified_hash_size must be >= 4, got " + std::to_string(hash_size));
         // the transform needs a square at least four times the hash's side
         // (and at least 32) for its low terms to mean something
         side_ = std::max<int64_t>(32, hash_size * 4);
         matrix_ = dct_matrix(side_, device);
-        luma_ = torch::tensor({0.299, 0.587, 0.114}, torch::TensorOptions().dtype(torch::kFloat32).device(device)).view({1, 3, 1, 1});
+        luma_ = torch::tensor({0.299, 0.587, 0.114}, torch::TensorOptions().dtype(torch::kFloat32).device(device))
+                    .view({1, 3, 1, 1});
     }
     int64_t dim() const override { return hash_size_ * hash_size_; }
     Tensor prepare(const Tensor &picture) const override { return to_square(picture, side_).squeeze(0); }
@@ -150,7 +158,8 @@ void apply_memory_share(const nlohmann::json &request) {
     if (request.contains("memory_share")) {
         const double share = request.at("memory_share").get<double>();
         if (!(share > 0.0 && share <= 1.0)) throw std::runtime_error("memory_share must be above 0 and at most 1");
-        ::setenv("PYTORCH_ALLOC_CONF", ("per_process_memory_fraction:" + std::to_string(share)).c_str(), /*overwrite=*/0);
+        ::setenv("PYTORCH_ALLOC_CONF", ("per_process_memory_fraction:" + std::to_string(share)).c_str(),
+                 /*overwrite=*/0);
     }
 }
 
@@ -162,11 +171,14 @@ std::unique_ptr<Describer> make_describer(const nlohmann::json &request, const t
 }
 
 // One batch: `count` pictures at `bytes` to `count` rows of descriptors at `rows`.
-void describe_batch(Describer &describer, const uint8_t *bytes, int64_t count, int64_t width, int64_t height, const torch::Device &device, float *rows) {
+void describe_batch(Describer &describer, const uint8_t *bytes, int64_t count, int64_t width, int64_t height,
+                    const torch::Device &device, float *rows) {
     const size_t picture_bytes = static_cast<size_t>(3 * width * height);
     const int64_t dim = describer.dim();
     std::vector<Tensor> batch;
-    for (int64_t i = 0; i < count; i++) batch.push_back(describer.prepare(picture(bytes + static_cast<size_t>(i) * picture_bytes, width, height, device)));
+    for (int64_t i = 0; i < count; i++)
+        batch.push_back(
+            describer.prepare(picture(bytes + static_cast<size_t>(i) * picture_bytes, width, height, device)));
     const Tensor described = describer.describe(torch::stack(batch).to(device)).to(torch::kFloat32).contiguous();
     if (described.dim() != 2 || described.size(1) != dim || described.size(0) != count)
         throw std::runtime_error("the descriptors are not one row of " + std::to_string(dim) + " numbers per picture");
@@ -181,7 +193,8 @@ int task_describe(const char *request_path) {
     const int64_t width = request.at("frames").at("width").get<int64_t>();
     const int64_t height = request.at("frames").at("height").get<int64_t>();
     const int64_t batch_size = request.value("batch", int64_t{32});
-    if (count < 0 || width <= 0 || height <= 0 || batch_size <= 0) throw std::runtime_error("the request's sizes are not valid");
+    if (count < 0 || width <= 0 || height <= 0 || batch_size <= 0)
+        throw std::runtime_error("the request's sizes are not valid");
     apply_memory_share(request);
 
     const size_t picture_bytes = static_cast<size_t>(3 * width * height);
@@ -204,11 +217,16 @@ int task_describe(const char *request_path) {
     // a batch goes through when it is full, and at the last picture
     for (int64_t done = 0; done < count;) {
         const int64_t now = std::min(batch_size, count - done);
-        describe_batch(*describer, bytes + static_cast<size_t>(done) * picture_bytes, now, width, height, device, static_cast<float *>(output.data()) + done * dim);
+        describe_batch(*describer, bytes + static_cast<size_t>(done) * picture_bytes, now, width, height, device,
+                       static_cast<float *>(output.data()) + done * dim);
         done += now;
         worker::send_progress(static_cast<double>(done) / static_cast<double>(count));
     }
-    worker::send_result({{"device", on_gpu ? "cuda" : "cpu"}, {"dim", dim}, {"count", count}, {"load_seconds", load_seconds}, {"seconds", seconds_since(began)}});
+    worker::send_result({{"device", on_gpu ? "cuda" : "cpu"},
+                         {"dim", dim},
+                         {"count", count},
+                         {"load_seconds", load_seconds},
+                         {"seconds", seconds_since(began)}});
     return 0;
 }
 
@@ -228,7 +246,10 @@ int task_describe_session(const char *request_path) {
     const std::unique_ptr<Describer> describer = make_describer(request, device);
     const int64_t dim = describer->dim();
     Output output(output_path, output_size.size());
-    worker::send_reply({{"ready", true}, {"device", on_gpu ? "cuda" : "cpu"}, {"dim", dim}, {"load_seconds", seconds_since(load_began)}});
+    worker::send_reply({{"ready", true},
+                        {"device", on_gpu ? "cuda" : "cpu"},
+                        {"dim", dim},
+                        {"load_seconds", seconds_since(load_began)}});
 
     int64_t batches = 0;
     int64_t pictures = 0;
@@ -245,17 +266,24 @@ int task_describe_session(const char *request_path) {
         const int64_t width = batch.at("width").get<int64_t>();
         const int64_t height = batch.at("height").get<int64_t>();
         if (count <= 0 || width <= 0 || height <= 0) throw std::runtime_error("the batch's sizes are not valid");
-        if (static_cast<size_t>(count * 3 * width * height) > frames.size()) throw std::runtime_error("the batch is larger than the block of pictures");
-        if (static_cast<size_t>(count * dim) * sizeof(float) > output.size()) throw std::runtime_error("the batch is larger than the block of descriptors");
+        if (static_cast<size_t>(count * 3 * width * height) > frames.size())
+            throw std::runtime_error("the batch is larger than the block of pictures");
+        if (static_cast<size_t>(count * dim) * sizeof(float) > output.size())
+            throw std::runtime_error("the batch is larger than the block of descriptors");
         const auto began = std::chrono::steady_clock::now();
-        describe_batch(*describer, static_cast<const uint8_t *>(frames.data()), count, width, height, device, static_cast<float *>(output.data()));
+        describe_batch(*describer, static_cast<const uint8_t *>(frames.data()), count, width, height, device,
+                       static_cast<float *>(output.data()));
         const double took = seconds_since(began);
         batches++;
         pictures += count;
         seconds += took;
         worker::send_reply({{"count", count}, {"seconds", took}});
     }
-    worker::send_result({{"device", on_gpu ? "cuda" : "cpu"}, {"dim", dim}, {"batches", batches}, {"count", pictures}, {"seconds", seconds}});
+    worker::send_result({{"device", on_gpu ? "cuda" : "cpu"},
+                         {"dim", dim},
+                         {"batches", batches},
+                         {"count", pictures},
+                         {"seconds", seconds}});
     return 0;
 }
 

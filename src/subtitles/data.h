@@ -28,7 +28,7 @@ struct SyncRecord {
     double original_end_ms = 0.0;
     double start_adjustment_ms = 0.0;
     double end_adjustment_ms = 0.0;
-    bool snapped_to_frame = false;           // the move came from frame alignment
+    bool snapped_to_frame = false;             // the move came from frame alignment
     std::optional<int64_t> target_frame_start; // the frame, when one is known
     std::optional<int64_t> target_frame_end;
 };
@@ -45,8 +45,8 @@ struct SteppingRecord {
 // OCREventData): which picture, how sure the reading was, the text before
 // the fix-ups and what they did, where the text stood on the frame.
 struct OcrRecord {
-    int64_t index = 0;   // the picture's number in its track
-    std::string image;   // the picture's file in the debug folder ("sub_0000.png")
+    int64_t index = 0;       // the picture's number in its track
+    std::string image;       // the picture's file in the debug folder ("sub_0000.png")
     double confidence = 0.0; // 0 to 100
     std::string raw_text;
     std::vector<std::pair<std::string, int64_t>> fixes_applied; // by name, how many times
@@ -165,7 +165,7 @@ struct Event {
     int64_t margin_v = 0;
     std::string effect;
     bool is_comment = false;
-    std::vector<int64_t> extradata_ids;   // Aegisub's extradata this line refers to
+    std::vector<int64_t> extradata_ids;    // Aegisub's extradata this line refers to
     std::optional<int64_t> original_index; // its place in the file it was read from
     std::optional<int64_t> srt_index;      // its number, when read from an SRT file
     std::optional<std::string> original_line;
@@ -201,11 +201,11 @@ struct Data {
     std::string encoding = "utf-8";
     bool has_bom = false;
     // What the file that was read was really in (subtitles/detect.h).
-    std::string source_encoding;    // the Encoding Standard's name; empty for data not read from a file
-    std::string source_found_by;    // "mark", "pattern", "utf-8", "detector", "fallback"
+    std::string source_encoding; // the Encoding Standard's name; empty for data not read from a file
+    std::string source_found_by; // "mark", "pattern", "utf-8", "detector", "fallback"
     bool source_had_mark = false;
-    int64_t source_replaced = 0;    // bytes that were no text in that encoding
-    std::string source_detector;    // the detector's own answer, when it was asked
+    int64_t source_replaced = 0; // bytes that were no text in that encoding
+    std::string source_detector; // the detector's own answer, when it was asked
 
     std::vector<InfoEntry> script_info;                               // in the file's order
     std::vector<std::pair<std::string, std::string>> aegisub_garbage; // [Aegisub Project Garbage], in order
@@ -222,7 +222,7 @@ struct Data {
     std::vector<Embedded> fonts;
     std::vector<Embedded> graphics;
     std::vector<OperationRecord> operations; // what was done to the track, in order
-    std::optional<OcrMetadata> ocr_metadata;  // of a track that came from pictures
+    std::optional<OcrMetadata> ocr_metadata; // of a track that came from pictures
 
     Data(); // with the usual Format lines
 
@@ -243,7 +243,8 @@ struct Data {
     std::vector<std::string> validate() const;
     // By start time, then by layer; lines equal in both keep their order.
     void sort_events_by_time();
-    // Removes the events at these places (a place named twice removes two; one that is not there is passed over). Returns how many places were named.
+    // Removes the events at these places (a place named twice removes two; one that is not there is passed over).
+    // Returns how many places were named.
     int64_t remove_events(std::vector<int64_t> indices);
     // Removes every event of that style; how many went.
     int64_t remove_events_by_style(const std::string &style);

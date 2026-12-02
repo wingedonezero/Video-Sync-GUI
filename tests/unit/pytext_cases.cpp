@@ -80,7 +80,8 @@ json run(const json &c) {
             const int value = py::decimal_digit(cp);
             // (a surrogate cannot be written as UTF-8 text: it is no digit of either kind)
             const bool surrogate = cp >= 0xD800 && cp <= 0xDFFF;
-            const std::string line = (value < 0 ? std::string("-") : std::to_string(value)) + (!surrogate && py::is_digit_text(text) ? "1\n" : "0\n");
+            const std::string line = (value < 0 ? std::string("-") : std::to_string(value)) +
+                                     (!surrogate && py::is_digit_text(text) ? "1\n" : "0\n");
             sum.update({reinterpret_cast<const uint8_t *>(line.data()), line.size()});
         }
         return sum.hex();
@@ -131,9 +132,11 @@ json run(const json &c) {
     if (op == "sum") {
         // the values as 16 hex digits each; the sum the same way
         std::vector<double> values;
-        for (size_t i = 0; i + 16 <= in.size(); i += 16) values.push_back(std::bit_cast<double>(std::stoull(in.substr(i, 16), nullptr, 16)));
+        for (size_t i = 0; i + 16 <= in.size(); i += 16)
+            values.push_back(std::bit_cast<double>(std::stoull(in.substr(i, 16), nullptr, 16)));
         char text[17];
-        std::snprintf(text, sizeof text, "%016llx", static_cast<unsigned long long>(std::bit_cast<uint64_t>(py::sum(values))));
+        std::snprintf(text, sizeof text, "%016llx",
+                      static_cast<unsigned long long>(std::bit_cast<uint64_t>(py::sum(values))));
         return std::string(text);
     }
     if (op == "int_true_divide") {

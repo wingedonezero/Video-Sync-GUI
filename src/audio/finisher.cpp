@@ -7,7 +7,9 @@ namespace vsg::audio {
 
 namespace {
 
-std::unexpected<Error> failed(std::string text) { return fail(Msg::AudioFinishFailed, std::move(text)); }
+std::unexpected<Error> failed(std::string text) {
+    return fail(Msg::AudioFinishFailed, std::move(text));
+}
 
 void remove_file(const std::string &path) {
     std::error_code ec;
@@ -33,7 +35,8 @@ Result<FinishResult> finish(const std::string &source, int stream_index, const E
     if (!format) return stage_failed("cannot read the source format", format.error());
     if (const int bits = format->out_bits(); bits != 16 && bits != 20 && bits != 24)
         return failed(std::format("{}-bit {} audio cannot be stored in FLAC here (16/20/24-bit only)",
-                                  format->bits ? std::to_string(format->bits) : std::string("unknown"), format->sample_fmt));
+                                  format->bits ? std::to_string(format->bits) : std::string("unknown"),
+                                  format->sample_fmt));
     const auto expected = scan_expected(source, stream_index, *format, plan, tools);
     if (!expected) return stage_failed("source does not decode cleanly", expected.error());
     auto tag_values = tags(*expected);
@@ -42,8 +45,9 @@ Result<FinishResult> finish(const std::string &source, int stream_index, const E
     FinishResult result{*format, *expected, std::move(*tag_values), std::nullopt, out};
     if (expected->output_samples.value == 0) {
         // The delay or the trim removes the whole track: an empty file is never handed over.
-        result.check = OutputCheck{Samples(0), {std::format("the plan leaves no audio (source has {} samples per channel)",
-                                                            expected->source_samples.value)}};
+        result.check = OutputCheck{Samples(0),
+                                   {std::format("the plan leaves no audio (source has {} samples per channel)",
+                                                expected->source_samples.value)}};
         return result;
     }
     const auto encoded = encode(source, stream_index, *format, plan, result.tags, out, tools);

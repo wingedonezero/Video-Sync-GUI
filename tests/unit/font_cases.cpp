@@ -35,20 +35,25 @@ int run_font_cases(const char *path) {
             widths = {{"height_units", read->height_units}, {"count", read->advances.size()}};
             if (full) {
                 json all = json::array();
-                for (const auto &[code, advance] : read->advances) all.push_back({static_cast<uint32_t>(code), advance});
+                for (const auto &[code, advance] : read->advances)
+                    all.push_back({static_cast<uint32_t>(code), advance});
                 widths["advances"] = all;
             } else {
                 std::string text;
-                for (const auto &[code, advance] : read->advances) text += std::to_string(static_cast<uint32_t>(code)) + ":" + std::to_string(advance) + "\n";
+                for (const auto &[code, advance] : read->advances)
+                    text += std::to_string(static_cast<uint32_t>(code)) + ":" + std::to_string(advance) + "\n";
                 vsg::media::Sha256 sum;
                 sum.update(std::span(reinterpret_cast<const uint8_t *>(text.data()), text.size()));
                 widths["digest"] = sum.hex();
             }
         }
-        std::printf("%s\n", json{{"names", {names.family_name, names.subfamily, names.full_name, names.postscript_name, names.is_valid}}, {"libass_name", names.libass_name()},
-                                 {"widths", widths}}
-                                .dump(-1, ' ', false, json::error_handler_t::replace)
-                                .c_str());
+        std::printf("%s\n",
+                    json{{"names",
+                          {names.family_name, names.subfamily, names.full_name, names.postscript_name, names.is_valid}},
+                         {"libass_name", names.libass_name()},
+                         {"widths", widths}}
+                        .dump(-1, ' ', false, json::error_handler_t::replace)
+                        .c_str());
     }
     json found = json::array(), scans = json::array();
     if (request.contains("find"))

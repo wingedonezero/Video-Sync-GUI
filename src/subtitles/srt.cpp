@@ -41,8 +41,8 @@ bool character(const Text &s, size_t &i, std::u32string_view any_of) {
 bool time_at(const Text &s, size_t &i, bool hours_optional, std::u32string_view point, int64_t &ms) {
     const auto rest = [&](size_t at, int64_t hours) {
         int64_t minutes = 0, seconds = 0, thousandths = 0;
-        if (!digits(s, at, 2, minutes) || !character(s, at, U":") || !digits(s, at, 2, seconds) || !character(s, at, point) ||
-            !digits(s, at, 3, thousandths))
+        if (!digits(s, at, 2, minutes) || !character(s, at, U":") || !digits(s, at, 2, seconds) ||
+            !character(s, at, point) || !digits(s, at, 3, thousandths))
             return false;
         ms = hours * 3600000 + minutes * 60000 + seconds * 1000 + thousandths;
         i = at;
@@ -288,7 +288,9 @@ Result<Data> read(std::string_view bytes, const std::string &path, bool vtt) {
             if (py::is_digit_text(first)) {
                 srt_index = py::to_int(first);
                 // (digits int() does not read, like a superscript two: Python stops with a ValueError)
-                if (!srt_index) return fail(Msg::SubtitleValueInvalid, std::format("'{}' is not a subtitle number ({})", first, path));
+                if (!srt_index)
+                    return fail(Msg::SubtitleValueInvalid,
+                                std::format("'{}' is not a subtitle number ({})", first, path));
                 timing_line = 1;
             }
             if (!timing(stripped(lines[timing_line]), false, start_ms, end_ms)) continue;
@@ -308,20 +310,31 @@ Result<Data> read(std::string_view bytes, const std::string &path, bool vtt) {
 
 // A time in milliseconds as "HH:MM:SS,mmm"; empty when it is not a number that can be written.
 std::optional<std::string> srt_time(double ms, const std::string &mode) {
-    const auto whole = internal::rounded(ms, mode == "ceil" ? internal::Rounding::Ceil : mode == "floor" ? internal::Rounding::Floor : internal::Rounding::Round);
+    const auto whole = internal::rounded(ms, mode == "ceil"    ? internal::Rounding::Ceil
+                                             : mode == "floor" ? internal::Rounding::Floor
+                                                               : internal::Rounding::Round);
     if (!whole) return std::nullopt;
     const int64_t total_ms = std::max<int64_t>(*whole, 0);
     const int64_t total_seconds = total_ms / 1000, total_minutes = total_seconds / 60;
-    return std::format("{:02d}:{:02d}:{:02d},{:03d}", total_minutes / 60, total_minutes % 60, total_seconds % 60, total_ms % 1000);
+    return std::format("{:02d}:{:02d}:{:02d},{:03d}", total_minutes / 60, total_minutes % 60, total_seconds % 60,
+                       total_ms % 1000);
 }
 
 } // namespace
 
-Result<Data> read_srt(std::string_view bytes, const std::string &path) { return read(bytes, path, false); }
-Result<Data> read_vtt(std::string_view bytes, const std::string &path) { return read(bytes, path, true); }
+Result<Data> read_srt(std::string_view bytes, const std::string &path) {
+    return read(bytes, path, false);
+}
+Result<Data> read_vtt(std::string_view bytes, const std::string &path) {
+    return read(bytes, path, true);
+}
 
-std::string srt_text_to_ass(const std::string &text) { return py::utf8(srt_to_ass(py::code_points(text))); }
-std::string vtt_text_to_ass(const std::string &text) { return py::utf8(vtt_to_ass(py::code_points(text))); }
+std::string srt_text_to_ass(const std::string &text) {
+    return py::utf8(srt_to_ass(py::code_points(text)));
+}
+std::string vtt_text_to_ass(const std::string &text) {
+    return py::utf8(vtt_to_ass(py::code_points(text)));
+}
 
 std::string ass_text_to_srt(const std::string &text) {
     Text s = py::code_points(text);
@@ -348,11 +361,13 @@ std::string ass_text_to_srt(const std::string &text) {
     return py::utf8(out);
 }
 
-Result<std::string> srt_bytes(const Data &data, const std::string &rounding, const FrameGrid *grid, SurgicalStats *stats) {
+Result<std::string> srt_bytes(const Data &data, const std::string &rounding, const FrameGrid *grid,
+                              SurgicalStats *stats) {
     const std::string mode = py::lower_for_compare(rounding.empty() ? "round" : rounding);
     std::optional<SurgicalBatch> surgical;
     if (grid) {
-        if (!internal::times_are_finite(data.events)) return fail(Msg::SubtitleWriteFailed, "a time is not a number that can be written");
+        if (!internal::times_are_finite(data.events))
+            return fail(Msg::SubtitleWriteFailed, "a time is not a number that can be written");
         surgical = surgical_round_batch(data.events, *grid, 1);
         if (stats) *stats = surgical->stats;
     }
@@ -360,7 +375,8 @@ Result<std::string> srt_bytes(const Data &data, const std::string &rounding, con
     const auto rounded_time = [](int64_t ms) {
         const int64_t total_ms = std::max<int64_t>(ms, 0);
         const int64_t total_seconds = total_ms / 1000, total_minutes = total_seconds / 60;
-        return std::format("{:02d}:{:02d}:{:02d},{:03d}", total_minutes / 60, total_minutes % 60, total_seconds % 60, total_ms % 1000);
+        return std::format("{:02d}:{:02d}:{:02d},{:03d}", total_minutes / 60, total_minutes % 60, total_seconds % 60,
+                           total_ms % 1000);
     };
     std::string content;
     int64_t number = 0;

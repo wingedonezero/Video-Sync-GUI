@@ -1,5 +1,5 @@
-#include "base/pytext.h"
 #include "engine/text.h"
+#include "base/pytext.h"
 
 #include <format>
 
@@ -26,7 +26,9 @@ std::string text_of(const EventLog &e) {
     return out;
 }
 
-std::string text_of(const EventProgress &) { return {}; }
+std::string text_of(const EventProgress &) {
+    return {};
+}
 
 std::string text_of(const EventSetting &e) {
     return std::format("{} = {}{}", e.name, e.value.empty() ? "\"\"" : e.value, e.changed ? "   (changed)" : "");
@@ -78,7 +80,8 @@ std::string text_of(const EventMuxOptions &e) {
 std::string text_of(const EventTracks &e) {
     std::string out = std::format("{}\n  container: {}", e.path, e.info.container_type);
     for (const media::MkvTrack &t : e.info.tracks) {
-        out += std::format("\n  #{} {:<10} {} [{}]", t.id, t.type, t.codec_id.empty() ? t.codec : t.codec_id, t.language);
+        out +=
+            std::format("\n  #{} {:<10} {} [{}]", t.id, t.type, t.codec_id.empty() ? t.codec : t.codec_id, t.language);
         if (!t.track_name.empty()) out += std::format(" \"{}\"", t.track_name);
         if (t.type == "audio" || t.type == "video") out += std::format(" delay {:+d} ms", t.container_delay.value);
         if (t.default_track) out += " default";
@@ -98,12 +101,14 @@ std::string text_of(const EventTrackList &e) {
 std::string text_of(const EventFolders &e) {
     std::string out = std::format("settings file: {}\nfolders:", e.settings_file);
     for (const EventFolders::Row &row : e.folders)
-        out += std::format("\n  {:<18} {}{}\n  {:<18}   {}", row.folder.name, row.folder.path, row.exists ? "" : "   (not there)", "", row.folder.use);
+        out += std::format("\n  {:<18} {}{}\n  {:<18}   {}", row.folder.name, row.folder.path,
+                           row.exists ? "" : "   (not there)", "", row.folder.use);
     return out;
 }
 
 std::string text_of(const EventJobs &e) {
-    std::string out = e.batch ? std::format("{} job(s), a batch from {}:", e.jobs.size(), e.folder) : std::format("{} job(s):", e.jobs.size());
+    std::string out = e.batch ? std::format("{} job(s), a batch from {}:", e.jobs.size(), e.folder)
+                              : std::format("{} job(s):", e.jobs.size());
     for (size_t i = 0; i < e.jobs.size(); ++i) {
         out += std::format("\n  job {}", i + 1);
         for (const jobs::Source &s : e.jobs[i].sources) out += std::format("\n    {}: {}", s.name, s.path);
@@ -113,11 +118,14 @@ std::string text_of(const EventJobs &e) {
 
 namespace {
 
-std::string file_name_of(const jobs::Job &job) { return job.sources.empty() ? std::string() : py::path_name(job.sources.front().path); }
+std::string file_name_of(const jobs::Job &job) {
+    return job.sources.empty() ? std::string() : py::path_name(job.sources.front().path);
+}
 
 // One row of a set-up or a layout: the track, then what is ticked and done.
 std::string row_text(const jobs::LayoutItem &t) {
-    std::string out = std::format("[{}] [{}-{}] {}", t.source, t.type.empty() ? std::string("?") : py::upper_ascii(t.type.substr(0, 1)), t.id,
+    std::string out = std::format("[{}] [{}-{}] {}", t.source,
+                                  t.type.empty() ? std::string("?") : py::upper_ascii(t.type.substr(0, 1)), t.id,
                                   t.description.empty() ? t.codec_id : t.description);
     std::vector<std::string> marks;
     if (t.is_generated) marks.push_back("Generated");
@@ -128,7 +136,8 @@ std::string row_text(const jobs::LayoutItem &t) {
     if (t.convert_to_ass) marks.push_back("to ASS");
     if (t.convert_to_flac) marks.push_back("to FLAC");
     if (t.rescale) marks.push_back("Rescale");
-    if (t.type == "subtitles" && t.size_multiplier != 1.0) marks.push_back(std::format("{:.2f}x Size", t.size_multiplier));
+    if (t.type == "subtitles" && t.size_multiplier != 1.0)
+        marks.push_back(std::format("{:.2f}x Size", t.size_multiplier));
     if (t.sync_to) marks.push_back("Sync to " + *t.sync_to);
     if (!t.custom_lang.empty() && t.custom_lang != t.lang) marks.push_back("Lang: " + t.custom_lang);
     if (!t.custom_name.empty()) marks.push_back("Name: " + t.custom_name);
@@ -160,14 +169,18 @@ std::string joined(const std::vector<std::string> &all) {
 
 std::string text_of(const EventSetup &e) {
     const jobs::Setup &s = e.setup;
-    std::string out = std::format("set-up of {} (job {}){}", file_name_of(e.job), e.job_id, s.from_saved ? ", from its saved layout" : "");
+    std::string out = std::format("set-up of {} (job {}){}", file_name_of(e.job), e.job_id,
+                                  s.from_saved ? ", from its saved layout" : "");
     for (const std::string &source : jobs::available_sources(s.tracks)) {
         for (const auto &[name, list] : s.tracks) {
             if (name != source) continue;
-            out += std::format("\n  {}{}: {}", name, name == "Source 1" ? " (Reference)" : "", list.empty() ? "N/A" : py::path_name(list.front().original_path));
+            out += std::format("\n  {}{}: {}", name, name == "Source 1" ? " (Reference)" : "",
+                               list.empty() ? "N/A" : py::path_name(list.front().original_path));
             for (const media::ListedTrack &t : list)
-                out += std::format("\n    [{}-{}] {}{}", t.type.empty() ? std::string("?") : py::upper_ascii(t.type.substr(0, 1)), t.id, t.description,
-                                   jobs::is_blocked_video(t.type, t.source) ? "   (video is taken from Source 1 only)" : "");
+                out += std::format(
+                    "\n    [{}-{}] {}{}", t.type.empty() ? std::string("?") : py::upper_ascii(t.type.substr(0, 1)),
+                    t.id, t.description,
+                    jobs::is_blocked_video(t.type, t.source) ? "   (video is taken from Source 1 only)" : "");
         }
     }
     out += std::format("\n  output: {} track(s)", s.rows.size());
@@ -175,16 +188,20 @@ std::string text_of(const EventSetup &e) {
     out += std::format("\n  attachments from: {}", joined(s.attachment_sources));
     out += std::format("\n  chapters from: {}", s.chapter_source);
     for (const jobs::ChapterChoice &c : s.chapter_choices)
-        if (!c.usable) out += std::format("\n    not from {}: {}", c.source, c.probed ? c.why_not : "its video could not be looked at");
+        if (!c.usable)
+            out += std::format("\n    not from {}: {}", c.source,
+                               c.probed ? c.why_not : "its video could not be looked at");
     out += source_settings_text(s.source_settings);
     return out;
 }
 
 std::string text_of(const EventLayout &e) {
     const jobs::LayoutData &l = e.layout;
-    std::string out = std::format("layout of {} {}: {} track(s)\n  file: {}", file_name_of(e.job), e.what, l.enhanced_layout.size(), e.file);
+    std::string out = std::format("layout of {} {}: {} track(s)\n  file: {}", file_name_of(e.job), e.what,
+                                  l.enhanced_layout.size(), e.file);
     if (e.what != "shown") return out;
-    for (const jobs::LayoutItem &row : jobs::rows_in_order(l)) out += std::format("\n    {}. {}", row.user_order_index, row_text(row));
+    for (const jobs::LayoutItem &row : jobs::rows_in_order(l))
+        out += std::format("\n    {}. {}", row.user_order_index, row_text(row));
     out += std::format("\n  attachments from: {}", joined(l.attachment_sources));
     out += std::format("\n  chapters from: {}", l.chapter_source);
     out += source_settings_text(l.source_settings);
@@ -193,7 +210,8 @@ std::string text_of(const EventLayout &e) {
 
 std::string text_of(const EventLayoutStates &e) {
     std::string out = std::format("{} job(s):", e.jobs.size());
-    for (const EventLayoutStates::One &job : e.jobs) out += std::format("\n  {}: {}", job.name, job.configured ? "Configured" : "Needs Configuration");
+    for (const EventLayoutStates::One &job : e.jobs)
+        out += std::format("\n  {}: {}", job.name, job.configured ? "Configured" : "Needs Configuration");
     return out;
 }
 
@@ -204,7 +222,8 @@ std::string text_of(const EventJobStarted &e) {
 std::string text_of(const EventJobFinished &e) {
     std::string out = std::format("{}: {}", e.name, e.status);
     if (!e.error.empty()) out += std::format("\n  {}", e.error.substr(0, e.error.find('\n')));
-    for (const EventJobFinished::SourceDelay &d : e.delays) out += std::format("\n  {}: {:+d} ms (raw {:+.6f})", d.source, d.delay.value, d.raw_ms);
+    for (const EventJobFinished::SourceDelay &d : e.delays)
+        out += std::format("\n  {}: {:+d} ms (raw {:+.6f})", d.source, d.delay.value, d.raw_ms);
     if (!e.delays.empty()) out += std::format("\n  global shift: +{} ms", e.global_shift.value);
     for (const std::string &note : e.notes) out += std::format("\n  note: {}", note);
     return out;
@@ -242,7 +261,8 @@ std::string text_of(const EventAudioDelay &e) {
 std::string text_of(const EventAudioFrames &e) {
     std::string out = std::format("{}: {}, {} Hz\n  {} units ({} a decoder can start on), {} samples", e.path, e.family,
                                   e.rate, e.units, e.entry_units, e.samples.value);
-    if (e.rate > 0) out += std::format(" = {:.3f} s", static_cast<double>(e.samples.value) / static_cast<double>(e.rate));
+    if (e.rate > 0)
+        out += std::format(" = {:.3f} s", static_cast<double>(e.samples.value) / static_cast<double>(e.rate));
     out += std::format("\n  bytes 0 to {} of {}", e.end, e.file_size);
     for (const std::string &problem : e.problems) out += "\n  problem: " + problem;
     return out;
@@ -265,12 +285,16 @@ std::string text_of(const EventAudioCut &e) {
     const audio::PassthroughCut &c = e.cut;
     const char *unit = audio::unit_name(c.kind);
     auto ms = [](Ns ns) { return static_cast<double>(ns.value) / 1e6; };
-    std::string out = std::format("{}: {}, {} Hz, delay {:.6f} ms", e.source, audio::kind_name(c.kind), c.rate, ms(e.delay));
+    std::string out =
+        std::format("{}: {}, {} Hz, delay {:.6f} ms", e.source, audio::kind_name(c.kind), c.rate, ms(e.delay));
     if (e.video_end) out += std::format(", video ends at {:.6f} ms", ms(*e.video_end));
     out += std::format("\n  {} {} of {} kept ({} dropped at the start, {} at the end)",
-                       c.units_total - c.dropped_start - c.dropped_end, unit, c.units_total, c.dropped_start, c.dropped_end);
-    out += std::format("\n  mkvmerge gets --sync {} ms; the first kept one lands at {:.6f} ms", c.sync.value, ms(c.first_kept));
-    if (c.end_overrun) out += std::format("\n  the last kept one runs {:.6f} ms past the video end", ms(*c.end_overrun));
+                       c.units_total - c.dropped_start - c.dropped_end, unit, c.units_total, c.dropped_start,
+                       c.dropped_end);
+    out += std::format("\n  mkvmerge gets --sync {} ms; the first kept one lands at {:.6f} ms", c.sync.value,
+                       ms(c.first_kept));
+    if (c.end_overrun)
+        out += std::format("\n  the last kept one runs {:.6f} ms past the video end", ms(*c.end_overrun));
     if (c.dialnorm_frames) out += std::format("\n  dialogue normalisation removed from {} frames", c.dialnorm_frames);
     out += c.output ? "\n  written: " + *c.output : std::string("\n  nothing to cut: the file is muxed as it is");
     return out;
@@ -279,8 +303,8 @@ std::string text_of(const EventAudioCut &e) {
 std::string text_of(const EventAudioFinish &e) {
     const audio::FinishResult &r = e.result;
     const audio::SourceFormat &f = r.format;
-    std::string out = std::format("{}: {}, {} Hz, {} ch{}, {}{} -> FLAC {}-bit", e.source, f.codec_name, f.sample_rate, f.channels,
-                                  f.channel_layout ? " " + *f.channel_layout : std::string(),
+    std::string out = std::format("{}: {}, {} Hz, {} ch{}, {}{} -> FLAC {}-bit", e.source, f.codec_name, f.sample_rate,
+                                  f.channels, f.channel_layout ? " " + *f.channel_layout : std::string(),
                                   f.bits ? std::format("{}-bit ", f.bits) : std::string(), f.sample_fmt, f.out_bits());
     if (f.requantized()) out += " (the samples are cut to 24 bits)";
     out += std::format("\n  delay {:.6f} ms: ", static_cast<double>(e.delay.value) / 1e6);
@@ -291,12 +315,15 @@ std::string text_of(const EventAudioFinish &e) {
     else
         out += "nothing added or cut";
     out += std::format("; plan {}", e.plan);
-    out += std::format("\n  source {} samples, output {} samples", r.expected.source_samples.value, r.expected.output_samples.value);
+    out += std::format("\n  source {} samples, output {} samples", r.expected.source_samples.value,
+                       r.expected.output_samples.value);
     if (!r.check) {
         out += "\n  the encode failed";
     } else if (r.check->ok()) {
-        out += "\n  checked: the decoded samples, the sample total, the MD5, the format and the channel layout are as planned";
-        if (!r.native_layout()) out += "\n  the layout is not one of FLAC's own channel orders: it is stored as a channel mask tag";
+        out += "\n  checked: the decoded samples, the sample total, the MD5, the format and the channel layout are as "
+               "planned";
+        if (!r.native_layout())
+            out += "\n  the layout is not one of FLAC's own channel orders: it is stored as a channel mask tag";
     } else {
         for (const std::string &problem : r.check->problems) out += "\n  problem: " + problem;
     }
@@ -305,28 +332,32 @@ std::string text_of(const EventAudioFinish &e) {
 }
 
 std::string text_of(const EventDecoded &e) {
-    return std::format("{}: audio stream {} as {} Hz mono\n  {} samples = {:.3f} s\n  SHA-256 {}", e.path, e.stream, e.rate,
-                       e.samples.value, static_cast<double>(e.samples.value) / static_cast<double>(e.rate), e.sha256);
+    return std::format("{}: audio stream {} as {} Hz mono\n  {} samples = {:.3f} s\n  SHA-256 {}", e.path, e.stream,
+                       e.rate, e.samples.value, static_cast<double>(e.samples.value) / static_cast<double>(e.rate),
+                       e.sha256);
 }
 
 std::string text_of(const EventCorrelation &e) {
     const double rate = static_cast<double>(e.windows.rate);
-    std::string out = std::format("{} (audio {}) against {} (audio {})\n  {} windows of {:.1f} s every {:.1f} s, {} of them silent", e.tgt_path,
-                                  e.tgt_stream, e.ref_path, e.ref_stream, e.windows.total_positions,
-                                  static_cast<double>(e.windows.window_samples) / rate,
-                                  static_cast<double>(e.windows.hop_samples) / rate, e.silent_windows);
+    std::string out =
+        std::format("{} (audio {}) against {} (audio {})\n  {} windows of {:.1f} s every {:.1f} s, {} of them silent",
+                    e.tgt_path, e.tgt_stream, e.ref_path, e.ref_stream, e.windows.total_positions,
+                    static_cast<double>(e.windows.window_samples) / rate,
+                    static_cast<double>(e.windows.hop_samples) / rate, e.silent_windows);
     if (e.separation)
         out += e.separation->applied
                    ? std::format("\n  both separated first: {} ({})", e.separation->mode, e.separation->model)
-                   : std::format("\n  separation ({}, {}) failed: both correlated as they are", e.separation->mode, e.separation->model);
+                   : std::format("\n  separation ({}, {}) failed: both correlated as they are", e.separation->mode,
+                                 e.separation->model);
     for (const EventCorrelation::MethodRun &run : e.methods) {
         int64_t accepted = 0;
         for (const analysis::WindowResult &r : run.results) accepted += r.accepted ? 1 : 0;
         out += std::format("\n  {}: {} of {} windows matched", run.name, accepted, run.results.size());
     }
     if (e.delay)
-        out += std::format("\n  delay: {:+d} ms (unrounded {:+.6f} ms; {}, from {} of {} windows)", e.delay->rounded.value,
-                           e.delay->raw_ms, e.delay->selection_method, e.delay->accepted_windows, e.delay->total_windows);
+        out +=
+            std::format("\n  delay: {:+d} ms (unrounded {:+.6f} ms; {}, from {} of {} windows)", e.delay->rounded.value,
+                        e.delay->raw_ms, e.delay->selection_method, e.delay->accepted_windows, e.delay->total_windows);
     else
         out += "\n  delay: none could be chosen (too few windows matched)";
     const analysis::Diagnosis &d = e.diagnosis;
@@ -341,18 +372,20 @@ std::string text_of(const EventCorrelation &e) {
     case analysis::DiagnosisKind::Stepping:
         out += std::format("\n  kind: stepped, {} groups of delays", d.cluster_count);
         for (const analysis::ClusterDiagnostic &c : d.cluster_details)
-            out += std::format("\n    {:+.1f} ms: {} windows, {:.1f} s to {:.1f} s", c.mean_delay_ms, c.chunk_count, c.time_start, c.time_end);
+            out += std::format("\n    {:+.1f} ms: {} windows, {:.1f} s to {:.1f} s", c.mean_delay_ms, c.chunk_count,
+                               c.time_start, c.time_end);
         break;
     }
     if (e.stability && !e.stability->reason)
         out += e.stability->variance_detected
-                   ? std::format("\n  steadiness: the delays vary by {:.4f} ms; {} windows stand out", e.stability->max_variance_ms,
-                                 e.stability->outlier_count)
+                   ? std::format("\n  steadiness: the delays vary by {:.4f} ms; {} windows stand out",
+                                 e.stability->max_variance_ms, e.stability->outlier_count)
                    : std::format("\n  steadiness: steady (the delays vary by {:.4f} ms)", e.stability->max_variance_ms);
     return out;
 }
 
-// A subtitle's time (milliseconds with a fraction) as h:mm:ss.mmm; as the plain number when it is none a clock can show.
+// A subtitle's time (milliseconds with a fraction) as h:mm:ss.mmm; as the plain number when it is none a clock can
+// show.
 std::string subtitle_time(double ms) {
     if (!(ms >= 0 && ms < 3.6e12)) return std::format("{} ms", ms);
     return clock_text(Ns(static_cast<int64_t>(ms) * 1'000'000));
@@ -370,22 +403,28 @@ std::string text_of(const EventSubtitles &e) {
     for (const auto &[style, lines] : e.style_counts) out += std::format("\n  style {}: {} lines", style, lines);
     for (const std::string &warning : e.warnings) out += "\n  " + warning;
     if (e.delay_ms) out += std::format("\n  {} lines moved by {:+.3f} ms", e.lines_moved, *e.delay_ms);
-    for (const EventSubtitles::Operation &done : e.operations) out += std::format("\n  {}: {}", done.operation, done.summary);
-    if (!e.written.empty()) out += std::format("\n  written: {} ({} bytes, times rounded: {})", e.written, e.written_bytes, e.rounding);
+    for (const EventSubtitles::Operation &done : e.operations)
+        out += std::format("\n  {}: {}", done.operation, done.summary);
+    if (!e.written.empty())
+        out += std::format("\n  written: {} ({} bytes, times rounded: {})", e.written, e.written_bytes, e.rounding);
     if (!e.frame_grid.empty())
-        out += std::format("\n  kept on their frames by {}: {} starts and {} ends rounded up, {} lines changed in length", e.frame_grid,
-                           e.surgical.starts_adjusted, e.surgical.ends_adjusted, e.surgical.durations_changed);
+        out += std::format(
+            "\n  kept on their frames by {}: {} starts and {} ends rounded up, {} lines changed in length",
+            e.frame_grid, e.surgical.starts_adjusted, e.surgical.ends_adjusted, e.surgical.durations_changed);
     return out;
 }
 
 std::string text_of(const EventVideoProperties &e) {
     const media::VideoProperties &p = e.props;
-    std::string out = std::format("{}\n  {} {}x{}, {:.3f} fps ({}/{}){}", e.path, p.codec_name.value_or("?"), p.width, p.height, p.fps, p.fps_fraction.first,
-                                  p.fps_fraction.second, p.is_vfr ? ", variable" : "");
+    std::string out =
+        std::format("{}\n  {} {}x{}, {:.3f} fps ({}/{}){}", e.path, p.codec_name.value_or("?"), p.width, p.height,
+                    p.fps, p.fps_fraction.first, p.fps_fraction.second, p.is_vfr ? ", variable" : "");
     if (p.original_fps) out += std::format(", the stream's own rate {:.3f}", *p.original_fps);
-    out += std::format("\n  {}{}{} (confidence: {}); field order {}", p.content_type, p.is_dvd ? ", a DVD" : "", p.is_soft_telecine ? ", soft telecine" : "",
-                       p.detection_confidence.value_or("none"), p.field_order);
-    out += std::format("\n  {} long, about {} frames; read from: {}", subtitle_time(p.duration_ms), p.frame_count, p.detection_source);
+    out += std::format("\n  {}{}{} (confidence: {}); field order {}", p.content_type, p.is_dvd ? ", a DVD" : "",
+                       p.is_soft_telecine ? ", soft telecine" : "", p.detection_confidence.value_or("none"),
+                       p.field_order);
+    out += std::format("\n  {} long, about {} frames; read from: {}", subtitle_time(p.duration_ms), p.frame_count,
+                       p.detection_source);
     out += e.clock ? std::format("\n  exact constant-rate frame grid: {}/{}", e.clock->first, e.clock->second)
                    : std::string("\n  no constant-rate frame grid (its real frame times are used)");
     return out;
@@ -393,54 +432,69 @@ std::string text_of(const EventVideoProperties &e) {
 
 std::string text_of(const EventVideoComparison &e) {
     const media::VideoComparison &r = e.result;
-    std::string out = std::format("{} against {}\n  {}: {} (confidence: {})\n  frame rates {}, ratio {:.6f}", e.source_path, e.target_path, r.pair_type,
-                                  r.strategy, r.detection_confidence, r.fps_match ? "match" : "differ", r.fps_ratio);
+    std::string out = std::format("{} against {}\n  {}: {} (confidence: {})\n  frame rates {}, ratio {:.6f}",
+                                  e.source_path, e.target_path, r.pair_type, r.strategy, r.detection_confidence,
+                                  r.fps_match ? "match" : "differ", r.fps_ratio);
     if (r.needs_scaling) out += std::format(", scale by {:.6f}", r.scale_factor);
     for (const std::string &warning : r.warnings) out += "\n  " + warning;
     return out;
 }
 
 std::string text_of(const EventFrameTable &e) {
-    std::string out = std::format("{}\n  {}\n  first frame at {}, last at {}; index {}: {}", e.path, e.label, subtitle_time(e.first_ms), subtitle_time(e.last_ms),
-                                  e.rebuilt ? "built again" : e.built ? "built" : "read", e.index_file);
+    std::string out = std::format("{}\n  {}\n  first frame at {}, last at {}; index {}: {}", e.path, e.label,
+                                  subtitle_time(e.first_ms), subtitle_time(e.last_ms),
+                                  e.rebuilt ? "built again"
+                                  : e.built ? "built"
+                                            : "read",
+                                  e.index_file);
     for (const subtitles::TimelineGap &gap : e.gaps)
-        out += std::format("\n  gap of {:.0f} ms before frame {} (at {})", gap.jump_ms(), gap.frame, subtitle_time(gap.before_ms));
-    for (const subtitles::FrameGridNote &note : e.notes) out += std::format("\n  {}{}", note.warning ? "warning: " : "", note.message);
+        out += std::format("\n  gap of {:.0f} ms before frame {} (at {})", gap.jump_ms(), gap.frame,
+                           subtitle_time(gap.before_ms));
+    for (const subtitles::FrameGridNote &note : e.notes)
+        out += std::format("\n  {}{}", note.warning ? "warning: " : "", note.message);
     return out;
 }
 
 std::string text_of(const EventVideoDiff &e) {
     const analysis::VideoDiffResult &r = e.result;
-    std::string out = std::format("{} against {}\n  frames read: {} at {:.3f} fps, {} at {:.3f} fps\n  matched: {}, of which {} agree ({:.1f}%)",
-                                  e.tgt_path, e.ref_path, r.target_frames_extracted, e.tgt_fps, r.ref_frames_extracted, e.ref_fps,
-                                  r.matched_frames, r.inlier_count, r.inlier_ratio * 100);
-    out += std::format("\n  delay: {:+d} ms (unrounded {:+.3f} ms; confidence {}, off by {:.1f} ms on average)", r.offset.value,
-                       r.raw_offset_ms, r.confidence, r.mean_residual_ms);
-    if (r.speed_drift_detected) out += "\n  the two videos seem to run at different speeds: the delay changes over the file";
+    std::string out = std::format(
+        "{} against {}\n  frames read: {} at {:.3f} fps, {} at {:.3f} fps\n  matched: {}, of which {} agree ({:.1f}%)",
+        e.tgt_path, e.ref_path, r.target_frames_extracted, e.tgt_fps, r.ref_frames_extracted, e.ref_fps,
+        r.matched_frames, r.inlier_count, r.inlier_ratio * 100);
+    out += std::format("\n  delay: {:+d} ms (unrounded {:+.3f} ms; confidence {}, off by {:.1f} ms on average)",
+                       r.offset.value, r.raw_offset_ms, r.confidence, r.mean_residual_ms);
+    if (r.speed_drift_detected)
+        out += "\n  the two videos seem to run at different speeds: the delay changes over the file";
     return out;
 }
 
 std::string text_of(const EventFrameMatch &e) {
     const auto one = [](const analysis::FrameMatchResult &m) {
         if (!m.matched())
-            return std::format("not matched ({}{}): the audio delay stands, {:+.3f} ms", m.reason, m.error.empty() ? "" : ": " + m.error, m.final_offset_ms);
-        return std::format("{:+d} frames = {:+.3f} ms ({}; {} of {} places agree, mean score {:.4f}); with the global shift {:+.3f} ms", m.frame_offset,
-                           m.video_offset_ms, m.confidence, m.consensus_count, m.num_positions, m.mean_score, m.final_offset_ms);
+            return std::format("not matched ({}{}): the audio delay stands, {:+.3f} ms", m.reason,
+                               m.error.empty() ? "" : ": " + m.error, m.final_offset_ms);
+        return std::format("{:+d} frames = {:+.3f} ms ({}; {} of {} places agree, mean score {:.4f}); with the global "
+                           "shift {:+.3f} ms",
+                           m.frame_offset, m.video_offset_ms, m.confidence, m.consensus_count, m.num_positions,
+                           m.mean_score, m.final_offset_ms);
     };
     std::string out = std::format("{} against {}\n  {}: {}", e.source, e.target, e.match.backend, one(e.match));
     if (e.cross_match && e.cross_check) {
         out += std::format("\n  {}: {}", e.cross_match->backend, one(*e.cross_match));
-        out += e.cross_check->failed   ? "\n  the second backend gave no answer: the first stands unconfirmed"
-               : e.cross_check->agreed ? "\n  the two agree"
-                                       : std::format("\n  the two disagree by {:.1f} frames: the first stands", e.cross_check->diff_frames);
+        out += e.cross_check->failed ? "\n  the second backend gave no answer: the first stands unconfirmed"
+               : e.cross_check->agreed
+                   ? "\n  the two agree"
+                   : std::format("\n  the two disagree by {:.1f} frames: the first stands", e.cross_check->diff_frames);
     }
     return out;
 }
 
 std::string text_of(const EventOcr &e) {
-    std::string out = std::format("{} ({}): {} subtitles read{}, {} events in the track ({} before repeats were merged)", e.input, e.format, e.subtitles,
-                                  e.replayed ? " from saved answers" : "", e.events, e.results);
-    out += std::format("\n  average confidence {:.1f}%, {} fixes, {} unknown words", e.average_confidence, e.total_fixes, e.unknown_words);
+    std::string out =
+        std::format("{} ({}): {} subtitles read{}, {} events in the track ({} before repeats were merged)", e.input,
+                    e.format, e.subtitles, e.replayed ? " from saved answers" : "", e.events, e.results);
+    out += std::format("\n  average confidence {:.1f}%, {} fixes, {} unknown words", e.average_confidence,
+                       e.total_fixes, e.unknown_words);
     const auto counts = [](const std::vector<std::pair<std::string, int64_t>> &all) {
         std::string text;
         for (const auto &[name, count] : all) text += std::format("{}{} {}", text.empty() ? "" : ", ", count, name);
@@ -452,11 +506,14 @@ std::string text_of(const EventOcr &e) {
     if (!e.json_out.empty()) out += "\n  track as JSON: " + e.json_out;
     if (!e.report_path.empty()) out += "\n  report: " + e.report_path;
     if (!e.debug_dir.empty()) out += "\n  debug folder: " + e.debug_dir;
-    out += e.replayed ? std::format("\n  {:.1f} s", e.seconds) : std::format("\n  {:.1f} s (the model loaded in {:.1f} s)", e.seconds, e.model_load_seconds);
+    out += e.replayed ? std::format("\n  {:.1f} s", e.seconds)
+                      : std::format("\n  {:.1f} s (the model loaded in {:.1f} s)", e.seconds, e.model_load_seconds);
     return out;
 }
 
-std::string text_of(const EventToolOutput &e) { return e.output; }
+std::string text_of(const EventToolOutput &e) {
+    return e.output;
+}
 
 std::string text_of(const EventResult &e) {
     return e.status == Status::Ok ? std::string() : std::format("{}: {}", e.command, status_name(e.status));

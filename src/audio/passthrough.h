@@ -121,8 +121,9 @@ Result<void> verify_frames(const std::string &src, const std::string &dst, const
 // track's exact delay; video_end the video's end on the output's timeline,
 // or empty for no end trim. dst is written only when something changes.
 // remove_dialnorm applies to AC-3 / E-AC-3 only.
-Result<PassthroughCut> cut_passthrough(PassthroughKind kind, const std::string &src, Ns delay, std::optional<Ns> video_end,
-                                       const std::string &dst, bool remove_dialnorm = false);
+Result<PassthroughCut> cut_passthrough(PassthroughKind kind, const std::string &src, Ns delay,
+                                       std::optional<Ns> video_end, const std::string &dst,
+                                       bool remove_dialnorm = false);
 
 } // namespace vsg::audio
 

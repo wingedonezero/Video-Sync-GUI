@@ -12,7 +12,9 @@ namespace vsg::analysis {
 
 namespace {
 
-Note info(std::string text) { return {LogLevel::Info, Msg::None, std::move(text)}; }
+Note info(std::string text) {
+    return {LogLevel::Info, Msg::None, std::move(text)};
+}
 
 struct Thresholds {
     double min_cluster_percentage, min_cluster_duration_s, min_match_quality_pct;
@@ -47,12 +49,12 @@ ClusterValidation validate_cluster(const std::vector<int64_t> &members, std::spa
     v.cluster_duration_s = (last - first) + window_s;
     v.avg_match_quality = np::mean(matches);
     v.min_match_quality = *std::min_element(matches.begin(), matches.end());
-    v.percentage = {v.cluster_percentage >= thresholds.min_cluster_percentage, v.cluster_percentage, thresholds.min_cluster_percentage,
-                    "Cluster size"};
-    v.duration = {v.cluster_duration_s >= thresholds.min_cluster_duration_s, v.cluster_duration_s, thresholds.min_cluster_duration_s,
-                  "Duration"};
-    v.match_quality = {v.avg_match_quality >= thresholds.min_match_quality_pct, v.avg_match_quality, thresholds.min_match_quality_pct,
-                       "Match quality"};
+    v.percentage = {v.cluster_percentage >= thresholds.min_cluster_percentage, v.cluster_percentage,
+                    thresholds.min_cluster_percentage, "Cluster size"};
+    v.duration = {v.cluster_duration_s >= thresholds.min_cluster_duration_s, v.cluster_duration_s,
+                  thresholds.min_cluster_duration_s, "Duration"};
+    v.match_quality = {v.avg_match_quality >= thresholds.min_match_quality_pct, v.avg_match_quality,
+                       thresholds.min_match_quality_pct, "Match quality"};
     v.passed_count = v.percentage.passed + v.duration.passed + v.match_quality.passed;
     v.valid = v.passed_count == 3;
     v.time_start = first;
@@ -106,8 +108,8 @@ void transition_patterns(const std::vector<ClusterDiagnostic> &clusters, std::ve
 }
 
 // _build_cluster_diagnostics: what each group is made of, by rising delay.
-std::vector<ClusterDiagnostic> cluster_diagnostics(std::span<const WindowResult *const> accepted, ClusterMembers members, bool verbose,
-                                                   std::vector<Note> &log) {
+std::vector<ClusterDiagnostic> cluster_diagnostics(std::span<const WindowResult *const> accepted,
+                                                   ClusterMembers members, bool verbose, std::vector<Note> &log) {
     std::ranges::sort(members, {}, [](const auto &m) { return m.first; });
     std::vector<ClusterDiagnostic> clusters;
     for (const auto &[label, indices] : members) {
@@ -140,9 +142,10 @@ std::vector<ClusterDiagnostic> cluster_diagnostics(std::span<const WindowResult 
                 const double by = c.mean_delay_ms - clusters[i - 1].mean_delay_ms;
                 jump = std::format(" [{}{:+.0f}ms jump]", by > 0 ? "↑" : "↓", std::fabs(by));
             }
-            log.push_back(info(std::format("  Cluster {}: delay={:+.0f}±{:.1f}ms, chunks {} (@{:.1f}s - @{:.1f}s), match={:.1f}% (min={:.1f}%){}",
-                                           i + 1, c.mean_delay_ms, c.std_delay_ms, chunk_range(c.chunk_numbers), c.time_start, c.time_end,
-                                           c.mean_match_pct, c.min_match_pct, jump)));
+            log.push_back(info(std::format(
+                "  Cluster {}: delay={:+.0f}±{:.1f}ms, chunks {} (@{:.1f}s - @{:.1f}s), match={:.1f}% (min={:.1f}%){}",
+                i + 1, c.mean_delay_ms, c.std_delay_ms, chunk_range(c.chunk_numbers), c.time_start, c.time_end,
+                c.mean_match_pct, c.min_match_pct, jump)));
         }
         transition_patterns(clusters, log);
     }
@@ -196,8 +199,8 @@ double correlation(std::span<const double> a, std::span<const double> b) {
     return r > 1.0 ? 1.0 : r < -1.0 ? -1.0 : r; // (numpy keeps it within -1 and 1; not a number stays that)
 }
 
-Diagnosis diagnose_audio_issue(std::span<const WindowResult> results, const DiagnosisSettings &settings, double framerate,
-                               std::string_view codec_id) {
+Diagnosis diagnose_audio_issue(std::span<const WindowResult> results, const DiagnosisSettings &settings,
+                               double framerate, std::string_view codec_id) {
     Diagnosis out;
     std::vector<const WindowResult *> accepted;
     for (const WindowResult &r : results)
@@ -211,7 +214,8 @@ Diagnosis diagnose_audio_issue(std::span<const WindowResult> results, const Diag
     if (std::fabs(framerate - 25.0) < 0.1) {
         const double slope = fit_line(times, delays).slope;
         if (std::fabs(slope - 40.9) < 5.0) {
-            out.log.push_back(info(std::format("[PAL Drift Detected] Framerate is ~25fps and audio drift rate is {:.2f} ms/s.", slope)));
+            out.log.push_back(info(
+                std::format("[PAL Drift Detected] Framerate is ~25fps and audio drift rate is {:.2f} ms/s.", slope)));
             out.kind = DiagnosisKind::PalDrift;
             out.rate = slope;
             return out;
@@ -219,10 +223,12 @@ Diagnosis diagnose_audio_issue(std::span<const WindowResult> results, const Diag
     }
 
     // Test 2: do the delays fall into groups?
-    const double epsilon_ms = settings.detection_dbscan_epsilon_ms, min_samples_pct = settings.detection_dbscan_min_samples_pct;
-    const int64_t min_samples = std::max<int64_t>(2, static_cast<int64_t>(static_cast<double>(n) * min_samples_pct / 100.0));
-    out.log.push_back(info(std::format("[DBSCAN] eps={:.0f}ms, min_samples={} ({:.1f}% of {} windows)", epsilon_ms, min_samples,
-                                       min_samples_pct, n)));
+    const double epsilon_ms = settings.detection_dbscan_epsilon_ms,
+                 min_samples_pct = settings.detection_dbscan_min_samples_pct;
+    const int64_t min_samples =
+        std::max<int64_t>(2, static_cast<int64_t>(static_cast<double>(n) * min_samples_pct / 100.0));
+    out.log.push_back(info(std::format("[DBSCAN] eps={:.0f}ms, min_samples={} ({:.1f}% of {} windows)", epsilon_ms,
+                                       min_samples, min_samples_pct, n)));
     const std::vector<int64_t> labels = dbscan(delays, epsilon_ms, min_samples);
     ClusterMembers members;
     for (size_t i = 0; i < n; i++) {
@@ -238,12 +244,14 @@ Diagnosis diagnose_audio_issue(std::span<const WindowResult> results, const Diag
         const std::string &correction_mode = settings.stepping_correction_mode;
         if (correction_mode == "disabled") {
             out.noise_points.clear();
-            out.log.push_back(info(std::format("[Stepping] Found {} timing clusters, but stepping correction is disabled.", members.size())));
+            out.log.push_back(info(std::format(
+                "[Stepping] Found {} timing clusters, but stepping correction is disabled.", members.size())));
             return out;
         }
         const Thresholds thresholds = quality_thresholds(settings);
         out.log.push_back(info(std::format("[Stepping Detection] Found {} timing clusters", members.size())));
-        out.log.push_back(info(std::format("[Stepping] Correction mode: {}, Quality mode: {}", correction_mode, settings.stepping_quality_mode)));
+        out.log.push_back(info(std::format("[Stepping] Correction mode: {}, Quality mode: {}", correction_mode,
+                                           settings.stepping_quality_mode)));
         ClusterMembers valid, invalid;
         std::vector<std::pair<int64_t, ClusterValidation>> validations;
         for (const auto &[label, indices] : members) {
@@ -255,19 +263,22 @@ Diagnosis diagnose_audio_issue(std::span<const WindowResult> results, const Diag
         ClusterMembers by_label = members;
         std::ranges::sort(by_label, {}, [](const auto &m) { return m.first; });
         for (const auto &[label, indices] : by_label) {
-            const ClusterValidation &v = std::ranges::find(validations, label, [](const auto &p) { return p.first; })->second;
+            const ClusterValidation &v =
+                std::ranges::find(validations, label, [](const auto &p) { return p.first; })->second;
             std::vector<double> own;
             for (int64_t i : indices) own.push_back(delays[static_cast<size_t>(i)]);
-            out.log.push_back(info(std::format("  Cluster {} (@{:.1f}s - {:.1f}s): {:+.0f}ms", label + 1, v.time_start, v.time_end, np::mean(own))));
+            out.log.push_back(info(std::format("  Cluster {} (@{:.1f}s - {:.1f}s): {:+.0f}ms", label + 1, v.time_start,
+                                               v.time_end, np::mean(own))));
             for (const ValidationCheck *check : {&v.percentage, &v.duration, &v.match_quality}) {
                 const char *unit = check == &v.duration ? "s" : "%";
-                out.log.push_back(info(std::format("    {} {}: {:.1f}{} (need {:.1f}{}+)", check->passed ? "✓" : "✗", check->label,
-                                                   check->value, unit, check->threshold, unit)));
+                out.log.push_back(info(std::format("    {} {}: {:.1f}{} (need {:.1f}{}+)", check->passed ? "✓" : "✗",
+                                                   check->label, check->value, unit, check->threshold, unit)));
             }
-            out.log.push_back(info(std::format("    → STATUS: {} ({}/{} checks passed)", v.valid ? "ACCEPTED" : "FILTERED OUT", v.passed_count,
-                                               v.total_checks)));
+            out.log.push_back(info(std::format("    → STATUS: {} ({}/{} checks passed)",
+                                               v.valid ? "ACCEPTED" : "FILTERED OUT", v.passed_count, v.total_checks)));
         }
-        std::vector<ClusterDiagnostic> details = cluster_diagnostics(accepted, members, settings.stepping_diagnostics_verbose, out.log);
+        std::vector<ClusterDiagnostic> details =
+            cluster_diagnostics(accepted, members, settings.stepping_diagnostics_verbose, out.log);
 
         auto uniform = [&] {
             out.noise_points.clear();
@@ -288,34 +299,38 @@ Diagnosis diagnose_audio_issue(std::span<const WindowResult> results, const Diag
         if (correction_mode == "full" || correction_mode == "strict") {
             // every group has to pass
             if (!invalid.empty()) {
-                out.log.push_back(info(std::format("[Stepping Rejected] {}/{} clusters failed validation in '{}' mode.", invalid.size(),
-                                                   members.size(), correction_mode)));
-                out.log.push_back(info("  → Treating as uniform delay. Switch to 'filtered' mode to use valid clusters only."));
+                out.log.push_back(info(std::format("[Stepping Rejected] {}/{} clusters failed validation in '{}' mode.",
+                                                   invalid.size(), members.size(), correction_mode)));
+                out.log.push_back(
+                    info("  → Treating as uniform delay. Switch to 'filtered' mode to use valid clusters only."));
                 return uniform();
             }
             if (static_cast<int64_t>(valid.size()) < thresholds.min_total_clusters) {
-                out.log.push_back(info(std::format("[Stepping Rejected] Only {} clusters (need {}+).", valid.size(), thresholds.min_total_clusters)));
+                out.log.push_back(info(std::format("[Stepping Rejected] Only {} clusters (need {}+).", valid.size(),
+                                                   thresholds.min_total_clusters)));
                 return uniform();
             }
-            out.log.push_back(info(std::format("[Stepping Accepted] All {} clusters passed validation.", valid.size())));
+            out.log.push_back(
+                info(std::format("[Stepping Accepted] All {} clusters passed validation.", valid.size())));
             with_validation();
             return stepping(static_cast<int64_t>(valid.size()));
         }
         if (correction_mode == "filtered") {
             // the groups that pass are used, the others set aside
             if (static_cast<int64_t>(valid.size()) < thresholds.min_total_clusters) {
-                out.log.push_back(info(std::format("[Filtered Stepping Rejected] Only {} valid clusters (need {}+).", valid.size(),
-                                                   thresholds.min_total_clusters)));
+                out.log.push_back(info(std::format("[Filtered Stepping Rejected] Only {} valid clusters (need {}+).",
+                                                   valid.size(), thresholds.min_total_clusters)));
                 return uniform();
             }
             const std::string &fallback = settings.stepping_filtered_fallback;
             if (fallback == "reject" && !invalid.empty()) {
-                out.log.push_back(info(std::format("[Filtered Stepping Rejected] Fallback mode is 'reject' and {} clusters were filtered.",
-                                                   invalid.size())));
+                out.log.push_back(info(
+                    std::format("[Filtered Stepping Rejected] Fallback mode is 'reject' and {} clusters were filtered.",
+                                invalid.size())));
                 return uniform();
             }
-            out.log.push_back(info(std::format("[Filtered Stepping Accepted] Using {}/{} valid clusters (filtered {}).", valid.size(),
-                                               members.size(), invalid.size())));
+            out.log.push_back(info(std::format("[Filtered Stepping Accepted] Using {}/{} valid clusters (filtered {}).",
+                                               valid.size(), members.size(), invalid.size())));
             if (!invalid.empty())
                 out.log.push_back(info(std::format("  → Filtered regions will use fallback mode: '{}'", fallback)));
             with_validation();
@@ -325,8 +340,10 @@ Diagnosis diagnose_audio_issue(std::span<const WindowResult> results, const Diag
         // A mode not known: the old rule, by the smallest group's share alone.
         size_t smallest = members[0].second.size();
         for (const auto &m : members) smallest = std::min(smallest, m.second.size());
-        const double smallest_pct = py::int_true_divide(static_cast<int64_t>(smallest), static_cast<int64_t>(n)) * 100.0;
-        if (smallest_pct >= settings.stepping_min_cluster_percentage) return stepping(static_cast<int64_t>(members.size()));
+        const double smallest_pct =
+            py::int_true_divide(static_cast<int64_t>(smallest), static_cast<int64_t>(n)) * 100.0;
+        if (smallest_pct >= settings.stepping_min_cluster_percentage)
+            return stepping(static_cast<int64_t>(members.size()));
         return uniform();
     }
     out.noise_points.clear();
@@ -338,16 +355,18 @@ Diagnosis diagnose_audio_issue(std::span<const WindowResult> results, const Diag
                           codec.find("truehd") != std::string::npos;
     const double slope_threshold =
         lossless ? settings.drift_detection_slope_threshold_lossless : settings.drift_detection_slope_threshold_lossy;
-    const double r2_threshold = lossless ? settings.drift_detection_r2_threshold_lossless : settings.drift_detection_r2_threshold;
-    out.log.push_back(info(std::format("[DriftDiagnosis] Codec: {} (lossless={}). Using R²>{:.2f}, slope>{:.1f} ms/s.", codec,
-                                       lossless ? "True" : "False", r2_threshold, slope_threshold)));
+    const double r2_threshold =
+        lossless ? settings.drift_detection_r2_threshold_lossless : settings.drift_detection_r2_threshold;
+    out.log.push_back(info(std::format("[DriftDiagnosis] Codec: {} (lossless={}). Using R²>{:.2f}, slope>{:.1f} ms/s.",
+                                       codec, lossless ? "True" : "False", r2_threshold, slope_threshold)));
     if (std::fabs(line.slope) > slope_threshold) {
         std::vector<double> predicted;
         for (double t : times) predicted.push_back(line.slope * t + line.intercept);
         const double fit = r_squared(delays, predicted);
         if (fit > r2_threshold) {
-            out.log.push_back(info(std::format("[Linear Drift Detected] Delays fit a straight line with R-squared={:.3f} and slope={:.2f} ms/s.",
-                                               fit, line.slope)));
+            out.log.push_back(info(std::format(
+                "[Linear Drift Detected] Delays fit a straight line with R-squared={:.3f} and slope={:.2f} ms/s.", fit,
+                line.slope)));
             out.kind = DiagnosisKind::LinearDrift;
             out.rate = line.slope;
         }

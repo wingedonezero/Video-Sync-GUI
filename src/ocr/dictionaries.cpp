@@ -39,7 +39,8 @@ void ensure_default_files(const std::string &config_dir, Notes *notes) {
     const auto make = [&](const char *name, std::string_view text) {
         const std::string path = py::path_join(config_dir, name);
         if (file_exists(path)) return;
-        if (!write_new_file(path, text) && notes) notes->push_back({LogLevel::Error, Msg::OcrListUnreadable, std::format("cannot write {}", path)});
+        if (!write_new_file(path, text) && notes)
+            notes->push_back({LogLevel::Error, Msg::OcrListUnreadable, std::format("cannot write {}", path)});
     };
     // (the rule file as Python's json.dump writes an empty one)
     make("replacements.json", "{\n  \"version\": 1,\n  \"rules\": []\n}");
@@ -51,7 +52,9 @@ std::vector<ReplacementRule> load_replacements(const std::string &config_dir, No
     const std::string path = py::path_join(config_dir, "replacements.json");
     if (!file_exists(path)) return {};
     const auto unreadable = [&](const std::string &why) {
-        if (notes) notes->push_back({LogLevel::Error, Msg::OcrListUnreadable, std::format("Error loading replacements: {}", why)});
+        if (notes)
+            notes->push_back(
+                {LogLevel::Error, Msg::OcrListUnreadable, std::format("Error loading replacements: {}", why)});
         return std::vector<ReplacementRule>();
     };
     const std::optional<std::string> text = read_text(path);
@@ -71,7 +74,8 @@ std::vector<ReplacementRule> load_replacements(const std::string &config_dir, No
             into = item[key].get<std::string>();
             return true;
         };
-        if (!text_of("pattern", rule.pattern) || !text_of("replacement", rule.replacement) || !text_of("type", rule.rule_type) || !text_of("description", rule.description))
+        if (!text_of("pattern", rule.pattern) || !text_of("replacement", rule.replacement) ||
+            !text_of("type", rule.rule_type) || !text_of("description", rule.description))
             return unreadable("a rule's pattern, replacement, type or description is not text");
         if (item.contains("confidence_gated")) rule.confidence_gated = truth(item["confidence_gated"]);
         if (item.contains("enabled")) rule.enabled = truth(item["enabled"]);
@@ -85,7 +89,9 @@ std::set<std::string> load_plain_wordlist(const std::string &path, Notes *notes)
     if (!file_exists(path)) return words;
     const std::optional<std::string> text = read_text(path);
     if (!text) {
-        if (notes) notes->push_back({LogLevel::Error, Msg::OcrListUnreadable, std::format("Error loading wordlist {}: the file is not UTF-8 text", path)});
+        if (notes)
+            notes->push_back({LogLevel::Error, Msg::OcrListUnreadable,
+                              std::format("Error loading wordlist {}: the file is not UTF-8 text", path)});
         return words;
     }
     for (const std::string &line : py::splitlines(*text)) {

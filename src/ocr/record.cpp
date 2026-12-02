@@ -13,8 +13,9 @@ std::string first_characters(const std::string &text, size_t count) {
 
 } // namespace
 
-void record_subtitle(OcrReport &report, OcrDebugger &debugger, const subtitles::ImageSubtitle &subtitle, const subtitles::RgbaImage &image,
-                     const std::vector<subtitles::PgsObject> *pgs_objects, const Reading &reading, const std::vector<OcrResult> &results) {
+void record_subtitle(OcrReport &report, OcrDebugger &debugger, const subtitles::ImageSubtitle &subtitle,
+                     const subtitles::RgbaImage &image, const std::vector<subtitles::PgsObject> *pgs_objects,
+                     const Reading &reading, const std::vector<OcrResult> &results) {
     const int64_t index = subtitle.index;
     const std::string start = timestamp_text(subtitle.start_ms), end = timestamp_text(subtitle.end_ms);
     const bool debug = debugger.enabled();
@@ -56,7 +57,8 @@ void record_subtitle(OcrReport &report, OcrDebugger &debugger, const subtitles::
 
         if (pgs_objects) {
             std::vector<DebugPgsObject> objects;
-            for (const subtitles::PgsObject &object : *pgs_objects) objects.push_back({object, pgs_object_zone(object, image.width, image.height)});
+            for (const subtitles::PgsObject &object : *pgs_objects)
+                objects.push_back({object, pgs_object_zone(object, image.width, image.height)});
             debugger.add_pgs_object_data(index, std::move(objects));
         }
         debugger.add_subtitle(index, start, end, reading.raw_text, 90.0, &image, reading.raw_text);
@@ -66,13 +68,15 @@ void record_subtitle(OcrReport &report, OcrDebugger &debugger, const subtitles::
     for (size_t i = 0; i < results.size(); ++i) {
         const OcrResult &result = results[i];
         for (const ProcessedLine &line : result.lines) {
-            if (!line.error.empty()) continue; // the fix-ups failed on this line: it stays as read, with nothing recorded
+            if (!line.error.empty())
+                continue; // the fix-ups failed on this line: it stays as read, with nothing recorded
             for (const std::string &word : line.fix.unknown_words) {
                 report.add_unknown_word(word, first_characters(line.fix.text, 50), start, 90.0);
                 debugger.add_unknown_word(index, word);
             }
             if (line.fix.was_modified)
-                for (const auto &[name, count] : line.fix.fixes_applied) debugger.add_fix(index, name, "Applied " + std::to_string(count) + " time(s)", line.raw);
+                for (const auto &[name, count] : line.fix.fixes_applied)
+                    debugger.add_fix(index, name, "Applied " + std::to_string(count) + " time(s)", line.raw);
         }
         ReportSubtitle entry;
         entry.index = index;

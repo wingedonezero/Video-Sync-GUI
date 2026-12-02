@@ -43,7 +43,9 @@ namespace {
 enum Column { C_JOB, C_STATUS, C_DELAYS, C_SOURCES, C_COUNT };
 const int kEntryRole = Qt::UserRole, kJobRole = Qt::UserRole + 1, kSourceRole = Qt::UserRole + 2;
 
-QString text(const std::string &s) { return QString::fromStdString(s); }
+QString text(const std::string &s) {
+    return QString::fromStdString(s);
+}
 
 // The last part of a path, for a row's name.
 QString nameOf(const QString &path) {
@@ -51,9 +53,13 @@ QString nameOf(const QString &path) {
     return name.isEmpty() ? path : name;
 }
 
-template <class List> int count(const List &list) { return static_cast<int>(list.size()); }
+template <class List> int count(const List &list) {
+    return static_cast<int>(list.size());
+}
 
-QByteArray key(const std::string &path) { return QByteArray(path.data(), static_cast<qsizetype>(path.size())); }
+QByteArray key(const std::string &path) {
+    return QByteArray(path.data(), static_cast<qsizetype>(path.size()));
+}
 
 } // namespace
 
@@ -87,7 +93,8 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
     QPushButton *stopButton = button(tr("Stop"), "stop");
     runButton->setEnabled(false);
     runButton->setToolTip(tr("Not built yet"));
-    analyzeButton->setToolTip(tr("Measure the delay of every other source against Source 1, for every job of the queue.\nNothing is extracted or merged."));
+    analyzeButton->setToolTip(tr("Measure the delay of every other source against Source 1, for every job of the "
+                                 "queue.\nNothing is extracted or merged."));
     stopButton->setToolTip(tr("End the job that is running and start no other."));
     addButton_ = addButton;
     settingsButton_ = settingsButton;
@@ -190,9 +197,12 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
     connect(settingsButton, &QPushButton::clicked, this, &MainWindow::openSettings);
     tools->addSeparator();
     // what the engine can say about itself and a file, into the log
-    connect(tools->addAction(tr("List the Settings")), &QAction::triggered, this, [this] { ask([host = host_] { host->runSettings(); }); });
-    connect(tools->addAction(tr("List the External Programs")), &QAction::triggered, this, [this] { ask([host = host_] { host->runTools(); }); });
-    connect(tools->addAction(tr("GPU Info")), &QAction::triggered, this, [this] { ask([host = host_] { host->runGpuInfo(); }); });
+    connect(tools->addAction(tr("List the Settings")), &QAction::triggered, this,
+            [this] { ask([host = host_] { host->runSettings(); }); });
+    connect(tools->addAction(tr("List the External Programs")), &QAction::triggered, this,
+            [this] { ask([host = host_] { host->runTools(); }); });
+    connect(tools->addAction(tr("GPU Info")), &QAction::triggered, this,
+            [this] { ask([host = host_] { host->runGpuInfo(); }); });
     connect(tools->addAction(tr("Probe a File…")), &QAction::triggered, this, [this] {
         const QString path = QFileDialog::getOpenFileName(this, tr("Media file"));
         if (!path.isEmpty()) ask([host = host_, path] { host->runProbe(path); });
@@ -289,7 +299,8 @@ void MainWindow::onReady(int width, int height) {
     }
     if (!start_.testScript.isEmpty()) {
         QFile script(start_.testScript);
-        const QJsonDocument steps = script.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(script.readAll()) : QJsonDocument();
+        const QJsonDocument steps =
+            script.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(script.readAll()) : QJsonDocument();
         if (!steps.isArray()) {
             std::fprintf(stderr, "vsg-gui: %s is no list of steps\n", qPrintable(start_.testScript));
             QApplication::exit(3);
@@ -315,8 +326,9 @@ void MainWindow::onEvent(const vsg::Event &event) {
     if (const auto *found = std::get_if<vsg::EventJobs>(&event)) {
         // the queue shows them; the log only says how many
         foundJobs_ = *found;
-        appendLine(found->batch ? tr("%1 job(s) found, a batch from %2").arg(found->jobs.size()).arg(text(found->folder))
-                                : tr("%1 job(s) found").arg(found->jobs.size()),
+        appendLine(found->batch
+                       ? tr("%1 job(s) found, a batch from %2").arg(found->jobs.size()).arg(text(found->folder))
+                       : tr("%1 job(s) found").arg(found->jobs.size()),
                    vsg::LogLevel::Info);
         return;
     }
@@ -326,7 +338,8 @@ void MainWindow::onEvent(const vsg::Event &event) {
             return;
         }
         if (settingsDialog_) settingsDialog_->stored(text(setting->name), text(setting->value));
-        if (setting->name == "log.autoscroll") autoscroll_ = setting->value == "true"; // changed in the settings window: from now on
+        if (setting->name == "log.autoscroll")
+            autoscroll_ = setting->value == "true"; // changed in the settings window: from now on
     }
     if (const auto *started = std::get_if<vsg::EventJobStarted>(&event)) {
         jobStarted(*started); // the row shows it; the job's own lines follow in the log
@@ -340,19 +353,21 @@ void MainWindow::onEvent(const vsg::Event &event) {
         openedSetup_ = *setup; // its window shows it; the log only says what was found
         int tracks = 0;
         for (const auto &[source, list] : setup->setup.tracks) tracks += count(list);
-        appendLine(setup->setup.from_saved ? tr("Set-up of %1: %2 track(s) in %3 source(s), its saved layout put back (%4 row(s))")
-                                                 .arg(QFileInfo(text(setup->job.sources.front().path)).fileName())
-                                                 .arg(tracks)
-                                                 .arg(setup->setup.tracks.size())
-                                                 .arg(setup->setup.rows.size())
-                                           : tr("Set-up of %1: %2 track(s) in %3 source(s)")
-                                                 .arg(QFileInfo(text(setup->job.sources.front().path)).fileName())
-                                                 .arg(tracks)
-                                                 .arg(setup->setup.tracks.size()),
+        appendLine(setup->setup.from_saved
+                       ? tr("Set-up of %1: %2 track(s) in %3 source(s), its saved layout put back (%4 row(s))")
+                             .arg(QFileInfo(text(setup->job.sources.front().path)).fileName())
+                             .arg(tracks)
+                             .arg(setup->setup.tracks.size())
+                             .arg(setup->setup.rows.size())
+                       : tr("Set-up of %1: %2 track(s) in %3 source(s)")
+                             .arg(QFileInfo(text(setup->job.sources.front().path)).fileName())
+                             .arg(tracks)
+                             .arg(setup->setup.tracks.size()),
                    vsg::LogLevel::Info);
         return;
     }
-    if (const auto *layout = std::get_if<vsg::EventLayout>(&event)) layoutArrived(*layout); // (and its line in the log, below)
+    if (const auto *layout = std::get_if<vsg::EventLayout>(&event))
+        layoutArrived(*layout); // (and its line in the log, below)
     if (const auto *list = std::get_if<vsg::EventTrackList>(&event)) {
         tracksArrived(*list); // the details panel shows them
         return;
@@ -394,7 +409,8 @@ void MainWindow::jobsDone(vsg::Status status) {
     if (!addDialog_) return;
     addDialog_->setBusy(false);
     if (status != vsg::Status::Ok) {
-        addDialog_->showProblem(errors_.isEmpty() ? tr("The jobs could not be looked for: see the log.") : errors_.last());
+        addDialog_->showProblem(errors_.isEmpty() ? tr("The jobs could not be looked for: see the log.")
+                                                  : errors_.last());
     } else if (!found || found->jobs.empty()) {
         addDialog_->showProblem(tr("No matching jobs could be discovered from the provided paths."));
     } else {
@@ -506,7 +522,10 @@ void MainWindow::jobFinished(const vsg::EventJobFinished &finished) {
             job.stability.append(tr("%1: not checked (too few windows: %2)").arg(source).arg(s.chunk_count));
         } else if (s.is_stepping) {
             job.stability.append(s.variance_detected
-                                     ? tr("%1: in %2 steps; varies inside them by up to %3 ms").arg(source).arg(s.cluster_count).arg(s.max_variance_ms, 0, 'f', 3)
+                                     ? tr("%1: in %2 steps; varies inside them by up to %3 ms")
+                                           .arg(source)
+                                           .arg(s.cluster_count)
+                                           .arg(s.max_variance_ms, 0, 'f', 3)
                                      : tr("%1: in %2 steps, steady inside each").arg(source).arg(s.cluster_count));
         } else if (s.variance_detected) {
             job.stability.append(tr("%1: varies by up to %2 ms; %3 of %4 windows stand out")
@@ -515,12 +534,18 @@ void MainWindow::jobFinished(const vsg::EventJobFinished &finished) {
                                      .arg(s.outlier_count)
                                      .arg(s.chunk_count));
         } else {
-            job.stability.append(tr("%1: steady over %2 windows (spread %3 ms)").arg(source).arg(s.chunk_count).arg(s.std_dev_ms.value_or(0.0), 0, 'f', 3));
+            job.stability.append(tr("%1: steady over %2 windows (spread %3 ms)")
+                                     .arg(source)
+                                     .arg(s.chunk_count)
+                                     .arg(s.std_dev_ms.value_or(0.0), 0, 'f', 3));
         }
     }
     QStringList delays;
     for (const vsg::EventJobFinished::SourceDelay &delay : finished.delays)
-        if (delay.source != "Source 1") delays.append(QStringLiteral("%1: %2%3 ms").arg(text(delay.source), delay.delay.value >= 0 ? QStringLiteral("+") : QString()).arg(delay.delay.value));
+        if (delay.source != "Source 1")
+            delays.append(QStringLiteral("%1: %2%3 ms")
+                              .arg(text(delay.source), delay.delay.value >= 0 ? QStringLiteral("+") : QString())
+                              .arg(delay.delay.value));
     job.delays = delays.join(QStringLiteral(",  "));
     if (finished.status == "Analyzed") {
         ++analyzed_;
@@ -540,8 +565,9 @@ void MainWindow::queueDone(vsg::Status status) {
     QList<Place> selected;
     for (const QTreeWidgetItem *item : tree_->selectedItems()) selected.append(placeOf(item));
     fillTree(selected);
-    statusBar()->showMessage(status == vsg::Status::Cancelled ? tr("Stopped: %1 analyzed, %2 failed").arg(analyzed_).arg(failed_)
-                                                               : tr("Done: %1 analyzed, %2 failed").arg(analyzed_).arg(failed_));
+    statusBar()->showMessage(status == vsg::Status::Cancelled
+                                 ? tr("Stopped: %1 analyzed, %2 failed").arg(analyzed_).arg(failed_)
+                                 : tr("Done: %1 analyzed, %2 failed").arg(analyzed_).arg(failed_));
 }
 
 void MainWindow::openSettings() {
@@ -571,7 +597,8 @@ void MainWindow::settingsStored(vsg::Status status) {
         settingsDialog_->accept();
     } else {
         // what was refused stays as typed, to be put right; the rest is stored
-        settingsDialog_->showProblem(errors_.isEmpty() ? tr("The settings could not be stored: see the log.") : errors_.join(QLatin1Char('\n')));
+        settingsDialog_->showProblem(errors_.isEmpty() ? tr("The settings could not be stored: see the log.")
+                                                       : errors_.join(QLatin1Char('\n')));
     }
 }
 
@@ -591,13 +618,16 @@ void MainWindow::setupArrived(vsg::Status status) {
     setupDialog_->setAttribute(Qt::WA_DeleteOnClose);
     connect(setupDialog_, &SetupDialog::saveRequested, this, [this] {
         setupDialog_->setBusy(true);
-        ask([host = host_, job = setupDialog_->job(), setup = setupDialog_->setup()] { host->runSetupSave(job, setup); });
+        ask([host = host_, job = setupDialog_->job(), setup = setupDialog_->setup()] {
+            host->runSetupSave(job, setup);
+        });
     });
     setupDialog_->open();
 }
 
 void MainWindow::setupSaved(vsg::Status) {
-    // saved, or not (a set-up with no track is none: the log says so): either way the window is done, as in the Python app
+    // saved, or not (a set-up with no track is none: the log says so): either way the window is done, as in the Python
+    // app
     if (setupDialog_) setupDialog_->accept();
 }
 
@@ -617,7 +647,8 @@ void MainWindow::tracksArrived(const vsg::EventTrackList &list) {
     const QByteArray path = trackRequests_.takeFirst();
     QStringList lines;
     for (const vsg::media::ListedTrack &track : list.tracks)
-        lines.append(QStringLiteral("  #%1  %2  %3").arg(track.id).arg(text(track.type), -9).arg(text(track.description)));
+        lines.append(
+            QStringLiteral("  #%1  %2  %3").arg(track.id).arg(text(track.type), -9).arg(text(track.description)));
     tracks_.insert(path, lines);
     updateDetails();
 }
@@ -847,13 +878,15 @@ void MainWindow::updateDetails() {
     if (!item || !item->isSelected()) item = selected.isEmpty() ? nullptr : selected.first();
     const Place place = placeOf(item);
     if (place.entry < 0) {
-        details_->setPlainText(queue_.isEmpty() ? QString() : tr("Select a batch, a job or a source to see what it is."));
+        details_->setPlainText(queue_.isEmpty() ? QString()
+                                                : tr("Select a batch, a job or a source to see what it is."));
         return;
     }
     const QueueEntry &entry = queue_[place.entry];
     QStringList lines;
     if (place.job < 0) {
-        lines << tr("Batch: %1").arg(entry.folder) << tr("%1 job(s), run in this order:").arg(entry.jobs.size()) << QString();
+        lines << tr("Batch: %1").arg(entry.folder) << tr("%1 job(s), run in this order:").arg(entry.jobs.size())
+              << QString();
         for (const QueueJob &job : entry.jobs) {
             QStringList names;
             for (const vsg::jobs::Source &source : job.job.sources) names.append(text(source.name));
@@ -875,8 +908,10 @@ void MainWindow::updateDetails() {
         }
         if (!job.error.isEmpty()) lines << QString() << job.error;
         lines << QString();
-        for (const vsg::jobs::Source &source : job.job.sources) lines << QStringLiteral("%1: %2").arg(text(source.name), text(source.path));
-        if (!job.logFile.isEmpty()) lines << QString() << tr("Folder: %1").arg(job.folder) << tr("Log: %1").arg(job.logFile);
+        for (const vsg::jobs::Source &source : job.job.sources)
+            lines << QStringLiteral("%1: %2").arg(text(source.name), text(source.path));
+        if (!job.logFile.isEmpty())
+            lines << QString() << tr("Folder: %1").arg(job.folder) << tr("Log: %1").arg(job.logFile);
     } else {
         const vsg::jobs::Source &source = entry.jobs[place.job].job.sources[static_cast<size_t>(place.source)];
         lines << text(source.name) << text(source.path) << QString();
@@ -964,7 +999,8 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         const QJsonArray values = step.value(QLatin1String("rows")).toArray();
         for (const QJsonValue &value : values) {
             const QJsonArray at = value.toArray();
-            Place place{at.at(0).toInt(-1), at.size() > 1 ? at.at(1).toInt(-1) : -1, at.size() > 2 ? at.at(2).toInt(-1) : -1};
+            Place place{at.at(0).toInt(-1), at.size() > 1 ? at.at(1).toInt(-1) : -1,
+                        at.size() > 2 ? at.at(2).toInt(-1) : -1};
             if (place.entry < 0 || place.entry >= count(queue_)) return std::nullopt;
             if (place.job < 0 && !queue_[place.entry].batch) place.job = 0;
             QTreeWidgetItem *item = itemAt(place);
@@ -995,7 +1031,8 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
     }
     if (what.startsWith(QLatin1String("setup-"))) return setupDialog_ && setupDialog_->testStep(step);
     if (what == QLatin1String("set-value")) {
-        return settingsDialog_ && settingsDialog_->setValue(step.value(QStringLiteral("name")).toString(), step.value(QStringLiteral("value")).toString());
+        return settingsDialog_ && settingsDialog_->setValue(step.value(QStringLiteral("name")).toString(),
+                                                            step.value(QStringLiteral("value")).toString());
     }
     if (what == QLatin1String("settings-tab")) {
         return settingsDialog_ && settingsDialog_->showTab(step.value(QStringLiteral("title")).toString());
@@ -1081,7 +1118,7 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
     if (what == QLatin1String("snapshot")) {
         QApplication::processEvents();
         const QString of = step.value(QStringLiteral("of")).toString();
-        QWidget *shown = of == QLatin1String("dialog") ? static_cast<QWidget *>(addDialog_.data())
+        QWidget *shown = of == QLatin1String("dialog")     ? static_cast<QWidget *>(addDialog_.data())
                          : of == QLatin1String("settings") ? static_cast<QWidget *>(settingsDialog_.data())
                          : of == QLatin1String("setup")    ? static_cast<QWidget *>(setupDialog_.data())
                                                            : this;
@@ -1125,7 +1162,8 @@ QJsonObject MainWindow::state() const {
             {QStringLiteral("details"), details_->toPlainText()},
             {QStringLiteral("buttons"), buttons},
             {QStringLiteral("dialog"), dialog},
-            {QStringLiteral("settings"), settingsDialog_ ? QJsonValue(settingsDialog_->state()) : QJsonValue(QJsonValue::Null)},
+            {QStringLiteral("settings"),
+             settingsDialog_ ? QJsonValue(settingsDialog_->state()) : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("setup"), setupDialog_ ? QJsonValue(setupDialog_->state()) : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("status"), statusBar()->currentMessage()},
             {QStringLiteral("log"), log_->toPlainText()},

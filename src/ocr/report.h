@@ -58,12 +58,14 @@ class OcrReport {
     // `timestamp`: when the run began, as text (the Python app's
     // datetime.now().isoformat()). `suggestions`: whether the machine's
     // spell checker is asked what it would write for an unknown word.
-    OcrReport(std::string source_file, std::string output_file, std::string timestamp, std::string language = "eng", bool suggestions = true);
+    OcrReport(std::string source_file, std::string output_file, std::string timestamp, std::string language = "eng",
+              bool suggestions = true);
     ~OcrReport();
 
     void add_subtitle_result(ReportSubtitle result);
     // A word met again only counts once more; the first meeting's line stays.
-    void add_unknown_word(const std::string &word, const std::string &context, const std::string &timestamp, double confidence);
+    void add_unknown_word(const std::string &word, const std::string &context, const std::string &timestamp,
+                          double confidence);
     void add_low_confidence_line(ReportLowConfidenceLine line);
     // The average, and the two lists put in order (most frequent word first, least sure line first).
     void finalize();
@@ -75,7 +77,8 @@ class OcrReport {
     std::string summary_json() const;
 
     double duration_seconds = 0.0;
-    // "clean", "empty", "paddle_empty", "outside", "bleed", "paddle_empty_recovered": how many pictures the pixel check called each
+    // "clean", "empty", "paddle_empty", "outside", "bleed", "paddle_empty_recovered": how many pictures the pixel check
+    // called each
     std::vector<std::pair<std::string, int64_t>> pixel_verification;
 
     int64_t total_subtitles() const { return total_subtitles_; }

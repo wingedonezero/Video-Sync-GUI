@@ -26,12 +26,18 @@ namespace {
 using Json = nlohmann::ordered_json;
 namespace fs = std::filesystem;
 
-std::span<const uint8_t> bytes_of(std::string_view text) { return {reinterpret_cast<const uint8_t *>(text.data()), text.size()}; }
+std::span<const uint8_t> bytes_of(std::string_view text) {
+    return {reinterpret_cast<const uint8_t *>(text.data()), text.size()};
+}
 
 // ---- JSON in and out ----
 
-Json parsed(const JsonText &text) { return text.empty() ? Json() : Json::parse(text, nullptr, false); }
-JsonText as_text(const Json &value) { return value.is_null() ? JsonText() : value.dump(); }
+Json parsed(const JsonText &text) {
+    return text.empty() ? Json() : Json::parse(text, nullptr, false);
+}
+JsonText as_text(const Json &value) {
+    return value.is_null() ? JsonText() : value.dump();
+}
 
 // Any JSON value the way Python's json.dump(indent=2) lays it out.
 void write_value(py::JsonWriter &w, const Json &v) {
@@ -57,8 +63,10 @@ void write_value(py::JsonWriter &w, const Json &v) {
 
 void write_blob(py::JsonWriter &w, const JsonText &text) {
     const Json value = parsed(text);
-    if (value.is_discarded()) w.null();
-    else write_value(w, value);
+    if (value.is_discarded())
+        w.null();
+    else
+        write_value(w, value);
 }
 
 // the fields of an extra object, each as a key of the object being written
@@ -69,8 +77,10 @@ void write_extra(py::JsonWriter &w, const JsonText &text) {
 }
 
 void write_optional(py::JsonWriter &w, const std::optional<int64_t> &n) {
-    if (n) w.whole(*n);
-    else w.null();
+    if (n)
+        w.whole(*n);
+    else
+        w.null();
 }
 
 void write_item(py::JsonWriter &w, const LayoutItem &t) {
@@ -80,8 +90,10 @@ void write_item(py::JsonWriter &w, const LayoutItem &t) {
     const bool listed = t.source != "External";
     if (listed) {
         w.key("audio_channels");
-        if (t.audio_channels) w.whole(*t.audio_channels);
-        else w.text("");
+        if (t.audio_channels)
+            w.whole(*t.audio_channels);
+        else
+            w.text("");
     }
     w.key("codec_id"), w.text(t.codec_id);
     if (listed) w.key("description"), w.text(t.description);
@@ -103,8 +115,10 @@ void write_item(py::JsonWriter &w, const LayoutItem &t) {
     w.key("style_patch"), write_blob(w, t.style_patch);
     w.key("font_replacements"), write_blob(w, t.font_replacements);
     w.key("sync_to");
-    if (t.sync_to) w.text(*t.sync_to);
-    else w.null();
+    if (t.sync_to)
+        w.text(*t.sync_to);
+    else
+        w.null();
     w.key("custom_lang"), w.text(t.custom_lang);
     w.key("custom_name"), w.text(t.custom_name);
     w.key("is_generated"), w.truth(t.is_generated);
@@ -119,7 +133,8 @@ void write_item(py::JsonWriter &w, const LayoutItem &t) {
     w.close('}');
 }
 
-void write_structure_tracks(py::JsonWriter &w, std::string_view name, const std::vector<StructureSignature::Track> &tracks) {
+void write_structure_tracks(py::JsonWriter &w, std::string_view name,
+                            const std::vector<StructureSignature::Track> &tracks) {
     w.key(name);
     w.open('[');
     for (const auto &t : tracks) {
@@ -155,32 +170,42 @@ struct Fields {
     }
     void text(const char *key, std::string &into) {
         if (const Json *v = find(key)) {
-            if (v->is_string()) into = v->get<std::string>();
-            else refuse(key, "text");
+            if (v->is_string())
+                into = v->get<std::string>();
+            else
+                refuse(key, "text");
         }
     }
     void truth(const char *key, bool &into) {
         if (const Json *v = find(key)) {
-            if (v->is_boolean()) into = v->get<bool>();
-            else refuse(key, "true or false");
+            if (v->is_boolean())
+                into = v->get<bool>();
+            else
+                refuse(key, "true or false");
         }
     }
     void whole(const char *key, int64_t &into) {
         if (const Json *v = find(key)) {
-            if (v->is_number_integer()) into = v->get<int64_t>();
-            else refuse(key, "a whole number");
+            if (v->is_number_integer())
+                into = v->get<int64_t>();
+            else
+                refuse(key, "a whole number");
         }
     }
     void whole(const char *key, std::optional<int64_t> &into) {
         if (const Json *v = find(key)) {
-            if (v->is_number_integer()) into = v->get<int64_t>();
-            else refuse(key, "a whole number");
+            if (v->is_number_integer())
+                into = v->get<int64_t>();
+            else
+                refuse(key, "a whole number");
         }
     }
     void number(const char *key, double &into) {
         if (const Json *v = find(key)) {
-            if (v->is_number()) into = v->get<double>();
-            else refuse(key, "a number");
+            if (v->is_number())
+                into = v->get<double>();
+            else
+                refuse(key, "a number");
         }
     }
     void texts(const char *key, std::vector<std::string> &into) {
@@ -188,8 +213,10 @@ struct Fields {
             bool fine = v->is_array();
             if (fine)
                 for (const Json &one : *v) fine = fine && one.is_string();
-            if (fine) into = v->get<std::vector<std::string>>();
-            else refuse(key, "a list of texts");
+            if (fine)
+                into = v->get<std::vector<std::string>>();
+            else
+                refuse(key, "a list of texts");
         }
     }
     void blob(const char *key, JsonText &into) {
@@ -216,8 +243,10 @@ Result<LayoutItem> read_item(const Json &object, size_t index) {
     f.text("name", t.name);
     // a track that is not an audio track has "" here
     if (const Json *v = f.find("audio_channels")) {
-        if (v->is_number_integer()) t.audio_channels = v->get<int64_t>();
-        else if (!(v->is_string() && v->get_ref<const std::string &>().empty())) f.refuse("audio_channels", "a whole number");
+        if (v->is_number_integer())
+            t.audio_channels = v->get<int64_t>();
+        else if (!(v->is_string() && v->get_ref<const std::string &>().empty()))
+            f.refuse("audio_channels", "a whole number");
     }
     f.text("description", t.description);
     f.truth("is_default", t.is_default);
@@ -231,8 +260,10 @@ Result<LayoutItem> read_item(const Json &object, size_t index) {
     f.blob("style_patch", t.style_patch);
     f.blob("font_replacements", t.font_replacements);
     if (const Json *v = f.find("sync_to")) {
-        if (v->is_string()) t.sync_to = v->get<std::string>();
-        else f.refuse("sync_to", "text");
+        if (v->is_string())
+            t.sync_to = v->get<std::string>();
+        else
+            f.refuse("sync_to", "text");
     }
     f.text("custom_lang", t.custom_lang);
     f.text("custom_name", t.custom_name);
@@ -307,8 +338,8 @@ std::string now_isoformat() {
     gettimeofday(&tv, nullptr);
     tm local{};
     localtime_r(&tv.tv_sec, &local);
-    std::string out = std::format("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour,
-                                  local.tm_min, local.tm_sec);
+    std::string out = std::format("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", local.tm_year + 1900, local.tm_mon + 1,
+                                  local.tm_mday, local.tm_hour, local.tm_min, local.tm_sec);
     if (tv.tv_usec != 0) out += std::format(".{:06}", static_cast<long>(tv.tv_usec));
     return out;
 }
@@ -343,9 +374,12 @@ TrackSignature track_signature(const TrackInfo &tracks) {
     for (const auto &[source, list] : tracks) {
         for (const media::ListedTrack &t : list) {
             const std::string key = t.source + "_" + t.type;
-            const auto it = std::find_if(out.counts.begin(), out.counts.end(), [&](const auto &c) { return c.first == key; });
-            if (it == out.counts.end()) out.counts.emplace_back(key, 1);
-            else ++it->second;
+            const auto it =
+                std::find_if(out.counts.begin(), out.counts.end(), [&](const auto &c) { return c.first == key; });
+            if (it == out.counts.end())
+                out.counts.emplace_back(key, 1);
+            else
+                ++it->second;
             ++out.total_tracks;
         }
     }
@@ -361,7 +395,10 @@ StructureSignature structure_signature(const TrackInfo &tracks) {
         StructureSignature::OfSource s;
         s.source = source;
         for (const media::ListedTrack &t : *list) {
-            auto *into = t.type == "video" ? &s.video : t.type == "audio" ? &s.audio : t.type == "subtitles" ? &s.subtitles : nullptr;
+            auto *into = t.type == "video"       ? &s.video
+                         : t.type == "audio"     ? &s.audio
+                         : t.type == "subtitles" ? &s.subtitles
+                                                 : nullptr;
             if (into) into->push_back({t.id, t.codec_id, t.lang});
         }
         out.structure.push_back(std::move(s));
@@ -372,12 +409,15 @@ StructureSignature structure_signature(const TrackInfo &tracks) {
     return out;
 }
 
-bool structures_compatible(const StructureSignature &a, const StructureSignature &b) { return !a.hash.empty() && a.hash == b.hash; }
+bool structures_compatible(const StructureSignature &a, const StructureSignature &b) {
+    return !a.hash.empty() && a.hash == b.hash;
+}
 
 // ---- a layout from rows ----
 
-LayoutData make_layout(const Job &job, std::vector<LayoutItem> rows, std::vector<std::string> attachment_sources, const TrackInfo &tracks,
-                       std::vector<SourceSettings> source_settings, std::string chapter_source) {
+LayoutData make_layout(const Job &job, std::vector<LayoutItem> rows, std::vector<std::string> attachment_sources,
+                       const TrackInfo &tracks, std::vector<SourceSettings> source_settings,
+                       std::string chapter_source) {
     LayoutData out;
     out.job_id = job_id(job);
     out.sources = job.sources;
@@ -402,7 +442,8 @@ LayoutData make_layout(const Job &job, std::vector<LayoutItem> rows, std::vector
 
 std::vector<LayoutItem> rows_in_order(const LayoutData &layout) {
     std::vector<LayoutItem> rows = layout.enhanced_layout;
-    std::stable_sort(rows.begin(), rows.end(), [](const LayoutItem &a, const LayoutItem &b) { return a.user_order_index < b.user_order_index; });
+    std::stable_sort(rows.begin(), rows.end(),
+                     [](const LayoutItem &a, const LayoutItem &b) { return a.user_order_index < b.user_order_index; });
     return rows;
 }
 
@@ -525,9 +566,12 @@ Result<LayoutData> parse_layout(std::string_view text) {
         if (!s.wrong.empty()) return fail(Msg::LayoutRefused, s.wrong);
     }
     if (const Json *v = f.find("source_settings")) {
-        if (!v->is_object()) return fail(Msg::LayoutRefused, "Layout: field 'source_settings' is not sources with their settings");
+        if (!v->is_object())
+            return fail(Msg::LayoutRefused, "Layout: field 'source_settings' is not sources with their settings");
         for (const auto &[source, set] : v->items()) {
-            if (!set.is_object()) return fail(Msg::LayoutRefused, std::format("Layout: the source settings of {} are not settings", source));
+            if (!set.is_object())
+                return fail(Msg::LayoutRefused,
+                            std::format("Layout: the source settings of {} are not settings", source));
             SourceSettings one;
             one.source = source;
             Fields s{set, std::format("Layout source settings of {}", source), {}, {}};
@@ -545,13 +589,19 @@ Result<LayoutData> parse_layout(std::string_view text) {
     return out;
 }
 
-std::string layouts_folder(const std::string &temp_root) { return (fs::path(temp_root) / "job_layouts").string(); }
-std::string layout_file(const std::string &folder, const std::string &id) { return (fs::path(folder) / (id + ".json")).string(); }
+std::string layouts_folder(const std::string &temp_root) {
+    return (fs::path(temp_root) / "job_layouts").string();
+}
+std::string layout_file(const std::string &folder, const std::string &id) {
+    return (fs::path(folder) / (id + ".json")).string();
+}
 
 Result<void> save_layout(const std::string &folder, LayoutData &layout, const std::string &timestamp) {
     std::error_code ec;
     fs::create_directories(folder, ec);
-    if (ec) return fail(Msg::LayoutSaveFailed, std::format("the layouts folder cannot be made: {}: {}", folder, ec.message()));
+    if (ec)
+        return fail(Msg::LayoutSaveFailed,
+                    std::format("the layouts folder cannot be made: {}: {}", folder, ec.message()));
     layout.saved_timestamp = timestamp.empty() ? now_isoformat() : timestamp;
     const std::string file = layout_file(folder, layout.job_id);
     const std::string beside = (fs::path(folder) / (layout.job_id + ".tmp")).string();
@@ -595,14 +645,17 @@ bool layout_exists(const std::string &folder, const std::string &id) {
 Result<void> delete_layout(const std::string &folder, const std::string &id) {
     std::error_code ec;
     fs::remove(layout_file(folder, id), ec);
-    if (ec) return fail(Msg::LayoutSaveFailed, std::format("the layout cannot be removed: {}: {}", layout_file(folder, id), ec.message()));
+    if (ec)
+        return fail(Msg::LayoutSaveFailed,
+                    std::format("the layout cannot be removed: {}: {}", layout_file(folder, id), ec.message()));
     return {};
 }
 
 Result<void> cleanup_layouts(const std::string &folder) {
     std::error_code ec;
     fs::remove_all(folder, ec);
-    if (ec) return fail(Msg::LayoutSaveFailed, std::format("the layouts cannot be removed: {}: {}", folder, ec.message()));
+    if (ec)
+        return fail(Msg::LayoutSaveFailed, std::format("the layouts cannot be removed: {}: {}", folder, ec.message()));
     return {};
 }
 
@@ -636,8 +689,8 @@ Result<LayoutData> paste_layout(const LayoutData &copied, const Job &target, con
         return fail(Msg::LayoutIncompatible,
                     std::format("Skipped pasting to {}: Incompatible track structure.",
                                 target.sources.empty() ? std::string() : py::path_name(target.sources.front().path)));
-    return make_layout(target, rows_for_target(copied.enhanced_layout, target), copied.attachment_sources, target_tracks, copied.source_settings,
-                       copied.chapter_source);
+    return make_layout(target, rows_for_target(copied.enhanced_layout, target), copied.attachment_sources,
+                       target_tracks, copied.source_settings, copied.chapter_source);
 }
 
 } // namespace vsg::jobs

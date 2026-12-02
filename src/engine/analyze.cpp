@@ -34,7 +34,9 @@ namespace vsg {
 
 namespace {
 
-void say(std::string text) { log_line({LogLevel::Info, Msg::None, {}, std::move(text), false}); }
+void say(std::string text) {
+    log_line({LogLevel::Info, Msg::None, {}, std::move(text), false});
+}
 
 // A line the Python app starts with an empty one.
 void say_after_gap(std::string text) {
@@ -47,7 +49,9 @@ void log_notes(std::vector<analysis::Note> &notes) {
     notes.clear();
 }
 
-double ms(Ms value) { return static_cast<double>(value.value); }
+double ms(Ms value) {
+    return static_cast<double>(value.value);
+}
 
 // Where a job writes, under the output folder: a batch's jobs into one
 // folder named after the folder their Source 1 files are in; a job added
@@ -107,17 +111,20 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue) {
         for (size_t j = 0; j < queue[e].jobs.size(); ++j) {
             ++number;
             if (cancel_.load()) {
-                log_msg(Msg::JobStopped, LogLevel::Warning, "[WORKER] Cancelled by user, stopping at job {}/{}", number, total);
+                log_msg(Msg::JobStopped, LogLevel::Warning, "[WORKER] Cancelled by user, stopping at job {}/{}", number,
+                        total);
                 stopped = true;
                 break;
             }
             const jobs::Job &job = queue[e].jobs[j];
             if (job.sources.empty() || job.sources.front().name != "Source 1") {
-                log_msg(Msg::JobFailed, LogLevel::Error, "[FATAL WORKER ERROR] Job {} is missing 'Source 1'. Skipping.", number);
+                log_msg(Msg::JobFailed, LogLevel::Error, "[FATAL WORKER ERROR] Job {} is missing 'Source 1'. Skipping.",
+                        number);
                 ++failed;
                 continue;
             }
-            const EventJobFinished done = analyze_job(queue[e], static_cast<int64_t>(e), static_cast<int64_t>(j), number, total);
+            const EventJobFinished done =
+                analyze_job(queue[e], static_cast<int64_t>(e), static_cast<int64_t>(j), number, total);
             send(done);
             say(std::format("--- Job Summary for {}: {} ---", done.name, py::upper_ascii(done.status)));
             if (done.status == "Analyzed") ++analyzed;
@@ -137,7 +144,8 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue) {
     return stopped ? Status::Cancelled : failed > 0 ? Status::Failed : Status::Ok;
 }
 
-EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, int64_t job_at, int64_t number, int64_t total) {
+EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, int64_t job_at, int64_t number,
+                                     int64_t total) {
     const jobs::Job &job = entry.jobs[static_cast<size_t>(job_at)];
     const std::string &source1 = job.sources.front().path;
     EventJobFinished done;
@@ -156,7 +164,8 @@ EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, 
     std::error_code ec;
     std::filesystem::create_directories(done.folder, ec);
     if (ec) {
-        fail(Msg::JobFolderFailed, std::format("The job's folder could not be made: {}: {}", done.folder, ec.message()));
+        fail(Msg::JobFolderFailed,
+             std::format("The job's folder could not be made: {}: {}", done.folder, ec.message()));
         return done;
     }
     done.log_file = done.folder + "/" + py::path_stem(source1) + ".log";
@@ -183,9 +192,10 @@ EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, 
         bool bundled;
     };
     std::vector<media::ToolInfo> ffmpeg_tools;
-    for (const Needed &tool : {Needed{"ffmpeg", true}, Needed{"ffprobe", true}, Needed{"mkvmerge", false}, Needed{"mkvextract", false},
-                               Needed{"mkvpropedit", false}}) {
-        media::ToolInfo found = media::find_tool(tool.name, settings_.get_text(std::string("tools.") + tool.name), tool.bundled);
+    for (const Needed &tool : {Needed{"ffmpeg", true}, Needed{"ffprobe", true}, Needed{"mkvmerge", false},
+                               Needed{"mkvextract", false}, Needed{"mkvpropedit", false}}) {
+        media::ToolInfo found =
+            media::find_tool(tool.name, settings_.get_text(std::string("tools.") + tool.name), tool.bundled);
         if (!found.found) {
             fail(Msg::JobToolMissing, std::format("[ERROR] Required tool '{}' not found in PATH.", tool.name));
             close();
@@ -198,12 +208,15 @@ EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, 
         // the build alone, as the Python app writes it (tool_version): of
         // "ffmpeg version n9.0.2-9-gcfc00ad114d Copyright ..." the third word
         const std::vector<std::string> words = py::split(tool.version);
-        const std::string build = words.size() >= 3 && words[1] == "version" ? words[2] : tool.version.empty() ? "unknown version" : tool.version;
+        const std::string build = words.size() >= 3 && words[1] == "version" ? words[2]
+                                  : tool.version.empty()                     ? "unknown version"
+                                                                             : tool.version;
         say(std::format("[Tools] {}: {} ({})", tool.name, tool.path, build));
     }
 
     // ---- the job's work folder ----
-    const auto now = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    const auto now =
+        std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     temp = std::format("{}/orch_{}_{}", folders.temp, py::path_stem(source1), now);
     std::filesystem::create_directories(temp, ec);
     if (ec) {
@@ -235,7 +248,8 @@ EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, 
     // (StepValidator.validate_analysis: for a job that is only analysed, no delay may be beyond an hour)
     for (const auto &[source, delay] : step.delays) {
         if (delay.value >= -3600000 && delay.value <= 3600000) continue;
-        done.error = std::format("Unreasonable delay for {}: {}ms. This likely indicates an analysis error.", source, delay.value);
+        done.error = std::format("Unreasonable delay for {}: {}ms. This likely indicates an analysis error.", source,
+                                 delay.value);
         log_line({LogLevel::Error, Msg::JobFailed, {}, "[FATAL] Analysis validation failed: " + done.error, false});
         log_line({LogLevel::Error, Msg::JobFailed, {}, "[FATAL ERROR] Job failed: " + done.error, false});
         close();
@@ -255,18 +269,22 @@ EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, 
     done.stepping_detected_disabled = std::move(step.stepping_detected_disabled);
     done.stepping_detected_separated = std::move(step.stepping_detected_separated);
     done.sync_stability = std::move(step.stability);
-    // what wants a look (the Python app gathers the same in its batch report: the jobs with steps, the jobs whose delay varies)
-    for (const std::string &source : done.stepping_sources) done.notes.push_back(std::format("{}: delays in steps (stepping correction is on)", source));
+    // what wants a look (the Python app gathers the same in its batch report: the jobs with steps, the jobs whose delay
+    // varies)
+    for (const std::string &source : done.stepping_sources)
+        done.notes.push_back(std::format("{}: delays in steps (stepping correction is on)", source));
     for (const std::string &source : done.stepping_detected_disabled)
         done.notes.push_back(std::format("{}: delays in steps, and stepping correction is off", source));
     for (const std::string &source : done.stepping_detected_separated)
         done.notes.push_back(std::format("{}: delays in steps; a separated source is not corrected", source));
     for (const analysis::SyncStability &stability : done.sync_stability) {
         if (!stability.variance_detected) continue;
-        done.notes.push_back(stability.is_stepping
-                                 ? std::format("{}: the delay varies inside its steps (by up to {:.3f} ms)", stability.source, stability.max_variance_ms)
-                                 : std::format("{}: the delay varies between windows (by up to {:.3f} ms, {} window(s) stand out)", stability.source,
-                                               stability.max_variance_ms, stability.outlier_count));
+        done.notes.push_back(
+            stability.is_stepping
+                ? std::format("{}: the delay varies inside its steps (by up to {:.3f} ms)", stability.source,
+                              stability.max_variance_ms)
+                : std::format("{}: the delay varies between windows (by up to {:.3f} ms, {} window(s) stand out)",
+                              stability.source, stability.max_variance_ms, stability.outlier_count));
     }
     close();
     return done;
@@ -287,7 +305,8 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
     // ---- Part 1: is a global shift required? ----
     const std::string sync_mode = settings_.get_text("analysis.sync_mode");
     bool has_secondary_audio = false;
-    for (const analysis::LayoutItem &item : layout) has_secondary_audio = has_secondary_audio || (item.type == "audio" && item.source != "Source 1");
+    for (const analysis::LayoutItem &item : layout)
+        has_secondary_audio = has_secondary_audio || (item.type == "audio" && item.source != "Source 1");
     say(std::string(60, '='));
     say(std::format("=== TIMING SYNC MODE: {} ===", py::upper_ascii(sync_mode)));
     say(std::string(60, '='));
@@ -339,7 +358,8 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
         if (choice.track) {
             source1_audio_delay = container->audio_delay(choice.track->track_id);
             if (source1_audio_delay.value != 0)
-                say(std::format("[Container Delay] Audio track {} relative delay (audio relative to video): {:+.1f}ms. This will be added to all "
+                say(std::format("[Container Delay] Audio track {} relative delay (audio relative to video): {:+.1f}ms. "
+                                "This will be added to all "
                                 "correlation results.",
                                 choice.track->track_id, ms(source1_audio_delay)));
         }
@@ -349,7 +369,8 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
 
     // ---- Step 2: every other source against Source 1 ----
     const bool videodiff_mode = settings_.get_text("analysis.correlation_method") == "VideoDiff";
-    say_after_gap(videodiff_mode ? "--- Running VideoDiff (Frame Matching) Analysis ---" : "--- Running Audio Correlation Analysis ---");
+    say_after_gap(videodiff_mode ? "--- Running VideoDiff (Frame Matching) Analysis ---"
+                                 : "--- Running Audio Correlation Analysis ---");
 
     std::map<std::string, std::string> sources; // by name, as the Python app sorts them
     for (const jobs::Source &source : job.sources) sources[source.name] = source.path;
@@ -366,12 +387,14 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
             if (status == Status::Cancelled) return (out.status = Status::Cancelled, out);
             if (status == Status::Failed || !measured) return failed(error.code, error.text);
             const analysis::VideoDiffResult &result = measured->result;
-            analysis::DelayChain chain = analysis::calculate_delay_chain(result.offset, result.raw_offset_ms, source1_video_delay, key);
+            analysis::DelayChain chain =
+                analysis::calculate_delay_chain(result.offset, result.raw_offset_ms, source1_video_delay, key);
             log_notes(chain.log);
-            say(std::format("[VideoDiff] Confidence: {} (inliers: {}/{}, residual: {:.1f}ms)", result.confidence, result.inlier_count,
-                            result.matched_frames, result.mean_residual_ms));
+            say(std::format("[VideoDiff] Confidence: {} (inliers: {}/{}, residual: {:.1f}ms)", result.confidence,
+                            result.inlier_count, result.matched_frames, result.mean_residual_ms));
             if (result.speed_drift_detected)
-                say("[VideoDiff] WARNING: Speed drift detected between sources. The offset is valid but timing may drift over the video duration.");
+                say("[VideoDiff] WARNING: Speed drift detected between sources. The offset is valid but timing may "
+                    "drift over the video duration.");
             out.delays[key] = chain.final_delay;
             out.raw_delays[key] = chain.final_raw_ms;
             continue;
@@ -379,28 +402,35 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
 
         // ---- by the audio ----
         const bool separated = false; // a source is separated when its own settings ask for it: not built yet
-        const std::string delay_mode = settings_.get_text(separated ? "analysis.delay_selection_mode_source_separated" : "analysis.delay_selection_mode");
-        say(separated ? "[Analysis Config] Source separation enabled - using:" : "[Analysis Config] Standard mode - using:");
-        say(std::format("  Correlation: {}", settings_.get_text(separated ? "analysis.correlation_method_source_separated" : "analysis.correlation_method")));
+        const std::string delay_mode = settings_.get_text(separated ? "analysis.delay_selection_mode_source_separated"
+                                                                    : "analysis.delay_selection_mode");
+        say(separated ? "[Analysis Config] Source separation enabled - using:"
+                      : "[Analysis Config] Standard mode - using:");
+        say(std::format("  Correlation: {}",
+                        settings_.get_text(separated ? "analysis.correlation_method_source_separated"
+                                                     : "analysis.correlation_method")));
         say(std::format("  Delay Mode: {}", delay_mode));
 
         const Result<media::MkvInfo> info = media::read_mkv_info(mkvmerge, file, tool_log_options(), &cancel_);
         if (cancel_.load()) return (out.status = Status::Cancelled, out);
         if (!info) {
-            log_msg(Msg::AnalysisSourceSkipped, LogLevel::Warning, "[WARN] Could not get stream info for {}. Skipping.", key);
+            log_msg(Msg::AnalysisSourceSkipped, LogLevel::Warning, "[WARN] Could not get stream info for {}. Skipping.",
+                    key);
             continue;
         }
         std::vector<media::MkvTrack> audio;
         for (const media::MkvTrack &track : info->tracks)
             if (track.type == "audio") audio.push_back(track);
         if (audio.empty()) {
-            log_msg(Msg::AnalysisSourceSkipped, LogLevel::Warning, "[WARN] No audio tracks found in {}. Skipping.", key);
+            log_msg(Msg::AnalysisSourceSkipped, LogLevel::Warning, "[WARN] No audio tracks found in {}. Skipping.",
+                    key);
             continue;
         }
         analysis::TrackChoice target = analysis::select_audio_track(audio, lang_others, std::nullopt, key);
         log_notes(target.log);
         if (!target.track) {
-            log_msg(Msg::AnalysisSourceSkipped, LogLevel::Warning, "[WARN] No suitable audio track found in {} for analysis. Skipping.", key);
+            log_msg(Msg::AnalysisSourceSkipped, LogLevel::Warning,
+                    "[WARN] No suitable audio track found in {} for analysis. Skipping.", key);
             continue;
         }
 
@@ -409,8 +439,9 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
         const auto ref_stream = info1 ? analysis::audio_stream_for(*info1, ref_lang.value_or("")) : std::nullopt;
         say(std::format("Using explicit target track index: {}", target.track->track_index));
         if (!ref_stream) return failed(Msg::JobFailed, "Could not locate required audio streams for correlation.");
-        say(std::format("Selected streams: REF (lang='{}', index={}), {} (explicit track {}, index={})", ref_lang.value_or("first"), ref_stream->first,
-                        py::upper_ascii(key), target.track->track_index, target.track->track_index));
+        say(std::format("Selected streams: REF (lang='{}', index={}), {} (explicit track {}, index={})",
+                        ref_lang.value_or("first"), ref_stream->first, py::upper_ascii(key), target.track->track_index,
+                        target.track->track_index));
 
         PairWork work;
         work.ref_path = source1;
@@ -425,21 +456,26 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
             // a source whose delays come in steps (AnalysisStep._handle_stepping)
             if (diagnosis.kind != analysis::DiagnosisKind::Stepping) return;
             bool gives_audio = false;
-            for (const analysis::LayoutItem &item : layout) gives_audio = gives_audio || (item.type == "audio" && item.source == key);
+            for (const analysis::LayoutItem &item : layout)
+                gives_audio = gives_audio || (item.type == "audio" && item.source == key);
             if (stepping_enabled && !separated) {
                 out.stepping_sources.push_back(key);
                 if (!gives_audio) {
                     say(std::format("[Stepping Detected] Found stepping in {}", key));
                     say("[Stepping] No audio tracks from this source are being merged");
-                    say(std::format("[Stepping] Using delay_selection_mode='{}' instead of first segment (stepping correction won't run)", delay_mode));
+                    say(std::format("[Stepping] Using delay_selection_mode='{}' instead of first segment (stepping "
+                                    "correction won't run)",
+                                    delay_mode));
                 }
                 // (with audio of this source in the layout, the first segment's delay is the
                 // source's: that comes with the layout and the correction itself)
             } else if (separated) {
                 out.stepping_detected_separated.push_back(key);
                 say(std::format("[Stepping Detected] Found stepping in {}", key));
-                say("[Stepping Disabled] Source separation is enabled - stepping correction is unreliable on separated stems");
-                say("[Stepping Disabled] Separated stems have different waveform characteristics that break stepping detection");
+                say("[Stepping Disabled] Source separation is enabled - stepping correction is unreliable on separated "
+                    "stems");
+                say("[Stepping Disabled] Separated stems have different waveform characteristics that break stepping "
+                    "detection");
                 say(std::format("[Stepping Disabled] Using delay_selection_mode='{}' instead", delay_mode));
             } else {
                 out.stepping_detected_disabled.push_back(key);
@@ -462,28 +498,28 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
             for (const analysis::WindowResult &result : results) accepted += result.accepted ? 1 : 0;
             const int64_t windows = static_cast<int64_t>(results.size());
             const double min_accepted_pct = settings_.get_number("analysis.min_accepted_pct");
-            const int64_t required = std::max<int64_t>(10, static_cast<int64_t>(static_cast<double>(windows) * min_accepted_pct / 100.0));
-            return failed(Msg::JobFailed,
-                          std::format("Analysis failed for {}: Could not determine a reliable delay.\n"
-                                      "  - Accepted windows: {}\n"
-                                      "  - Minimum required: {} ({:.0f}% of {})\n"
-                                      "  - Total windows scanned: {}\n"
-                                      "  - Match threshold: {}%\n"
-                                      "\n"
-                                      "Possible causes:\n"
-                                      "  - Audio quality is too poor for reliable correlation\n"
-                                      "  - Audio tracks are not from the same source material\n"
-                                      "  - Excessive noise or compression artifacts\n"
-                                      "  - Wrong language tracks selected for analysis\n"
-                                      "\n"
-                                      "Solutions:\n"
-                                      "  - Try lowering the \"Minimum Match %\" threshold\n"
-                                      "  - Try a smaller window size or hop size\n"
-                                      "  - Try selecting different audio tracks\n"
-                                      "  - Use VideoDiff mode instead of Audio Correlation\n"
-                                      "  - Check that both files are from the same video source",
-                                      key, accepted, required, min_accepted_pct, windows, windows,
-                                      py::repr_float(settings_.get_number("analysis.min_match_pct"))));
+            const int64_t required =
+                std::max<int64_t>(10, static_cast<int64_t>(static_cast<double>(windows) * min_accepted_pct / 100.0));
+            return failed(Msg::JobFailed, std::format("Analysis failed for {}: Could not determine a reliable delay.\n"
+                                                      "  - Accepted windows: {}\n"
+                                                      "  - Minimum required: {} ({:.0f}% of {})\n"
+                                                      "  - Total windows scanned: {}\n"
+                                                      "  - Match threshold: {}%\n"
+                                                      "\n"
+                                                      "Possible causes:\n"
+                                                      "  - Audio quality is too poor for reliable correlation\n"
+                                                      "  - Audio tracks are not from the same source material\n"
+                                                      "  - Excessive noise or compression artifacts\n"
+                                                      "  - Wrong language tracks selected for analysis\n"
+                                                      "\n"
+                                                      "Solutions:\n"
+                                                      "  - Try lowering the \"Minimum Match %\" threshold\n"
+                                                      "  - Try a smaller window size or hop size\n"
+                                                      "  - Try selecting different audio tracks\n"
+                                                      "  - Use VideoDiff mode instead of Audio Correlation\n"
+                                                      "  - Check that both files are from the same video source",
+                                                      key, accepted, required, min_accepted_pct, windows, windows,
+                                                      py::repr_float(settings_.get_number("analysis.min_match_pct"))));
         }
 
         if (measured->stability) out.stability.push_back(*measured->stability);
@@ -491,30 +527,36 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
         // the delay chain: the measured delay and the container delay of the Source 1 track it was measured against
         Ms container_delay = source1_audio_delay;
         if (container && info1) {
-            analysis::TrackDelay actual = analysis::find_actual_correlation_track_delay(*container, &*info1, std::nullopt, lang_source1, source1_audio_delay);
+            analysis::TrackDelay actual = analysis::find_actual_correlation_track_delay(
+                *container, &*info1, std::nullopt, lang_source1, source1_audio_delay);
             log_notes(actual.log);
             container_delay = actual.delay;
         }
-        analysis::DelayChain chain = analysis::calculate_delay_chain(measured->delay->rounded, measured->delay->raw_ms, container_delay, key);
+        analysis::DelayChain chain =
+            analysis::calculate_delay_chain(measured->delay->rounded, measured->delay->raw_ms, container_delay, key);
         log_notes(chain.log);
         out.delays[key] = chain.final_delay;
         out.raw_delays[key] = chain.final_raw_ms;
 
-        // what the results showed besides one delay (AnalysisStep._record_drift_flags), for a source none of whose tracks is merged
+        // what the results showed besides one delay (AnalysisStep._record_drift_flags), for a source none of whose
+        // tracks is merged
         switch (measured->diagnosis.kind) {
         case analysis::DiagnosisKind::Uniform: break;
         case analysis::DiagnosisKind::PalDrift:
-            say(std::format("[PAL Drift Detected] PAL drift detected in {}, but no audio tracks from this source are being used. Skipping PAL "
+            say(std::format("[PAL Drift Detected] PAL drift detected in {}, but no audio tracks from this source are "
+                            "being used. Skipping PAL "
                             "correction for {}.",
                             key, key));
             break;
         case analysis::DiagnosisKind::LinearDrift:
-            say(std::format("[Linear Drift Detected] Linear drift detected in {}, but no audio tracks from this source are being used. Skipping "
+            say(std::format("[Linear Drift Detected] Linear drift detected in {}, but no audio tracks from this source "
+                            "are being used. Skipping "
                             "linear drift correction for {}.",
                             key, key));
             break;
         case analysis::DiagnosisKind::Stepping:
-            say(std::format("[Stepping Detected] Stepping detected in {}, but no audio or subtitle tracks from this source are being used. Skipping "
+            say(std::format("[Stepping Detected] Stepping detected in {}, but no audio or subtitle tracks from this "
+                            "source are being used. Skipping "
                             "stepping correction.",
                             key));
             break;
@@ -525,7 +567,8 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
     out.delays["Source 1"] = Ms(0);
     out.raw_delays["Source 1"] = 0.0;
     say_after_gap("--- Calculating Global Shift ---");
-    analysis::GlobalShift shift = analysis::calculate_global_shift(out.delays, out.raw_delays, layout, container ? &*container : nullptr, shift_required);
+    analysis::GlobalShift shift = analysis::calculate_global_shift(out.delays, out.raw_delays, layout,
+                                                                   container ? &*container : nullptr, shift_required);
     log_notes(shift.log);
     if (shift.applied) {
         analysis::ShiftedDelays shifted = analysis::apply_global_shift_to_delays(out.delays, out.raw_delays, shift);
@@ -533,11 +576,13 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
         out.delays = std::move(shifted.delays);
         out.raw_delays = std::move(shifted.raw_delays);
         if (container && info1) {
-            say(std::format("[Delay] Source 1 container delays (will have +{}ms added during mux):", shift.shift.value));
+            say(std::format("[Delay] Source 1 container delays (will have +{}ms added during mux):",
+                            shift.shift.value));
             for (const media::MkvTrack &track : info1->tracks) {
                 if (track.type != "audio" && track.type != "video") continue;
                 const Ms delay = track.type == "audio" ? container->audio_delay(track.id) : container->video_delay;
-                say(std::format("  - Track {} ({}): {:+.1f}ms -> {:+.1f}ms{}", track.id, track.type, ms(delay), ms(delay + shift.shift),
+                say(std::format("  - Track {} ({}): {:+.1f}ms -> {:+.1f}ms{}", track.id, track.type, ms(delay),
+                                ms(delay + shift.shift),
                                 track.type == "video" ? " (will be ignored - video defines timeline)" : ""));
             }
         }
@@ -545,10 +590,13 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
     out.global_shift = shift.shift;
     out.raw_global_shift_ms = shift.raw_shift_ms;
 
-    say_after_gap(std::format("[Delay] === FINAL DELAYS (Sync Mode: {}, Global Shift: +{}ms) ===", py::upper_ascii(sync_mode), shift.shift.value));
-    for (const auto &[key, delay] : out.delays) say(std::format("  - {}: {:+d}ms (raw: {:+.6f}ms)", key, delay.value, out.raw_delays[key]));
+    say_after_gap(std::format("[Delay] === FINAL DELAYS (Sync Mode: {}, Global Shift: +{}ms) ===",
+                              py::upper_ascii(sync_mode), shift.shift.value));
+    for (const auto &[key, delay] : out.delays)
+        say(std::format("  - {}: {:+d}ms (raw: {:+.6f}ms)", key, delay.value, out.raw_delays[key]));
     if (sync_mode == "allow_negative" && shift.shift.value == 0) {
-        say_after_gap("[INFO] Negative delays retained (allow_negative mode). Secondary sources may have negative delays.");
+        say_after_gap(
+            "[INFO] Negative delays retained (allow_negative mode). Secondary sources may have negative delays.");
     } else if (shift.shift.value > 0) {
         say_after_gap(std::format("[INFO] All delays shifted by +{}ms to eliminate negatives.", shift.shift.value));
     }

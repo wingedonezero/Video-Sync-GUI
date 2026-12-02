@@ -12,7 +12,9 @@ namespace {
 // Python's round(), which sends an exact half to the even neighbour (2.5 -> 2,
 // 3.5 -> 4, -1001.5 -> -1002). Not "half up": the two differ on exact halves,
 // and the output must match the Python app's.
-Ms round_like_python(double ms) { return Ms(py::round_half_even(ms)); }
+Ms round_like_python(double ms) {
+    return Ms(py::round_half_even(ms));
+}
 
 // The source whose delay applies to a track: its own, or for an external
 // subtitle the source it is synced to (which may be absent).

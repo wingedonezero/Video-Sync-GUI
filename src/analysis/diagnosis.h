@@ -110,8 +110,8 @@ struct Diagnosis {
 // framerate: the reference video's average frames per second (0 when not
 // known). codec_id: the codec of the audio track being synced, for how
 // strict the drift test is (lossless codecs get tighter limits).
-Diagnosis diagnose_audio_issue(std::span<const WindowResult> results, const DiagnosisSettings &settings, double framerate,
-                               std::string_view codec_id);
+Diagnosis diagnose_audio_issue(std::span<const WindowResult> results, const DiagnosisSettings &settings,
+                               double framerate, std::string_view codec_id);
 
 // The straight line through (x, y) by least squares: slope and intercept.
 struct Line {

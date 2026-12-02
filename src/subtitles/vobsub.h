@@ -24,10 +24,10 @@
 namespace vsg::subtitles {
 
 // Timing rules, as SubtitleEdit has them.
-inline constexpr int64_t kVobSubMinGapMs = 24;            // between a subtitle with no stop time and the next
-inline constexpr int64_t kVobSubMaxDurationMs = 8000;     // no subtitle is shown longer
-inline constexpr int64_t kVobSubMinDurationMs = 1000;     // for a subtitle with no stop time of its own
-inline constexpr int64_t kVobSubLastDurationMs = 3000;    // the last subtitle, when it has no stop time
+inline constexpr int64_t kVobSubMinGapMs = 24;         // between a subtitle with no stop time and the next
+inline constexpr int64_t kVobSubMaxDurationMs = 8000;  // no subtitle is shown longer
+inline constexpr int64_t kVobSubMinDurationMs = 1000;  // for a subtitle with no stop time of its own
+inline constexpr int64_t kVobSubLastDurationMs = 3000; // the last subtitle, when it has no stop time
 
 // Reads a VobSub track given either of its two files (the other is looked
 // for beside it). What cannot be read is told in the result's errors and

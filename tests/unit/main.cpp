@@ -113,37 +113,38 @@ void record_failure(const char *file, int line, const std::string &what) {
 
 } // namespace unit
 
-int run_pytext_cases(const char *path); // pytext_cases.cpp
-int run_analysis_cases(const char *path); // analysis_cases.cpp
-int run_crmath_cases(const char *path);   // crmath_cases.cpp
-int run_subtitles_cases(const char *path); // subtitles_cases.cpp
-int run_encoding_cases(const char *path);  // encoding_cases.cpp
-int run_frame_cases(const char *path);     // frame_cases.cpp
-int run_sync_cases(const char *path);      // sync_cases.cpp
-int run_style_cases(const char *path);     // style_cases.cpp
-int run_extras_cases(const char *path);    // extras_cases.cpp
-int run_audio_cases(const char *path, const char *work); // audio_cases.cpp
-int dump_frame_file(const char *family, const char *path); // audio_cases.cpp
-int dialnorm_file(const char *path);                       // audio_cases.cpp
-int opus_file(const char *path);                           // audio_cases.cpp
+int run_pytext_cases(const char *path);                                                     // pytext_cases.cpp
+int run_analysis_cases(const char *path);                                                   // analysis_cases.cpp
+int run_crmath_cases(const char *path);                                                     // crmath_cases.cpp
+int run_subtitles_cases(const char *path);                                                  // subtitles_cases.cpp
+int run_encoding_cases(const char *path);                                                   // encoding_cases.cpp
+int run_frame_cases(const char *path);                                                      // frame_cases.cpp
+int run_sync_cases(const char *path);                                                       // sync_cases.cpp
+int run_style_cases(const char *path);                                                      // style_cases.cpp
+int run_extras_cases(const char *path);                                                     // extras_cases.cpp
+int run_audio_cases(const char *path, const char *work);                                    // audio_cases.cpp
+int dump_frame_file(const char *family, const char *path);                                  // audio_cases.cpp
+int dialnorm_file(const char *path);                                                        // audio_cases.cpp
+int opus_file(const char *path);                                                            // audio_cases.cpp
 int frame_index_file(const char *video, const char *index_path, const char *timecodes_out); // media_cases.cpp
-int run_match_cases(const char *path);     // match_cases.cpp
-int run_audit_cases(const char *path);     // audit_cases.cpp
-int image_subs_file(const char *path);     // image_cases.cpp
-int run_bitmap_cases(const char *path);    // bitmap_cases.cpp
-int run_ocr_cases(const char *path);       // ocr_cases.cpp
-int run_ocr_output_cases(const char *path); // ocr_cases.cpp
-int run_font_cases(const char *path);      // font_cases.cpp
-int run_ocr_tools_cases(const char *path); // ocr_tools_cases.cpp
-int run_layout_cases(const char *path, const char *folder); // layout_cases.cpp
-int run_ocr_dicts_cases(const char *path); // ocr_dicts_cases.cpp
-int run_log_cases(const char *folder);     // log_cases.cpp
-int run_pyregex_cases(const char *path);     // ocr_fixups_cases.cpp
-int run_ocr_fixups_cases(const char *path);  // ocr_fixups_cases.cpp
-int run_ocr_debug_cases(const char *path);   // ocr_debug_cases.cpp
-int frames_raw(const char *video, const char *index_path, const char *first, const char *last, const char *out_path); // media_cases.cpp
-int frames_file(const char *video, const char *index_path, const char *numbers_path);              // media_cases.cpp
-int run_video_props_cases(const char *path);                                               // media_cases.cpp
+int run_match_cases(const char *path);                                                      // match_cases.cpp
+int run_audit_cases(const char *path);                                                      // audit_cases.cpp
+int image_subs_file(const char *path);                                                      // image_cases.cpp
+int run_bitmap_cases(const char *path);                                                     // bitmap_cases.cpp
+int run_ocr_cases(const char *path);                                                        // ocr_cases.cpp
+int run_ocr_output_cases(const char *path);                                                 // ocr_cases.cpp
+int run_font_cases(const char *path);                                                       // font_cases.cpp
+int run_ocr_tools_cases(const char *path);                                                  // ocr_tools_cases.cpp
+int run_layout_cases(const char *path, const char *folder);                                 // layout_cases.cpp
+int run_ocr_dicts_cases(const char *path);                                                  // ocr_dicts_cases.cpp
+int run_log_cases(const char *folder);                                                      // log_cases.cpp
+int run_pyregex_cases(const char *path);                                                    // ocr_fixups_cases.cpp
+int run_ocr_fixups_cases(const char *path);                                                 // ocr_fixups_cases.cpp
+int run_ocr_debug_cases(const char *path);                                                  // ocr_debug_cases.cpp
+int frames_raw(const char *video, const char *index_path, const char *first, const char *last,
+               const char *out_path);                                                 // media_cases.cpp
+int frames_file(const char *video, const char *index_path, const char *numbers_path); // media_cases.cpp
+int run_video_props_cases(const char *path);                                          // media_cases.cpp
 
 int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "pytext") == 0) return run_pytext_cases(argv[2]);
@@ -156,11 +157,13 @@ int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "style-ops") == 0) return run_style_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "track-extras") == 0) return run_extras_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "video-props") == 0) return run_video_props_cases(argv[2]);
-    if ((argc == 3 || argc == 4) && std::strcmp(argv[1], "audio") == 0) return run_audio_cases(argv[2], argc == 4 ? argv[3] : nullptr);
+    if ((argc == 3 || argc == 4) && std::strcmp(argv[1], "audio") == 0)
+        return run_audio_cases(argv[2], argc == 4 ? argv[3] : nullptr);
     if (argc == 4 && std::strcmp(argv[1], "frames-file") == 0) return dump_frame_file(argv[2], argv[3]);
     if (argc == 3 && std::strcmp(argv[1], "dialnorm-file") == 0) return dialnorm_file(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "opus-file") == 0) return opus_file(argv[2]);
-    if ((argc == 4 || argc == 5) && std::strcmp(argv[1], "frame-index") == 0) return frame_index_file(argv[2], argv[3], argc == 5 ? argv[4] : nullptr);
+    if ((argc == 4 || argc == 5) && std::strcmp(argv[1], "frame-index") == 0)
+        return frame_index_file(argv[2], argv[3], argc == 5 ? argv[4] : nullptr);
     if (argc == 3 && std::strcmp(argv[1], "frame-match") == 0) return run_match_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "frame-audit") == 0) return run_audit_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "image-subs") == 0) return image_subs_file(argv[2]);
@@ -175,7 +178,8 @@ int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "pyregex") == 0) return run_pyregex_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "ocr-fixups") == 0) return run_ocr_fixups_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "ocr-debug") == 0) return run_ocr_debug_cases(argv[2]);
-    if (argc == 7 && std::strcmp(argv[1], "frames-raw") == 0) return frames_raw(argv[2], argv[3], argv[4], argv[5], argv[6]);
+    if (argc == 7 && std::strcmp(argv[1], "frames-raw") == 0)
+        return frames_raw(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 5 && std::strcmp(argv[1], "frames") == 0) return frames_file(argv[2], argv[3], argv[4]);
     if (argc == 3 && std::strcmp(argv[1], "hold-child") == 0) {
         std::string script = std::string("echo $$ > '") + argv[2] + "'; exec sleep 300";

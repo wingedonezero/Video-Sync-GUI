@@ -48,7 +48,9 @@ enum class Rounding { Floor, Round, Ceil };
 // too large for 64 bits (Python has no limit; no time is that large).
 inline std::optional<int64_t> rounded(double value, Rounding how) {
     if (!std::isfinite(value)) return std::nullopt;
-    const double whole = how == Rounding::Floor ? std::floor(value) : how == Rounding::Ceil ? std::ceil(value) : std::nearbyint(value);
+    const double whole = how == Rounding::Floor  ? std::floor(value)
+                         : how == Rounding::Ceil ? std::ceil(value)
+                                                 : std::nearbyint(value);
     if (whole >= 9223372036854775808.0 || whole < -9223372036854775808.0) return std::nullopt;
     return static_cast<int64_t>(whole);
 }
@@ -81,8 +83,8 @@ inline std::string text_of(std::string_view bytes, Data &data) {
 // work with (Python stops on a time that is not a finite number).
 inline bool times_are_finite(const std::vector<Event> &events) {
     for (const Event &event : events)
-        if (!event.is_comment && !(std::isfinite(event.start_ms) && std::isfinite(event.end_ms) && std::fabs(event.start_ms) < 9.0e15 &&
-                                   std::fabs(event.end_ms) < 9.0e15))
+        if (!event.is_comment && !(std::isfinite(event.start_ms) && std::isfinite(event.end_ms) &&
+                                   std::fabs(event.start_ms) < 9.0e15 && std::fabs(event.end_ms) < 9.0e15))
             return false;
     return true;
 }

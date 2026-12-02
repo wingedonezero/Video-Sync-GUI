@@ -30,7 +30,9 @@ namespace {
 using torch::Tensor;
 
 // Python's .item() on a 32-bit value: the same value as a 64-bit float.
-double item(const Tensor &value) { return value.item<double>(); }
+double item(const Tensor &value) {
+    return value.item<double>();
+}
 
 // ---------------------------------------------------------------- shared
 
@@ -121,7 +123,6 @@ int64_t transform_size(const Tensor &ref, const Tensor &tgt) {
     const int64_t n = ref.size(0) + tgt.size(0) - 1;
     return int64_t{1} << std::bit_width(static_cast<uint64_t>(n - 1));
 }
-
 
 // ---------------------------------------------------------------- methods
 
@@ -269,7 +270,9 @@ Tensor spectrogram(const Tensor &wave, const Tensor &window, double power) {
 }
 
 // A curve brought to zero mean and unit spread.
-Tensor normalised(const Tensor &curve) { return (curve - torch::mean(curve)) / (torch::std(curve) + 1e-9); }
+Tensor normalised(const Tensor &curve) {
+    return (curve - torch::mean(curve)) / (torch::std(curve) + 1e-9);
+}
 
 // The end both feature methods share: GCC-PHAT on the two curves.
 Found correlate_curves(const Tensor &ref_curve, const Tensor &tgt_curve, int64_t rate) {
@@ -351,7 +354,9 @@ nlohmann::json read_request(const char *path) {
 }
 
 // null for a number JSON cannot hold
-nlohmann::json number(double value) { return std::isfinite(value) ? nlohmann::json(value) : nlohmann::json(nullptr); }
+nlohmann::json number(double value) {
+    return std::isfinite(value) ? nlohmann::json(value) : nlohmann::json(nullptr);
+}
 
 } // namespace
 
@@ -365,7 +370,8 @@ int task_correlate(const char *request_path) {
     const std::vector<std::string> names = request.at("methods").get<std::vector<std::string>>();
     const bool scc_peak_fit = request.value("scc_peak_fit", false);
     const torch::Dtype real = request.value("float64", false) ? torch::kFloat64 : torch::kFloat32;
-    if (rate <= 0 || window <= 0 || ref_samples < 0 || tgt_samples < 0) throw std::runtime_error("the request's sizes are not valid");
+    if (rate <= 0 || window <= 0 || ref_samples < 0 || tgt_samples < 0)
+        throw std::runtime_error("the request's sizes are not valid");
     if (names.empty()) throw std::runtime_error("the request names no method");
     std::vector<Method> methods;
     for (const std::string &name : names) methods.push_back(method_from_name(name));
@@ -379,11 +385,14 @@ int task_correlate(const char *request_path) {
     if (request.contains("memory_share")) {
         const double share = request.at("memory_share").get<double>();
         if (!(share > 0.0 && share <= 1.0)) throw std::runtime_error("memory_share must be above 0 and at most 1");
-        ::setenv("PYTORCH_ALLOC_CONF", ("per_process_memory_fraction:" + std::to_string(share)).c_str(), /*overwrite=*/0);
+        ::setenv("PYTORCH_ALLOC_CONF", ("per_process_memory_fraction:" + std::to_string(share)).c_str(),
+                 /*overwrite=*/0);
     }
 
-    const Input ref_input(request.at("ref").at("path").get<std::string>(), static_cast<size_t>(ref_samples) * sizeof(float));
-    const Input tgt_input(request.at("tgt").at("path").get<std::string>(), static_cast<size_t>(tgt_samples) * sizeof(float));
+    const Input ref_input(request.at("ref").at("path").get<std::string>(),
+                          static_cast<size_t>(ref_samples) * sizeof(float));
+    const Input tgt_input(request.at("tgt").at("path").get<std::string>(),
+                          static_cast<size_t>(tgt_samples) * sizeof(float));
     // torch wants a pointer it could write through; the windows are only read
     float *ref_pcm = const_cast<float *>(static_cast<const float *>(ref_input.data()));
     float *tgt_pcm = const_cast<float *>(static_cast<const float *>(tgt_input.data()));
@@ -420,12 +429,14 @@ int task_correlate(const char *request_path) {
         const Tensor tgt = torch::from_blob(tgt_pcm + starts[i], {window}, torch::kFloat32).to(device).to(real);
         for (size_t m = 0; m < methods.size(); m++) {
             const auto began = std::chrono::steady_clock::now();
-            const Found found = find(methods[m], ref, tgt); // (ends by reading values off the card, so the time is whole)
+            const Found found =
+                find(methods[m], ref, tgt); // (ends by reading values off the card, so the time is whole)
             seconds[m] += std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
             delays[m].push_back(found.delay_ms);
             confidences[m].push_back(found.confidence);
         }
-        if ((i + 1) % report_every == 0) worker::send_progress(static_cast<double>(i + 1) / static_cast<double>(starts.size()));
+        if ((i + 1) % report_every == 0)
+            worker::send_progress(static_cast<double>(i + 1) / static_cast<double>(starts.size()));
     }
 
     nlohmann::json runs = nlohmann::json::array();
@@ -433,7 +444,8 @@ int task_correlate(const char *request_path) {
         nlohmann::json delay_ms = nlohmann::json::array(), confidence = nlohmann::json::array();
         for (const double value : delays[m]) delay_ms.push_back(number(value));
         for (const double value : confidences[m]) confidence.push_back(number(value));
-        runs.push_back({{"method", names[m]}, {"delay_ms", delay_ms}, {"confidence", confidence}, {"seconds", seconds[m]}});
+        runs.push_back(
+            {{"method", names[m]}, {"delay_ms", delay_ms}, {"confidence", confidence}, {"seconds", seconds[m]}});
     }
     worker::send_result({{"device", on_gpu ? "cuda" : "cpu"}, {"runs", runs}});
     return 0;

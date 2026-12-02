@@ -8,7 +8,9 @@ namespace vsg::analysis {
 
 namespace {
 
-Note info(std::string text) { return {LogLevel::Info, Msg::None, std::move(text)}; }
+Note info(std::string text) {
+    return {LogLevel::Info, Msg::None, std::move(text)};
+}
 
 // A delay as the Python app would print it: a whole number, except Source 1's
 // container delays when the file has no video track, which are floats there
@@ -36,7 +38,8 @@ GlobalShift calculate_global_shift(const std::map<std::string, Ms> &source_delay
             if (found == source_delays.end()) continue;
             const int64_t delay = found->second.value;
             // a delay already in the list is not taken again, whichever source it is from
-            if (std::any_of(delays.begin(), delays.end(), [&](const Considered &c) { return c.value == delay; })) continue;
+            if (std::any_of(delays.begin(), delays.end(), [&](const Considered &c) { return c.value == delay; }))
+                continue;
             delays.push_back({delay, false});
             if (const auto raw = raw_source_delays.find(item.source); raw != raw_source_delays.end())
                 raw_delays.push_back(raw->second);
@@ -45,7 +48,8 @@ GlobalShift calculate_global_shift(const std::map<std::string, Ms> &source_delay
         if (container && std::any_of(container->audio_delays.begin(), container->audio_delays.end(),
                                      [](const auto &d) { return d.second.value != 0; })) {
             // Only the rounded list gets these (the Python app adds them to no raw list).
-            for (const auto &[id, delay] : container->audio_delays) delays.push_back({delay.value, !container->has_video});
+            for (const auto &[id, delay] : container->audio_delays)
+                delays.push_back({delay.value, !container->has_video});
             out.log.push_back(info("  - Considering Source 1 audio container delays (video delays ignored)."));
         }
     }
@@ -73,7 +77,8 @@ GlobalShift calculate_global_shift(const std::map<std::string, Ms> &source_delay
 }
 
 ShiftedDelays apply_global_shift_to_delays(const std::map<std::string, Ms> &source_delays,
-                                           const std::map<std::string, double> &raw_source_delays, const GlobalShift &shift) {
+                                           const std::map<std::string, double> &raw_source_delays,
+                                           const GlobalShift &shift) {
     ShiftedDelays out;
     if (!shift.applied) {
         out.delays = source_delays;
@@ -85,9 +90,9 @@ ShiftedDelays apply_global_shift_to_delays(const std::map<std::string, Ms> &sour
         const double raw = raw_source_delays.at(source);
         out.delays[source] = delay + shift.shift;
         out.raw_delays[source] = raw + shift.raw_shift_ms;
-        out.log.push_back(info(std::format("  - {}: {:+.1f}ms → {:+.1f}ms (raw: {:+.3f}ms → {:+.3f}ms)", source,
-                                           static_cast<double>(delay.value), static_cast<double>(out.delays[source].value), raw,
-                                           out.raw_delays[source])));
+        out.log.push_back(info(std::format(
+            "  - {}: {:+.1f}ms → {:+.1f}ms (raw: {:+.3f}ms → {:+.3f}ms)", source, static_cast<double>(delay.value),
+            static_cast<double>(out.delays[source].value), raw, out.raw_delays[source])));
     }
     return out;
 }

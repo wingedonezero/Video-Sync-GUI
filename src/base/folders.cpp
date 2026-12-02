@@ -4,7 +4,9 @@
 
 namespace vsg {
 
-std::string default_settings_file(const std::string &program_dir) { return program_dir + "/.config/vsg.toml"; }
+std::string default_settings_file(const std::string &program_dir) {
+    return program_dir + "/.config/vsg.toml";
+}
 
 Folders resolve_folders(const Settings &settings, const std::string &program_dir, const std::string &settings_file) {
     namespace fs = std::filesystem;

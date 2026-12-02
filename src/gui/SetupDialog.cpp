@@ -21,13 +21,21 @@
 
 namespace {
 
-QString text(const std::string &s) { return QString::fromStdString(s); }
-template <class List> int count(const List &list) { return static_cast<int>(list.size()); }
+QString text(const std::string &s) {
+    return QString::fromStdString(s);
+}
+template <class List> int count(const List &list) {
+    return static_cast<int>(list.size());
+}
 
 // "V", "A", "S": the first letter of a track's type
-QString letter(const std::string &type) { return type.empty() ? QStringLiteral("?") : QString(text(type).at(0).toUpper()); }
+QString letter(const std::string &type) {
+    return type.empty() ? QStringLiteral("?") : QString(text(type).at(0).toUpper());
+}
 
-QString fileName(const std::string &path) { return QFileInfo(text(path)).fileName(); }
+QString fileName(const std::string &path) {
+    return QFileInfo(text(path)).fileName();
+}
 
 // a list row that cannot be taken: grey, not to be picked
 void switchOff(QListWidgetItem *item, const QString &why) {
@@ -43,7 +51,9 @@ void later(QWidget *widget) {
 }
 
 // how many names a JSON object's text holds (a row's font replacements)
-qsizetype namesIn(const std::string &jsonText) { return QJsonDocument::fromJson(QByteArray::fromStdString(jsonText)).object().size(); }
+qsizetype namesIn(const std::string &jsonText) {
+    return QJsonDocument::fromJson(QByteArray::fromStdString(jsonText)).object().size();
+}
 
 } // namespace
 
@@ -88,10 +98,16 @@ struct SetupDialog::Row : QWidget {
 
     void show(const vsg::jobs::LayoutItem &t, const vsg::jobs::Setup &setup) {
         const bool subs = t.type == "subtitles", audio = t.type == "audio";
-        const QString lang = !t.custom_lang.empty() && t.custom_lang != t.lang ? QStringLiteral(" → ") + text(t.custom_lang) : QString();
-        QString line = QStringLiteral("[%1] [%2-%3] %4%5").arg(text(t.source), letter(t.type)).arg(t.id).arg(text(t.description.empty() ? t.codec_id : t.description), lang);
+        const QString lang =
+            !t.custom_lang.empty() && t.custom_lang != t.lang ? QStringLiteral(" → ") + text(t.custom_lang) : QString();
+        QString line = QStringLiteral("[%1] [%2-%3] %4%5")
+                           .arg(text(t.source), letter(t.type))
+                           .arg(t.id)
+                           .arg(text(t.description.empty() ? t.codec_id : t.description), lang);
         if (t.is_generated)
-            line += SetupDialog::tr(" [Generated from %1 Track %2]").arg(text(t.source), t.source_track_id ? QString::number(*t.source_track_id) : QStringLiteral("N/A"));
+            line += SetupDialog::tr(" [Generated from %1 Track %2]")
+                        .arg(text(t.source),
+                             t.source_track_id ? QString::number(*t.source_track_id) : QStringLiteral("N/A"));
         summary->setText(line);
 
         // what is set for the row's source (another source than Source 1: which of its tracks is measured)
@@ -110,7 +126,8 @@ struct SetupDialog::Row : QWidget {
         if (!lang.isEmpty()) marks << SetupDialog::tr("Lang: %1").arg(text(t.custom_lang));
         if (!t.custom_name.empty()) {
             const QString custom = text(t.custom_name);
-            marks << SetupDialog::tr("Name: %1").arg(custom.size() <= 20 ? custom : custom.left(17) + QStringLiteral("..."));
+            marks << SetupDialog::tr("Name: %1")
+                         .arg(custom.size() <= 20 ? custom : custom.left(17) + QStringLiteral("..."));
         }
         badges->setText(marks.join(QStringLiteral(" | ")));
         badges->setVisible(!marks.isEmpty());
@@ -118,7 +135,8 @@ struct SetupDialog::Row : QWidget {
         QStringList parts;
         if (ofSource) {
             QStringList how;
-            if (ofSource->correlation_source_track) how << SetupDialog::tr("Using Track %1").arg(*ofSource->correlation_source_track);
+            if (ofSource->correlation_source_track)
+                how << SetupDialog::tr("Using Track %1").arg(*ofSource->correlation_source_track);
             if (ofSource->use_source_separation) how << SetupDialog::tr("Source Separation");
             parts << QStringLiteral("🎯 ") + how.join(QStringLiteral(", "));
         }
@@ -127,7 +145,8 @@ struct SetupDialog::Row : QWidget {
             if (t.perform_ocr) parts << QStringLiteral("OCR");
             if (t.convert_to_ass) parts << QStringLiteral("→ASS");
             if (t.rescale) parts << SetupDialog::tr("Rescale");
-            if (qAbs(t.size_multiplier - 1.0) > 1e-6) parts << SetupDialog::tr("%1x Size").arg(t.size_multiplier, 0, 'f', 2);
+            if (qAbs(t.size_multiplier - 1.0) > 1e-6)
+                parts << SetupDialog::tr("%1x Size").arg(t.size_multiplier, 0, 'f', 2);
         }
         options->setText(parts.isEmpty() ? QString() : QStringLiteral("└ ⚙ ") + parts.join(QStringLiteral(", ")));
 
@@ -139,7 +158,8 @@ struct SetupDialog::Row : QWidget {
     }
 };
 
-SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, QWidget *parent) : QDialog(parent), job_(std::move(job)), setup_(std::move(setup)) {
+SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, QWidget *parent)
+    : QDialog(parent), job_(std::move(job)), setup_(std::move(setup)) {
     setWindowTitle(tr("Manual Track Selection"));
     setMinimumSize(1200, 700);
 
@@ -163,13 +183,15 @@ SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, QWidget *pa
         QString file = tr("N/A");
         for (const auto &[name, list] : setup_.tracks)
             if (name == source && !list.empty()) file = fileName(list.front().original_path);
-        auto *box = new QGroupBox(source == "Source 1" ? tr("%1 (Reference) Tracks ('%2')").arg(text(source), file) : tr("%1 Tracks ('%2')").arg(text(source), file),
+        auto *box = new QGroupBox(source == "Source 1" ? tr("%1 (Reference) Tracks ('%2')").arg(text(source), file)
+                                                       : tr("%1 Tracks ('%2')").arg(text(source), file),
                                   inside);
         box->setObjectName(QStringLiteral("source:") + text(source));
         auto *list = new QListWidget(box);
         list->setSelectionMode(QAbstractItemView::SingleSelection);
         (new QVBoxLayout(box))->addWidget(list);
-        connect(list, &QListWidget::itemDoubleClicked, this, [this, name = text(source)](QListWidgetItem *item) { addFrom(name, item); });
+        connect(list, &QListWidget::itemDoubleClicked, this,
+                [this, name = text(source)](QListWidgetItem *item) { addFrom(name, item); });
         // a source's own settings (which of its audio tracks is correlated): their window is not built yet
         box->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(box, &QWidget::customContextMenuRequested, this, [this, box](const QPoint &pos) {
@@ -212,9 +234,10 @@ SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, QWidget *pa
         menu->deleteLater();
     });
     // a drag moved a row: the set-up follows, and the rows are drawn from it again
-    connect(rows_->model(), &QAbstractItemModel::rowsMoved, this, [this](const QModelIndex &, int start, int, const QModelIndex &, int to) {
-        if (!filling_) rowsDragged(start, to > start ? to - 1 : to);
-    });
+    connect(rows_->model(), &QAbstractItemModel::rowsMoved, this,
+            [this](const QModelIndex &, int start, int, const QModelIndex &, int to) {
+                if (!filling_) rowsDragged(start, to > start ? to - 1 : to);
+            });
 
     auto *attachments = new QGroupBox(tr("Attachments"), right);
     auto *attachmentsLayout = new QHBoxLayout(attachments);
@@ -256,10 +279,13 @@ SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, QWidget *pa
     if (setup_.from_saved) say(tr("✅ Pre-populated with the layout from the previous file."), false);
 }
 
-void SetupDialog::setBusy(bool busy) { ok_->setEnabled(!busy); }
+void SetupDialog::setBusy(bool busy) {
+    ok_->setEnabled(!busy);
+}
 
 void SetupDialog::say(const QString &line, bool problem) {
-    info_->setStyleSheet(problem ? QStringLiteral("color: #C0392B; font-weight: bold;") : QStringLiteral("color: green; font-weight: bold;"));
+    info_->setStyleSheet(problem ? QStringLiteral("color: #C0392B; font-weight: bold;")
+                                 : QStringLiteral("color: green; font-weight: bold;"));
     info_->setText(line);
     info_->setVisible(!line.isEmpty());
 }
@@ -270,9 +296,11 @@ void SetupDialog::fillSources() {
         if (!shown) continue;
         shown->clear();
         for (const vsg::media::ListedTrack &t : list) {
-            auto *item = new QListWidgetItem(QStringLiteral("[%1-%2] %3").arg(letter(t.type)).arg(t.id).arg(text(t.description)), shown);
+            auto *item = new QListWidgetItem(
+                QStringLiteral("[%1-%2] %3").arg(letter(t.type)).arg(t.id).arg(text(t.description)), shown);
             item->setData(Qt::UserRole, static_cast<qlonglong>(t.id));
-            if (vsg::setup::is_blocked_video(t.type, t.source)) switchOff(item, tr("Video from other sources is disabled.\nOnly Source 1 video is allowed."));
+            if (vsg::setup::is_blocked_video(t.type, t.source))
+                switchOff(item, tr("Video from other sources is disabled.\nOnly Source 1 video is allowed."));
         }
     }
 }
@@ -285,9 +313,12 @@ void SetupDialog::fillRows(int current) {
         auto *item = new QListWidgetItem(rows_);
         auto *row = new Row(rows_);
         row->show(setup_.rows[static_cast<size_t>(i)], setup_);
-        connect(row->isDefault, &QCheckBox::clicked, this, [this, i] { after(vsg::setup::click_default(setup_, static_cast<size_t>(i)), i); });
-        connect(row->forced, &QCheckBox::clicked, this, [this, i] { after(vsg::setup::click_forced(setup_, static_cast<size_t>(i)), i); });
-        connect(row->name, &QCheckBox::clicked, this, [this, i] { after(vsg::setup::click_name(setup_, static_cast<size_t>(i)), i); });
+        connect(row->isDefault, &QCheckBox::clicked, this,
+                [this, i] { after(vsg::setup::click_default(setup_, static_cast<size_t>(i)), i); });
+        connect(row->forced, &QCheckBox::clicked, this,
+                [this, i] { after(vsg::setup::click_forced(setup_, static_cast<size_t>(i)), i); });
+        connect(row->name, &QCheckBox::clicked, this,
+                [this, i] { after(vsg::setup::click_name(setup_, static_cast<size_t>(i)), i); });
         item->setSizeHint(row->sizeHint());
         rows_->setItemWidget(item, row);
         rowWidgets_.append(row);
@@ -302,7 +333,8 @@ void SetupDialog::fillRows(int current) {
 void SetupDialog::fillBelow() {
     filling_ = true;
     for (auto it = attachments_.begin(); it != attachments_.end(); ++it)
-        it.value()->setChecked(std::find(setup_.attachment_sources.begin(), setup_.attachment_sources.end(), it.key().toStdString()) != setup_.attachment_sources.end());
+        it.value()->setChecked(std::find(setup_.attachment_sources.begin(), setup_.attachment_sources.end(),
+                                         it.key().toStdString()) != setup_.attachment_sources.end());
 
     auto *model = static_cast<QStandardItemModel *>(chapters_->model());
     model->clear();
@@ -320,7 +352,8 @@ void SetupDialog::fillBelow() {
             tip = tr("Could not probe video stream for compatibility check.");
         } else if (!choice.usable) {
             label = tr("%1 (incompatible: %2)").arg(source, text(choice.why_not));
-            tip = tr("Cannot use %1 as chapter donor: %2.\nFalls back to Source 1 if selected.").arg(source, text(choice.why_not));
+            tip = tr("Cannot use %1 as chapter donor: %2.\nFalls back to Source 1 if selected.")
+                      .arg(source, text(choice.why_not));
         } else {
             tip = tr("Use chapters from %1.").arg(source);
         }
@@ -394,9 +427,12 @@ QMenu *SetupDialog::rowMenu(int row) {
     notYet(tr("📋 Paste Style Edits"));
     menu->addSeparator();
     connect(menu->addAction(tr("Make Default")), &QAction::triggered, this, [this, row] {
-        if (!setup_.rows[static_cast<size_t>(row)].is_default) after(vsg::setup::click_default(setup_, static_cast<size_t>(row)), row);
+        if (!setup_.rows[static_cast<size_t>(row)].is_default)
+            after(vsg::setup::click_default(setup_, static_cast<size_t>(row)), row);
     });
-    if (subs) connect(menu->addAction(tr("Toggle Forced")), &QAction::triggered, this, [this, row] { after(vsg::setup::click_forced(setup_, static_cast<size_t>(row)), row); });
+    if (subs)
+        connect(menu->addAction(tr("Toggle Forced")), &QAction::triggered, this,
+                [this, row] { after(vsg::setup::click_forced(setup_, static_cast<size_t>(row)), row); });
     menu->addSeparator();
     connect(menu->addAction(tr("Delete")), &QAction::triggered, this, [this, row] {
         rows_->setCurrentRow(row);
@@ -415,7 +451,9 @@ void SetupDialog::attachmentsClicked() {
 
 void SetupDialog::chaptersPicked(int index) {
     if (filling_) return;
-    if (const auto done = vsg::setup::set_chapter_source(setup_, chapters_->itemData(index).toString().toStdString()); !done) say(text(done.error().text), true);
+    if (const auto done = vsg::setup::set_chapter_source(setup_, chapters_->itemData(index).toString().toStdString());
+        !done)
+        say(text(done.error().text), true);
     fillBelow();
 }
 
@@ -444,7 +482,8 @@ bool SetupDialog::testStep(const QJsonObject &step) {
         QListWidget *list = sourceLists_.value(step.value(QStringLiteral("source")).toString());
         if (!list) return false;
         for (int i = 0; i < list->count(); ++i) {
-            if (list->item(i)->data(Qt::UserRole).toLongLong() != step.value(QStringLiteral("id")).toInteger(-1)) continue;
+            if (list->item(i)->data(Qt::UserRole).toLongLong() != step.value(QStringLiteral("id")).toInteger(-1))
+                continue;
             if (list->item(i)->flags() & Qt::ItemIsEnabled) Q_EMIT list->itemDoubleClicked(list->item(i));
             return true;
         }
@@ -453,7 +492,7 @@ bool SetupDialog::testStep(const QJsonObject &step) {
     if (what == QLatin1String("setup-click")) {
         if (!rowThere) return false;
         const QString box = step.value(QStringLiteral("box")).toString();
-        QCheckBox *clicked = box == QLatin1String("default") ? rowWidgets_[row]->isDefault
+        QCheckBox *clicked = box == QLatin1String("default")  ? rowWidgets_[row]->isDefault
                              : box == QLatin1String("forced") ? rowWidgets_[row]->forced
                              : box == QLatin1String("name")   ? rowWidgets_[row]->name
                                                               : nullptr;
@@ -465,7 +504,10 @@ bool SetupDialog::testStep(const QJsonObject &step) {
         if (!rowThere) return false;
         rows_->setCurrentRow(row);
         const QString key = step.value(QStringLiteral("key")).toString();
-        QKeyEvent event(QEvent::KeyPress, key == QLatin1String("up") ? Qt::Key_Up : key == QLatin1String("down") ? Qt::Key_Down : Qt::Key_Delete,
+        QKeyEvent event(QEvent::KeyPress,
+                        key == QLatin1String("up")     ? Qt::Key_Up
+                        : key == QLatin1String("down") ? Qt::Key_Down
+                                                       : Qt::Key_Delete,
                         key == QLatin1String("delete") ? Qt::NoModifier : Qt::ControlModifier);
         keyPressEvent(&event);
         return key == QLatin1String("up") || key == QLatin1String("down") || key == QLatin1String("delete");
@@ -525,26 +567,32 @@ QJsonObject SetupDialog::state() const {
         const QListWidget *list = box->findChild<QListWidget *>();
         QJsonArray tracks;
         for (int i = 0; i < list->count(); ++i)
-            tracks.append(QJsonObject{{QStringLiteral("text"), list->item(i)->text()}, {QStringLiteral("enabled"), bool(list->item(i)->flags() & Qt::ItemIsEnabled)}});
+            tracks.append(QJsonObject{{QStringLiteral("text"), list->item(i)->text()},
+                                      {QStringLiteral("enabled"), bool(list->item(i)->flags() & Qt::ItemIsEnabled)}});
         sources.append(QJsonObject{{QStringLiteral("title"), box->title()}, {QStringLiteral("tracks"), tracks}});
     }
     QJsonArray rows;
     for (const Row *row : rowWidgets_) {
-        rows.append(QJsonObject{{QStringLiteral("summary"), row->summary->text()},
-                                {QStringLiteral("badges"), row->badges->isHidden() ? QString() : row->badges->text()},
-                                {QStringLiteral("options"), row->options->text()},
-                                {QStringLiteral("default"), row->isDefault->isChecked()},
-                                {QStringLiteral("forced"), row->forced->isHidden() ? QJsonValue() : QJsonValue(row->forced->isChecked())},
-                                {QStringLiteral("name"), row->name->isChecked()},
-                                {QStringLiteral("style_editor"), row->style->isHidden() ? QJsonValue() : QJsonValue(row->style->isEnabled())},
-                                {QStringLiteral("settings"), row->settings->isEnabled()}});
+        rows.append(QJsonObject{
+            {QStringLiteral("summary"), row->summary->text()},
+            {QStringLiteral("badges"), row->badges->isHidden() ? QString() : row->badges->text()},
+            {QStringLiteral("options"), row->options->text()},
+            {QStringLiteral("default"), row->isDefault->isChecked()},
+            {QStringLiteral("forced"), row->forced->isHidden() ? QJsonValue() : QJsonValue(row->forced->isChecked())},
+            {QStringLiteral("name"), row->name->isChecked()},
+            {QStringLiteral("style_editor"),
+             row->style->isHidden() ? QJsonValue() : QJsonValue(row->style->isEnabled())},
+            {QStringLiteral("settings"), row->settings->isEnabled()}});
     }
     QJsonArray attachments;
-    for (const QCheckBox *box : attachmentBoxes_) attachments.append(QJsonObject{{QStringLiteral("source"), box->text()}, {QStringLiteral("on"), box->isChecked()}});
+    for (const QCheckBox *box : attachmentBoxes_)
+        attachments.append(
+            QJsonObject{{QStringLiteral("source"), box->text()}, {QStringLiteral("on"), box->isChecked()}});
     QJsonArray choices;
     const auto *model = static_cast<const QStandardItemModel *>(chapters_->model());
     for (int i = 0; i < model->rowCount(); ++i)
-        choices.append(QJsonObject{{QStringLiteral("text"), model->item(i)->text()}, {QStringLiteral("enabled"), bool(model->item(i)->flags() & Qt::ItemIsEnabled)}});
+        choices.append(QJsonObject{{QStringLiteral("text"), model->item(i)->text()},
+                                   {QStringLiteral("enabled"), bool(model->item(i)->flags() & Qt::ItemIsEnabled)}});
     return {{QStringLiteral("title"), windowTitle()},
             {QStringLiteral("info"), info_->isHidden() ? QString() : info_->text()},
             {QStringLiteral("sources"), sources},

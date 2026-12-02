@@ -71,7 +71,8 @@ struct StabilityResult {
 // stepping_clusters: the groups of a stepped run (Diagnosis::cluster_details);
 // with fewer than two the run is looked at as a whole.
 StabilityResult analyze_sync_stability(std::span<const WindowResult> results, std::string_view source_key,
-                                       const StabilitySettings &settings, std::span<const ClusterDiagnostic> stepping_clusters = {});
+                                       const StabilitySettings &settings,
+                                       std::span<const ClusterDiagnostic> stepping_clusters = {});
 
 } // namespace vsg::analysis
 

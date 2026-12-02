@@ -42,7 +42,9 @@ const char *refusal(Msg code) {
     }
 }
 
-RegexDialect dialect_of(const json &c) { return c["dialect"] == "re" ? RegexDialect::Re : RegexDialect::Regex; }
+RegexDialect dialect_of(const json &c) {
+    return c["dialect"] == "re" ? RegexDialect::Re : RegexDialect::Regex;
+}
 
 // Where each byte of a text is, counted in characters (Python's positions).
 std::vector<size_t> character_positions(const std::string &text) {
@@ -74,8 +76,10 @@ json match_case(const json &c, const json &all_texts) {
         if (const auto end = regex->match_end(text)) one["match"] = *end ? json(at[**end]) : json(nullptr);
         if (c.contains("replacement") && !c["replacement"].is_null()) {
             size_t count = 0;
-            if (const auto replaced = regex->sub(c["replacement"].get<std::string>(), text, &count)) one["sub"] = {*replaced, count};
-            else one["sub"] = refusal(replaced.error().code);
+            if (const auto replaced = regex->sub(c["replacement"].get<std::string>(), text, &count))
+                one["sub"] = {*replaced, count};
+            else
+                one["sub"] = refusal(replaced.error().code);
         }
         texts.push_back(std::move(one));
     }
@@ -85,8 +89,10 @@ json match_case(const json &c, const json &all_texts) {
 // Characters in rising order as runs: first and last of each.
 using Runs = std::vector<std::pair<uint32_t, uint32_t>>;
 void add_to_ranges(Runs &ranges, char32_t c) {
-    if (!ranges.empty() && ranges.back().second + 1 == c) ranges.back().second = c;
-    else ranges.emplace_back(c, c);
+    if (!ranges.empty() && ranges.back().second + 1 == c)
+        ranges.back().second = c;
+    else
+        ranges.emplace_back(c, c);
 }
 json runs_json(const Runs &ranges) {
     json out = json::array();
@@ -111,8 +117,13 @@ Result<std::vector<char32_t>> matched_characters(const PyRegex &regex, const std
         // one character of UTF-8, read by its first byte
         const auto byte = [&](size_t i) { return static_cast<unsigned char>(text[span.start + i]); };
         const size_t length = span.end - span.start;
-        const size_t expected = span.start == text.size() ? 0 : byte(0) < 0x80 ? 1 : byte(0) >= 0xF0 ? 4 : byte(0) >= 0xE0 ? 3 : 2;
-        if (length != expected || length == 0) return vsg::fail(Msg::OcrPatternRunFailed, "a match that is not one character");
+        const size_t expected = span.start == text.size() ? 0
+                                : byte(0) < 0x80          ? 1
+                                : byte(0) >= 0xF0         ? 4
+                                : byte(0) >= 0xE0         ? 3
+                                                          : 2;
+        if (length != expected || length == 0)
+            return vsg::fail(Msg::OcrPatternRunFailed, "a match that is not one character");
         char32_t c = length == 1 ? byte(0) : byte(0) & (0x3Fu >> (length - 1));
         for (size_t i = 1; i < length; ++i) c = (c << 6) | (byte(i) & 0x3Fu);
         out.push_back(c);
@@ -127,9 +138,11 @@ Result<std::vector<char32_t>> matched_characters(const PyRegex &regex, const std
 json members_case(const json &c, const std::string &everything) {
     const std::string pattern = c["pattern"];
     size_t flags_end = 0;
-    if (pattern.starts_with("(?") && pattern.find(')') != std::string::npos && pattern.find(')') <= 5 && pattern.find_first_of(":<=!#") > pattern.find(')'))
+    if (pattern.starts_with("(?") && pattern.find(')') != std::string::npos && pattern.find(')') <= 5 &&
+        pattern.find_first_of(":<=!#") > pattern.find(')'))
         flags_end = pattern.find(')') + 1;
-    const Result<PyRegex> regex = PyRegex::compile(pattern.substr(0, flags_end) + "(?:" + pattern.substr(flags_end) + ")+", dialect_of(c));
+    const Result<PyRegex> regex =
+        PyRegex::compile(pattern.substr(0, flags_end) + "(?:" + pattern.substr(flags_end) + ")+", dialect_of(c));
     if (!regex) return {{"status", refusal(regex.error().code)}, {"why", regex.error().text}};
     const auto spans = regex->find_all(everything);
     if (!spans) return {{"status", "failed"}, {"why", spans.error().text}};
@@ -161,7 +174,8 @@ json fold_case(const json &c) {
     const std::string text = vsg::py::utf8(candidates);
     json pairs = json::array();
     for (char32_t ch : candidates) {
-        const Result<PyRegex> regex = PyRegex::compile("(?i)" + re_escape(vsg::py::utf8(std::u32string(1, ch))), dialect_of(c));
+        const Result<PyRegex> regex =
+            PyRegex::compile("(?i)" + re_escape(vsg::py::utf8(std::u32string(1, ch))), dialect_of(c));
         if (!regex) return {{"status", refusal(regex.error().code)}, {"why", regex.error().text}};
         const auto matched = matched_characters(*regex, text);
         if (!matched) return {{"status", "failed"}, {"why", matched.error().text}};
@@ -180,9 +194,14 @@ json pytext_case() {
         if (!vsg::py::is_upper("A" + one)) add_to_ranges(not_upper_after_capital, c);
         if (vsg::py::is_space_text(one)) add_to_ranges(space, c);
     }
-    return {{"alpha", runs_json(alpha)}, {"upper", runs_json(upper)}, {"not_upper_after_capital", runs_json(not_upper_after_capital)}, {"space", runs_json(space)},
-            {"texts", {vsg::py::is_upper(""), vsg::py::is_upper("AB"), vsg::py::is_upper("A1 B"), vsg::py::is_upper("Ab"), vsg::py::is_upper("12"),
-                       vsg::py::is_space_text(""), vsg::py::is_space_text(" \t\x1c"), vsg::py::is_space_text(" a")}}};
+    return {{"alpha", runs_json(alpha)},
+            {"upper", runs_json(upper)},
+            {"not_upper_after_capital", runs_json(not_upper_after_capital)},
+            {"space", runs_json(space)},
+            {"texts",
+             {vsg::py::is_upper(""), vsg::py::is_upper("AB"), vsg::py::is_upper("A1 B"), vsg::py::is_upper("Ab"),
+              vsg::py::is_upper("12"), vsg::py::is_space_text(""), vsg::py::is_space_text(" \t\x1c"),
+              vsg::py::is_space_text(" a")}}};
 }
 
 json fixups_run(const json &run) {
@@ -208,14 +227,22 @@ json fixups_run(const json &run) {
         }
         json fixes = json::array();
         for (const auto &[name, count] : fixed->fixes_applied) fixes.push_back({name, count});
-        lines.push_back({{"text", fixed->text}, {"fixes", fixes}, {"unknown", fixed->unknown_words}, {"modified", fixed->was_modified}});
+        lines.push_back({{"text", fixed->text},
+                         {"fixes", fixes},
+                         {"unknown", fixed->unknown_words},
+                         {"modified", fixed->was_modified}});
     }
     json left_out = json::array(); // the rules that could not be used, by message number
     for (const Note &note : notes)
-        if (note.code == Msg::OcrPatternInvalid || note.code == Msg::OcrPatternNotCarried) left_out.push_back(static_cast<int>(note.code));
+        if (note.code == Msg::OcrPatternInvalid || note.code == Msg::OcrPatternNotCarried)
+            left_out.push_back(static_cast<int>(note.code));
     const vsg::ocr::ValidationStats &stats = processor.validation().stats();
-    return {{"lines", lines}, {"left_out", left_out}, {"spell_checker", processor.has_spell_checker()}, {"se_corrector", processor.has_se_corrector()},
-            {"unknown_seen", stats.unknown_words}, {"validated", stats.total_validated}};
+    return {{"lines", lines},
+            {"left_out", left_out},
+            {"spell_checker", processor.has_spell_checker()},
+            {"se_corrector", processor.has_se_corrector()},
+            {"unknown_seen", stats.unknown_words},
+            {"validated", stats.total_validated}};
 }
 
 json parse_file(const char *path) {

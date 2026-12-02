@@ -45,7 +45,8 @@ struct ShiftedDelays {
 };
 // Every source's delay with the shift added; unchanged when none is applied.
 ShiftedDelays apply_global_shift_to_delays(const std::map<std::string, Ms> &source_delays,
-                                           const std::map<std::string, double> &raw_source_delays, const GlobalShift &shift);
+                                           const std::map<std::string, double> &raw_source_delays,
+                                           const GlobalShift &shift);
 
 } // namespace vsg::analysis
 

@@ -15,9 +15,13 @@ Sha256::Sha256() : context_(av_sha_alloc()) {
     av_sha_init(context_, 256);
 }
 
-Sha256::~Sha256() { av_free(context_); }
+Sha256::~Sha256() {
+    av_free(context_);
+}
 
-void Sha256::update(std::span<const uint8_t> data) { av_sha_update(context_, data.data(), data.size()); }
+void Sha256::update(std::span<const uint8_t> data) {
+    av_sha_update(context_, data.data(), data.size());
+}
 
 std::string Sha256::hex() {
     uint8_t sum[32];
@@ -36,9 +40,13 @@ Md5::Md5() : context_(av_md5_alloc()) {
     av_md5_init(context_);
 }
 
-Md5::~Md5() { av_free(context_); }
+Md5::~Md5() {
+    av_free(context_);
+}
 
-void Md5::update(std::span<const uint8_t> data) { av_md5_update(context_, data.data(), data.size()); }
+void Md5::update(std::span<const uint8_t> data) {
+    av_md5_update(context_, data.data(), data.size());
+}
 
 std::array<uint8_t, 16> Md5::digest() {
     std::array<uint8_t, 16> sum{};

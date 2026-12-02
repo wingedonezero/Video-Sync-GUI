@@ -48,7 +48,7 @@ struct CorrelationSettings {
     double dense_outlier_threshold_ms = 50.0;      // the summary: how far from the median counts as an outlier
     double detection_dbscan_epsilon_ms = 20.0;     // the summary's groups of delays (dbscan.h)
     double detection_dbscan_min_samples_pct = 1.5; // ... and how many windows, in percent, make a group
-    bool audio_peak_fit = false; // SCC only
+    bool audio_peak_fit = false;                   // SCC only
     // which methods a multi-method run uses, by Method
     bool multi_corr[kMethodCount] = {true, true, false, false, false, false};
 };
@@ -98,8 +98,8 @@ struct MethodValues {
 // One result per active window: the delay rounded to whole milliseconds (a
 // half to the even one), the window's middle as its place in the file, and
 // accepted when the confidence is at least min_match.
-std::vector<WindowResult> window_results(const WindowPlan &plan, std::span<const int64_t> starts, const MethodValues &values,
-                                         double min_match);
+std::vector<WindowResult> window_results(const WindowPlan &plan, std::span<const int64_t> starts,
+                                         const MethodValues &values, double min_match);
 
 // The summary the Python app logs after a method's pass over the file: what
 // kind of result it is at a glance, how much of the file it covers, how the
@@ -111,8 +111,9 @@ struct SummarySettings {
     double dbscan_epsilon_ms = 20.0;
     double dbscan_min_samples_pct = 1.5;
 };
-std::vector<Note> dense_summary(std::span<const WindowResult> results, int64_t silence_count, std::string_view method_name,
-                                double file_duration_s, double scan_start_s, double scan_end_s, const SummarySettings &settings);
+std::vector<Note> dense_summary(std::span<const WindowResult> results, int64_t silence_count,
+                                std::string_view method_name, double file_duration_s, double scan_start_s,
+                                double scan_end_s, const SummarySettings &settings);
 
 // The line the Python app logs every 5 s of a long run:
 // "  [ 42.0%] 300/714 (60/s, ETA 7s)".
@@ -127,7 +128,7 @@ struct JobPlan {
     ActiveWindows active;
     double window_s = 0, hop_s = 0, start_pct = 0, end_pct = 0; // as asked, for the log
     SummarySettings summary;
-    std::vector<Note> log;                                      // the lines up to the correlation itself
+    std::vector<Note> log; // the lines up to the correlation itself
 };
 
 // source_separated: the method comes from the setting for separated audio.
@@ -139,7 +140,7 @@ Result<JobPlan> plan_job(std::span<const float> ref, std::span<const float> tgt,
                          double end_pct);
 
 struct JobResult {
-    Method selected = Method::GccPhat;               // whose results the delay is chosen from: the first
+    Method selected = Method::GccPhat;                // whose results the delay is chosen from: the first
     std::vector<std::vector<WindowResult>> by_method; // in the order of the plan's methods
     std::vector<Note> log;                            // the lines after the correlation
 };

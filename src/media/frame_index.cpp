@@ -39,7 +39,7 @@ int FFMS_CC stop_when_cancelled(int64_t, int64_t, void *cancel) {
 }
 
 bool exists(const std::string &path) {
-    struct stat st {};
+    struct stat st{};
     return ::stat(path.c_str(), &st) == 0;
 }
 
@@ -50,7 +50,8 @@ using IndexPtr = std::unique_ptr<FFMS_Index, IndexDeleter>;
 
 // One go at what the plugin's Source() does. `stale` is set when the index
 // file was there and was not used.
-Result<OpenedVideo> open_once(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel, int threads, bool &stale) {
+Result<OpenedVideo> open_once(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel,
+                              int threads, bool &stale) {
     ErrorText e;
     OpenedVideo opened;
     FrameIndex &out = opened.index;
@@ -66,15 +67,18 @@ Result<OpenedVideo> open_once(const std::string &video, const std::string &index
         // (the indexer is freed by this call, whatever comes of it)
         index.reset(FFMS_DoIndexing2(indexer, FFMS_IEH_CLEAR_TRACK, &e.info));
         if (!index) {
-            if (cancel && cancel->load()) return fail(Msg::FrameIndexCancelled, std::format("indexing {} was cancelled", video));
+            if (cancel && cancel->load())
+                return fail(Msg::FrameIndexCancelled, std::format("indexing {} was cancelled", video));
             return fail(Msg::FrameIndexFailed, std::format("{} cannot be indexed: {}", video, e.buffer));
         }
         // (the folder the index goes in is made when it is not there, as the
         // Python app makes its "ffindex" folder)
         std::error_code ignored;
-        if (const auto folder = std::filesystem::path(index_path).parent_path(); !folder.empty()) std::filesystem::create_directories(folder, ignored);
+        if (const auto folder = std::filesystem::path(index_path).parent_path(); !folder.empty())
+            std::filesystem::create_directories(folder, ignored);
         if (FFMS_WriteIndex(index_path.c_str(), index.get(), &e.info) != FFMS_ERROR_SUCCESS)
-            return fail(Msg::FrameIndexFailed, std::format("the index of {} cannot be written to {}: {}", video, index_path, e.buffer));
+            return fail(Msg::FrameIndexFailed,
+                        std::format("the index of {} cannot be written to {}: {}", video, index_path, e.buffer));
         out.built = true;
     }
     out.track = FFMS_GetFirstIndexedTrackOfType(index.get(), FFMS_TYPE_VIDEO, &e.info);
@@ -91,7 +95,8 @@ Result<OpenedVideo> open_once(const std::string &video, const std::string &index
     // The video is opened as the plugin opens it: a video that cannot be
     // decoded gives no frame times in the Python app, and none here. This is
     // also where ffms2 refuses an index that belongs to another video.
-    opened.source.reset(FFMS_CreateVideoSource(video.c_str(), out.track, index.get(), threads, FFMS_SEEK_NORMAL, &e.info));
+    opened.source.reset(
+        FFMS_CreateVideoSource(video.c_str(), out.track, index.get(), threads, FFMS_SEEK_NORMAL, &e.info));
     if (!opened.source) return fail(Msg::FrameIndexFailed, std::format("{} cannot be opened: {}", video, e.buffer));
     out.source_frames = FFMS_GetVideoProperties(opened.source.get())->NumFrames;
     return opened;
@@ -107,8 +112,8 @@ std::string parent_name(std::string_view path) {
 
 } // namespace
 
-Result<detail::OpenedVideo> detail::open_indexed_video(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel,
-                                                       int threads) {
+Result<detail::OpenedVideo> detail::open_indexed_video(const std::string &video, const std::string &index_path,
+                                                       const std::atomic<bool> *cancel, int threads) {
     start_ffms2();
     bool stale = false;
     Result<OpenedVideo> first = open_once(video, index_path, cancel, threads, stale);
@@ -127,7 +132,8 @@ Result<detail::OpenedVideo> detail::open_indexed_video(const std::string &video,
     return second;
 }
 
-Result<FrameIndex> read_frame_index(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel) {
+Result<FrameIndex> read_frame_index(const std::string &video, const std::string &index_path,
+                                    const std::atomic<bool> *cancel) {
     Result<detail::OpenedVideo> opened = detail::open_indexed_video(video, index_path, cancel, 1);
     if (!opened) return std::unexpected(opened.error());
     return std::move(opened->index);
@@ -138,7 +144,8 @@ std::vector<double> frame_times_ms(const FrameIndex &index) {
     times.reserve(index.pts.size());
     for (const int64_t pts : index.pts) {
         // ffms2's own line of the timecodes file ("%.02f"), then Python's float() of it
-        const std::string text = std::format("{:.2f}", static_cast<double>(pts * index.time_base_num) / static_cast<double>(index.time_base_den));
+        const std::string text = std::format("{:.2f}", static_cast<double>(pts * index.time_base_num) /
+                                                           static_cast<double>(index.time_base_den));
         double value = 0;
         std::from_chars(text.data(), text.data() + text.size(), value);
         times.push_back(value);
@@ -160,11 +167,13 @@ std::string frame_index_name(std::string_view video_path, std::string_view full_
 }
 
 Result<std::string> frame_index_path(const std::string &video, const std::string &folder) {
-    struct stat st {};
+    struct stat st{};
     if (::stat(video.c_str(), &st) != 0) return fail(Msg::FileUnreadable, std::format("{} cannot be read", video));
     std::error_code ignored;
-    const std::string full = std::filesystem::weakly_canonical(std::filesystem::absolute(video, ignored), ignored).string();
-    return py::path_join(folder, frame_index_name(video, full, static_cast<int64_t>(st.st_size), static_cast<int64_t>(st.st_mtim.tv_sec)));
+    const std::string full =
+        std::filesystem::weakly_canonical(std::filesystem::absolute(video, ignored), ignored).string();
+    return py::path_join(folder, frame_index_name(video, full, static_cast<int64_t>(st.st_size),
+                                                  static_cast<int64_t>(st.st_mtim.tv_sec)));
 }
 
 } // namespace vsg::media

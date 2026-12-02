@@ -50,7 +50,8 @@ struct IdxEndTimes {
     std::vector<int64_t> end_ms;
     std::vector<std::string> source;
 };
-IdxEndTimes infer_idx_end_times(std::span<const IdxTimestamp> entries, std::optional<std::span<const uint8_t>> sub_data);
+IdxEndTimes infer_idx_end_times(std::span<const IdxTimestamp> entries,
+                                std::optional<std::span<const uint8_t>> sub_data);
 
 struct VobSubShift {
     std::string idx_text; // the new .idx
@@ -72,8 +73,9 @@ struct VobSubShift {
 // (bitmap_audit.h), else the delay rounded; with frame_alignment_audit as
 // well, where every start and end lands is recorded. An entry that would
 // start before 0 is dropped (drop_negative) or put at 0.
-VobSubShift shift_vobsub(std::string_view idx_text, std::optional<std::span<const uint8_t>> sub_data, double delay_ms, const FrameMapping *mapping = nullptr,
-                         bool frame_alignment_audit = false, bool drop_negative = true, std::vector<std::string> *log = nullptr);
+VobSubShift shift_vobsub(std::string_view idx_text, std::optional<std::span<const uint8_t>> sub_data, double delay_ms,
+                         const FrameMapping *mapping = nullptr, bool frame_alignment_audit = false,
+                         bool drop_negative = true, std::vector<std::string> *log = nullptr);
 
 } // namespace vsg::subtitles
 

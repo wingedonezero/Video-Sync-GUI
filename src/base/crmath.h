@@ -26,17 +26,35 @@ double cr_pow(double, double);
 
 namespace vsg::cr {
 
-inline double sin(double x) { return cr_sin(x); }
-inline double cos(double x) { return cr_cos(x); }
-inline double tan(double x) { return cr_tan(x); }
-inline double exp(double x) { return cr_exp(x); }
-inline double log(double x) { return cr_log(x); }
-inline double log10(double x) { return cr_log10(x); }
-inline double atan(double x) { return cr_atan(x); }
+inline double sin(double x) {
+    return cr_sin(x);
+}
+inline double cos(double x) {
+    return cr_cos(x);
+}
+inline double tan(double x) {
+    return cr_tan(x);
+}
+inline double exp(double x) {
+    return cr_exp(x);
+}
+inline double log(double x) {
+    return cr_log(x);
+}
+inline double log10(double x) {
+    return cr_log10(x);
+}
+inline double atan(double x) {
+    return cr_atan(x);
+}
 // sqrt(x*x + y*y) without the overflow or the loss of the plain formula.
-inline double hypot(double x, double y) { return cr_hypot(x, y); }
+inline double hypot(double x, double y) {
+    return cr_hypot(x, y);
+}
 // x to the power y.
-inline double pow(double x, double y) { return cr_pow(x, y); }
+inline double pow(double x, double y) {
+    return cr_pow(x, y);
+}
 
 } // namespace vsg::cr
 

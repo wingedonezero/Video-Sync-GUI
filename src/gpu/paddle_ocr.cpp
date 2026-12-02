@@ -55,13 +55,16 @@ class Weights {
         for (const auto &[name, info] : header.items()) {
             if (name == "__metadata__") continue;
             const std::string type = info.at("dtype").get<std::string>();
-            if (type != "BF16") throw std::runtime_error(path + ": " + name + " is saved as " + type + ", not as the 16-bit floats of this model");
+            if (type != "BF16")
+                throw std::runtime_error(path + ": " + name + " is saved as " + type +
+                                         ", not as the 16-bit floats of this model");
             const std::vector<int64_t> shape = info.at("shape").get<std::vector<int64_t>>();
             const uint64_t begin = info.at("data_offsets").at(0).get<uint64_t>();
             const uint64_t end = info.at("data_offsets").at(1).get<uint64_t>();
             uint64_t count = 1;
             for (const int64_t side : shape) count *= static_cast<uint64_t>(side);
-            if (end < begin || end > numbers_bytes || end - begin != count * 2) throw std::runtime_error(path + ": " + name + " does not lie inside the file");
+            if (end < begin || end > numbers_bytes || end - begin != count * 2)
+                throw std::runtime_error(path + ": " + name + " does not lie inside the file");
             // (from_blob wants a pointer it may write through; the numbers are only read, and the cast copies them)
             const Tensor saved = torch::from_blob(const_cast<char *>(numbers + begin), shape, torch::kBFloat16);
             tensors_.emplace(name, saved.to(torch::kFloat16).to(device));
@@ -99,9 +102,11 @@ class Tokenizer {
         if (!in) throw std::runtime_error("cannot read " + path);
         const json file = json::parse(in);
         const json &model = file.at("model");
-        if (model.value("type", std::string()) != "BPE") throw std::runtime_error(path + " is not a byte-pair tokenizer");
+        if (model.value("type", std::string()) != "BPE")
+            throw std::runtime_error(path + " is not a byte-pair tokenizer");
         for (const auto &[piece, id] : model.at("vocab").items()) name(id.get<int64_t>(), piece);
-        for (const json &added : file.at("added_tokens")) name(added.at("id").get<int64_t>(), added.at("content").get<std::string>());
+        for (const json &added : file.at("added_tokens"))
+            name(added.at("id").get<int64_t>(), added.at("content").get<std::string>());
         int32_t rank = 0;
         for (const json &merge : model.at("merges")) {
             std::string left, right;
@@ -115,7 +120,8 @@ class Tokenizer {
                 right = space == std::string::npos ? std::string() : both.substr(space + 1);
             }
             const auto l = ids_.find(left), r = ids_.find(right), joined = ids_.find(left + right);
-            if (l != ids_.end() && r != ids_.end() && joined != ids_.end()) merges_.emplace(pair_key(l->second, r->second), Merge{rank, joined->second});
+            if (l != ids_.end() && r != ids_.end() && joined != ids_.end())
+                merges_.emplace(pair_key(l->second, r->second), Merge{rank, joined->second});
             rank++;
         }
     }
@@ -138,7 +144,11 @@ class Tokenizer {
         std::vector<int64_t> word;
         for (size_t i = 0; i < marked.size();) {
             const auto lead = static_cast<uint8_t>(marked[i]);
-            const size_t length = std::min<size_t>(lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4, marked.size() - i);
+            const size_t length = std::min<size_t>(lead < 0x80   ? 1
+                                                   : lead < 0xE0 ? 2
+                                                   : lead < 0xF0 ? 3
+                                                                 : 4,
+                                                   marked.size() - i);
             const std::string character = marked.substr(i, length);
             if (const auto found = ids_.find(character); found != ids_.end()) {
                 word.push_back(found->second);
@@ -156,7 +166,8 @@ class Tokenizer {
             const Merge *best = nullptr;
             int64_t left = 0, right = 0;
             for (size_t i = 0; i + 1 < word.size(); i++)
-                if (const auto found = merges_.find(pair_key(word[i], word[i + 1])); found != merges_.end() && (!best || found->second.rank < best->rank)) {
+                if (const auto found = merges_.find(pair_key(word[i], word[i + 1]));
+                    found != merges_.end() && (!best || found->second.rank < best->rank)) {
                     best = &found->second;
                     left = word[i];
                     right = word[i + 1];
@@ -194,7 +205,8 @@ class Tokenizer {
         for (const int64_t id : ids) {
             if (id < 0 || static_cast<size_t>(id) >= pieces_.size() || !named_[static_cast<size_t>(id)]) continue;
             const std::string &piece = pieces_[static_cast<size_t>(id)];
-            if (piece.size() == 6 && piece.compare(0, 3, "<0x") == 0 && piece[5] == '>' && hex(piece[3]) >= 0 && hex(piece[4]) >= 0) {
+            if (piece.size() == 6 && piece.compare(0, 3, "<0x") == 0 && piece[5] == '>' && hex(piece[3]) >= 0 &&
+                hex(piece[4]) >= 0) {
                 bytes.push_back(static_cast<uint8_t>(hex(piece[3]) * 16 + hex(piece[4])));
                 continue;
             }
@@ -218,7 +230,9 @@ class Tokenizer {
         int64_t joined;
     };
 
-    static uint64_t pair_key(int64_t left, int64_t right) { return static_cast<uint64_t>(left) << 32 | static_cast<uint64_t>(right); }
+    static uint64_t pair_key(int64_t left, int64_t right) {
+        return static_cast<uint64_t>(left) << 32 | static_cast<uint64_t>(right);
+    }
 
     static int hex(char c) {
         if (c >= '0' && c <= '9') return c - '0';
@@ -278,11 +292,13 @@ class Tokenizer {
 
 constexpr int64_t kPatch = 14;
 constexpr int64_t kMerge = 2;
-constexpr int64_t kMinPixels = 112'896;          // 384 * 294, the model's own lower limit
-constexpr int64_t kMaxPixels = 1280 * 28 * 28;   // 1,003,520: the limit the backend sets for a frame fed as it is
+constexpr int64_t kMinPixels = 112'896;        // 384 * 294, the model's own lower limit
+constexpr int64_t kMaxPixels = 1280 * 28 * 28; // 1,003,520: the limit the backend sets for a frame fed as it is
 
 // Python's round(): a half goes to the even neighbour (what nearbyint does in the default rounding mode).
-int64_t round_half_even(double x) { return static_cast<int64_t>(std::nearbyint(x)); }
+int64_t round_half_even(double x) {
+    return static_cast<int64_t>(std::nearbyint(x));
+}
 
 struct Size {
     int64_t height;
@@ -299,8 +315,11 @@ Size smart_resize(int64_t height, int64_t width, int64_t factor, int64_t min_pix
         height = round_half_even(static_cast<double>(height * factor) / static_cast<double>(width));
         width = factor;
     }
-    const auto longer = static_cast<double>(std::max(height, width)), shorter = static_cast<double>(std::min(height, width));
-    if (longer / shorter > 200) throw std::runtime_error("absolute aspect ratio must be smaller than 200, got " + std::to_string(longer / shorter));
+    const auto longer = static_cast<double>(std::max(height, width)),
+               shorter = static_cast<double>(std::min(height, width));
+    if (longer / shorter > 200)
+        throw std::runtime_error("absolute aspect ratio must be smaller than 200, got " +
+                                 std::to_string(longer / shorter));
     int64_t h_bar = round_half_even(static_cast<double>(height) / static_cast<double>(factor)) * factor;
     int64_t w_bar = round_half_even(static_cast<double>(width) / static_cast<double>(factor)) * factor;
     const auto h = static_cast<double>(height), w = static_cast<double>(width), f = static_cast<double>(factor);
@@ -321,7 +340,8 @@ std::vector<uint8_t> on_black(const uint8_t *rgba, int64_t width, int64_t height
     std::vector<uint8_t> rgb(static_cast<size_t>(width * height * 3));
     for (size_t pixel = 0, count = static_cast<size_t>(width * height); pixel < count; pixel++) {
         const float alpha = static_cast<float>(rgba[pixel * 4 + 3]) / 255.0F;
-        for (size_t c = 0; c < 3; c++) rgb[pixel * 3 + c] = static_cast<uint8_t>(static_cast<float>(rgba[pixel * 4 + c]) * alpha);
+        for (size_t c = 0; c < 3; c++)
+            rgb[pixel * 3 + c] = static_cast<uint8_t>(static_cast<float>(rgba[pixel * 4 + c]) * alpha);
     }
     return rgb;
 }
@@ -335,7 +355,8 @@ struct Prepared {
 
 Prepared prepare(std::vector<uint8_t> &rgb, int64_t width, int64_t height) {
     // the picture as torchvision hands it on: its rows of R, G, B seen as [3, H, W], a batch axis in front
-    const Tensor image = torch::from_blob(rgb.data(), {height, width, 3}, torch::kUInt8).permute({2, 0, 1}).unsqueeze(0);
+    const Tensor image =
+        torch::from_blob(rgb.data(), {height, width, 3}, torch::kUInt8).permute({2, 0, 1}).unsqueeze(0);
     const Size size = smart_resize(height, width, kPatch * kMerge, kMinPixels, kMaxPixels);
     Tensor resized = image;
     if (size.height != height || size.width != width) {
@@ -346,14 +367,16 @@ Prepared prepare(std::vector<uint8_t> &rgb, int64_t width, int64_t height) {
         const Tensor restrided = image.as_strided({1, 3, height, width}, strides);
         resized = torch::_upsample_bicubic2d_aa(restrided, {size.height, size.width}, /*align_corners=*/false);
     }
-    // 0..255 to -1..1 in one step, as the processor fuses it: (x - 0.5 / s) / (0.5 / s) with s = 1/255 as the file writes it
+    // 0..255 to -1..1 in one step, as the processor fuses it: (x - 0.5 / s) / (0.5 / s) with s = 1/255 as the file
+    // writes it
     const double rescale = 0.00392156862745098;
     const Tensor mean = torch::tensor(std::vector<float>{0.5F, 0.5F, 0.5F}) * (1.0 / rescale);
     const Tensor spread = torch::tensor(std::vector<float>{0.5F, 0.5F, 0.5F}) * (1.0 / rescale);
     const Tensor normal = resized.to(torch::kFloat32).sub(mean.view({-1, 1, 1})).div_(spread.view({-1, 1, 1}));
     const int64_t grid_h = size.height / kPatch, grid_w = size.width / kPatch;
     const Tensor patches = normal.reshape({1, 3, grid_h, kPatch, grid_w, kPatch}).permute({0, 2, 4, 1, 3, 5});
-    const Tensor flat = patches.unsqueeze(4).expand({-1, -1, -1, -1, 1, -1, -1}).reshape({1, grid_h * grid_w, 3, kPatch, kPatch});
+    const Tensor flat =
+        patches.unsqueeze(4).expand({-1, -1, -1, -1, 1, -1, -1}).reshape({1, grid_h * grid_w, 3, kPatch, kPatch});
     return {resized, flat[0], grid_h, grid_w};
 }
 
@@ -384,7 +407,9 @@ Tensor attend(const Tensor &query, const Tensor &key, const Tensor &value, doubl
 // repeat_kv: each key (or value) head stands for `times` query heads.
 Tensor repeat_heads(const Tensor &x, int64_t times) {
     if (times == 1) return x;
-    return x.unsqueeze(2).expand({x.size(0), x.size(1), times, x.size(2), x.size(3)}).reshape({x.size(0), x.size(1) * times, x.size(2), x.size(3)});
+    return x.unsqueeze(2)
+        .expand({x.size(0), x.size(1), times, x.size(2), x.size(3)})
+        .reshape({x.size(0), x.size(1) * times, x.size(2), x.size(3)});
 }
 
 // What a picture is at the stages the reference script records.
@@ -406,13 +431,17 @@ class PaddleOcrVl {
   public:
     PaddleOcrVl(const Weights &weights, const torch::Device &device) : w_(weights), device_(device) {
         // (made on the CPU and moved, as the Python modules make their tables)
-        vision_inv_freq_ = torch::pow(torch::Scalar(10000.0), torch::arange(0, 36, 2, torch::kFloat32) / 36).reciprocal().to(device_);
-        text_inv_freq_ = torch::pow(torch::Scalar(500000.0), torch::arange(0, 128, 2, torch::kFloat32) / 128).reciprocal().to(device_);
+        vision_inv_freq_ =
+            torch::pow(torch::Scalar(10000.0), torch::arange(0, 36, 2, torch::kFloat32) / 36).reciprocal().to(device_);
+        text_inv_freq_ = torch::pow(torch::Scalar(500000.0), torch::arange(0, 128, 2, torch::kFloat32) / 128)
+                             .reciprocal()
+                             .to(device_);
     }
 
     // pixels: [patches, 3, 14, 14] on the device. Returns the answer's token
     // numbers, the end token included when the model wrote it.
-    std::vector<int64_t> generate(const Tensor &pixels, int64_t grid_h, int64_t grid_w, const std::vector<int64_t> &prompt, int64_t image_token, int64_t end_token,
+    std::vector<int64_t> generate(const Tensor &pixels, int64_t grid_h, int64_t grid_w,
+                                  const std::vector<int64_t> &prompt, int64_t image_token, int64_t end_token,
                                   int64_t max_new_tokens, Stages *stages) const {
         Stages *const taps = stages && stages->every ? stages : nullptr;
         const Tensor image = image_features(pixels, grid_h, grid_w, taps);
@@ -436,11 +465,13 @@ class PaddleOcrVl {
                 continue;
             }
             for (int64_t r = 0; r < rows; r++)
-                for (int64_t c = 0; c < columns; c++) pt.push_back(current), ph.push_back(current + r), pw.push_back(current + c);
+                for (int64_t c = 0; c < columns; c++)
+                    pt.push_back(current), ph.push_back(current + r), pw.push_back(current + c);
             current += std::max(grid_h, grid_w) / kMerge;
             i += rows * columns;
         }
-        if (static_cast<int64_t>(pt.size()) != length) throw std::runtime_error("the prompt's picture tokens are not the picture's grid");
+        if (static_cast<int64_t>(pt.size()) != length)
+            throw std::runtime_error("the prompt's picture tokens are not the picture's grid");
         int64_t next = 0;
         for (size_t i = 0; i < pt.size(); i++) next = std::max({next, pt[i] + 1, ph[i] + 1, pw[i] + 1});
         std::vector<int64_t> all(pt);
@@ -459,7 +490,8 @@ class PaddleOcrVl {
             answer.push_back(token);
             if (token == end_token) break;
             const Tensor one = torch::full({1, 1}, token, torch::TensorOptions().dtype(torch::kInt64).device(device_));
-            const Tensor position = torch::full({3, 1, 1}, next++, torch::TensorOptions().dtype(torch::kInt64).device(device_));
+            const Tensor position =
+                torch::full({3, 1, 1}, next++, torch::TensorOptions().dtype(torch::kInt64).device(device_));
             hidden = decoder(torch::embedding(w_["model.embed_tokens.weight"], one), position, cache, nullptr);
         }
         return answer;
@@ -484,15 +516,16 @@ class PaddleOcrVl {
         const std::string v = "visual.vision_model.";
         const int64_t n = pixels.size(0);
 
-        const Tensor patches = torch::conv2d(pixels.to(torch::kFloat16), w_[v + "embeddings.patch_embedding.weight"], w_[v + "embeddings.patch_embedding.bias"],
-                                             {kPatch, kPatch}, "valid");
+        const Tensor patches = torch::conv2d(pixels.to(torch::kFloat16), w_[v + "embeddings.patch_embedding.weight"],
+                                             w_[v + "embeddings.patch_embedding.bias"], {kPatch, kPatch}, "valid");
         Tensor embeds = patches.flatten(-2).squeeze(-1).reshape({n, -1});
 
         // The learned table of positions (27 x 27) read at this grid's places:
         // between its four nearest entries, the corners of table and grid aligned.
         const int64_t side = 27;
         const Tensor within = torch::arange(n, torch::TensorOptions().dtype(torch::kInt64).device(device_));
-        const Tensor heights = torch::full({n}, grid_h, within.options()), widths = torch::full({n}, grid_w, within.options());
+        const Tensor heights = torch::full({n}, grid_h, within.options()),
+                     widths = torch::full({n}, grid_w, within.options());
         const Tensor row = within.floor_divide(widths), column = within.remainder(widths);
         const auto axis = [&](const Tensor &index, const Tensor &size) {
             const Tensor at = index.to(torch::kFloat32) * (side - 1) / torch::clamp(size - 1, 1);
@@ -506,7 +539,8 @@ class PaddleOcrVl {
         const auto [w_taps, w_weights] = axis(column, widths);
         const Tensor indices = (h_taps.unsqueeze(2) * side + w_taps.unsqueeze(1)).reshape({-1, 4});
         const Tensor weights = (h_weights.unsqueeze(2) * w_weights.unsqueeze(1)).reshape({-1, 4});
-        const Tensor position = (torch::embedding(w_[v + "embeddings.position_embedding.weight"], indices) * weights.unsqueeze(2)).sum(1);
+        const Tensor position =
+            (torch::embedding(w_[v + "embeddings.position_embedding.weight"], indices) * weights.unsqueeze(2)).sum(1);
         embeds = embeds + position.to(embeds.scalar_type());
         if (record) record->tap("vis_embed", -1, embeds);
 
@@ -524,14 +558,18 @@ class PaddleOcrVl {
             const std::string p = v + "encoder.layers." + std::to_string(layer) + ".";
             Tensor residual = h;
             h = torch::layer_norm(h, {kVisionWidth}, w_[p + "layer_norm1.weight"], w_[p + "layer_norm1.bias"], 1e-6);
-            Tensor q = torch::linear(h, w_[p + "self_attn.q_proj.weight"], w_[p + "self_attn.q_proj.bias"]).view({n, kVisionHeads, kVisionHeadWidth});
-            Tensor k = torch::linear(h, w_[p + "self_attn.k_proj.weight"], w_[p + "self_attn.k_proj.bias"]).view({n, kVisionHeads, kVisionHeadWidth});
-            Tensor value = torch::linear(h, w_[p + "self_attn.v_proj.weight"], w_[p + "self_attn.v_proj.bias"]).view({n, kVisionHeads, kVisionHeadWidth});
+            Tensor q = torch::linear(h, w_[p + "self_attn.q_proj.weight"], w_[p + "self_attn.q_proj.bias"])
+                           .view({n, kVisionHeads, kVisionHeadWidth});
+            Tensor k = torch::linear(h, w_[p + "self_attn.k_proj.weight"], w_[p + "self_attn.k_proj.bias"])
+                           .view({n, kVisionHeads, kVisionHeadWidth});
+            Tensor value = torch::linear(h, w_[p + "self_attn.v_proj.weight"], w_[p + "self_attn.v_proj.bias"])
+                               .view({n, kVisionHeads, kVisionHeadWidth});
             // the rotation is worked in 32-bit floats and cut back
             const Tensor q32 = q.to(torch::kFloat32), k32 = k.to(torch::kFloat32);
             q = ((q32 * cos) + (rotate_half(q32) * sin)).to(torch::kFloat16);
             k = ((k32 * cos) + (rotate_half(k32) * sin)).to(torch::kFloat16);
-            q = q.transpose(0, 1).unsqueeze(0), k = k.transpose(0, 1).unsqueeze(0), value = value.transpose(0, 1).unsqueeze(0);
+            q = q.transpose(0, 1).unsqueeze(0), k = k.transpose(0, 1).unsqueeze(0),
+            value = value.transpose(0, 1).unsqueeze(0);
             Tensor attended = attend(q, k, value, scaling, Tensor()).transpose(1, 2).contiguous();
             attended = attended.reshape({n, -1}).contiguous();
             attended = torch::linear(attended, w_[p + "self_attn.out_proj.weight"], w_[p + "self_attn.out_proj.bias"]);
@@ -551,7 +589,9 @@ class PaddleOcrVl {
         // The projector: each 2 x 2 block of patches side by side, two linear layers.
         h = torch::layer_norm(h, {kVisionWidth}, w_["mlp_AR.pre_norm.weight"], w_["mlp_AR.pre_norm.bias"], 1e-5);
         const int64_t rows = grid_h / kMerge, columns = grid_w / kMerge;
-        h = h.reshape({1, rows, kMerge, columns, kMerge, kVisionWidth}).transpose(2, 3).reshape({rows * columns, kMerge * kMerge * kVisionWidth});
+        h = h.reshape({1, rows, kMerge, columns, kMerge, kVisionWidth})
+                .transpose(2, 3)
+                .reshape({rows * columns, kMerge * kMerge * kVisionWidth});
         h = torch::linear(h, w_["mlp_AR.linear_1.weight"], w_["mlp_AR.linear_1.bias"]);
         h = torch::gelu(h);
         return torch::linear(h, w_["mlp_AR.linear_2.weight"], w_["mlp_AR.linear_2.bias"]);
@@ -565,7 +605,8 @@ class PaddleOcrVl {
 
     // The language model's 18 layers over the new tokens. Each layer's keys
     // and values of the tokens before are kept in `cache`, which grows.
-    Tensor decoder(const Tensor &embeds, const Tensor &positions, std::vector<std::pair<Tensor, Tensor>> &cache, Stages *record) const {
+    Tensor decoder(const Tensor &embeds, const Tensor &positions, std::vector<std::pair<Tensor, Tensor>> &cache,
+                   Stages *record) const {
         const int64_t length = embeds.size(1);
         // rotation angles for each of the three axes; a head's 128 numbers are split 16 / 24 / 24 (twice) between them
         const Tensor inv = text_inv_freq_.view({1, 1, -1, 1}).to(torch::kFloat32).expand({3, positions.size(1), -1, 1});
@@ -584,9 +625,15 @@ class PaddleOcrVl {
             const std::string p = "model.layers." + std::to_string(layer) + ".";
             Tensor residual = h;
             h = rms_norm(h, w_[p + "input_layernorm.weight"]);
-            Tensor q = torch::linear(h, w_[p + "self_attn.q_proj.weight"]).view({1, length, -1, kTextHeadWidth}).transpose(1, 2);
-            Tensor k = torch::linear(h, w_[p + "self_attn.k_proj.weight"]).view({1, length, -1, kTextHeadWidth}).transpose(1, 2);
-            Tensor value = torch::linear(h, w_[p + "self_attn.v_proj.weight"]).view({1, length, -1, kTextHeadWidth}).transpose(1, 2);
+            Tensor q = torch::linear(h, w_[p + "self_attn.q_proj.weight"])
+                           .view({1, length, -1, kTextHeadWidth})
+                           .transpose(1, 2);
+            Tensor k = torch::linear(h, w_[p + "self_attn.k_proj.weight"])
+                           .view({1, length, -1, kTextHeadWidth})
+                           .transpose(1, 2);
+            Tensor value = torch::linear(h, w_[p + "self_attn.v_proj.weight"])
+                               .view({1, length, -1, kTextHeadWidth})
+                               .transpose(1, 2);
             q = (q * cos) + (rotate_half(q) * sin);
             k = (k * cos) + (rotate_half(k) * sin);
             auto &[past_keys, past_values] = cache[static_cast<size_t>(layer)];
@@ -599,18 +646,24 @@ class PaddleOcrVl {
             // new token the mask is all zeros and changes nothing.)
             Tensor mask;
             if (length > 1) {
-                const Tensor allowed = torch::ones({length, k.size(2)}, torch::TensorOptions().dtype(torch::kBool).device(device_)).tril(k.size(2) - length);
+                const Tensor allowed =
+                    torch::ones({length, k.size(2)}, torch::TensorOptions().dtype(torch::kBool).device(device_))
+                        .tril(k.size(2) - length);
                 const auto options = torch::TensorOptions().dtype(q.scalar_type()).device(device_);
-                mask = torch::where(allowed, torch::zeros({}, options), torch::full({}, -65504.0, options)); // the lowest 16-bit float
+                mask = torch::where(allowed, torch::zeros({}, options),
+                                    torch::full({}, -65504.0, options)); // the lowest 16-bit float
             }
             const int64_t groups = kTextHeads / k.size(1);
-            Tensor attended = attend(q, repeat_heads(k, groups), repeat_heads(value, groups), scaling, mask).transpose(1, 2).contiguous();
+            Tensor attended = attend(q, repeat_heads(k, groups), repeat_heads(value, groups), scaling, mask)
+                                  .transpose(1, 2)
+                                  .contiguous();
             attended = attended.reshape({1, length, -1}).contiguous();
             h = residual + torch::linear(attended, w_[p + "self_attn.o_proj.weight"]);
             residual = h;
             h = rms_norm(h, w_[p + "post_attention_layernorm.weight"]);
             const Tensor gate = torch::silu(torch::linear(h, w_[p + "mlp.gate_proj.weight"]));
-            h = residual + torch::linear(gate * torch::linear(h, w_[p + "mlp.up_proj.weight"]), w_[p + "mlp.down_proj.weight"]);
+            h = residual +
+                torch::linear(gate * torch::linear(h, w_[p + "mlp.up_proj.weight"]), w_[p + "mlp.down_proj.weight"]);
             if (record) record->tap("txt_layer", layer, h);
         }
         return rms_norm(h, w_["model.norm.weight"]);
@@ -638,7 +691,8 @@ json read_request_file(const char *request_path) {
     if (request.contains("memory_share")) {
         const double share = request.at("memory_share").get<double>();
         if (!(share > 0.0 && share <= 1.0)) throw std::runtime_error("memory_share must be above 0 and at most 1");
-        ::setenv("PYTORCH_ALLOC_CONF", ("per_process_memory_fraction:" + std::to_string(share)).c_str(), /*overwrite=*/0);
+        ::setenv("PYTORCH_ALLOC_CONF", ("per_process_memory_fraction:" + std::to_string(share)).c_str(),
+                 /*overwrite=*/0);
     }
     return request;
 }
@@ -647,8 +701,10 @@ json read_request_file(const char *request_path) {
 class Reader {
   public:
     Reader(const json &request, const torch::Device &device)
-        : device_(device), tokenizer_(request.at("tokenizer").get<std::string>()), weights_(request.at("model").get<std::string>(), device), model_(weights_, device),
-          max_new_tokens_(request.value("max_new_tokens", int64_t{512})), image_token_(tokenizer_.id_of("<|IMAGE_PLACEHOLDER|>")), end_token_(tokenizer_.id_of("</s>")) {
+        : device_(device), tokenizer_(request.at("tokenizer").get<std::string>()),
+          weights_(request.at("model").get<std::string>(), device), model_(weights_, device),
+          max_new_tokens_(request.value("max_new_tokens", int64_t{512})),
+          image_token_(tokenizer_.id_of("<|IMAGE_PLACEHOLDER|>")), end_token_(tokenizer_.id_of("</s>")) {
         // "<|begin_of_sentence|>User: <|IMAGE_START|>" + the picture + "<|IMAGE_END|>" + the task + "\nAssistant:\n"
         prefix_ = {tokenizer_.id_of("<|begin_of_sentence|>")};
         const std::vector<int64_t> user = tokenizer_.encode("User: ");
@@ -672,13 +728,15 @@ class Reader {
         answer.rgb = on_black(rgba, width, height);
         answer.prepared = prepare(answer.rgb, width, height);
         answer.suffix = {tokenizer_.id_of("<|IMAGE_END|>")};
-        const std::vector<int64_t> text = tokenizer_.encode((task == "ocr" ? "OCR:" : "Spotting:") + std::string("\nAssistant:\n"));
+        const std::vector<int64_t> text =
+            tokenizer_.encode((task == "ocr" ? "OCR:" : "Spotting:") + std::string("\nAssistant:\n"));
         answer.suffix.insert(answer.suffix.end(), text.begin(), text.end());
         answer.image_tokens = (answer.prepared.grid_h / kMerge) * (answer.prepared.grid_w / kMerge);
         std::vector<int64_t> prompt(prefix_);
         prompt.insert(prompt.end(), static_cast<size_t>(answer.image_tokens), image_token_);
         prompt.insert(prompt.end(), answer.suffix.begin(), answer.suffix.end());
-        answer.ids = model_.generate(answer.prepared.pixels.to(device_), answer.prepared.grid_h, answer.prepared.grid_w, prompt, image_token_, end_token_, max_new_tokens_, stages);
+        answer.ids = model_.generate(answer.prepared.pixels.to(device_), answer.prepared.grid_h, answer.prepared.grid_w,
+                                     prompt, image_token_, end_token_, max_new_tokens_, stages);
         answer.text = tokenizer_.decode(answer.ids);
         return answer;
     }
@@ -730,14 +788,16 @@ int task_ocr(const char *request_path) {
             const auto began = std::chrono::steady_clock::now();
             Stages stages;
             stages.every = request.value("taps", false);
-            const Reader::Answer answer = reader.read(bytes, width, height, item.value("task", std::string("spotting")), stages_folder.empty() ? nullptr : &stages);
+            const Reader::Answer answer = reader.read(bytes, width, height, item.value("task", std::string("spotting")),
+                                                      stages_folder.empty() ? nullptr : &stages);
             bytes += static_cast<size_t>(width * height * 4);
             if (!stages_folder.empty()) {
                 char stem[16];
                 std::snprintf(stem, sizeof stem, "%04zu", index);
                 const std::string to = stages_folder + "/" + stem;
                 std::vector<uint8_t> rgb = answer.rgb;
-                write_bytes(to + "_rgb.bin", torch::from_blob(rgb.data(), {static_cast<int64_t>(rgb.size())}, torch::kUInt8));
+                write_bytes(to + "_rgb.bin",
+                            torch::from_blob(rgb.data(), {static_cast<int64_t>(rgb.size())}, torch::kUInt8));
                 write_bytes(to + "_resized.bin", answer.prepared.resized);
                 write_bytes(to + "_pixels.bin", answer.prepared.pixels);
                 write_bytes(to + "_projector.bin", stages.projector);
@@ -758,7 +818,8 @@ int task_ocr(const char *request_path) {
     }
     json decoded = json::array();
     if (request.contains("decode"))
-        for (const json &list : request.at("decode")) decoded.push_back(reader.tokenizer().decode(list.get<std::vector<int64_t>>()));
+        for (const json &list : request.at("decode"))
+            decoded.push_back(reader.tokenizer().decode(list.get<std::vector<int64_t>>()));
     worker::send_result({{"device", "cuda"}, {"load_seconds", load_seconds}, {"items", results}, {"decoded", decoded}});
     return 0;
 }
@@ -787,9 +848,11 @@ int task_ocr_session(const char *request_path) {
         line.clear();
         const int64_t width = one.at("width").get<int64_t>(), height = one.at("height").get<int64_t>();
         if (width <= 0 || height <= 0) throw std::runtime_error("a picture's size is not valid");
-        if (static_cast<size_t>(width * height * 4) > frames.size()) throw std::runtime_error("the picture is larger than the block of pictures");
+        if (static_cast<size_t>(width * height * 4) > frames.size())
+            throw std::runtime_error("the picture is larger than the block of pictures");
         const auto began = std::chrono::steady_clock::now();
-        const Reader::Answer answer = reader.read(static_cast<const uint8_t *>(frames.data()), width, height, one.value("task", std::string("spotting")), nullptr);
+        const Reader::Answer answer = reader.read(static_cast<const uint8_t *>(frames.data()), width, height,
+                                                  one.value("task", std::string("spotting")), nullptr);
         const double took = seconds_since(began);
         pictures++;
         seconds += took;

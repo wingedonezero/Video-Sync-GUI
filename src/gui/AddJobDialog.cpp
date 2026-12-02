@@ -140,7 +140,9 @@ void AddJobDialog::showProblem(const QString &text) {
     problem_->setVisible(!text.isEmpty());
 }
 
-QString AddJobDialog::problem() const { return problem_->isVisible() || !problem_->text().isEmpty() ? problem_->text() : QString(); }
+QString AddJobDialog::problem() const {
+    return problem_->isVisible() || !problem_->text().isEmpty() ? problem_->text() : QString();
+}
 
 void AddJobDialog::find() {
     if (busy_) return;

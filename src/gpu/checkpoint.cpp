@@ -8,7 +8,9 @@ namespace vsg::gpu {
 
 namespace {
 
-[[noreturn]] void bad(const std::string &what) { throw std::runtime_error("not a PyTorch weights file: " + what); }
+[[noreturn]] void bad(const std::string &what) {
+    throw std::runtime_error("not a PyTorch weights file: " + what);
+}
 
 // ---------------------------------------------------------------- the zip archive
 
@@ -49,7 +51,8 @@ std::map<std::string, std::pair<size_t, size_t>> read_directory(const Bytes &fil
         if (file.le(at, 4) != 0x02014b50) bad("the zip directory is damaged");
         const uint64_t method = file.le(at + 10, 2);
         uint64_t size = file.le(at + 24, 4), local = file.le(at + 42, 4);
-        const size_t name_len = static_cast<size_t>(file.le(at + 28, 2)), extra_len = static_cast<size_t>(file.le(at + 30, 2));
+        const size_t name_len = static_cast<size_t>(file.le(at + 28, 2)),
+                     extra_len = static_cast<size_t>(file.le(at + 30, 2));
         const size_t comment_len = static_cast<size_t>(file.le(at + 32, 2));
         const std::string name(reinterpret_cast<const char *>(file.data + at + 46), name_len);
         // sizes and places past 4 GB are in an extra field, in this order
@@ -67,7 +70,8 @@ std::map<std::string, std::pair<size_t, size_t>> read_directory(const Bytes &fil
         if (method != 0) bad("the entry " + name + " is compressed");
         const size_t header = static_cast<size_t>(local);
         if (file.le(header, 4) != 0x04034b50) bad("the entry " + name + " is damaged");
-        const size_t data = header + 30 + static_cast<size_t>(file.le(header + 26, 2)) + static_cast<size_t>(file.le(header + 28, 2));
+        const size_t data =
+            header + 30 + static_cast<size_t>(file.le(header + 26, 2)) + static_cast<size_t>(file.le(header + 28, 2));
         if (data + size > file.size) bad("the entry " + name + " runs past the end of the file");
         entries[name] = {data, static_cast<size_t>(size)};
         at += 46 + name_len + extra_len + comment_len;
@@ -148,21 +152,21 @@ ValuePtr read_pickle(const Bytes &p) {
         need(1);
         const uint8_t op = p.data[at++];
         switch (op) {
-        case 0x80: number(1); break;                                  // PROTO
-        case '.': return pop();                                       // STOP
-        case '(': marks.push_back(stack.size()); break;               // MARK
-        case 'N': stack.push_back(make(Value::Kind::None)); break;    // NONE
-        case 0x88:                                                    // NEWTRUE
-        case 0x89: {                                                  // NEWFALSE
+        case 0x80: number(1); break;                               // PROTO
+        case '.': return pop();                                    // STOP
+        case '(': marks.push_back(stack.size()); break;            // MARK
+        case 'N': stack.push_back(make(Value::Kind::None)); break; // NONE
+        case 0x88:                                                 // NEWTRUE
+        case 0x89: {                                               // NEWFALSE
             auto v = make(Value::Kind::Bool);
             v->boolean = op == 0x88;
             stack.push_back(v);
             break;
         }
-        case 'K': push_int(static_cast<int64_t>(number(1))); break;                       // BININT1
-        case 'M': push_int(static_cast<int64_t>(number(2))); break;                       // BININT2
+        case 'K': push_int(static_cast<int64_t>(number(1))); break;                        // BININT1
+        case 'M': push_int(static_cast<int64_t>(number(2))); break;                        // BININT2
         case 'J': push_int(static_cast<int32_t>(static_cast<uint32_t>(number(4)))); break; // BININT
-        case 0x8a: {                                                                      // LONG1: a whole number of n bytes
+        case 0x8a: { // LONG1: a whole number of n bytes
             const size_t n = static_cast<size_t>(number(1));
             if (n > 8) bad("a whole number longer than 8 bytes");
             need(n);
@@ -182,11 +186,11 @@ ValuePtr read_pickle(const Bytes &p) {
             stack.push_back(v);
             break;
         }
-        case 'X': push_text(text(static_cast<size_t>(number(4)))); break; // BINUNICODE
+        case 'X': push_text(text(static_cast<size_t>(number(4)))); break;  // BINUNICODE
         case 0x8c: push_text(text(static_cast<size_t>(number(1)))); break; // SHORT_BINUNICODE
-        case 'T': push_text(text(static_cast<size_t>(number(4)))); break; // BINSTRING
-        case 'U': push_text(text(static_cast<size_t>(number(1)))); break; // SHORT_BINSTRING
-        case 'c': {                                                       // GLOBAL
+        case 'T': push_text(text(static_cast<size_t>(number(4)))); break;  // BINSTRING
+        case 'U': push_text(text(static_cast<size_t>(number(1)))); break;  // SHORT_BINSTRING
+        case 'c': {                                                        // GLOBAL
             auto v = make(Value::Kind::Global);
             const std::string module = line();
             v->text = module + " " + line();
@@ -226,7 +230,8 @@ ValuePtr read_pickle(const Bytes &p) {
             } else {
                 items = pop_mark();
             }
-            if (stack.empty() || stack.back()->kind != Value::Kind::Dict || items.size() % 2) bad("entries set on what is no dict");
+            if (stack.empty() || stack.back()->kind != Value::Kind::Dict || items.size() % 2)
+                bad("entries set on what is no dict");
             for (size_t i = 0; i < items.size(); i += 2) stack.back()->pairs.emplace_back(items[i], items[i + 1]);
             break;
         }
@@ -266,7 +271,9 @@ ValuePtr read_pickle(const Bytes &p) {
             stack.push_back(v);
             break;
         }
-        default: bad("pickle instruction " + std::to_string(op) + " at byte " + std::to_string(at - 1) + " is not one PyTorch writes");
+        default:
+            bad("pickle instruction " + std::to_string(op) + " at byte " + std::to_string(at - 1) +
+                " is not one PyTorch writes");
         }
     }
 }
@@ -277,11 +284,16 @@ struct StorageType {
     size_t bytes;
 };
 const StorageType kStorageTypes[] = {
-    {"torch FloatStorage", torch::kFloat32, 4},   {"torch HalfStorage", torch::kFloat16, 2},
-    {"torch DoubleStorage", torch::kFloat64, 8},  {"torch LongStorage", torch::kInt64, 8},
-    {"torch IntStorage", torch::kInt32, 4},       {"torch ShortStorage", torch::kInt16, 2},
-    {"torch CharStorage", torch::kInt8, 1},       {"torch ByteStorage", torch::kUInt8, 1},
-    {"torch BoolStorage", torch::kBool, 1},       {"torch BFloat16Storage", torch::kBFloat16, 2},
+    {"torch FloatStorage", torch::kFloat32, 4},
+    {"torch HalfStorage", torch::kFloat16, 2},
+    {"torch DoubleStorage", torch::kFloat64, 8},
+    {"torch LongStorage", torch::kInt64, 8},
+    {"torch IntStorage", torch::kInt32, 4},
+    {"torch ShortStorage", torch::kInt16, 2},
+    {"torch CharStorage", torch::kInt8, 1},
+    {"torch ByteStorage", torch::kUInt8, 1},
+    {"torch BoolStorage", torch::kBool, 1},
+    {"torch BFloat16Storage", torch::kBFloat16, 2},
     {"torch ComplexFloatStorage", torch::kComplexFloat, 8},
 };
 
@@ -317,7 +329,8 @@ torch::Tensor Checkpoint::tensor(const Value &value) const {
     // _rebuild_tensor_v2(storage, offset, size, stride, requires_grad, hooks)
     if (!is_tensor(value)) bad("a value read as a tensor is none");
     const std::vector<ValuePtr> &args = value.items[1]->items;
-    if (args.size() < 4 || args[0]->kind != Value::Kind::Storage || args[0]->items.size() < 5) bad("a tensor record is incomplete");
+    if (args.size() < 4 || args[0]->kind != Value::Kind::Storage || args[0]->items.size() < 5)
+        bad("a tensor record is incomplete");
     // the storage record: ("storage", type, entry name, where it was, how many numbers)
     const std::vector<ValuePtr> &storage = args[0]->items;
     const StorageType *type = nullptr;
@@ -336,7 +349,8 @@ torch::Tensor Checkpoint::tensor(const Value &value) const {
         empty = empty || sizes[i] == 0;
         last += (sizes[i] - 1) * strides[i];
     }
-    if (!empty && (args[1]->integer < 0 || last < 0 || static_cast<size_t>(last + 1) * type->bytes > entry->second.second))
+    if (!empty &&
+        (args[1]->integer < 0 || last < 0 || static_cast<size_t>(last + 1) * type->bytes > entry->second.second))
         bad("a tensor reaches past its numbers (" + storage[2]->text + ")");
     const uint8_t *data = static_cast<const uint8_t *>(file_.data()) + entry->second.first;
     // (torch wants a pointer it could write through; the file is only read, and the result is a copy)

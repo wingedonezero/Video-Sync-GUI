@@ -38,19 +38,27 @@ Wide floor_div(Wide a, Wide b) {
     if (a % b != 0 && (a < 0) != (b < 0)) q--;
     return q;
 }
-Wide ceil_div(Wide a, Wide b) { return -floor_div(-a, b); }
+Wide ceil_div(Wide a, Wide b) {
+    return -floor_div(-a, b);
+}
 
 // The nearest whole millisecond of num/den seconds, a half going up.
-int64_t round_ms(Wide num, Wide den) { return static_cast<int64_t>(floor_div(2000 * num + den, 2 * den)); }
+int64_t round_ms(Wide num, Wide den) {
+    return static_cast<int64_t>(floor_div(2000 * num + den, 2 * den));
+}
 
-std::unexpected<Error> refuse(std::string text) { return fail(Msg::AudioCutRefused, std::move(text)); }
+std::unexpected<Error> refuse(std::string text) {
+    return fail(Msg::AudioCutRefused, std::move(text));
+}
 
 Bytes part(Bytes data, size_t from, size_t count) {
     from = std::min(from, data.size());
     return data.subspan(from, std::min(count, data.size() - from));
 }
 
-bool same_bytes(Bytes a, Bytes b) { return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin()); }
+bool same_bytes(Bytes a, Bytes b) {
+    return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin());
+}
 
 std::string joined(const std::vector<std::string> &items) {
     std::string out;
@@ -125,7 +133,8 @@ std::vector<Block> unit_blocks(const FrameMap &map, const FramePlan &plan) {
 }
 
 // Writes the kept units; gives the frames the dialogue normalisation edit changed.
-Result<int64_t> write_frames(Bytes src, const FrameMap &map, const FramePlan &plan, const std::string &dst, bool dialnorm) {
+Result<int64_t> write_frames(Bytes src, const FrameMap &map, const FramePlan &plan, const std::string &dst,
+                             bool dialnorm) {
     const size_t start = static_cast<size_t>(map.pos[plan.first]);
     const size_t end = static_cast<size_t>(map.pos[plan.last] + map.size[plan.last]);
     OutFile out(dst);
@@ -295,7 +304,9 @@ void put_le(std::vector<uint8_t> &out, uint64_t value, int bytes) {
     for (int i = 0; i < bytes; i++) out.push_back(static_cast<uint8_t>(value >> (8 * i)));
 }
 
-void put_id(std::vector<uint8_t> &out, std::string_view id) { out.insert(out.end(), id.begin(), id.end()); }
+void put_id(std::vector<uint8_t> &out, std::string_view id) {
+    out.insert(out.end(), id.begin(), id.end());
+}
 
 Result<PassthroughCut> cut_pcm(const std::string &src_path, Ns delay, std::optional<Ns> video_end,
                                const std::string &dst_path) {
@@ -389,11 +400,13 @@ Result<PassthroughCut> cut_opus(const std::string &src_path, Ns delay, std::opti
                 break;
             }
         const std::vector<OpusPacket> packets(stream->packets.begin() + static_cast<ptrdiff_t>(std::min(j, count)),
-                                              stream->packets.begin() + static_cast<ptrdiff_t>(std::clamp(stop, j, count)));
+                                              stream->packets.begin() +
+                                                  static_cast<ptrdiff_t>(std::clamp(stop, j, count)));
         auto opus_refusal = [](const Error &error) -> std::unexpected<Error> {
             return error.code == Msg::AudioOggInvalid ? refuse(error.text) : std::unexpected(error);
         };
-        if (auto written = write_ogg_opus(dst_path, *stream, packets, Samples(new_pre_skip), Samples(new_pre_skip + keep));
+        if (auto written =
+                write_ogg_opus(dst_path, *stream, packets, Samples(new_pre_skip), Samples(new_pre_skip + keep));
             !written)
             return opus_refusal(written.error());
         const auto again = read_ogg_opus(dst_path);
@@ -455,8 +468,8 @@ const char *unit_name(PassthroughKind kind) {
 std::optional<PassthroughKind> passthrough_kind(std::string_view codec_id) {
     // The order matters: A_EAC3 before A_AC3.
     static constexpr std::pair<std::string_view, PassthroughKind> kinds[] = {
-        {"A_EAC3", PassthroughKind::Ac3},   {"A_AC3", PassthroughKind::Ac3},   {"A_TRUEHD", PassthroughKind::TrueHd},
-        {"A_MLP", PassthroughKind::TrueHd}, {"A_DTS", PassthroughKind::Dts},   {"A_AAC", PassthroughKind::Aac},
+        {"A_EAC3", PassthroughKind::Ac3},   {"A_AC3", PassthroughKind::Ac3},     {"A_TRUEHD", PassthroughKind::TrueHd},
+        {"A_MLP", PassthroughKind::TrueHd}, {"A_DTS", PassthroughKind::Dts},     {"A_AAC", PassthroughKind::Aac},
         {"A_MPEG/L", PassthroughKind::Mpa}, {"A_PCM/INT", PassthroughKind::Pcm}, {"A_MS/ACM", PassthroughKind::Pcm},
         {"A_OPUS", PassthroughKind::Opus},
     };
@@ -498,7 +511,8 @@ Result<FramePlan> plan_frames(const FrameMap &map, Ns delay, std::optional<Ns> v
     plan.sync = Ms(round_ms(exact, rate * kNs));
     plan.first_kept = Ns(static_cast<int64_t>(floor_div(exact, rate)));
     if (video_end) {
-        const Wide limit = static_cast<Wide>(video_end->value) * rate - static_cast<Wide>(plan.sync.value) * 1'000'000 * rate;
+        const Wide limit =
+            static_cast<Wide>(video_end->value) * rate - static_cast<Wide>(plan.sync.value) * 1'000'000 * rate;
         std::optional<size_t> last;
         Wide offset = 0; // samples since the first kept unit
         for (size_t i = *first; i < n; i++) {
@@ -525,7 +539,8 @@ Result<SamplePlan> plan_samples(int64_t total, int64_t rate_in, Ns delay, std::o
     plan.sync = Ms(round_ms(exact, rate * kNs));
     Wide keep = total - first;
     if (video_end) {
-        const Wide limit = static_cast<Wide>(video_end->value) * rate - static_cast<Wide>(plan.sync.value) * 1'000'000 * rate;
+        const Wide limit =
+            static_cast<Wide>(video_end->value) * rate - static_cast<Wide>(plan.sync.value) * 1'000'000 * rate;
         if (limit <= 0) return refuse("no audio is left before the video end");
         keep = std::min(keep, ceil_div(limit, kNs));
         if (const Wide overrun = floor_div(keep * kNs - limit, rate); overrun >= 0)
@@ -556,7 +571,8 @@ Result<WavLayout> parse_wav_layout(std::span<const uint8_t> whole, int64_t file_
             if (!fmt_chunk) break;
             uint64_t size = length == 0xFFFFFFFF && ds64_data ? *ds64_data : length;
             // Python: struct.error on a fmt chunk too short for its fields.
-            if (fmt_chunk->size() < 24) return refuse(std::format("WAV fmt chunk of {} bytes is too short", fmt_chunk->size()));
+            if (fmt_chunk->size() < 24)
+                return refuse(std::format("WAV fmt chunk of {} bytes is too short", fmt_chunk->size()));
             const unsigned tag = static_cast<unsigned>(le(*fmt_chunk, 8, 2));
             const int64_t channels = static_cast<int64_t>(le(*fmt_chunk, 10, 2));
             const int64_t rate = static_cast<int64_t>(le(*fmt_chunk, 12, 4));
@@ -572,7 +588,8 @@ Result<WavLayout> parse_wav_layout(std::span<const uint8_t> whole, int64_t file_
             // channels or bits are 0 too, and it then divides by it
             // (ZeroDivisionError); refused here as the unusual packing it is.
             if (block_align != channels * ((bits + 7) / 8) || !rate || !block_align)
-                return refuse(std::format("unusual PCM packing: {}-bit, block align {}, {} ch", bits, block_align, channels));
+                return refuse(
+                    std::format("unusual PCM packing: {}-bit, block align {}, {} ch", bits, block_align, channels));
             size = std::min<uint64_t>(size, static_cast<uint64_t>(file_size) - (pos + 8));
             WavLayout layout;
             layout.fmt_chunk.assign(fmt_chunk->begin(), fmt_chunk->end());
@@ -632,11 +649,12 @@ Result<void> verify_frames(const std::string &src_path, const std::string &dst_p
     return verify_frames_bytes(src->bytes(), dst->bytes(), map, plan, dialnorm);
 }
 
-Result<PassthroughCut> cut_passthrough(PassthroughKind kind, const std::string &src, Ns delay, std::optional<Ns> video_end,
-                                       const std::string &dst, bool remove_dialnorm) {
+Result<PassthroughCut> cut_passthrough(PassthroughKind kind, const std::string &src, Ns delay,
+                                       std::optional<Ns> video_end, const std::string &dst, bool remove_dialnorm) {
     if (kind == PassthroughKind::Pcm) return cut_pcm(src, delay, video_end, dst);
     if (kind == PassthroughKind::Opus) return cut_opus(src, delay, video_end, dst);
-    return cut_frames(kind, *frame_family(kind), src, delay, video_end, dst, remove_dialnorm && kind == PassthroughKind::Ac3);
+    return cut_frames(kind, *frame_family(kind), src, delay, video_end, dst,
+                      remove_dialnorm && kind == PassthroughKind::Ac3);
 }
 
 } // namespace vsg::audio

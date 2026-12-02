@@ -16,7 +16,9 @@ namespace vsg::analysis {
 
 namespace {
 
-Note info(std::string text) { return {LogLevel::Info, Msg::None, std::move(text)}; }
+Note info(std::string text) {
+    return {LogLevel::Info, Msg::None, std::move(text)};
+}
 
 std::string rule() {
     std::string out;
@@ -36,7 +38,9 @@ std::string fmt_time(double seconds) {
 }
 
 // a / b * 100 for two counts
-double percent_of(size_t a, size_t b) { return py::int_true_divide(static_cast<int64_t>(a), static_cast<int64_t>(b)) * 100; }
+double percent_of(size_t a, size_t b) {
+    return py::int_true_divide(static_cast<int64_t>(a), static_cast<int64_t>(b)) * 100;
+}
 
 // What kind of result this is, in one line.
 std::string classify(double std_delay, double outlier_pct, double agreement_pct, size_t n_accepted, double inlier_std) {
@@ -47,7 +51,8 @@ std::string classify(double std_delay, double outlier_pct, double agreement_pct,
         return std::format("UNIFORM ({:.1f}% agreement, std={:.3f}ms, minor noise)", agreement_pct, inlier_std);
     if (agreement_pct < 70 && std_delay > 50 && outlier_pct > 10)
         return std::format("STEPPING (std={:.0f}ms, {:.0f}% top agreement — see clusters)", std_delay, agreement_pct);
-    if (outlier_pct > 30) return std::format("⚠ NOISY ({:.0f}% outliers, {:.0f}% agreement)", outlier_pct, agreement_pct);
+    if (outlier_pct > 30)
+        return std::format("⚠ NOISY ({:.0f}% outliers, {:.0f}% agreement)", outlier_pct, agreement_pct);
     return std::format("MODERATE ({:.0f}% agreement, std={:.1f}ms)", agreement_pct, std_delay);
 }
 
@@ -58,11 +63,12 @@ struct Cluster {
 
 // The groups the delays fall into, in order of their first appearance, and
 // where one gives way to the next. Nothing for a run that is uniform.
-void cluster_analysis(std::span<const WindowResult *const> accepted, std::span<const double> delays, const SummarySettings &settings,
-                      std::vector<Note> &log) {
+void cluster_analysis(std::span<const WindowResult *const> accepted, std::span<const double> delays,
+                      const SummarySettings &settings, std::vector<Note> &log) {
     const size_t n = accepted.size();
     if (n < 10 || np::std(delays) < 10.0) return;
-    const int64_t min_samples = std::max<int64_t>(2, static_cast<int64_t>(static_cast<double>(n) * settings.dbscan_min_samples_pct / 100.0));
+    const int64_t min_samples =
+        std::max<int64_t>(2, static_cast<int64_t>(static_cast<double>(n) * settings.dbscan_min_samples_pct / 100.0));
     const std::vector<int64_t> labels = dbscan(delays, settings.dbscan_epsilon_ms, min_samples);
     const int64_t groups = labels.empty() ? 0 : *std::max_element(labels.begin(), labels.end()) + 1;
     if (groups < 2) return;
@@ -88,7 +94,8 @@ void cluster_analysis(std::span<const WindowResult *const> accepted, std::span<c
         c.mean_conf = np::mean(own_confs);
         clusters.push_back(c);
     }
-    std::stable_sort(clusters.begin(), clusters.end(), [](const Cluster &a, const Cluster &b) { return a.t_start < b.t_start; });
+    std::stable_sort(clusters.begin(), clusters.end(),
+                     [](const Cluster &a, const Cluster &b) { return a.t_start < b.t_start; });
     for (size_t i = 0; i < clusters.size(); i++) {
         const Cluster &c = clusters[i];
         std::string jump;
@@ -96,9 +103,10 @@ void cluster_analysis(std::span<const WindowResult *const> accepted, std::span<c
             const double by = c.mean_delay - clusters[i - 1].mean_delay;
             jump = std::format("  [jump: {}{:.0f}ms]", by > 0 ? "+" : "", by);
         }
-        log.push_back(info(std::format("    Cluster {}: {:+.1f}ms (std={:.1f}ms, n={}, {:.1f}%) @ {} - {} ({}) conf={:.1f}%{}", i + 1,
-                                       c.mean_delay, c.std_delay, c.count, c.pct, fmt_time(c.t_start), fmt_time(c.t_end),
-                                       fmt_time(c.t_end - c.t_start), c.mean_conf, jump)));
+        log.push_back(
+            info(std::format("    Cluster {}: {:+.1f}ms (std={:.1f}ms, n={}, {:.1f}%) @ {} - {} ({}) conf={:.1f}%{}",
+                             i + 1, c.mean_delay, c.std_delay, c.count, c.pct, fmt_time(c.t_start), fmt_time(c.t_end),
+                             fmt_time(c.t_end - c.t_start), c.mean_conf, jump)));
     }
 
     // Where the delay goes from one group to another, in order of time;
@@ -106,12 +114,13 @@ void cluster_analysis(std::span<const WindowResult *const> accepted, std::span<c
     log.push_back(info("\n  Transitions:"));
     std::vector<size_t> by_time(n);
     for (size_t i = 0; i < n; i++) by_time[i] = i;
-    std::stable_sort(by_time.begin(), by_time.end(), [&](size_t a, size_t b) { return accepted[a]->start_s < accepted[b]->start_s; });
+    std::stable_sort(by_time.begin(), by_time.end(),
+                     [&](size_t a, size_t b) { return accepted[a]->start_s < accepted[b]->start_s; });
     // (the Python app looks a window's label up by the first window equal to
     // it in every value; two windows of a run never are, their places differ)
     auto same = [](const WindowResult &a, const WindowResult &b) {
-        return a.delay == b.delay && a.raw_delay_ms == b.raw_delay_ms && a.match_pct == b.match_pct && a.start_s == b.start_s &&
-               a.accepted == b.accepted;
+        return a.delay == b.delay && a.raw_delay_ms == b.raw_delay_ms && a.match_pct == b.match_pct &&
+               a.start_s == b.start_s && a.accepted == b.accepted;
     };
     std::vector<int64_t> sorted_labels(n);
     for (size_t i = 0; i < n; i++) {
@@ -137,8 +146,8 @@ void cluster_analysis(std::span<const WindowResult *const> accepted, std::span<c
             for (size_t j = i; j-- > 0;) {
                 if (sorted_labels[j] != previous) continue;
                 const WindowResult &before = *accepted[by_time[j]], &after = *accepted[by_time[i]];
-                log.push_back(info(std::format("    {:+.1f}ms → {:+.1f}ms between {} and {}", before.raw_delay_ms, after.raw_delay_ms,
-                                               fmt_time(before.start_s), fmt_time(after.start_s))));
+                log.push_back(info(std::format("    {:+.1f}ms → {:+.1f}ms between {} and {}", before.raw_delay_ms,
+                                               after.raw_delay_ms, fmt_time(before.start_s), fmt_time(after.start_s))));
                 any = true;
                 break;
             }
@@ -150,8 +159,9 @@ void cluster_analysis(std::span<const WindowResult *const> accepted, std::span<c
 
 } // namespace
 
-std::vector<Note> dense_summary(std::span<const WindowResult> results, int64_t silence_count, std::string_view method_name,
-                                double file_duration_s, double scan_start_s, double scan_end_s, const SummarySettings &settings) {
+std::vector<Note> dense_summary(std::span<const WindowResult> results, int64_t silence_count,
+                                std::string_view method_name, double file_duration_s, double scan_start_s,
+                                double scan_end_s, const SummarySettings &settings) {
     std::vector<Note> log;
     std::vector<const WindowResult *> accepted;
     for (const WindowResult &r : results)
@@ -179,7 +189,8 @@ std::vector<Note> dense_summary(std::span<const WindowResult> results, int64_t s
     // first (among equals: the one met first)
     std::vector<std::pair<int64_t, size_t>> counts;
     for (const WindowResult *r : accepted) {
-        const auto found = std::find_if(counts.begin(), counts.end(), [&](const auto &c) { return c.first == r->delay.value; });
+        const auto found =
+            std::find_if(counts.begin(), counts.end(), [&](const auto &c) { return c.first == r->delay.value; });
         if (found == counts.end())
             counts.emplace_back(r->delay.value, 1);
         else
@@ -194,19 +205,24 @@ std::vector<Note> dense_summary(std::span<const WindowResult> results, int64_t s
     log.push_back(info("\n" + rule()));
     log.push_back(info(std::format("  CORRELATION SUMMARY — {}", method_name)));
     log.push_back(info(rule()));
-    log.push_back(info(std::format("  Result:      {}", classify(std_delay, outlier_pct, agreement_pct, n, inlier_std))));
-    log.push_back(info(std::format("  Coverage:    {} - {} ({} analyzed, {:.0f}% of {})", fmt_time(scan_start_s), fmt_time(scan_end_s),
-                                   fmt_time(time_span_s), coverage_pct, fmt_time(file_duration_s))));
-    log.push_back(info(std::format("  Windows:     {} accepted, {} rejected, {} silence ({} total)", n, total - n, silence_count,
-                                   static_cast<int64_t>(total) + silence_count)));
-    log.push_back(info(std::format("  Agreement:   {:.1f}% at {:+d}ms ({}/{} windows)", agreement_pct, counts[0].first, counts[0].second, n)));
-    log.push_back(info(std::format("  Delay:       {:+.3f}ms median, {:+.3f}ms mean, {:.3f}ms std", median, mean, std_delay)));
+    log.push_back(
+        info(std::format("  Result:      {}", classify(std_delay, outlier_pct, agreement_pct, n, inlier_std))));
+    log.push_back(
+        info(std::format("  Coverage:    {} - {} ({} analyzed, {:.0f}% of {})", fmt_time(scan_start_s),
+                         fmt_time(scan_end_s), fmt_time(time_span_s), coverage_pct, fmt_time(file_duration_s))));
+    log.push_back(info(std::format("  Windows:     {} accepted, {} rejected, {} silence ({} total)", n, total - n,
+                                   silence_count, static_cast<int64_t>(total) + silence_count)));
+    log.push_back(info(std::format("  Agreement:   {:.1f}% at {:+d}ms ({}/{} windows)", agreement_pct, counts[0].first,
+                                   counts[0].second, n)));
+    log.push_back(
+        info(std::format("  Delay:       {:+.3f}ms median, {:+.3f}ms mean, {:.3f}ms std", median, mean, std_delay)));
     log.push_back(info(std::format("               [{:+.3f}, {:+.3f}]ms range", *min_delay, *max_delay)));
     if (outlier_count > 0)
-        log.push_back(info(std::format("  Inliers:     {:+.3f}ms median, {:.3f}ms std ({} windows, excluding {} outliers)", inlier_median,
-                                       inlier_std, inliers.size(), outlier_count)));
-    log.push_back(info(std::format("  Outliers:    {}/{} ({:.1f}%) >{:.0f}ms from median", outlier_count, n, outlier_pct,
-                                   settings.outlier_threshold_ms)));
+        log.push_back(
+            info(std::format("  Inliers:     {:+.3f}ms median, {:.3f}ms std ({} windows, excluding {} outliers)",
+                             inlier_median, inlier_std, inliers.size(), outlier_count)));
+    log.push_back(info(std::format("  Outliers:    {}/{} ({:.1f}%) >{:.0f}ms from median", outlier_count, n,
+                                   outlier_pct, settings.outlier_threshold_ms)));
 
     size_t t90 = 0, t70 = 0, t50 = 0, low = 0;
     for (double c : confs) {
@@ -215,10 +231,12 @@ std::vector<Note> dense_summary(std::span<const WindowResult> results, int64_t s
         t50 += c >= 50 && c < 70;
         low += c < 50;
     }
-    log.push_back(info(std::format("  Confidence:  ≥90%: {} ({:.0f}%) | 70-89%: {} ({:.0f}%) | 50-69%: {} ({:.0f}%) | <50%: {} ({:.0f}%)", t90,
-                                   percent_of(t90, n), t70, percent_of(t70, n), t50, percent_of(t50, n), low, percent_of(low, n))));
+    log.push_back(info(std::format(
+        "  Confidence:  ≥90%: {} ({:.0f}%) | 70-89%: {} ({:.0f}%) | 50-69%: {} ({:.0f}%) | <50%: {} ({:.0f}%)", t90,
+        percent_of(t90, n), t70, percent_of(t70, n), t50, percent_of(t50, n), low, percent_of(low, n))));
     const auto [min_conf, max_conf] = std::minmax_element(confs.begin(), confs.end());
-    log.push_back(info(std::format("               mean={:.1f}%, min={:.1f}%, max={:.1f}%", np::mean(confs), *min_conf, *max_conf)));
+    log.push_back(info(
+        std::format("               mean={:.1f}%, min={:.1f}%, max={:.1f}%", np::mean(confs), *min_conf, *max_conf)));
 
     const size_t top_n = std::min<size_t>(6, counts.size());
     log.push_back(info(std::format("  Delay distribution (top {}):", top_n)));
@@ -226,7 +244,8 @@ std::vector<Note> dense_summary(std::span<const WindowResult> results, int64_t s
         const double pct = percent_of(counts[i].second, n);
         std::string bar;
         for (int64_t b = 0; b < std::min<int64_t>(50, static_cast<int64_t>(pct / 2)); b++) bar += "█";
-        log.push_back(info(std::format("    {:+6d}ms: {:5d} ({:5.1f}%) {}", counts[i].first, counts[i].second, pct, bar)));
+        log.push_back(
+            info(std::format("    {:+6d}ms: {:5d} ({:5.1f}%) {}", counts[i].first, counts[i].second, pct, bar)));
     }
 
     cluster_analysis(accepted, delays, settings, log);

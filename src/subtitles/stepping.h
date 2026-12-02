@@ -28,7 +28,8 @@ struct StepSegment {
 // the first entry, at the time the line is judged by: its start ("start",
 // and any mode not known), its middle ("midpoint"), or the stretch of it
 // that lasts longest ("majority").
-OperationResult apply_stepping(Data &data, std::vector<StepSegment> segments, const std::string &boundary_mode, std::vector<std::string> &log);
+OperationResult apply_stepping(Data &data, std::vector<StepSegment> segments, const std::string &boundary_mode,
+                               std::vector<std::string> &log);
 
 } // namespace vsg::subtitles
 

@@ -62,7 +62,8 @@ std::optional<double> text_width(const FontWidths &widths, std::string_view text
 // the disc; never wider than the room libass wraps at (the frame less the
 // style's margins) or the room to the frame's right edge. Nothing when no
 // tag is wanted (nothing to measure, no room, or exactly 100).
-std::optional<int64_t> box_scale_percent(double width, int64_t pos_x, int64_t box_width, int64_t play_res_x, int64_t margin_l, int64_t margin_r);
+std::optional<int64_t> box_scale_percent(double width, int64_t pos_x, int64_t box_width, int64_t play_res_x,
+                                         int64_t margin_l, int64_t margin_r);
 
 struct TrackSource {
     std::string source_file;
@@ -76,7 +77,8 @@ struct TrackSource {
 // The track. `widths`: the OCR font's, for sizing positioned lines; null
 // leaves them at the style's size. `pixel_verification`: the pixel check's
 // counts, kept in the track's record.
-subtitles::Data track_from_results(const std::vector<OcrResult> &results, const TrackSource &source, const OutputConfig &config, const FontWidths *widths,
+subtitles::Data track_from_results(const std::vector<OcrResult> &results, const TrackSource &source,
+                                   const OutputConfig &config, const FontWidths *widths,
                                    const std::vector<std::pair<std::string, int64_t>> &pixel_verification);
 
 // The merging on its own: repeats are taken out of `events`, the first of

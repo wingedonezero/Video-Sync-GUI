@@ -10,7 +10,8 @@ namespace vsg::subtitles {
 namespace {
 
 std::string now_text() {
-    const auto local = std::chrono::current_zone()->to_local(std::chrono::floor<std::chrono::microseconds>(std::chrono::system_clock::now()));
+    const auto local = std::chrono::current_zone()->to_local(
+        std::chrono::floor<std::chrono::microseconds>(std::chrono::system_clock::now()));
     return std::format("{:%Y-%m-%dT%H:%M:%S}", local);
 }
 
@@ -45,7 +46,8 @@ double offset_for(double start_s, double end_s, const std::vector<StepSegment> &
         if (boundary <= start_s) continue;
         const double shift = offset_at(current, edl);
         const double length = std::min(boundary, end_s) - current;
-        const auto found = std::find_if(regions.begin(), regions.end(), [&](const auto &r) { return r.first == shift; });
+        const auto found =
+            std::find_if(regions.begin(), regions.end(), [&](const auto &r) { return r.first == shift; });
         if (found == regions.end())
             regions.emplace_back(shift, 0 + length);
         else
@@ -62,7 +64,8 @@ double offset_for(double start_s, double end_s, const std::vector<StepSegment> &
 
 } // namespace
 
-OperationResult apply_stepping(Data &data, std::vector<StepSegment> segments, const std::string &boundary_mode, std::vector<std::string> &log) {
+OperationResult apply_stepping(Data &data, std::vector<StepSegment> segments, const std::string &boundary_mode,
+                               std::vector<std::string> &log) {
     OperationResult result;
     result.success = true;
     result.operation = "stepping";
@@ -71,7 +74,8 @@ OperationResult apply_stepping(Data &data, std::vector<StepSegment> segments, co
         result.summary = "No EDL provided";
         return result;
     }
-    std::stable_sort(segments.begin(), segments.end(), [](const StepSegment &a, const StepSegment &b) { return a.start_s < b.start_s; });
+    std::stable_sort(segments.begin(), segments.end(),
+                     [](const StepSegment &a, const StepSegment &b) { return a.start_s < b.start_s; });
     int64_t adjusted = 0, spanning = 0;
     double largest = 0.0;
     for (Event &event : data.events) {
@@ -94,8 +98,14 @@ OperationResult apply_stepping(Data &data, std::vector<StepSegment> segments, co
     const int64_t entries = static_cast<int64_t>(segments.size());
     result.events_affected = adjusted;
     result.summary = std::format("Adjusted {}/{} events, max {:+.1f}ms", adjusted, data.events.size(), largest);
-    data.operations.push_back({"stepping", now_text(), {{"edl_segments", entries}, {"boundary_mode", boundary_mode}}, adjusted, 0, result.summary});
-    log.push_back(std::format("[Stepping] Adjusted {}/{} events using '{}' mode", adjusted, data.events.size(), boundary_mode));
+    data.operations.push_back({"stepping",
+                               now_text(),
+                               {{"edl_segments", entries}, {"boundary_mode", boundary_mode}},
+                               adjusted,
+                               0,
+                               result.summary});
+    log.push_back(
+        std::format("[Stepping] Adjusted {}/{} events using '{}' mode", adjusted, data.events.size(), boundary_mode));
     log.push_back(std::format("[Stepping] Max adjustment: {:+.1f}ms", largest));
     if (spanning > 0) log.push_back(std::format("[Stepping] {} event(s) span stepping boundaries", spanning));
     result.details = {{"max_adjustment_ms", largest}, {"spanning_boundaries", spanning}, {"edl_segments", entries}};

@@ -55,7 +55,9 @@ struct FontNames {
     bool is_valid = false;
 
     // The name libass knows the font by: the full name when it says more than the family's.
-    const std::string &libass_name() const { return !full_name.empty() && full_name != family_name ? full_name : family_name; }
+    const std::string &libass_name() const {
+        return !full_name.empty() && full_name != family_name ? full_name : family_name;
+    }
 };
 FontNames read_font_names(const std::string &path);
 

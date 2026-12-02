@@ -26,7 +26,7 @@
 namespace vsg {
 
 struct Folder {
-    std::string name;  // "config", "logs", "output", ...
+    std::string name; // "config", "logs", "output", ...
     std::string path;
     std::string use;   // what it is for, in a few words
     bool made = false; // made when the app starts with a window (the others when first needed)

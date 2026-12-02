@@ -184,14 +184,16 @@ struct MatchDetails {
     std::optional<double> video_offset_ms;         // the offset the matcher measured in time
     std::optional<double> source_fps;
     std::optional<double> target_fps;
-    std::optional<int64_t> compared_source_end;    // one past the last source frame any window compared
-    std::optional<int64_t> frame_offset;           // the offset in frames by the constant-rate formula (for when real times cannot be read)
+    std::optional<int64_t> compared_source_end; // one past the last source frame any window compared
+    std::optional<int64_t>
+        frame_offset; // the offset in frames by the constant-rate formula (for when real times cannot be read)
 };
 
 struct MatchedFrames {
     int64_t frames = 0;     // source frame k shows on target frame k + frames
     int64_t source_end = 0; // for every source frame below this
-    double creep_ms = 0;    // above 0: the paired times drift by this much (the same pictures on a slightly different clock)
+    double creep_ms =
+        0; // above 0: the paired times drift by this much (the same pictures on a slightly different clock)
 };
 
 // The frame offset of a match, when both real timelines bear it out: every
@@ -201,8 +203,9 @@ struct MatchedFrames {
 // With allow_creep, paired times that drift smoothly by less than half a
 // frame are accepted when both videos declare the same frame rate. The log
 // lines the Python app writes are added to `log`.
-std::optional<MatchedFrames> matched_frame_range(const FrameTable &source, const FrameTable &target, const MatchDetails &details,
-                                                 bool allow_tail, bool allow_creep, std::vector<std::string> &log);
+std::optional<MatchedFrames> matched_frame_range(const FrameTable &source, const FrameTable &target,
+                                                 const MatchDetails &details, bool allow_tail, bool allow_creep,
+                                                 std::vector<std::string> &log);
 
 } // namespace vsg::subtitles
 

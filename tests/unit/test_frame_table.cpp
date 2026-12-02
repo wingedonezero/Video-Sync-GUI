@@ -48,7 +48,8 @@ TEST(a_frame_table_needs_as_many_times_as_the_video_has_frames) {
         CHECK(!refused.has_value());
         if (!refused) {
             CHECK(refused.error().code == vsg::Msg::FrameTimesInvalid);
-            CHECK_EQ(refused.error().text, std::format("timestamp count 4 != {} frames in the index - not using real timestamps", frames));
+            CHECK_EQ(refused.error().text,
+                     std::format("timestamp count 4 != {} frames in the index - not using real timestamps", frames));
         }
     }
     // one frame is no timeline

@@ -68,8 +68,13 @@ mux::ChapterProbe probe_of(const json &p) {
 }
 
 json probe_json(const mux::ChapterProbe &p) {
-    return {{"codec_name", p.codec_name}, {"fps_num", p.fps_num}, {"fps_den", p.fps_den}, {"field_order", p.field_order},
-            {"width", p.width},           {"height", p.height},   {"ok", p.ok}};
+    return {{"codec_name", p.codec_name},
+            {"fps_num", p.fps_num},
+            {"fps_den", p.fps_den},
+            {"field_order", p.field_order},
+            {"width", p.width},
+            {"height", p.height},
+            {"ok", p.ok}};
 }
 
 json signatures_json(const jobs::TrackSignature &t, const jobs::StructureSignature &s) {
@@ -79,10 +84,12 @@ json signatures_json(const jobs::TrackSignature &t, const jobs::StructureSignatu
     for (const auto &of : s.structure) {
         const auto list = [](const std::vector<jobs::StructureSignature::Track> &tracks) {
             json out = json::array();
-            for (const auto &one : tracks) out.push_back({{"id", one.id}, {"codec_id", one.codec_id}, {"lang", one.lang}});
+            for (const auto &one : tracks)
+                out.push_back({{"id", one.id}, {"codec_id", one.codec_id}, {"lang", one.lang}});
             return out;
         };
-        structure[of.source] = {{"video", list(of.video)}, {"audio", list(of.audio)}, {"subtitles", list(of.subtitles)}};
+        structure[of.source] = {
+            {"video", list(of.video)}, {"audio", list(of.audio)}, {"subtitles", list(of.subtitles)}};
     }
     return {{"track_signature", {{"signature", counts}, {"strict", t.strict}, {"total_tracks", t.total_tracks}}},
             {"structure_signature", {{"structure", structure}, {"hash", s.hash}}}};
@@ -92,7 +99,8 @@ json signatures_json(const jobs::TrackSignature &t, const jobs::StructureSignatu
 json shown(const std::vector<jobs::LayoutItem> &rows) {
     json out = json::array();
     for (const jobs::LayoutItem &r : rows)
-        out.push_back({r.source, r.type, r.id, r.is_default, r.type == "subtitles" && r.is_forced_display, r.apply_track_name});
+        out.push_back(
+            {r.source, r.type, r.id, r.is_default, r.type == "subtitles" && r.is_forced_display, r.apply_track_name});
     return out;
 }
 
@@ -122,14 +130,17 @@ jobs::Setup opened(const json &c, const jobs::Job &job) {
     const json &probes = c["probes"];
     std::vector<jobs::ChapterChoice> choices;
     for (mux::ChapterChoice &choice : mux::chapter_choices(files, [&](const std::string &file) {
-             return probes.contains(file) ? probe_of(probes[file]) : mux::ChapterProbe{}; // a file ffprobe gives nothing for
+             return probes.contains(file) ? probe_of(probes[file])
+                                          : mux::ChapterProbe{}; // a file ffprobe gives nothing for
          }))
         choices.push_back({choice.source, choice.usable, choice.why_not, choice.probed});
     std::optional<jobs::LayoutData> saved;
     if (!c["saved"].is_null()) {
         auto parsed = jobs::parse_layout(c["saved"].dump());
-        if (parsed) saved = std::move(*parsed);
-        else std::fprintf(stderr, "saved layout refused: %s\n", parsed.error().text.c_str());
+        if (parsed)
+            saved = std::move(*parsed);
+        else
+            std::fprintf(stderr, "saved layout refused: %s\n", parsed.error().text.c_str());
     }
     return jobs::open_setup(std::move(tracks), saved ? &*saved : nullptr, std::move(choices));
 }
@@ -138,7 +149,8 @@ json run_setup(const json &c, const std::string &folder) {
     const jobs::Job job = job_of(c["sources"]);
     jobs::Setup setup = opened(c, job);
     json choices = json::array();
-    for (const jobs::ChapterChoice &choice : setup.chapter_choices) choices.push_back({choice.source, choice.usable, choice.why_not, choice.probed});
+    for (const jobs::ChapterChoice &choice : setup.chapter_choices)
+        choices.push_back({choice.source, choice.usable, choice.why_not, choice.probed});
     json out;
     out["opened"] = {{"listed", jobs::available_sources(setup.tracks)},
                      {"rows", shown(setup.rows)},
@@ -173,7 +185,11 @@ json run_paste(const json &c, const std::string &folder) {
     if (!copied) return {{"error", copied.error().text}};
     const jobs::Job target = job_of(c["target_sources"]);
     auto pasted = jobs::paste_layout(*copied, target, tracks_of(c["target_tracks"]));
-    if (!pasted) return {{"compatible", false}, {"code", static_cast<int>(pasted.error().code)}, {"why", pasted.error().text}, {"file", nullptr}};
+    if (!pasted)
+        return {{"compatible", false},
+                {"code", static_cast<int>(pasted.error().code)},
+                {"why", pasted.error().text},
+                {"file", nullptr}};
     return {{"compatible", true}, {"file", saved_file(std::move(*pasted), folder)}};
 }
 
@@ -194,7 +210,8 @@ int run_layout_cases(const char *path, const char *folder) {
 
     out["setups"] = json::array();
     size_t n = 0;
-    for (const json &c : data["setups"]) out["setups"].push_back(run_setup(c, std::string(folder) + "/setup_" + std::to_string(n++)));
+    for (const json &c : data["setups"])
+        out["setups"].push_back(run_setup(c, std::string(folder) + "/setup_" + std::to_string(n++)));
 
     // the steps the Python window does otherwise: what they give here
     out["python_defects"] = json::array();
@@ -204,27 +221,36 @@ int run_layout_cases(const char *path, const char *folder) {
         as_setup["probes"] = json::object();
         jobs::Setup setup = opened(as_setup, job_of(c["sources"]));
         bool every_step_done = true;
-        for (const json &step : c["steps"]) every_step_done = jobs::apply_step(setup, step.dump()).has_value() && every_step_done;
+        for (const json &step : c["steps"])
+            every_step_done = jobs::apply_step(setup, step.dump()).has_value() && every_step_done;
         json rows = json::array();
         for (const jobs::LayoutItem &r : setup.rows) rows.push_back({r.id, r.is_default, r.is_forced_display});
-        out["python_defects"].push_back({{"rows", rows}, {"every_step_done", every_step_done}, {"ok", jobs::finish(setup, job_of(c["sources"])).has_value()}});
+        out["python_defects"].push_back({{"rows", rows},
+                                         {"every_step_done", every_step_done},
+                                         {"ok", jobs::finish(setup, job_of(c["sources"])).has_value()}});
     }
 
     out["pastes"] = json::array();
     n = 0;
-    for (const json &c : data["pastes"]) out["pastes"].push_back(run_paste(c, std::string(folder) + "/paste_" + std::to_string(n++)));
+    for (const json &c : data["pastes"])
+        out["pastes"].push_back(run_paste(c, std::string(folder) + "/paste_" + std::to_string(n++)));
 
     out["refusals"] = json::array();
     for (const json &c : data["refusals"]) {
         const auto parsed = jobs::parse_layout(c["text"].get<std::string>());
-        if (parsed) out["refusals"].push_back({{"valid", true}, {"same_again", jobs::parse_layout(jobs::layout_text(*parsed)).has_value()}});
-        else out["refusals"].push_back({{"valid", false}, {"reason", parsed.error().text}, {"code", static_cast<int>(parsed.error().code)}});
+        if (parsed)
+            out["refusals"].push_back(
+                {{"valid", true}, {"same_again", jobs::parse_layout(jobs::layout_text(*parsed)).has_value()}});
+        else
+            out["refusals"].push_back(
+                {{"valid", false}, {"reason", parsed.error().text}, {"code", static_cast<int>(parsed.error().code)}});
     }
 
     json probes = json::array(), checks = json::array();
     for (const json &c : data["chapters"]["probes"])
         // a run that ends with an error gives no probe (probe_chapter_video); what was printed is not read then
-        probes.push_back(probe_json(c["exit"].get<int>() == 0 ? mux::parse_chapter_probe(c["output"].get<std::string>()) : mux::ChapterProbe{}));
+        probes.push_back(probe_json(c["exit"].get<int>() == 0 ? mux::parse_chapter_probe(c["output"].get<std::string>())
+                                                              : mux::ChapterProbe{}));
     for (const json &c : data["chapters"]["checks"]) {
         const auto refusal = mux::chapter_donor_refusal(probe_of(c["source1"]), probe_of(c["donor"]));
         checks.push_back(refusal ? json(*refusal) : json());

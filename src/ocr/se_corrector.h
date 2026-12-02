@@ -32,7 +32,8 @@ class SeCorrector {
     // `spell_checker` (may be null: then nothing is done word by word) and
     // `manager` are the caller's and must outlive this. A regular expression
     // that cannot be used is left out; `notes` says which.
-    SeCorrector(SeDictionaries dictionaries, const SpellChecker *spell_checker, const ValidationManager *manager, Notes *notes = nullptr);
+    SeCorrector(SeDictionaries dictionaries, const SpellChecker *spell_checker, const ValidationManager *manager,
+                Notes *notes = nullptr);
 
     struct Fixed {
         std::string text;
@@ -70,7 +71,8 @@ std::string dollar_groups(const std::string &replacement, RegexDialect dialect);
 
 // text.replace(from, to), with Python's meaning of an empty `from` (`to`
 // goes in before every character and at the end). `count`: text.count(from).
-std::string py_replace(const std::string &text, const std::string &from, const std::string &to, size_t *count = nullptr);
+std::string py_replace(const std::string &text, const std::string &from, const std::string &to,
+                       size_t *count = nullptr);
 
 } // namespace vsg::ocr
 

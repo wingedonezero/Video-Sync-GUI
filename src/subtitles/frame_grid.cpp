@@ -35,7 +35,8 @@ __int128 floor_div(__int128 a, __int128 b) {
 // ---- FrameClock ----
 
 int64_t FrameClock::frame_ms_whole(int64_t n) const {
-    return static_cast<int64_t>(floor_div(static_cast<__int128>(2) * n * 1000 * den_ + num_, static_cast<__int128>(2) * num_));
+    return static_cast<int64_t>(
+        floor_div(static_cast<__int128>(2) * n * 1000 * den_ + num_, static_cast<__int128>(2) * num_));
 }
 
 int64_t FrameClock::frame_of(double time_ms) const {
@@ -46,22 +47,28 @@ int64_t FrameClock::frame_of(double time_ms) const {
     return n;
 }
 
-bool FrameClock::is_on_frame(double time_ms) const { return frame_ms_whole(frame_of(time_ms)) == py::round_half_even(time_ms); }
+bool FrameClock::is_on_frame(double time_ms) const {
+    return frame_ms_whole(frame_of(time_ms)) == py::round_half_even(time_ms);
+}
 
-std::string FrameClock::label() const { return std::format("{}/{} CFR formula", num_, den_); }
+std::string FrameClock::label() const {
+    return std::format("{}/{} CFR formula", num_, den_);
+}
 
 // ---- FrameTable ----
 
 Result<FrameTable> FrameTable::from_timestamps(std::vector<double> times_ms, std::string origin) {
     std::sort(times_ms.begin(), times_ms.end());
-    if (times_ms.size() < 2) return fail(Msg::FrameTimesInvalid, std::format("need at least 2 frame timestamps, got {}", times_ms.size()));
+    if (times_ms.size() < 2)
+        return fail(Msg::FrameTimesInvalid, std::format("need at least 2 frame timestamps, got {}", times_ms.size()));
     std::vector<double> intervals;
     intervals.reserve(times_ms.size() - 1);
     for (size_t i = 0; i + 1 < times_ms.size(); i++) intervals.push_back(times_ms[i + 1] - times_ms[i]);
     const auto least = std::min_element(intervals.begin(), intervals.end());
     if (*least <= 0) {
         const size_t dup = static_cast<size_t>(least - intervals.begin());
-        return fail(Msg::FrameTimesInvalid, std::format("duplicate frame timestamp {} ms at frame {}", py::repr_float(times_ms[dup]), dup + 1));
+        return fail(Msg::FrameTimesInvalid,
+                    std::format("duplicate frame timestamp {} ms at frame {}", py::repr_float(times_ms[dup]), dup + 1));
     }
     // The average over the cadence, holes left out. (Not the median: a
     // container's times are whole milliseconds, and the median of 29.97
@@ -96,7 +103,8 @@ std::string FrameTable::label() const {
     return std::format("real timestamps ({} frames, ~{:.3f} fps, {})", size(), 1000.0 / nominal_, origin_);
 }
 
-Result<FrameTable> read_frame_table(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel) {
+Result<FrameTable> read_frame_table(const std::string &video, const std::string &index_path,
+                                    const std::atomic<bool> *cancel) {
     const Result<media::FrameIndex> index = media::read_frame_index(video, index_path, cancel);
     if (!index) return std::unexpected(index.error());
     return frame_table_of(*index);
@@ -107,7 +115,8 @@ Result<FrameTable> frame_table_of(const media::FrameIndex &index) {
     if (!table) return table;
     if (table->size() != index.source_frames)
         return fail(Msg::FrameTimesInvalid,
-                    std::format("timestamp count {} != {} frames in the index - not using real timestamps", table->size(), index.source_frames));
+                    std::format("timestamp count {} != {} frames in the index - not using real timestamps",
+                                table->size(), index.source_frames));
     return table;
 }
 
@@ -133,7 +142,9 @@ std::optional<int64_t> frame_at(const FrameGrid &grid, double time_ms) {
         if (!grid.in_range(candidate)) continue;
         const double frame_time = grid.frame_ms(candidate);
         // a frame time finer than a millisecond: the subtitle time is that time cut or rounded
-        if (frame_time != std::floor(frame_time) && (whole_ms == std::floor(frame_time) || whole_ms == std::floor(frame_time + 0.5))) return candidate;
+        if (frame_time != std::floor(frame_time) &&
+            (whole_ms == std::floor(frame_time) || whole_ms == std::floor(frame_time + 0.5)))
+            return candidate;
     }
     return std::nullopt;
 }
@@ -167,7 +178,8 @@ std::string FrameShift::coverage() const {
     const std::optional<int64_t> total = source->num_frames();
     if (per_frame) return "verified file-wide; clocks creep, every time mapped frame by frame";
     if (!source_end || (total && *source_end >= *total)) return "verified file-wide";
-    return std::format("verified for source frames 0-{}{}; later times take the flat delay", *source_end - 1, total ? std::format(" of {}", *total) : "");
+    return std::format("verified for source frames 0-{}{}; later times take the flat delay", *source_end - 1,
+                       total ? std::format(" of {}", *total) : "");
 }
 
 // ---- a timeline's own faults ----
@@ -177,7 +189,8 @@ TimelineCheck check_timeline(const FrameTable &table) {
     std::map<int64_t, int64_t> counts;
     const size_t periods = times.size() - 1;
     for (size_t i = 0; i < periods; i++) counts[py::round_half_even(times[i + 1] - times[i])]++;
-    const int64_t floor_count = std::max<int64_t>(1, static_cast<int64_t>(static_cast<double>(periods) * kRegularShare));
+    const int64_t floor_count =
+        std::max<int64_t>(1, static_cast<int64_t>(static_cast<double>(periods) * kRegularShare));
     std::optional<int64_t> longest;
     for (const auto &[period, count] : counts)
         if (count >= floor_count && (!longest || period > *longest)) longest = period;
@@ -186,7 +199,8 @@ TimelineCheck check_timeline(const FrameTable &table) {
     check.regular_max_ms = longest ? static_cast<double>(*longest) : table.nominal_frame_ms();
     const double threshold = check.regular_max_ms * kGapFactor;
     for (size_t i = 0; i < periods; i++)
-        if (times[i + 1] - times[i] > threshold) check.gaps.push_back({static_cast<int64_t>(i + 1), times[i], times[i + 1]});
+        if (times[i + 1] - times[i] > threshold)
+            check.gaps.push_back({static_cast<int64_t>(i + 1), times[i], times[i + 1]});
     return check;
 }
 
@@ -206,13 +220,18 @@ std::vector<FrameGridNote> timeline_notes(const FrameTable &table, const FrameCl
     std::vector<FrameGridNote> notes;
     const TimelineCheck timeline = check_timeline(table);
     if (timeline.first_frame_ms > 0)
-        notes.push_back({false, std::format("Source 1 first video frame is at {:.0f} ms (not 0) - real timestamps account for it", timeline.first_frame_ms)});
+        notes.push_back(
+            {false, std::format("Source 1 first video frame is at {:.0f} ms (not 0) - real timestamps account for it",
+                                timeline.first_frame_ms)});
     for (const TimelineGap &gap : timeline.gaps)
-        notes.push_back({true, std::format("Source 1 video timeline jumps {:.0f} ms at {} (frame {}; regular frame period <= {:.0f} ms) - a hole in the "
-                                           "stream; check subtitles around it",
-                                           gap.jump_ms(), format_clock(gap.before_ms), gap.frame, timeline.regular_max_ms)});
+        notes.push_back(
+            {true, std::format("Source 1 video timeline jumps {:.0f} ms at {} (frame {}; regular frame period <= "
+                               "{:.0f} ms) - a hole in the "
+                               "stream; check subtitles around it",
+                               gap.jump_ms(), format_clock(gap.before_ms), gap.frame, timeline.regular_max_ms)});
     if (!clock) {
-        notes.push_back({false, "Source 1 has no CFR frame formula (MPEG-2/interlaced/VFR); single-source job - rounding uses its real frame timestamps"});
+        notes.push_back({false, "Source 1 has no CFR frame formula (MPEG-2/interlaced/VFR); single-source job - "
+                                "rounding uses its real frame timestamps"});
         return notes;
     }
     // the formula against the real times it used to stand in for
@@ -224,11 +243,16 @@ std::vector<FrameGridNote> timeline_notes(const FrameTable &table, const FrameCl
             mismatches++;
         }
     if (mismatches == 0)
-        notes.push_back({false, std::format("{} matches the real timestamps on all {} frames - output identical to formula rounding", clock->label(), table.size())});
+        notes.push_back(
+            {false,
+             std::format("{} matches the real timestamps on all {} frames - output identical to formula rounding",
+                         clock->label(), table.size())});
     else
-        notes.push_back({true, std::format("{} disagrees with the real timestamps on {} of {} frames (first: frame {} real {:.0f} ms vs formula {} ms) - "
+        notes.push_back({true, std::format("{} disagrees with the real timestamps on {} of {} frames (first: frame {} "
+                                           "real {:.0f} ms vs formula {} ms) - "
                                            "real timestamps used for rounding",
-                                           clock->label(), mismatches, table.size(), first, times[static_cast<size_t>(first)], clock->frame_ms_whole(first))});
+                                           clock->label(), mismatches, table.size(), first,
+                                           times[static_cast<size_t>(first)], clock->frame_ms_whole(first))});
     return notes;
 }
 
@@ -262,8 +286,9 @@ bool clock_creep(const std::vector<double> &diffs, const MatchDetails &details, 
 
 } // namespace
 
-std::optional<MatchedFrames> matched_frame_range(const FrameTable &source, const FrameTable &target, const MatchDetails &details, bool allow_tail,
-                                                 bool allow_creep, std::vector<std::string> &log) {
+std::optional<MatchedFrames> matched_frame_range(const FrameTable &source, const FrameTable &target,
+                                                 const MatchDetails &details, bool allow_tail, bool allow_creep,
+                                                 std::vector<std::string> &log) {
     if (details.reason != "sliding-matched") return std::nullopt;
     if (!details.index_consensus_frames) {
         log.push_back("[FrameGrid] Frame match has no frame-index offset - no exact snap");
@@ -278,7 +303,8 @@ std::optional<MatchedFrames> matched_frame_range(const FrameTable &source, const
     }
     std::vector<double> diffs;
     diffs.reserve(static_cast<size_t>(hi - lo));
-    for (int64_t k = lo; k < hi; k++) diffs.push_back(target.times_ms()[static_cast<size_t>(k + r)] - source.times_ms()[static_cast<size_t>(k)]);
+    for (int64_t k = lo; k < hi; k++)
+        diffs.push_back(target.times_ms()[static_cast<size_t>(k + r)] - source.times_ms()[static_cast<size_t>(k)]);
     const auto spread = [&] {
         const auto [least, most] = std::minmax_element(diffs.begin(), diffs.end());
         return *most - *least;
@@ -287,8 +313,10 @@ std::optional<MatchedFrames> matched_frame_range(const FrameTable &source, const
     double creep_ms = 0.0;
     if (agree < diffs.size() && allow_creep && clock_creep(diffs, details, target)) {
         creep_ms = spread();
-        log.push_back(std::format("[FrameGrid] Paired frames at {:+d} frames creep {:.1f} ms over the file, smoothly (never more than whole-ms storage from "
-                                  "one frame to the next, both declared at the same rate): the same pictures on a slightly different clock - mapped frame "
+        log.push_back(std::format("[FrameGrid] Paired frames at {:+d} frames creep {:.1f} ms over the file, smoothly "
+                                  "(never more than whole-ms storage from "
+                                  "one frame to the next, both declared at the same rate): the same pictures on a "
+                                  "slightly different clock - mapped frame "
                                   "by frame",
                                   r, creep_ms));
         agree = diffs.size();
@@ -296,13 +324,16 @@ std::optional<MatchedFrames> matched_frame_range(const FrameTable &source, const
     if (agree < diffs.size()) {
         const int64_t brk = lo + static_cast<int64_t>(agree);
         if (!allow_tail || !details.compared_source_end || brk < *details.compared_source_end) {
-            log.push_back(std::format("[FrameGrid] Paired frames drift {:.1f} ms over the file at {:+d} frames (hole or different frame rate) - no exact snap",
+            log.push_back(std::format("[FrameGrid] Paired frames drift {:.1f} ms over the file at {:+d} frames (hole "
+                                      "or different frame rate) - no exact snap",
                                       spread(), r));
             return std::nullopt;
         }
-        log.push_back(std::format("[FrameGrid] Paired frames at {:+d} frames agree up to source frame {} of {}, after every compared picture (last {}); "
-                                  "source frame {} breaks the pairing by {:+.1f} ms - exact snap before it, flat delay from it",
-                                  r, brk, source.size(), *details.compared_source_end - 1, brk, diffs[agree] - diffs[0]));
+        log.push_back(
+            std::format("[FrameGrid] Paired frames at {:+d} frames agree up to source frame {} of {}, after every "
+                        "compared picture (last {}); "
+                        "source frame {} breaks the pairing by {:+.1f} ms - exact snap before it, flat delay from it",
+                        r, brk, source.size(), *details.compared_source_end - 1, brk, diffs[agree] - diffs[0]));
         diffs.resize(agree);
         hi = brk;
     }
@@ -310,8 +341,9 @@ std::optional<MatchedFrames> matched_frame_range(const FrameTable &source, const
         const auto [least, most] = std::minmax_element(diffs.begin(), diffs.end());
         const double paired = (*most + *least) / 2;
         if (std::fabs(paired - *details.video_offset_ms) >= target.frame_duration_ms() / 2) {
-            log.push_back(std::format("[FrameGrid] Frame offset {:+d} ({:+.1f} ms) disagrees with the matched {:+.1f} ms - no exact snap", r, paired,
-                                      *details.video_offset_ms));
+            log.push_back(std::format(
+                "[FrameGrid] Frame offset {:+d} ({:+.1f} ms) disagrees with the matched {:+.1f} ms - no exact snap", r,
+                paired, *details.video_offset_ms));
             return std::nullopt;
         }
     }

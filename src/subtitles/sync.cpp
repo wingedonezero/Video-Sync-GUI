@@ -16,7 +16,8 @@ std::string now_text() {
 
 // The shift of before real frame times were read: Source 1's formula on both
 // sides, for files that start at the same time.
-std::optional<FrameShift> formula_frame_shift(const FrameClock *clock, const MatchDetails &details, const std::string &why, std::vector<std::string> &log,
+std::optional<FrameShift> formula_frame_shift(const FrameClock *clock, const MatchDetails &details,
+                                              const std::string &why, std::vector<std::string> &log,
                                               std::vector<std::string> &warnings) {
     if (!clock || !details.frame_offset) {
         log.push_back(std::format("[Sync]   No exact frame snap: {}", why));
@@ -26,7 +27,8 @@ std::optional<FrameShift> formula_frame_shift(const FrameClock *clock, const Mat
         log.push_back(std::format("[Sync]   No exact frame snap: {}; files start at different times", why));
         return std::nullopt;
     }
-    warnings.push_back(std::format("Exact frame snap fell back to the {} ({}) - check frame-locked subtitles", clock->label(), why));
+    warnings.push_back(
+        std::format("Exact frame snap fell back to the {} ({}) - check frame-locked subtitles", clock->label(), why));
     return FrameShift{clock, clock, *details.frame_offset, std::nullopt, false};
 }
 
@@ -45,26 +47,32 @@ int64_t apply_delay_to_events(Data &data, double delay_ms, bool snapped_to_frame
             event.start_ms = start + delay_ms;
             event.end_ms = end + delay_ms;
         }
-        event.sync = SyncRecord{start, end, event.start_ms - start, event.end_ms - end, snapped, std::nullopt, std::nullopt};
+        event.sync =
+            SyncRecord{start, end, event.start_ms - start, event.end_ms - end, snapped, std::nullopt, std::nullopt};
         moved++;
     }
     return moved;
 }
 
-std::optional<FrameShift> build_frame_shift(const std::function<const FrameTable *()> &load_source, const FrameGrid *target,
-                                            const FrameClock *target_clock, const MatchDetails &details, double global_shift_ms, bool fallback,
+std::optional<FrameShift> build_frame_shift(const std::function<const FrameTable *()> &load_source,
+                                            const FrameGrid *target, const FrameClock *target_clock,
+                                            const MatchDetails &details, double global_shift_ms, bool fallback,
                                             std::vector<std::string> &log, std::vector<std::string> &warnings) {
     if (fallback || details.reason != "sliding-matched") return std::nullopt;
     if (global_shift_ms != 0.0) return std::nullopt;
     const FrameTable *target_table = dynamic_cast<const FrameTable *>(target);
-    if (!target_table) return formula_frame_shift(target_clock, details, "Source 1's real frame times unreadable", log, warnings);
+    if (!target_table)
+        return formula_frame_shift(target_clock, details, "Source 1's real frame times unreadable", log, warnings);
     const FrameTable *source = load_source();
-    if (!source) return formula_frame_shift(target_clock, details, "the source's real frame times unreadable", log, warnings);
+    if (!source)
+        return formula_frame_shift(target_clock, details, "the source's real frame times unreadable", log, warnings);
     const std::optional<MatchedFrames> match = matched_frame_range(*source, *target_table, details, true, true, log);
     if (!match) return std::nullopt;
     if (match->creep_ms != 0)
-        warnings.push_back(std::format("frame times creep {:.1f} ms against Source 1 at {:+d} frames (the same pictures in the same order, both declared at the "
-                                       "same rate, but one file's timestamps follow a slightly different clock) - subtitles were mapped frame by frame; "
+        warnings.push_back(std::format("frame times creep {:.1f} ms against Source 1 at {:+d} frames (the same "
+                                       "pictures in the same order, both declared at the "
+                                       "same rate, but one file's timestamps follow a slightly different clock) - "
+                                       "subtitles were mapped frame by frame; "
                                        "check them",
                                        match->creep_ms, match->frames));
     return FrameShift{source, target_table, match->frames, match->source_end, match->creep_ms > 0};
@@ -76,7 +84,11 @@ OperationResult time_based_sync(Data &data, double total_delay_ms, bool use_raw_
     result.operation = "sync";
     if (!use_raw_values) {
         log.push_back("[TimeBased] Using mkvmerge --sync mode (no subtitle modification)");
-        data.operations.push_back({"sync", now_text(), {{"mode", std::string("time-based-mkvmerge")}, {"total_delay_ms", total_delay_ms}}, 0, 0,
+        data.operations.push_back({"sync",
+                                   now_text(),
+                                   {{"mode", std::string("time-based-mkvmerge")}, {"total_delay_ms", total_delay_ms}},
+                                   0,
+                                   0,
                                    "Sync handled by mkvmerge --sync"});
         result.summary = "mkvmerge --sync mode (no subtitle modification)";
         result.details = {{"method", std::string("mkvmerge_sync")}, {"delay_ms", total_delay_ms}};
@@ -87,7 +99,12 @@ OperationResult time_based_sync(Data &data, double total_delay_ms, bool use_raw_
     log.push_back(std::format("[TimeBased] Delay: {:+.3f}ms", total_delay_ms));
     const int64_t moved = apply_delay_to_events(data, total_delay_ms);
     result.summary = std::format("Applied {:+.1f}ms delay to {} events", total_delay_ms, moved);
-    data.operations.push_back({"sync", now_text(), {{"mode", std::string("time-based-raw")}, {"total_delay_ms", total_delay_ms}}, moved, 0, result.summary});
+    data.operations.push_back({"sync",
+                               now_text(),
+                               {{"mode", std::string("time-based-raw")}, {"total_delay_ms", total_delay_ms}},
+                               moved,
+                               0,
+                               result.summary});
     log.push_back(std::format("[TimeBased] Applied delay to {} events", moved));
     result.events_affected = moved;
     result.details = {{"delay_ms", total_delay_ms}, {"events_synced", moved}};

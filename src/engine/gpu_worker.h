@@ -46,8 +46,8 @@ class GpuSession {
     // Starts `vsg-gpu <arguments>` and waits until it says it is ready. Fails
     // as run_gpu_worker does, and when the worker ends before it is ready.
     // `ready`, when given, receives the worker's first reply (JSON text).
-    static Result<std::unique_ptr<GpuSession>> start(const std::vector<std::string> &arguments, int device, const std::atomic<bool> &cancel,
-                                                     std::string *ready = nullptr);
+    static Result<std::unique_ptr<GpuSession>> start(const std::vector<std::string> &arguments, int device,
+                                                     const std::atomic<bool> &cancel, std::string *ready = nullptr);
     ~GpuSession(); // ends the session if finish() was not called
 
     GpuSession(const GpuSession &) = delete;

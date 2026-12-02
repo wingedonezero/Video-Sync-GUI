@@ -17,7 +17,9 @@
 // Qt and the font libraries under it keep allocations until the process
 // ends; the leak report at exit would be theirs, not ours. Every other check
 // of the sanitizer stays on.
-extern "C" const char *__asan_default_options() { return "detect_leaks=0"; }
+extern "C" const char *__asan_default_options() {
+    return "detect_leaks=0";
+}
 #endif
 
 namespace {
@@ -35,7 +37,8 @@ void qtMessage(QtMsgType type, const QMessageLogContext &context, const QString 
     case QtFatalMsg: level = vsg::LogLevel::Error; break;
     }
     std::string text = message.toStdString();
-    if (context.category && std::string_view(context.category) != "default") text = std::string(context.category) + ": " + text;
+    if (context.category && std::string_view(context.category) != "default")
+        text = std::string(context.category) + ": " + text;
     vsg::log_line({level, vsg::Msg::None, "Qt", std::move(text), false});
 }
 
@@ -76,7 +79,9 @@ int main(int argc, char **argv) {
         } else if (!arg.starts_with("-")) {
             start.paths.append(QString::fromLocal8Bit(argv[i]));
         } else {
-            std::fprintf(stderr, "usage: vsg-gui [--config <file>] [--set group.key=value] [-v] [<source 1> [<source 2> ...]]\n");
+            std::fprintf(
+                stderr,
+                "usage: vsg-gui [--config <file>] [--set group.key=value] [-v] [<source 1> [<source 2> ...]]\n");
             return 2;
         }
     }

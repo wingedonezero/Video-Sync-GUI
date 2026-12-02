@@ -11,7 +11,8 @@ namespace vsg::analysis {
 
 std::vector<std::string> decode_command(const std::string &ffmpeg, const std::string &file, int64_t stream_index,
                                         int64_t sample_rate, bool use_soxr) {
-    std::vector<std::string> cmd = {ffmpeg, "-nostdin", "-v", "error", "-i", file, "-map", std::format("0:a:{}", stream_index)};
+    std::vector<std::string> cmd = {ffmpeg, "-nostdin", "-v",   "error",
+                                    "-i",   file,       "-map", std::format("0:a:{}", stream_index)};
     if (use_soxr) cmd.insert(cmd.end(), {"-resampler", "soxr"});
     cmd.insert(cmd.end(), {"-ac", "1", "-ar", std::to_string(sample_rate), "-f", "f32le", "-"});
     return cmd;
@@ -35,7 +36,8 @@ void DecodeSink::feed(std::span<const uint8_t> bytes) {
     const size_t whole = (bytes.size() - at) / 4;
     const size_t before = samples_.size();
     samples_.resize(before + whole);
-    if (whole) std::memcpy(samples_.data() + before, bytes.data() + at, whole * 4); // the file's byte order is this machine's
+    if (whole)
+        std::memcpy(samples_.data() + before, bytes.data() + at, whole * 4); // the file's byte order is this machine's
     at += whole * 4;
     while (at < bytes.size()) pending_[pending_count_++] = bytes[at++];
 }
@@ -56,7 +58,8 @@ DecodedAudio DecodeSink::finish(const std::string &file_name) {
                            std::format("[DECODE RAW] WARNING: First bytes decode as ASCII: {}",
                                        py::repr_str({reinterpret_cast<const char *>(first_.data()), look}))});
     if (pending_count_ > 0)
-        info(std::format("[BUFFER ALIGNMENT] Trimmed {} bytes from {} (likely Opus/other codec)", pending_count_, file_name));
+        info(std::format("[BUFFER ALIGNMENT] Trimmed {} bytes from {} (likely Opus/other codec)", pending_count_,
+                         file_name));
     out.samples = std::move(samples_);
     return out;
 }
@@ -64,11 +67,13 @@ DecodedAudio DecodeSink::finish(const std::string &file_name) {
 Result<DecodedAudio> decode_audio(const std::string &file, int64_t stream_index, int64_t sample_rate, bool use_soxr,
                                   const std::string &ffmpeg, const std::atomic<bool> *cancel) {
     DecodeSink sink;
-    const auto ran = media::run_tool_bytes(decode_command(ffmpeg, file, stream_index, sample_rate, use_soxr),
-                                           [&](std::span<const uint8_t> bytes) { sink.feed(bytes); }, cancel);
+    const auto ran = media::run_tool_bytes(
+        decode_command(ffmpeg, file, stream_index, sample_rate, use_soxr),
+        [&](std::span<const uint8_t> bytes) { sink.feed(bytes); }, cancel);
     if (!ran && ran.error().code == Msg::ToolCancelled) return std::unexpected(ran.error());
     const std::string name = py::path_name(file);
-    if (!ran || sink.bytes() == 0) return fail(Msg::AnalysisDecodeFailed, std::format("ffmpeg decode failed for {}", name));
+    if (!ran || sink.bytes() == 0)
+        return fail(Msg::AnalysisDecodeFailed, std::format("ffmpeg decode failed for {}", name));
     return sink.finish(name);
 }
 

@@ -15,11 +15,13 @@ using nlohmann::json;
 
 // FLAC's own channel orders; the first of each is the default.
 constexpr std::string_view kNativeLayouts[9][2] = {
-    {"", ""},       {"mono", ""},        {"stereo", ""},     {"3.0", ""}, {"quad", ""},
-    {"5.0", "5.0(side)"}, {"5.1", "5.1(side)"}, {"6.1", ""}, {"7.1", ""},
+    {"", ""},    {"mono", ""}, {"stereo", ""}, {"3.0", ""}, {"quad", ""}, {"5.0", "5.0(side)"}, {"5.1", "5.1(side)"},
+    {"6.1", ""}, {"7.1", ""},
 };
 
-std::unexpected<Error> failed(std::string text) { return fail(Msg::AudioFinishFailed, std::move(text)); }
+std::unexpected<Error> failed(std::string text) {
+    return fail(Msg::AudioFinishFailed, std::move(text));
+}
 
 // Python's truth of a JSON value: false for null, false, 0, "", [] and {}.
 bool truthy(const json &v) {
@@ -40,7 +42,9 @@ std::optional<int64_t> to_int(const json &v) {
 }
 
 // Python's str() of a value that is known to be truthy.
-std::string to_text(const json &v) { return v.is_string() ? v.get<std::string>() : v.dump(); }
+std::string to_text(const json &v) {
+    return v.is_string() ? v.get<std::string>() : v.dump();
+}
 
 } // namespace
 
@@ -50,13 +54,15 @@ const std::vector<std::string> &strict_decode_args() {
 }
 
 Result<std::string> default_layout(int channels) {
-    if (channels < 1 || channels > 8) return failed(std::format("FLAC has no default layout for {} channels", channels));
+    if (channels < 1 || channels > 8)
+        return failed(std::format("FLAC has no default layout for {} channels", channels));
     return std::string(kNativeLayouts[channels][0]);
 }
 
 bool is_native_layout(std::string_view layout, int channels) {
     if (channels < 1 || channels > 8) return false;
-    return layout == kNativeLayouts[channels][0] || (!kNativeLayouts[channels][1].empty() && layout == kNativeLayouts[channels][1]);
+    return layout == kNativeLayouts[channels][0] ||
+           (!kNativeLayouts[channels][1].empty() && layout == kNativeLayouts[channels][1]);
 }
 
 Result<std::string> output_layout(const SourceFormat &format) {
@@ -69,7 +75,8 @@ Result<SourceFormat> parse_source_format(std::string_view ffprobe_json, const st
     // text that is not JSON, and on a stream without a usable sample rate or
     // channel count; here those are errors like the rest.
     const json parsed = json::parse(ffprobe_json, nullptr, false);
-    if (parsed.is_discarded() || !parsed.is_object()) return failed(std::format("ffprobe's answer for {} is not JSON", path));
+    if (parsed.is_discarded() || !parsed.is_object())
+        return failed(std::format("ffprobe's answer for {} is not JSON", path));
     const auto streams = parsed.find("streams");
     if (streams == parsed.end() || !truthy(*streams) || !streams->is_array())
         return failed(std::format("no audio stream {} in {}", stream_index, path));
@@ -87,7 +94,8 @@ Result<SourceFormat> parse_source_format(std::string_view ffprobe_json, const st
         const std::string text = to_text(*layout);
         if (!text.empty() && text != "unknown") format.channel_layout = text;
     }
-    if (const auto codec = st.find("codec_name"); codec != st.end() && truthy(*codec)) format.codec_name = to_text(*codec);
+    if (const auto codec = st.find("codec_name"); codec != st.end() && truthy(*codec))
+        format.codec_name = to_text(*codec);
     if (const auto fmt = st.find("sample_fmt"); fmt != st.end() && truthy(*fmt)) format.sample_fmt = to_text(*fmt);
     const auto rate = st.contains("sample_rate") ? to_int(st["sample_rate"]) : std::nullopt;
     const auto channels = st.contains("channels") ? to_int(st["channels"]) : std::nullopt;
@@ -98,8 +106,8 @@ Result<SourceFormat> parse_source_format(std::string_view ffprobe_json, const st
 }
 
 Result<SourceFormat> probe_source_format(const std::string &path, int stream_index, const FlacTools &tools) {
-    const auto out = media::run_tool({tools.ffprobe, "-v", "error", "-select_streams", std::format("a:{}", stream_index),
-                                      "-show_entries",
+    const auto out = media::run_tool({tools.ffprobe, "-v", "error", "-select_streams",
+                                      std::format("a:{}", stream_index), "-show_entries",
                                       "stream=codec_name,sample_fmt,sample_rate,channels,channel_layout,"
                                       "bits_per_raw_sample,bits_per_sample",
                                       "-of", "json", path},
@@ -134,17 +142,18 @@ Result<std::string> build_filter_graph(int stream_index, const SourceFormat &for
     return graph + "[out]";
 }
 
-Result<std::vector<std::string>> build_encode_command(const std::string &ffmpeg, const std::string &source, int stream_index,
-                                                      const SourceFormat &format, const EditPlan &plan, const Tags &tags,
-                                                      const std::string &out) {
+Result<std::vector<std::string>> build_encode_command(const std::string &ffmpeg, const std::string &source,
+                                                      int stream_index, const SourceFormat &format,
+                                                      const EditPlan &plan, const Tags &tags, const std::string &out) {
     const int bits = format.out_bits();
     if (bits != 16 && bits != 20 && bits != 24) return failed(std::format("unsupported bit depth {}", bits));
     const auto graph = build_filter_graph(stream_index, format, plan);
     if (!graph) return std::unexpected(graph.error());
     std::vector<std::string> cmd = {ffmpeg, "-y", "-v", "error", "-nostdin"};
     cmd.insert(cmd.end(), strict_decode_args().begin(), strict_decode_args().end());
-    cmd.insert(cmd.end(), {"-i", source, "-filter_complex", *graph, "-map", "[out]", "-c:a", "flac", "-compression_level",
-                           "12", "-max_prediction_order", "12", "-sample_fmt", format.flac_sample_fmt()});
+    cmd.insert(cmd.end(),
+               {"-i", source, "-filter_complex", *graph, "-map", "[out]", "-c:a", "flac", "-compression_level", "12",
+                "-max_prediction_order", "12", "-sample_fmt", format.flac_sample_fmt()});
     // For s32 input the encoder keeps the top out_bits bits (it cuts, it does
     // not round); the expected samples are cut the same way.
     if (bits != 16) cmd.insert(cmd.end(), {"-bits_per_raw_sample", std::to_string(bits)});

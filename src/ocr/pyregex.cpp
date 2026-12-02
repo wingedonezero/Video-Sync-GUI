@@ -32,8 +32,10 @@ template <size_t N> bool in_ranges(const char32_t (&table)[N][2], char32_t c) {
     size_t low = 0, high = N;
     while (low < high) {
         const size_t mid = (low + high) / 2;
-        if (table[mid][1] < c) low = mid + 1;
-        else high = mid;
+        if (table[mid][1] < c)
+            low = mid + 1;
+        else
+            high = mid;
     }
     return low < N && table[low][0] <= c;
 }
@@ -52,12 +54,15 @@ using Range = std::pair<char32_t, char32_t>;
 
 // The characters that, with case ignored, match as well when one of
 // `low`..`high` is written in a pattern.
-template <size_t N> void add_partners(const char32_t (&table)[N][2], char32_t low, char32_t high, std::vector<Range> &out) {
+template <size_t N>
+void add_partners(const char32_t (&table)[N][2], char32_t low, char32_t high, std::vector<Range> &out) {
     size_t first = 0, last = N;
     while (first < last) {
         const size_t mid = (first + last) / 2;
-        if (table[mid][0] < low) first = mid + 1;
-        else last = mid;
+        if (table[mid][0] < low)
+            first = mid + 1;
+        else
+            last = mid;
     }
     for (; first < N && table[first][0] <= high; ++first) out.emplace_back(table[first][1], table[first][1]);
 }
@@ -75,7 +80,9 @@ enum Question : int {
     NextIsNotSpace,
 };
 
-std::string ask(int question) { return "(?C" + std::to_string(question) + ")"; }
+std::string ask(int question) {
+    return "(?C" + std::to_string(question) + ")";
+}
 const char *const kAnyCharacter = "(?s:.)";
 
 std::string hex(char32_t c) {
@@ -106,7 +113,9 @@ const Wide kMaxWidth = Wide(1) << 64;
 const uint64_t kMaxRepeat = 0xFFFFFFFFull; // Python's MAXREPEAT: "no upper end"
 const char32_t kEnd = 0xFFFFFFFF;
 
-Wide capped(Wide w) { return std::min(w, kMaxWidth); }
+Wide capped(Wide w) {
+    return std::min(w, kMaxWidth);
+}
 
 struct Flags {
     bool ignore_case = false;
@@ -138,9 +147,15 @@ struct Member {
     std::string property; // Property: as PCRE2 writes it
 };
 
-bool ascii_digit(char32_t c) { return c >= U'0' && c <= U'9'; }
-bool octal_digit(char32_t c) { return c >= U'0' && c <= U'7'; }
-bool ascii_letter(char32_t c) { return (c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z'); }
+bool ascii_digit(char32_t c) {
+    return c >= U'0' && c <= U'9';
+}
+bool octal_digit(char32_t c) {
+    return c >= U'0' && c <= U'7';
+}
+bool ascii_letter(char32_t c) {
+    return (c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z');
+}
 int hex_value(char32_t c) {
     if (ascii_digit(c)) return static_cast<int>(c - U'0');
     if (c >= U'a' && c <= U'f') return static_cast<int>(c - U'a') + 10;
@@ -154,15 +169,18 @@ bool identifier(std::u32string_view name) {
 bool all_ascii(std::u32string_view name) {
     return std::ranges::all_of(name, [](char32_t c) { return c < 0x80; });
 }
-bool all_digits(std::u32string_view name) { return !name.empty() && std::ranges::all_of(name, ascii_digit); }
+bool all_digits(std::u32string_view name) {
+    return !name.empty() && std::ranges::all_of(name, ascii_digit);
+}
 
 // The general categories \p{..} is carried over for; the regex package and
 // PCRE2 10.49 both hold Unicode 17's (tests/test_pyregex.py compares them
 // for every character).
 bool known_category(std::u32string_view name) {
-    static const std::u32string_view names[] = {U"L",  U"Lu", U"Ll", U"Lt", U"Lm", U"Lo", U"M",  U"Mn", U"Mc", U"Me", U"N",  U"Nd",
-                                                U"Nl", U"No", U"P",  U"Pc", U"Pd", U"Ps", U"Pe", U"Pi", U"Pf", U"Po", U"S",  U"Sm",
-                                                U"Sc", U"Sk", U"So", U"Z",  U"Zs", U"Zl", U"Zp", U"C",  U"Cc", U"Cf", U"Co", U"Cn"};
+    static const std::u32string_view names[] = {U"L",  U"Lu", U"Ll", U"Lt", U"Lm", U"Lo", U"M",  U"Mn", U"Mc",
+                                                U"Me", U"N",  U"Nd", U"Nl", U"No", U"P",  U"Pc", U"Pd", U"Ps",
+                                                U"Pe", U"Pi", U"Pf", U"Po", U"S",  U"Sm", U"Sc", U"Sk", U"So",
+                                                U"Z",  U"Zs", U"Zl", U"Zp", U"C",  U"Cc", U"Cf", U"Co", U"Cn"};
     return std::ranges::find(names, name) != std::end(names);
 }
 
@@ -175,7 +193,8 @@ class Translator {
         const Part whole = alternation(true);
         if (!refused_ && pos_ < text_.size()) refuse(true, "unbalanced parenthesis");
         // "re": a condition may name a group further on, but it has to be there in the end
-        if (!refused_ && furthest_condition_ >= groups()) refuse(true, "invalid group reference " + std::to_string(furthest_condition_));
+        if (!refused_ && furthest_condition_ >= groups())
+            refuse(true, "invalid group reference " + std::to_string(furthest_condition_));
         if (refused_) return std::nullopt;
         least_width_ = whole.low;
         return whole.out;
@@ -251,8 +270,10 @@ class Translator {
         if (name) {
             const std::string key = py::utf8(*name);
             if (names_.contains(key)) {
-                if (re()) invalid("redefinition of group name " + key);
-                else not_carried("a group name used twice");
+                if (re())
+                    invalid("redefinition of group name " + key);
+                else
+                    not_carried("a group name used twice");
             }
             names_[key] = group;
         }
@@ -261,8 +282,10 @@ class Translator {
     // "re": inside a look-behind a group can be referred to only when it was closed before the look-behind began.
     void check_lookbehind_group(size_t group) {
         if (!lookbehind_groups_) return;
-        if (!closed(group)) invalid("cannot refer to an open group");
-        else if (group >= *lookbehind_groups_) invalid("cannot refer to group defined in the same lookbehind subpattern");
+        if (!closed(group))
+            invalid("cannot refer to an open group");
+        else if (group >= *lookbehind_groups_)
+            invalid("cannot refer to group defined in the same lookbehind subpattern");
     }
     Item reference(size_t group) {
         Item item;
@@ -292,8 +315,10 @@ class Translator {
         return true;
     }
     void add_case_partners(char32_t low, char32_t high, std::vector<Range> &out) const {
-        if (re()) add_partners(kReFoldPairs, low, high, out);
-        else add_partners(kRegexFoldPairs, low, high, out);
+        if (re())
+            add_partners(kReFoldPairs, low, high, out);
+        else
+            add_partners(kRegexFoldPairs, low, high, out);
     }
     Item literal(char32_t c) {
         Item item;
@@ -376,7 +401,8 @@ class Translator {
             return std::nullopt;
         }
         if (!known_category(name)) {
-            not_carried("\\p{" + py::utf8(name) + "}: only the general categories by their short names are carried over");
+            not_carried("\\p{" + py::utf8(name) +
+                        "}: only the general categories by their short names are carried over");
             return std::nullopt;
         }
         // with case ignored the regex package takes a capital, a small and a title letter for one another
@@ -422,7 +448,8 @@ class Translator {
                 number_text += get();
                 if (octal_digit(number_text[0]) && octal_digit(number_text[1]) && octal_digit(peek())) {
                     number_text += get();
-                    const uint32_t value = (number_text[0] - U'0') * 64 + (number_text[1] - U'0') * 8 + (number_text[2] - U'0');
+                    const uint32_t value =
+                        (number_text[0] - U'0') * 64 + (number_text[1] - U'0') * 8 + (number_text[2] - U'0');
                     if (value > 0377) {
                         invalid("octal escape value outside of range 0-0o377");
                         return {};
@@ -471,15 +498,18 @@ class Translator {
             if (ascii_digit(peek())) {
                 number_text += get();
                 if (octal_digit(number_text[0]) && octal_digit(number_text[1]) && octal_digit(peek())) {
-                    const uint32_t value = ((number_text[0] - U'0') * 64 + (number_text[1] - U'0') * 8 + (get() - U'0')) & 0x1FF;
+                    const uint32_t value =
+                        ((number_text[0] - U'0') * 64 + (number_text[1] - U'0') * 8 + (get() - U'0')) & 0x1FF;
                     return literal(value);
                 }
             }
             return numbered_reference(number(number_text));
         }
         if (ascii_letter(c)) { // \K, \G, \X, \R, \h, \m, \M, \L: the package's own; any other letter it refuses itself
-            if (std::u32string_view(U"KGXRhmML").find(c) != std::u32string_view::npos) not_carried("\\" + py::utf8(std::u32string(1, c)));
-            else invalid("bad escape \\" + py::utf8(std::u32string(1, c)));
+            if (std::u32string_view(U"KGXRhmML").find(c) != std::u32string_view::npos)
+                not_carried("\\" + py::utf8(std::u32string(1, c)));
+            else
+                invalid("bad escape \\" + py::utf8(std::u32string(1, c)));
             return {};
         }
         return literal(c);
@@ -577,13 +607,18 @@ class Translator {
         std::vector<int> questions;
         std::vector<std::string> property_list;
         auto add = [&](const Member &member) {
-            if (member.kind == Member::Character) ranges.emplace_back(member.c, member.c);
-            else if (member.kind == Member::Category) questions.push_back(member.question);
-            else property_list.push_back(member.property);
+            if (member.kind == Member::Character)
+                ranges.emplace_back(member.c, member.c);
+            else if (member.kind == Member::Category)
+                questions.push_back(member.question);
+            else
+                property_list.push_back(member.property);
         };
         auto add_range = [&](const Member &from, const Member &to) {
-            if (to.c < from.c) invalid("bad character range");
-            else ranges.emplace_back(from.c, to.c);
+            if (to.c < from.c)
+                invalid("bad character range");
+            else
+                ranges.emplace_back(from.c, to.c);
         };
         if (re()) {
             for (bool any = false;; any = true) {
@@ -609,8 +644,10 @@ class Translator {
                     break;
                 }
                 const Member last = that == U'\\' ? class_escape() : character_member(that);
-                if (first.kind != Member::Character || last.kind != Member::Character) invalid("bad character range");
-                else add_range(first, last);
+                if (first.kind != Member::Character || last.kind != Member::Character)
+                    invalid("bad character range");
+                else
+                    add_range(first, last);
             }
         } else {
             for (bool any = false;; any = true) {
@@ -643,13 +680,16 @@ class Translator {
         for (const std::string &one : property_list) properties += one;
         if (!re() && negate) {
             // "[^\S\s]" matches nothing by its meaning; the regex package matches every character with it
-            auto opposite_question = [&](int q) { return std::ranges::find(questions, q % 2 ? q + 1 : q - 1) != questions.end(); };
+            auto opposite_question = [&](int q) {
+                return std::ranges::find(questions, q % 2 ? q + 1 : q - 1) != questions.end();
+            };
             auto opposite_property = [&](const std::string &p) {
                 std::string other = p;
                 other[1] = p[1] == 'p' ? 'P' : 'p';
                 return std::ranges::find(property_list, other) != property_list.end();
             };
-            if (std::ranges::any_of(questions, opposite_question) || std::ranges::any_of(property_list, opposite_property)) {
+            if (std::ranges::any_of(questions, opposite_question) ||
+                std::ranges::any_of(property_list, opposite_property)) {
                 not_carried("a negated list that holds a kind of character and its opposite");
                 return item;
             }
@@ -664,7 +704,8 @@ class Translator {
             item.out = (negate ? "[^" : "[") + listed + "]";
         } else if (!negate) { // one of the kinds of character, or one of the listed
             item.out = "(?>";
-            for (size_t i = 0; i < questions.size(); ++i) item.out += (i ? "|" : "") + ask(questions[i]) + kAnyCharacter;
+            for (size_t i = 0; i < questions.size(); ++i)
+                item.out += (i ? "|" : "") + ask(questions[i]) + kAnyCharacter;
             if (!listed.empty()) item.out += "|[" + listed + "]";
             item.out += ")";
         } else { // none of the kinds (each one's opposite holds), and none of the listed
@@ -691,14 +732,19 @@ class Translator {
                     return;
                 }
                 low_text = digits();
-                if (match(U',')) high_text = digits();
-                else high_text = low_text;
+                if (match(U','))
+                    high_text = digits();
+                else
+                    high_text = low_text;
                 is_count = match(U'}');
             } else {
                 low_text = digits();
-                if (match(U',')) high_text = digits();
-                else if (low_text.empty()) is_count = false;
-                else high_text = low_text;
+                if (match(U','))
+                    high_text = digits();
+                else if (low_text.empty())
+                    is_count = false;
+                else
+                    high_text = low_text;
                 if (is_count) is_count = match(U'}');
             }
             if (!is_count) {
@@ -735,7 +781,8 @@ class Translator {
         }
         Item &item = items.back();
         const char *suffix = match(U'?') ? "?" : match(U'+') ? "+" : "";
-        item.out = "(?:" + item.out + "){" + std::to_string(low) + "," + (high == kMaxRepeat ? "" : std::to_string(high)) + "}" + suffix;
+        item.out = "(?:" + item.out + "){" + std::to_string(low) + "," +
+                   (high == kMaxRepeat ? "" : std::to_string(high)) + "}" + suffix;
         const Wide one_high = item.high;
         item.low = capped(item.low * low);
         item.high = high == kMaxRepeat && one_high != 0 ? kMaxWidth : capped(one_high * high);
@@ -776,7 +823,9 @@ class Translator {
         item.out = std::string("(?") + (behind ? "<" : "") + (positive ? "=" : "!") + inside.out + ")";
         return item; // matches no characters itself
     }
-    static bool flag_letter(char32_t c) { return c != kEnd && std::u32string_view(U"iLmsxau").find(c) != std::u32string_view::npos; }
+    static bool flag_letter(char32_t c) {
+        return c != kEnd && std::u32string_view(U"iLmsxau").find(c) != std::u32string_view::npos;
+    }
     static bool set_flag(Flags &flags, char32_t letter) {
         switch (letter) {
         case U'i': flags.ignore_case = true; return true;
@@ -791,9 +840,12 @@ class Translator {
     std::optional<Item> flags_group(char32_t c, bool at_start) {
         Flags on, off;
         auto take = [&](Flags &into, char32_t letter) {
-            if (re() && letter == U'L') invalid("bad inline flags: cannot use 'L' flag with a str pattern");
-            else if (re() && letter == U'u') return;
-            else if ((!re() && letter == U'x') || !set_flag(into, letter)) not_carried("the flag " + py::utf8(std::u32string(1, letter)));
+            if (re() && letter == U'L')
+                invalid("bad inline flags: cannot use 'L' flag with a str pattern");
+            else if (re() && letter == U'u')
+                return;
+            else if ((!re() && letter == U'x') || !set_flag(into, letter))
+                not_carried("the flag " + py::utf8(std::u32string(1, letter)));
         };
         auto known = [&](char32_t letter) { return re() ? flag_letter(letter) : ascii_letter(letter); };
         if (c != U'-') {
@@ -829,8 +881,10 @@ class Translator {
                 return std::nullopt;
             }
             for (;;) {
-                if (re() && (c == U'a' || c == U'u' || c == U'L')) invalid("bad inline flags: cannot turn off flags 'a', 'u' and 'L'");
-                else take(off, c);
+                if (re() && (c == U'a' || c == U'u' || c == U'L'))
+                    invalid("bad inline flags: cannot turn off flags 'a', 'u' and 'L'");
+                else
+                    take(off, c);
                 c = get();
                 if (c == kEnd) invalid("missing :");
                 if (c == kEnd || c == U':' || (!re() && c == U')')) break;
@@ -841,7 +895,8 @@ class Translator {
             }
             if (refused_) return std::nullopt;
         }
-        if ((on.ignore_case && off.ignore_case) || (on.multiline && off.multiline) || (on.dotall && off.dotall) || (on.verbose && off.verbose)) {
+        if ((on.ignore_case && off.ignore_case) || (on.multiline && off.multiline) || (on.dotall && off.dotall) ||
+            (on.verbose && off.verbose)) {
             invalid("bad inline flags: flag turned on and off");
             return std::nullopt;
         }
@@ -926,8 +981,10 @@ class Translator {
                 }
                 return reference(found->second);
             }
-            if (!re() && (peek() == U'>' || peek() == U'&')) not_carried("a call of a group");
-            else invalid("unknown extension ?P");
+            if (!re() && (peek() == U'>' || peek() == U'&'))
+                not_carried("a call of a group");
+            else
+                invalid("unknown extension ?P");
             return std::nullopt;
         }
         if (c == U':') return wrapped("(?:", body());
@@ -961,7 +1018,8 @@ class Translator {
             return condition();
         }
         if (c == U'>') return wrapped("(?>", body());
-        if (!re() && (c == U'|' || c == U'R' || c == U'&' || ascii_digit(c) || ((c == U'+' || c == U'-') && ascii_digit(peek())))) {
+        if (!re() && (c == U'|' || c == U'R' || c == U'&' || ascii_digit(c) ||
+                      ((c == U'+' || c == U'-') && ascii_digit(peek())))) {
             not_carried("(?|...), or a call of a group");
             return std::nullopt;
         }
@@ -1058,7 +1116,8 @@ char32_t character_at(const unsigned char *text, size_t at, size_t length) {
     if (first < 0x80) return first;
     const int more = first >= 0xF0 ? 3 : first >= 0xE0 ? 2 : 1;
     char32_t c = static_cast<char32_t>(first & (0x3F >> more));
-    for (int i = 1; i <= more && at + static_cast<size_t>(i) < length; ++i) c = (c << 6) | (text[at + static_cast<size_t>(i)] & 0x3F);
+    for (int i = 1; i <= more && at + static_cast<size_t>(i) < length; ++i)
+        c = (c << 6) | (text[at + static_cast<size_t>(i)] & 0x3F);
     return c;
 }
 size_t character_before(const unsigned char *text, size_t at) {
@@ -1081,7 +1140,8 @@ int answer(pcre2_callout_block *block, void *data) {
         const bool word_after = has_next && is_word(dialect, next);
         if (block->callout_number == AtBoundary) yes = word_before != word_after;
         // in empty text "re" (before Python 3.14) finds no place that is not a boundary; "regex" finds one
-        else yes = word_before == word_after && (length != 0 || dialect == RegexDialect::Regex);
+        else
+            yes = word_before == word_after && (length != 0 || dialect == RegexDialect::Regex);
         break;
     }
     case NextIsWord: yes = has_next && is_word(dialect, next); break;
@@ -1098,7 +1158,8 @@ int answer(pcre2_callout_block *block, void *data) {
 std::string pcre2_message(int code) {
     unsigned char buffer[256];
     const int length = pcre2_get_error_message(code, buffer, sizeof buffer);
-    return length > 0 ? std::string(reinterpret_cast<const char *>(buffer), static_cast<size_t>(length)) : "PCRE2 error " + std::to_string(code);
+    return length > 0 ? std::string(reinterpret_cast<const char *>(buffer), static_cast<size_t>(length))
+                      : "PCRE2 error " + std::to_string(code);
 }
 
 } // namespace
@@ -1130,10 +1191,13 @@ class Run {
 
     // The next match from `start` on: true, false (none), or why matching failed.
     Result<bool> next(size_t start, uint32_t options) {
-        const int rc = pcre2_match(code_.compiled, subject_, text_.size(), start, options | (checked_ ? PCRE2_NO_UTF_CHECK : 0u), data_, context_);
+        const int rc = pcre2_match(code_.compiled, subject_, text_.size(), start,
+                                   options | (checked_ ? PCRE2_NO_UTF_CHECK : 0u), data_, context_);
         checked_ = true;
         if (rc == PCRE2_ERROR_NOMATCH) return false;
-        if (rc < 0) return fail(Msg::OcrPatternRunFailed, "the pattern " + code_.pattern + " could not be matched: " + pcre2_message(rc));
+        if (rc < 0)
+            return fail(Msg::OcrPatternRunFailed,
+                        "the pattern " + code_.pattern + " could not be matched: " + pcre2_message(rc));
         return true;
     }
     RegexSpan span(size_t group = 0) const {
@@ -1172,7 +1236,8 @@ class Run {
 
 Run::Run(const RegexCode &code, std::string_view text)
     : code_(code), text_(text), subject_(reinterpret_cast<const unsigned char *>(text.empty() ? "" : text.data())),
-      data_(pcre2_match_data_create_from_pattern(code.compiled, nullptr)), context_(pcre2_match_context_create(nullptr)) {
+      data_(pcre2_match_data_create_from_pattern(code.compiled, nullptr)),
+      context_(pcre2_match_context_create(nullptr)) {
     pcre2_set_callout(context_, &answer, const_cast<RegexDialect *>(&code.dialect));
 }
 
@@ -1200,10 +1265,14 @@ class Template {
                 break;
             }
             const char32_t escaped = text_[pos_++];
-            if (code_.dialect == RegexDialect::Re) escape_re(escaped);
-            else escape_regex(escaped);
+            if (code_.dialect == RegexDialect::Re)
+                escape_re(escaped);
+            else
+                escape_regex(escaped);
         }
-        if (!problem_.empty()) return fail(carried_ ? Msg::OcrReplacementInvalid : Msg::OcrPatternNotCarried, "the replacement " + py::utf8(text_) + ": " + problem_);
+        if (!problem_.empty())
+            return fail(carried_ ? Msg::OcrReplacementInvalid : Msg::OcrPatternNotCarried,
+                        "the replacement " + py::utf8(text_) + ": " + problem_);
         flush();
         return std::move(pieces_);
     }
@@ -1225,11 +1294,13 @@ class Template {
         pieces_.push_back({"", static_cast<size_t>(index)});
     }
     void character(uint64_t value) {
-        if (value > 0x10FFFF) problem_ = "a character number past the last one";
+        if (value > 0x10FFFF)
+            problem_ = "a character number past the last one";
         else if (value >= 0xD800 && value <= 0xDFFF) {
             problem_ = "a character that cannot be in UTF-8 text";
             carried_ = false;
-        } else py::append_utf8(literal_, static_cast<char32_t>(value));
+        } else
+            py::append_utf8(literal_, static_cast<char32_t>(value));
     }
     static std::optional<char32_t> control(char32_t letter) {
         switch (letter) {
@@ -1262,8 +1333,10 @@ class Template {
             return;
         }
         const auto found = code_.names.find(py::utf8(name));
-        if (found == code_.names.end()) problem_ = "unknown group name " + py::utf8(name);
-        else group(found->second);
+        if (found == code_.names.end())
+            problem_ = "unknown group name " + py::utf8(name);
+        else
+            group(found->second);
     }
     void escape_re(char32_t c) {
         if (c == U'g') {
@@ -1279,8 +1352,10 @@ class Template {
                 number = number * 10 + (second - U'0');
                 if (octal_digit(c) && octal_digit(second) && octal_digit(peek())) {
                     const uint32_t value = (c - U'0') * 64 + (second - U'0') * 8 + (text_[pos_++] - U'0');
-                    if (value > 0377) problem_ = "octal escape value outside of range 0-0o377";
-                    else character(value);
+                    if (value > 0377)
+                        problem_ = "octal escape value outside of range 0-0o377";
+                    else
+                        character(value);
                     return;
                 }
             }
@@ -1359,13 +1434,19 @@ Result<PyRegex> PyRegex::compile(std::string_view pattern, RegexDialect dialect)
     const std::optional<std::string> translated = translator.run();
     const std::string shown(pattern);
     if (!translated) {
-        if (translator.python_refuses_too()) return fail(Msg::OcrPatternInvalid, "the pattern " + shown + " is not a regular expression: " + translator.why());
-        return fail(Msg::OcrPatternNotCarried, "the pattern " + shown + " uses what is not carried over from Python: " + translator.why());
+        if (translator.python_refuses_too())
+            return fail(Msg::OcrPatternInvalid,
+                        "the pattern " + shown + " is not a regular expression: " + translator.why());
+        return fail(Msg::OcrPatternNotCarried,
+                    "the pattern " + shown + " uses what is not carried over from Python: " + translator.why());
     }
     int error_code = 0;
     PCRE2_SIZE error_at = 0;
-    pcre2_code *compiled = pcre2_compile(reinterpret_cast<const unsigned char *>(translated->data()), translated->size(), PCRE2_UTF, &error_code, &error_at, nullptr);
-    if (!compiled) return fail(Msg::OcrPatternNotCarried, "the pattern " + shown + " is more than PCRE2 takes: " + pcre2_message(error_code));
+    pcre2_code *compiled = pcre2_compile(reinterpret_cast<const unsigned char *>(translated->data()),
+                                         translated->size(), PCRE2_UTF, &error_code, &error_at, nullptr);
+    if (!compiled)
+        return fail(Msg::OcrPatternNotCarried,
+                    "the pattern " + shown + " is more than PCRE2 takes: " + pcre2_message(error_code));
     auto code = std::make_shared<RegexCode>();
     code->compiled = compiled;
     code->dialect = dialect;
@@ -1379,8 +1460,12 @@ Result<PyRegex> PyRegex::compile(std::string_view pattern, RegexDialect dialect)
     return regex;
 }
 
-size_t PyRegex::groups() const { return code_->groups; }
-const std::string &PyRegex::translated() const { return code_->translated; }
+size_t PyRegex::groups() const {
+    return code_->groups;
+}
+const std::string &PyRegex::translated() const {
+    return code_->translated;
+}
 
 Result<bool> PyRegex::search(std::string_view text) const {
     Run run(*code_, text);
@@ -1406,7 +1491,8 @@ Result<std::vector<RegexSpan>> PyRegex::find_all(std::string_view text) const {
 Result<std::string> PyRegex::sub(std::string_view replacement, std::string_view text, size_t *count) const {
     if (count) *count = 0;
     // the regex package gives a text too short to hold a match back before it looks at the replacement
-    if (code_->dialect == RegexDialect::Regex && py::code_points(text).size() < code_->least_width) return std::string(text);
+    if (code_->dialect == RegexDialect::Regex && py::code_points(text).size() < code_->least_width)
+        return std::string(text);
     Result<std::vector<Piece>> pieces = Template(py::code_points(replacement), *code_).read();
     if (!pieces) return std::unexpected(pieces.error());
     Run run(*code_, text);
@@ -1416,14 +1502,20 @@ Result<std::string> PyRegex::sub(std::string_view replacement, std::string_view 
     const Result<size_t> replaced = run.each([&](const RegexSpan &at) {
         out.append(text, copied, at.start - copied);
         for (const Piece &piece : *pieces) {
-            if (!piece.group) out += piece.text;
-            else if (*piece.group > code_->groups) no_such_group = true;
-            else if (run.has(*piece.group)) out.append(text, run.span(*piece.group).start, run.span(*piece.group).end - run.span(*piece.group).start);
+            if (!piece.group)
+                out += piece.text;
+            else if (*piece.group > code_->groups)
+                no_such_group = true;
+            else if (run.has(*piece.group))
+                out.append(text, run.span(*piece.group).start,
+                           run.span(*piece.group).end - run.span(*piece.group).start);
         }
         copied = at.end;
     });
     if (!replaced) return std::unexpected(replaced.error());
-    if (no_such_group) return fail(Msg::OcrReplacementInvalid, "the replacement " + std::string(replacement) + ": invalid group reference");
+    if (no_such_group)
+        return fail(Msg::OcrReplacementInvalid,
+                    "the replacement " + std::string(replacement) + ": invalid group reference");
     out.append(text, copied, std::string_view::npos);
     if (count) *count = *replaced;
     return out;

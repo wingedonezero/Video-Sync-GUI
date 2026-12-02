@@ -61,7 +61,10 @@ int run_ocr_tools_cases(const char *path) {
         }
         spell.push_back(got);
     }
-    for (const json &entry : file["exists"]) exists.push_back({entry[0], SpellChecker::exists(entry[0].get<std::string>())});
-    std::printf("%s\n", json{{"xml", xml}, {"xml_known_differences", known}, {"spell", spell}, {"exists", exists}}.dump().c_str());
+    for (const json &entry : file["exists"])
+        exists.push_back({entry[0], SpellChecker::exists(entry[0].get<std::string>())});
+    std::printf(
+        "%s\n",
+        json{{"xml", xml}, {"xml_known_differences", known}, {"spell", spell}, {"exists", exists}}.dump().c_str());
     return 0;
 }

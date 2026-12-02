@@ -15,7 +15,7 @@ namespace vsg {
 Result<MappedFile> MappedFile::open(const std::string &path) {
     const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd < 0) return fail(Msg::FileUnreadable, std::format("cannot open {}: {}", path, std::strerror(errno)));
-    struct stat info {};
+    struct stat info{};
     if (fstat(fd, &info) != 0 || !S_ISREG(info.st_mode)) {
         const std::string why = S_ISDIR(info.st_mode) ? "it is a folder" : "it is not a file";
         ::close(fd);
@@ -48,7 +48,9 @@ MappedFile &MappedFile::operator=(MappedFile &&other) noexcept {
     return *this;
 }
 
-MappedFile::~MappedFile() { release(); }
+MappedFile::~MappedFile() {
+    release();
+}
 
 void MappedFile::release() {
     if (data_) munmap(const_cast<uint8_t *>(data_), size_);

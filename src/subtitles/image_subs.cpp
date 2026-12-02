@@ -17,7 +17,9 @@ RgbaImage ImageSubtitle::image() const {
         if (part.x < 0 || part.y < 0 || rows <= 0 || columns <= 0) continue;
         for (int r = 0; r < rows; r++) {
             const uint8_t *from = part.indices.data() + static_cast<size_t>(r) * static_cast<size_t>(part.width);
-            uint8_t *to = out.pixels.data() + (static_cast<size_t>(part.y + r) * static_cast<size_t>(width) + static_cast<size_t>(part.x)) * 4;
+            uint8_t *to =
+                out.pixels.data() +
+                (static_cast<size_t>(part.y + r) * static_cast<size_t>(width) + static_cast<size_t>(part.x)) * 4;
             for (int c = 0; c < columns; c++) {
                 const uint8_t number = from[c];
                 if (number >= part.colours.size()) continue;

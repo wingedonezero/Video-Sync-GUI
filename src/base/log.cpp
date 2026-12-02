@@ -77,8 +77,12 @@ std::chrono::zoned_seconds now_here() {
     return {std::chrono::current_zone(), std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now())};
 }
 
-std::string timestamp() { return std::format("{:%Y-%m-%d %H:%M:%S} ", now_here()); }
-std::string clock() { return std::format("[{:%H:%M:%S}] ", now_here()); }
+std::string timestamp() {
+    return std::format("{:%Y-%m-%d %H:%M:%S} ", now_here());
+}
+std::string clock() {
+    return std::format("[{:%H:%M:%S}] ", now_here());
+}
 
 void to_terminal(const LogLine &line, bool verbose) {
     if (line.level == LogLevel::Detail && !verbose) return;
@@ -208,7 +212,7 @@ void log_set_verbose(bool verbose) {
 }
 
 Result<void> log_open_app_file(const std::string &path, long long limit, int keep) {
-    struct stat st {};
+    struct stat st{};
     if (::stat(path.c_str(), &st) == 0 && st.st_size > limit) {
         // .2 becomes .3, .1 becomes .2, the file becomes .1; what was the oldest is written over
         for (int n = keep; n >= 1; --n) {
@@ -247,7 +251,9 @@ Result<std::string> log_open_session_file(const std::string &folder, const std::
             const std::string_view number = rest.substr(stamp_size);
             int value = 0;
             if (number.size() < 2 || number[0] != '_' ||
-                std::from_chars(number.data() + 1, number.data() + number.size(), value).ptr != number.data() + number.size() || value < 2)
+                std::from_chars(number.data() + 1, number.data() + number.size(), value).ptr !=
+                    number.data() + number.size() ||
+                value < 2)
                 continue; // not a name this function gives
             old.number = value;
         }
@@ -263,18 +269,21 @@ Result<std::string> log_open_session_file(const std::string &folder, const std::
         if (old.stamp == mine.stamp) mine.number = std::max(mine.number, old.number + 1);
     int fd = -1;
     for (;; ++mine.number) {
-        mine.file = mine.number == 1 ? std::format("{}_{}.log", name, mine.stamp) : std::format("{}_{}_{}.log", name, mine.stamp, mine.number);
+        mine.file = mine.number == 1 ? std::format("{}_{}.log", name, mine.stamp)
+                                     : std::format("{}_{}_{}.log", name, mine.stamp, mine.number);
         fd = ::open((folder + "/" + mine.file).c_str(), O_WRONLY | O_CREAT | O_EXCL | O_APPEND | O_CLOEXEC, 0644);
         if (fd >= 0) break;
         if (errno != EEXIST || mine.number > 100000)
-            return fail(Msg::None, std::format("cannot open log file {}/{}: {}", folder, mine.file, std::strerror(errno)));
+            return fail(Msg::None,
+                        std::format("cannot open log file {}/{}: {}", folder, mine.file, std::strerror(errno)));
     }
     set_app_fd(fd);
 
     // the older files go, all but the newest (this one among them)
     files.push_back(mine);
     std::sort(files.begin(), files.end());
-    for (size_t i = 0; i + static_cast<size_t>(std::max(keep, 1)) < files.size(); ++i) fs::remove(fs::path(folder) / files[i].file, ec);
+    for (size_t i = 0; i + static_cast<size_t>(std::max(keep, 1)) < files.size(); ++i)
+        fs::remove(fs::path(folder) / files[i].file, ec);
     return folder + "/" + mine.file;
 }
 
@@ -304,10 +313,16 @@ void log_close_job_files() {
     close_fd(state().debug_fd);
 }
 
-int log_app_fd() { return g_app_fd.load(); }
-int log_terminal_fd() { return g_terminal_fd.load(); }
+int log_app_fd() {
+    return g_app_fd.load();
+}
+int log_terminal_fd() {
+    return g_terminal_fd.load();
+}
 
-void log_line(LogLine line) { deliver(line, true); }
+void log_line(LogLine line) {
+    deliver(line, true);
+}
 
 void log_app_line(const std::string &text) {
     std::lock_guard lock(state().mutex);
@@ -328,13 +343,16 @@ void log_job_line(const std::string &text) {
     if (state().debug_fd >= 0) write_all(state().debug_fd, clock() + text + "\n");
 }
 
-void log_error(const Error &error) { log_line({LogLevel::Error, error.code, {}, error.text, false}); }
+void log_error(const Error &error) {
+    log_line({LogLevel::Error, error.code, {}, error.text, false});
+}
 
 Result<void> log_capture_stderr() {
     std::lock_guard lock(state().mutex);
     if (g_capture_fd.load() >= 0) return {};
     int ends[2];
-    if (::pipe2(ends, O_CLOEXEC) != 0) return fail(Msg::None, std::format("the terminal's error stream cannot be captured: {}", std::strerror(errno)));
+    if (::pipe2(ends, O_CLOEXEC) != 0)
+        return fail(Msg::None, std::format("the terminal's error stream cannot be captured: {}", std::strerror(errno)));
     const int terminal = ::fcntl(STDERR_FILENO, F_DUPFD_CLOEXEC, 3);
     if (terminal < 0 || ::dup2(ends[1], STDERR_FILENO) < 0) {
         const int error = errno;

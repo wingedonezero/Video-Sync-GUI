@@ -135,8 +135,9 @@ struct LayoutData {
 
 // A layout for a job from the rows the set-up hands on: each row gets its
 // place, and the job's tracks give the two prints.
-LayoutData make_layout(const Job &job, std::vector<LayoutItem> rows, std::vector<std::string> attachment_sources, const TrackInfo &tracks,
-                       std::vector<SourceSettings> source_settings, std::string chapter_source);
+LayoutData make_layout(const Job &job, std::vector<LayoutItem> rows, std::vector<std::string> attachment_sources,
+                       const TrackInfo &tracks, std::vector<SourceSettings> source_settings,
+                       std::string chapter_source);
 
 // The rows of a saved layout in the order of the output.
 std::vector<LayoutItem> rows_in_order(const LayoutData &layout);

@@ -37,7 +37,10 @@ std::unique_ptr<SpellChecker> SpellChecker::open(const std::string &language) {
     checker->broker_ = std::move(broker);
     checker->dict_ = dict;
     enchant_dict_describe(
-        dict, [](const char *, const char *provider_name, const char *, const char *, void *user) { *static_cast<std::string *>(user) = provider_name ? provider_name : ""; },
+        dict,
+        [](const char *, const char *provider_name, const char *, const char *, void *user) {
+            *static_cast<std::string *>(user) = provider_name ? provider_name : "";
+        },
         &checker->provider_);
     return checker;
 }
@@ -58,14 +61,16 @@ bool SpellChecker::check(std::string_view word) const {
 }
 
 void SpellChecker::add_to_session(std::string_view word) {
-    if (!word.empty()) enchant_dict_add_to_session(static_cast<EnchantDict *>(dict_), word.data(), static_cast<ssize_t>(word.size()));
+    if (!word.empty())
+        enchant_dict_add_to_session(static_cast<EnchantDict *>(dict_), word.data(), static_cast<ssize_t>(word.size()));
 }
 
 std::vector<std::string> SpellChecker::suggest(std::string_view word) const {
     std::vector<std::string> out;
     if (word.empty()) return out;
     size_t count = 0;
-    char **list = enchant_dict_suggest(static_cast<EnchantDict *>(dict_), word.data(), static_cast<ssize_t>(word.size()), &count);
+    char **list =
+        enchant_dict_suggest(static_cast<EnchantDict *>(dict_), word.data(), static_cast<ssize_t>(word.size()), &count);
     if (!list) return out;
     for (size_t i = 0; i < count; i++) out.emplace_back(list[i]);
     enchant_dict_free_string_list(static_cast<EnchantDict *>(dict_), list);

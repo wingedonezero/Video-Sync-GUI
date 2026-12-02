@@ -13,7 +13,8 @@ namespace vsg {
 namespace {
 
 std::unexpected<Error> failed(const char *what, size_t bytes) {
-    return fail(Msg::SharedMemoryFailed, std::format("cannot {} {} bytes of shared memory: {}", what, bytes, std::strerror(errno)));
+    return fail(Msg::SharedMemoryFailed,
+                std::format("cannot {} {} bytes of shared memory: {}", what, bytes, std::strerror(errno)));
 }
 
 } // namespace
@@ -45,10 +46,13 @@ Result<void> SharedBlock::resize(size_t bytes) {
     return {};
 }
 
-std::string SharedBlock::path() const { return std::format("/proc/{}/fd/{}", getpid(), fd_); }
+std::string SharedBlock::path() const {
+    return std::format("/proc/{}/fd/{}", getpid(), fd_);
+}
 
 SharedBlock::SharedBlock(SharedBlock &&other) noexcept
-    : fd_(std::exchange(other.fd_, -1)), data_(std::exchange(other.data_, nullptr)), size_(std::exchange(other.size_, 0)) {}
+    : fd_(std::exchange(other.fd_, -1)), data_(std::exchange(other.data_, nullptr)),
+      size_(std::exchange(other.size_, 0)) {}
 
 SharedBlock &SharedBlock::operator=(SharedBlock &&other) noexcept {
     if (this != &other) {
@@ -60,7 +64,9 @@ SharedBlock &SharedBlock::operator=(SharedBlock &&other) noexcept {
     return *this;
 }
 
-SharedBlock::~SharedBlock() { release(); }
+SharedBlock::~SharedBlock() {
+    release();
+}
 
 void SharedBlock::release() {
     if (data_) munmap(data_, size_);

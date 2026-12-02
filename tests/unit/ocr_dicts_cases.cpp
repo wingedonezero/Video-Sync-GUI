@@ -49,14 +49,14 @@ json answers(const std::string &folder, const json &words, SpellChecker *spell, 
     manager.initialize(spell, nullptr, other_languages ? nullptr : &none);
     json lists = json::array(), asked = json::array(), languages = json::array();
     for (const WordList *list : manager.word_lists())
-        lists.push_back({list->config.name, list->config.source, list->config.enabled, list->config.validates_known, list->config.protects_from_fix,
-                         list->config.accepts_as_fix_result, list->config.order, list->config.file_path ? json(*list->config.file_path) : json(nullptr),
-                         digest(list->words)});
+        lists.push_back({list->config.name, list->config.source, list->config.enabled, list->config.validates_known,
+                         list->config.protects_from_fix, list->config.accepts_as_fix_result, list->config.order,
+                         list->config.file_path ? json(*list->config.file_path) : json(nullptr), digest(list->words)});
     for (const json &entry : words) {
         const std::string word = entry;
         const ValidationResult known = manager.is_known_word(word, /*track_stats=*/true);
-        asked.push_back({word, known.is_known, known.source_name ? json(*known.source_name) : json(nullptr), known.is_protected, manager.is_protected_word(word),
-                         manager.is_valid_fix_result(word)});
+        asked.push_back({word, known.is_known, known.source_name ? json(*known.source_name) : json(nullptr),
+                         known.is_protected, manager.is_protected_word(word), manager.is_valid_fix_result(word)});
     }
     if (other_languages)
         for (const auto &[code, name] : ValidationManager::protection_languages())
@@ -79,10 +79,12 @@ json read(const json &request, const json &words) {
     for (const char *name : {"names.txt", "replacements.json", "user_dictionary.txt"})
         if (!file_exists(vsg::py::path_join(folder, name))) missing.emplace_back(name);
     ensure_default_files(folder);
-    for (const std::string &name : missing) made[name] = read_bytes(vsg::py::path_join(folder, name)).value_or("(not made)");
+    for (const std::string &name : missing)
+        made[name] = read_bytes(vsg::py::path_join(folder, name)).value_or("(not made)");
 
     json rules = json::array();
-    for (const ReplacementRule &r : load_replacements(folder)) rules.push_back({r.pattern, r.replacement, r.rule_type, r.confidence_gated, r.enabled, r.description});
+    for (const ReplacementRule &r : load_replacements(folder))
+        rules.push_back({r.pattern, r.replacement, r.rule_type, r.confidence_gated, r.enabled, r.description});
     const std::string se_dir = vsg::py::path_join(folder, "subtitleedit");
     const SeDictionaries se = load_se_dictionaries(se_dir, load_se_config(folder));
     json se_files = json::object();

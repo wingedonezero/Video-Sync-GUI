@@ -45,13 +45,16 @@ ClampResult clamp_events_to_video_end(std::vector<Event> &events, double video_d
             continue;
         }
         const bool starts_past = event.start_ms >= video_duration_ms;
-        if (starts_past || (event.end_ms > video_duration_ms && static_cast<double>(result.clamp_target_ms) <= event.start_ms)) {
+        if (starts_past ||
+            (event.end_ms > video_duration_ms && static_cast<double>(result.clamp_target_ms) <= event.start_ms)) {
             result.events_dropped++;
-            result.actions.push_back({index, "dropped", event.start_ms, event.end_ms, std::nullopt, preview(event.text)});
+            result.actions.push_back(
+                {index, "dropped", event.start_ms, event.end_ms, std::nullopt, preview(event.text)});
             continue;
         }
         if (event.end_ms > video_duration_ms) {
-            result.actions.push_back({index, "clamped", event.start_ms, event.end_ms, static_cast<double>(result.clamp_target_ms), preview(event.text)});
+            result.actions.push_back({index, "clamped", event.start_ms, event.end_ms,
+                                      static_cast<double>(result.clamp_target_ms), preview(event.text)});
             event.end_ms = static_cast<double>(result.clamp_target_ms);
             result.events_clamped++;
         }
@@ -61,8 +64,8 @@ ClampResult clamp_events_to_video_end(std::vector<Event> &events, double video_d
     return result;
 }
 
-DurationAudit audit_subtitle_duration(const std::vector<Event> &events, std::optional<double> video_duration_ms, const std::string &track_label,
-                                      const ClampResult *clamp) {
+DurationAudit audit_subtitle_duration(const std::vector<Event> &events, std::optional<double> video_duration_ms,
+                                      const std::string &track_label, const ClampResult *clamp) {
     DurationAudit audit;
     audit.track_label = track_label;
     audit.video_duration_ms = video_duration_ms;

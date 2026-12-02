@@ -27,7 +27,9 @@ Result<double> number(const FieldMap &fields, const char *name, double otherwise
     const auto found = fields.find(name);
     if (found == fields.end()) return otherwise;
     const auto value = py::to_float(found->second);
-    if (!value) return fail(Msg::SubtitleValueInvalid, std::format("'{}' is not a number ({} of: {})", found->second, name, line));
+    if (!value)
+        return fail(Msg::SubtitleValueInvalid,
+                    std::format("'{}' is not a number ({} of: {})", found->second, name, line));
     return *value;
 }
 
@@ -35,14 +37,18 @@ Result<int64_t> whole(const FieldMap &fields, const char *name, int64_t otherwis
     const auto found = fields.find(name);
     if (found == fields.end()) return otherwise;
     const auto value = py::to_int(found->second);
-    if (!value) return fail(Msg::SubtitleValueInvalid, std::format("'{}' is not a whole number ({} of: {})", found->second, name, line));
+    if (!value)
+        return fail(Msg::SubtitleValueInvalid,
+                    std::format("'{}' is not a whole number ({} of: {})", found->second, name, line));
     return *value;
 }
 
 // SubtitleStyle.from_format_line
-Result<Style> style_from(const std::vector<std::string> &format, const std::vector<std::string> &values, const std::string &line) {
+Result<Style> style_from(const std::vector<std::string> &format, const std::vector<std::string> &values,
+                         const std::string &line) {
     FieldMap fields;
-    for (size_t i = 0; i < format.size() && i < values.size(); i++) fields[py::lower_for_compare(py::strip(format[i]))] = py::strip(values[i]);
+    for (size_t i = 0; i < format.size() && i < values.size(); i++)
+        fields[py::lower_for_compare(py::strip(format[i]))] = py::strip(values[i]);
     Style s;
     s.name = value_or(fields, "name", "Default");
     s.fontname = value_or(fields, "fontname", "Arial");
@@ -53,15 +59,15 @@ Result<Style> style_from(const std::vector<std::string> &format, const std::vect
     s.secondary_color = colour("secondarycolour", "secondarycolor", "&H000000FF");
     s.outline_color = colour("outlinecolour", "outlinecolor", "&H00000000");
     s.back_color = colour("backcolour", "backcolor", "&H00000000");
-#define VSG_NUMBER(member, name, otherwise)                              \
-    if (const auto v = number(fields, name, otherwise, line))            \
-        s.member = *v;                                                   \
-    else                                                                 \
+#define VSG_NUMBER(member, name, otherwise)                                                                            \
+    if (const auto v = number(fields, name, otherwise, line))                                                          \
+        s.member = *v;                                                                                                 \
+    else                                                                                                               \
         return std::unexpected(v.error());
-#define VSG_WHOLE(member, name, otherwise)                               \
-    if (const auto v = whole(fields, name, otherwise, line))             \
-        s.member = *v;                                                   \
-    else                                                                 \
+#define VSG_WHOLE(member, name, otherwise)                                                                             \
+    if (const auto v = whole(fields, name, otherwise, line))                                                           \
+        s.member = *v;                                                                                                 \
+    else                                                                                                               \
         return std::unexpected(v.error());
     // (in the order Python evaluates them: the first that is no number is the one reported)
     VSG_NUMBER(fontsize, "fontsize", 48)
@@ -105,7 +111,8 @@ Result<std::vector<int64_t>> extradata_ids(const std::string &text, const std::s
         std::vector<int64_t> ids;
         for (const std::u32string &digits : numbers) {
             const auto id = py::to_int(py::utf8(digits));
-            if (!id) return fail(Msg::SubtitleValueInvalid, std::format("an extradata id too large to hold ({})", line));
+            if (!id)
+                return fail(Msg::SubtitleValueInvalid, std::format("an extradata id too large to hold ({})", line));
             ids.push_back(*id);
         }
         return ids;
@@ -114,8 +121,8 @@ Result<std::vector<int64_t>> extradata_ids(const std::string &text, const std::s
 }
 
 // SubtitleEvent.from_format_line
-Result<Event> event_from(const std::vector<std::string> &format, const std::vector<std::string> &values, bool is_comment,
-                         const std::string &line) {
+Result<Event> event_from(const std::vector<std::string> &format, const std::vector<std::string> &values,
+                         bool is_comment, const std::string &line) {
     FieldMap fields;
     std::optional<size_t> text_at;
     for (size_t i = 0; i < format.size(); i++) {
@@ -128,20 +135,23 @@ Result<Event> event_from(const std::vector<std::string> &format, const std::vect
     }
     Event e;
     // the text is everything from its field on, commas and all
-    if (text_at && *text_at < values.size()) e.text = internal::join(std::vector<std::string>(values.begin() + static_cast<ptrdiff_t>(*text_at), values.end()), ",");
+    if (text_at && *text_at < values.size())
+        e.text = internal::join(
+            std::vector<std::string>(values.begin() + static_cast<ptrdiff_t>(*text_at), values.end()), ",");
     e.start_ms = parse_ass_time(value_or(fields, "start", "0:00:00.00"));
     e.end_ms = parse_ass_time(value_or(fields, "end", "0:00:00.00"));
     if (fields.contains("extradataid") || fields.contains("extradata")) {
-        const std::string held = fields.contains("extradataid") ? fields.at("extradataid") : value_or(fields, "extradata", "");
+        const std::string held =
+            fields.contains("extradataid") ? fields.at("extradataid") : value_or(fields, "extradata", "");
         auto ids = extradata_ids(held, line);
         if (!ids) return std::unexpected(ids.error());
         e.extradata_ids = std::move(*ids);
     }
     e.style = value_or(fields, "style", "Default");
-#define VSG_EVENT_WHOLE(member, name)                    \
-    if (const auto v = whole(fields, name, 0, line))     \
-        e.member = *v;                                   \
-    else                                                 \
+#define VSG_EVENT_WHOLE(member, name)                                                                                  \
+    if (const auto v = whole(fields, name, 0, line))                                                                   \
+        e.member = *v;                                                                                                 \
+    else                                                                                                               \
         return std::unexpected(v.error());
     VSG_EVENT_WHOLE(layer, "layer")
     e.name = fields.contains("name") ? fields.at("name") : value_or(fields, "actor", "");
@@ -187,7 +197,8 @@ Result<void> parse_script_info(Data &data, const std::vector<std::string> &lines
                 entry->comments.push_back(stripped);
             } else {
                 // (a line "__comments__: x" took the comments' place; Python stops here with an AttributeError)
-                return fail(Msg::SubtitleValueInvalid, "[Script Info] has a key named __comments__ and comment lines after it");
+                return fail(Msg::SubtitleValueInvalid,
+                            "[Script Info] has a key named __comments__ and comment lines after it");
             }
             continue;
         }
@@ -253,7 +264,8 @@ Result<void> parse_events(Data &data, const std::vector<std::string> &lines, int
         std::optional<size_t> text_at;
         for (size_t i = 0; i < format->size() && !text_at; i++)
             if (py::lower_for_compare(py::strip((*format)[i])) == "text") text_at = i;
-        const std::vector<std::string> values = text_at ? internal::split(rest, ',', *text_at) : internal::split(rest, ',');
+        const std::vector<std::string> values =
+            text_at ? internal::split(rest, ',', *text_at) : internal::split(rest, ',');
         auto event = event_from(*format, values, is_comment, stripped);
         if (!event) return std::unexpected(event.error());
         event->original_line = stripped;
@@ -289,8 +301,9 @@ void parse_embedded(std::vector<Embedded> &out, const std::vector<std::string> &
 // SubtitleStyle.to_format_values; empty when a number cannot be written.
 std::optional<std::vector<std::string>> style_values(const Style &s, const std::vector<std::string> &format) {
     const auto n = [](double value) { return format_number(value); };
-    const std::optional<std::string> fontsize = n(s.fontsize), scale_x = n(s.scale_x), scale_y = n(s.scale_y), spacing = n(s.spacing),
-                                     angle = n(s.angle), outline = n(s.outline), shadow = n(s.shadow);
+    const std::optional<std::string> fontsize = n(s.fontsize), scale_x = n(s.scale_x), scale_y = n(s.scale_y),
+                                     spacing = n(s.spacing), angle = n(s.angle), outline = n(s.outline),
+                                     shadow = n(s.shadow);
     // (Python works every number out before it looks at the Format line: one that cannot be written fails the file)
     if (!fontsize || !scale_x || !scale_y || !spacing || !angle || !outline || !shadow) return std::nullopt;
     const FieldMap values = {
@@ -323,7 +336,8 @@ std::optional<std::vector<std::string>> style_values(const Style &s, const std::
         {"encoding", std::to_string(s.encoding)},
     };
     std::vector<std::string> out;
-    for (const std::string &field : format) out.push_back(value_or(values, py::lower_for_compare(py::strip(field)).c_str(), ""));
+    for (const std::string &field : format)
+        out.push_back(value_or(values, py::lower_for_compare(py::strip(field)).c_str(), ""));
     return out;
 }
 
@@ -331,8 +345,8 @@ void write_script_info(const Data &data, std::vector<std::string> &lines) {
     lines.push_back("[Script Info]");
     if (data.script_info.empty()) {
         // (a file that had no script info, like one made from an SRT)
-        for (const char *line : {"; Script generated by Video-Sync-GUI", "ScriptType: v4.00+", "WrapStyle: 0", "ScaledBorderAndShadow: yes",
-                                 "Collisions: Normal", ""})
+        for (const char *line : {"; Script generated by Video-Sync-GUI", "ScriptType: v4.00+", "WrapStyle: 0",
+                                 "ScaledBorderAndShadow: yes", "Collisions: Normal", ""})
             lines.push_back(line);
         return;
     }
@@ -371,21 +385,26 @@ bool write_styles(const Data &data, std::vector<std::string> &lines, const std::
 
 // A time in milliseconds as "H:MM:SS.cc"; empty when it is not a number that can be written.
 std::optional<std::string> ass_time(double ms, const std::string &mode) {
-    const auto cs = internal::rounded(ms / 10, mode == "ceil" ? internal::Rounding::Ceil : mode == "round" ? internal::Rounding::Round : internal::Rounding::Floor);
+    const auto cs = internal::rounded(ms / 10, mode == "ceil"    ? internal::Rounding::Ceil
+                                               : mode == "round" ? internal::Rounding::Round
+                                                                 : internal::Rounding::Floor);
     if (!cs) return std::nullopt;
     const int64_t total_cs = std::max<int64_t>(*cs, 0);
     const int64_t total_seconds = total_cs / 100, total_minutes = total_seconds / 60;
-    return std::format("{}:{:02d}:{:02d}.{:02d}", total_minutes / 60, total_minutes % 60, total_seconds % 60, total_cs % 100);
+    return std::format("{}:{:02d}:{:02d}.{:02d}", total_minutes / 60, total_minutes % 60, total_seconds % 60,
+                       total_cs % 100);
 }
 
 // A time already rounded to a centisecond, in milliseconds, as "H:MM:SS.cc".
 std::string ass_time_rounded(int64_t cs_ms) {
     const int64_t total_cs = std::max<int64_t>(cs_ms >= 0 ? cs_ms / 10 : -((-cs_ms + 9) / 10), 0);
     const int64_t total_seconds = total_cs / 100, total_minutes = total_seconds / 60;
-    return std::format("{}:{:02d}:{:02d}.{:02d}", total_minutes / 60, total_minutes % 60, total_seconds % 60, total_cs % 100);
+    return std::format("{}:{:02d}:{:02d}.{:02d}", total_minutes / 60, total_minutes % 60, total_seconds % 60,
+                       total_cs % 100);
 }
 
-bool write_events(const Data &data, std::vector<std::string> &lines, const std::string &mode, const SurgicalBatch *surgical) {
+bool write_events(const Data &data, std::vector<std::string> &lines, const std::string &mode,
+                  const SurgicalBatch *surgical) {
     lines.push_back("[Events]");
     lines.push_back("Format: " + internal::join(data.events_format, ", "));
     std::vector<std::string> fields;
@@ -395,13 +414,16 @@ bool write_events(const Data &data, std::vector<std::string> &lines, const std::
         // a line rounded to stay on its frame (every line that is no comment, when there is a grid)
         const SurgicalEvent *kept = nullptr;
         if (surgical)
-            if (const auto found = surgical->results.find(static_cast<int64_t>(index)); found != surgical->results.end()) kept = &found->second;
+            if (const auto found = surgical->results.find(static_cast<int64_t>(index));
+                found != surgical->results.end())
+                kept = &found->second;
         std::vector<std::string> values;
         for (const std::string &field : fields) {
             if (field == "layer") {
                 values.push_back(std::to_string(event.layer));
             } else if ((field == "start" || field == "end") && kept) {
-                values.push_back(ass_time_rounded(field == "start" ? kept->start.centisecond_ms : kept->end.centisecond_ms));
+                values.push_back(
+                    ass_time_rounded(field == "start" ? kept->start.centisecond_ms : kept->end.centisecond_ms));
             } else if (field == "start" || field == "end") {
                 const auto time = ass_time(field == "start" ? event.start_ms : event.end_ms, mode);
                 if (!time) return false;
@@ -430,7 +452,8 @@ bool write_events(const Data &data, std::vector<std::string> &lines, const std::
     return true;
 }
 
-void write_embedded(const std::vector<Embedded> &files, std::vector<std::string> &lines, const char *section, const char *name_prefix) {
+void write_embedded(const std::vector<Embedded> &files, std::vector<std::string> &lines, const char *section,
+                    const char *name_prefix) {
     if (files.empty()) return;
     lines.push_back(section);
     for (const Embedded &file : files) {
@@ -488,13 +511,16 @@ Result<Data> read_ass(std::string_view bytes, const std::string &path) {
                     const std::string stripped = py::strip(line);
                     const size_t colon = stripped.find(':');
                     if (stripped.empty() || stripped.starts_with(";") || colon == std::string::npos) continue;
-                    set_pair(data.aegisub_garbage, py::strip(stripped.substr(0, colon)), py::strip(stripped.substr(colon + 1)));
+                    set_pair(data.aegisub_garbage, py::strip(stripped.substr(0, colon)),
+                             py::strip(stripped.substr(colon + 1)));
                 }
             } else if (lower == "[aegisub extradata]") {
                 for (const std::string &line : held)
-                    if (std::string stripped = py::strip(line); !stripped.empty()) data.aegisub_extradata.push_back(std::move(stripped));
+                    if (std::string stripped = py::strip(line); !stripped.empty())
+                        data.aegisub_extradata.push_back(std::move(stripped));
             } else {
-                // a section the app does not know: kept as its lines (a second one of the same name takes the first's place)
+                // a section the app does not know: kept as its lines (a second one of the same name takes the first's
+                // place)
                 bool replaced = false;
                 for (auto &[name, lines_of] : data.custom_sections)
                     if (name == *section) {
@@ -520,7 +546,8 @@ Result<Data> read_ass(std::string_view bytes, const std::string &path) {
     return data;
 }
 
-Result<std::string> ass_bytes(const Data &data, const std::string &rounding, const FrameGrid *grid, SurgicalStats *stats) {
+Result<std::string> ass_bytes(const Data &data, const std::string &rounding, const FrameGrid *grid,
+                              SurgicalStats *stats) {
     const std::string mode = py::lower_for_compare(rounding.empty() ? "floor" : rounding);
     const auto cannot = [] {
         return fail(Msg::SubtitleWriteFailed, "a time or a style's number is not a number that can be written");
@@ -533,11 +560,14 @@ Result<std::string> ass_bytes(const Data &data, const std::string &rounding, con
     }
     const SurgicalBatch *surgical = batch ? &*batch : nullptr;
     std::vector<std::string> lines = data.header_lines;
-    static const std::vector<std::string> usual = {"[Script Info]", "[Aegisub Project Garbage]", "[V4+ Styles]", "[Events]",
-                                                   "[Fonts]",       "[Graphics]",                "[Aegisub Extradata]"};
+    static const std::vector<std::string> usual = {
+        "[Script Info]", "[Aegisub Project Garbage]", "[V4+ Styles]", "[Events]", "[Fonts]",
+        "[Graphics]",    "[Aegisub Extradata]"};
     const std::vector<std::string> &order = data.section_order.empty() ? usual : data.section_order;
     std::vector<std::string> written;
-    const auto was_written = [&](const std::string &name) { return std::find(written.begin(), written.end(), name) != written.end(); };
+    const auto was_written = [&](const std::string &name) {
+        return std::find(written.begin(), written.end(), name) != written.end();
+    };
     const auto custom = [&](const std::string &name) -> const std::vector<std::string> * {
         for (const auto &[section, section_lines] : data.custom_sections)
             if (section == name) return &section_lines;

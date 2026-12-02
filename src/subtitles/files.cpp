@@ -22,15 +22,15 @@ Result<Data> read_file(const std::string &path) {
     return read_ass(bytes, path);
 }
 
-Result<void> write_file(const Data &data, const std::string &path, const std::optional<std::string> &rounding, const FrameGrid *grid,
-                        SurgicalStats *stats) {
+Result<void> write_file(const Data &data, const std::string &path, const std::optional<std::string> &rounding,
+                        const FrameGrid *grid, SurgicalStats *stats) {
     const std::string ending = internal::suffix_lower(path);
     // save(): without a rounding (or with an empty one) it is "floor", for SRT too
     const std::string mode = rounding && !rounding->empty() ? *rounding : "floor";
-    Result<std::string> bytes = ending == ".ass" || ending == ".ssa" ? ass_bytes(data, mode, grid, stats)
-                                : ending == ".srt"                    ? srt_bytes(data, mode, grid, stats)
-                                                                      : fail(Msg::SubtitleFormatUnsupported,
-                                                                             std::format("Unsupported output format: {}", ending));
+    Result<std::string> bytes =
+        ending == ".ass" || ending == ".ssa" ? ass_bytes(data, mode, grid, stats)
+        : ending == ".srt"                   ? srt_bytes(data, mode, grid, stats)
+                           : fail(Msg::SubtitleFormatUnsupported, std::format("Unsupported output format: {}", ending));
     if (!bytes) return std::unexpected(bytes.error());
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out.write(bytes->data(), static_cast<std::streamsize>(bytes->size()));

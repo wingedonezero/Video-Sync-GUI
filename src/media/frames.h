@@ -73,7 +73,8 @@ class FrameReader {
     // FrameIndexCancelled, and with FrameReadFailed when the first picture
     // cannot be decoded or its pixel format is one VapourSynth has no clip
     // format for.
-    static Result<FrameReader> open(const std::string &video, const std::string &index_path, const std::atomic<bool> *cancel = nullptr);
+    static Result<FrameReader> open(const std::string &video, const std::string &index_path,
+                                    const std::atomic<bool> *cancel = nullptr);
 
     FrameReader(FrameReader &&) noexcept;
     FrameReader &operator=(FrameReader &&) noexcept;

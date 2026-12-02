@@ -49,7 +49,8 @@ StreamFailure stream_failure(std::string_view name, std::string_view error_outpu
 //   "[ffmpeg stderr] <text>" when the tool wrote anything to its error output
 //   (whether it failed or not)
 //   on failure: "[!] Command failed with exit code N"
-Result<void> run_tool_bytes(const std::vector<std::string> &argv, const std::function<void(std::span<const uint8_t>)> &on_bytes,
+Result<void> run_tool_bytes(const std::vector<std::string> &argv,
+                            const std::function<void(std::span<const uint8_t>)> &on_bytes,
                             const std::atomic<bool> *cancel = nullptr);
 
 // The pure part: the log lines after the "$ command" line.

@@ -37,7 +37,8 @@ struct Block {
     int16_t i16(size_t at) const { return static_cast<int16_t>(u16(at)); }
     uint32_t u32(size_t at) const {
         if (at + 4 > data.size()) return *ok = false, uint32_t{0};
-        return static_cast<uint32_t>(data[at]) << 24 | static_cast<uint32_t>(data[at + 1]) << 16 | static_cast<uint32_t>(data[at + 2]) << 8 | data[at + 3];
+        return static_cast<uint32_t>(data[at]) << 24 | static_cast<uint32_t>(data[at + 1]) << 16 |
+               static_cast<uint32_t>(data[at + 2]) << 8 | data[at + 3];
     }
     // The bytes from `from`, `count` of them or as many as there are.
     Bytes slice(size_t from, size_t count = static_cast<size_t>(-1)) const {
@@ -55,7 +56,8 @@ struct Font {
     // The table's bytes. Fails the reading when the font has no such table or the file ends inside it.
     Block table(const std::string &tag, bool *ok) const {
         const auto found = tables.find(tag);
-        if (found == tables.end() || static_cast<uint64_t>(found->second.first) + found->second.second > file.size()) return *ok = false, Block{{}, ok};
+        if (found == tables.end() || static_cast<uint64_t>(found->second.first) + found->second.second > file.size())
+            return *ok = false, Block{{}, ok};
         return {file.subspan(found->second.first, found->second.second), ok};
     }
 };
@@ -86,13 +88,16 @@ std::optional<std::vector<uint32_t>> collection_offsets(Bytes file) {
     const Block head{file, &ok};
     if (file.size() < 12 || head.u32(0) != 0x74746366 /* ttcf */) return std::nullopt;
     const uint32_t version = head.u32(4), count = head.u32(8);
-    if ((version != 0x00010000 && version != 0x00020000) || static_cast<uint64_t>(count) * 4 > file.size() - 12) return std::nullopt;
+    if ((version != 0x00010000 && version != 0x00020000) || static_cast<uint64_t>(count) * 4 > file.size() - 12)
+        return std::nullopt;
     std::vector<uint32_t> offsets;
     for (uint32_t i = 0; i < count; i++) offsets.push_back(head.u32(12 + 4 * static_cast<size_t>(i)));
     return offsets;
 }
 
-bool is_collection(Bytes file) { return file.size() >= 4 && file[0] == 't' && file[1] == 't' && file[2] == 'c' && file[3] == 'f'; }
+bool is_collection(Bytes file) {
+    return file.size() >= 4 && file[0] == 't' && file[1] == 't' && file[2] == 'c' && file[3] == 'f';
+}
 
 // TTFont(path, fontNumber=n): a single font, or font n of a collection.
 // With n below 0 a collection is refused, as fontTools refuses one it is not
@@ -149,7 +154,8 @@ std::optional<Mapping> map_format_4(const Block &sub) {
         if (i >= deltas || i >= offsets) return std::nullopt;
         const uint32_t start = word(starts_from + i), end = word(i);
         const uint32_t delta = word(deltas_from + i), range_offset = word(offsets_from + i);
-        const int64_t partial = static_cast<int64_t>(range_offset / 2) - start + static_cast<int64_t>(i) - static_cast<int64_t>(offsets);
+        const int64_t partial =
+            static_cast<int64_t>(range_offset / 2) - start + static_cast<int64_t>(i) - static_cast<int64_t>(offsets);
         for (uint32_t code = start; code <= end; code++) {
             if (range_offset == 0) {
                 out.emplace_back(code, (code + delta) & 0xFFFF);
@@ -172,7 +178,8 @@ std::optional<Mapping> map_format_6(const Block &sub) {
     const Bytes glyphs = sub.slice(10, 2 * static_cast<size_t>(sub.u16(8)));
     if (glyphs.size() % 2 != 0) return std::nullopt;
     Mapping out;
-    for (size_t i = 0; i < glyphs.size() / 2; i++) out.emplace_back(first + static_cast<uint32_t>(i), sub.u16(10 + 2 * i));
+    for (size_t i = 0; i < glyphs.size() / 2; i++)
+        out.emplace_back(first + static_cast<uint32_t>(i), sub.u16(10 + 2 * i));
     return out;
 }
 
@@ -184,7 +191,8 @@ std::optional<Mapping> map_format_12_13(const Block &sub, bool counting) {
         const uint64_t start = sub.u32(16 + 12 * g), end = sub.u32(20 + 12 * g), glyph = sub.u32(24 + 12 * g);
         if (end < start) continue;
         if (out.size() + (end - start + 1) > kMostCharacters) return std::nullopt;
-        for (uint64_t code = start; code <= end; code++) out.emplace_back(static_cast<uint32_t>(code), counting ? glyph + (code - start) : glyph);
+        for (uint64_t code = start; code <= end; code++)
+            out.emplace_back(static_cast<uint32_t>(code), counting ? glyph + (code - start) : glyph);
     }
     return out;
 }
@@ -222,14 +230,17 @@ std::optional<Mapping> best_map(const Font &font) {
         if (format == 0 || format == 2 || format == 4 || format == 6) {
             if (data.size() < 6 || data.size() != sub.u16(2)) return std::nullopt;
         } else if (format == 12 || format == 13) {
-            if (data.size() < 16 || data.size() != sub.u32(4) || data.size() != 16 + static_cast<uint64_t>(sub.u32(12)) * 12) return std::nullopt;
+            if (data.size() < 16 || data.size() != sub.u32(4) ||
+                data.size() != 16 + static_cast<uint64_t>(sub.u32(12)) * 12)
+                return std::nullopt;
         } else if (format == 14) {
             if (data.size() < 10) return std::nullopt;
         }
         subs.push_back({platform, encoding, format, data});
     }
     // Windows full Unicode first, then the Unicode platform's, then the 16-bit ones
-    static constexpr std::pair<uint16_t, uint16_t> preferences[] = {{3, 10}, {0, 6}, {0, 4}, {3, 1}, {0, 3}, {0, 2}, {0, 1}, {0, 0}};
+    static constexpr std::pair<uint16_t, uint16_t> preferences[] = {{3, 10}, {0, 6}, {0, 4}, {3, 1},
+                                                                    {0, 3},  {0, 2}, {0, 1}, {0, 0}};
     for (const auto &[platform, encoding] : preferences)
         for (const Sub &chosen : subs) {
             if (chosen.platform != platform || chosen.encoding != encoding) continue;
@@ -256,7 +267,11 @@ std::optional<int64_t> height_units(const Font &font) {
         const Block os2 = font.table("OS/2", &ok);
         const uint16_t version = os2.u16(0);
         // the table grew with its versions; one shorter than its version says cannot be read
-        const size_t more = version == 0 ? 0 : version == 1 ? 8 : version <= 4 ? 18 : version == 5 ? 22 : static_cast<size_t>(-1);
+        const size_t more = version == 0   ? 0
+                            : version == 1 ? 8
+                            : version <= 4 ? 18
+                            : version == 5 ? 22
+                                           : static_cast<size_t>(-1);
         if (!ok || more == static_cast<size_t>(-1) || os2.size() < 78 + more) return std::nullopt;
         // (read as signed, as libass reads them: some fonts store a negative descent)
         const int64_t ascent = os2.i16(74), descent = os2.i16(76);
@@ -311,7 +326,8 @@ std::optional<FontWidths> widths_of(const Font &font) {
         metrics = std::min<int64_t>(hhea.u16(34), glyphs);
     }
     const Block hmtx = font.table("hmtx", &ok);
-    if (!ok || metrics == 0 || static_cast<int64_t>(hmtx.size()) < 4 * metrics + 2 * (glyphs - metrics)) return std::nullopt;
+    if (!ok || metrics == 0 || static_cast<int64_t>(hmtx.size()) < 4 * metrics + 2 * (glyphs - metrics))
+        return std::nullopt;
     if (!glyph_names_read(font, glyphs)) return std::nullopt;
 
     const std::optional<Mapping> mapping = best_map(font);
@@ -323,7 +339,9 @@ std::optional<FontWidths> widths_of(const Font &font) {
 
     FontWidths out;
     for (const auto &[code, glyph] : glyph_of)
-        if (glyph < static_cast<uint64_t>(glyphs)) out.advances[code] = hmtx.u16(4 * static_cast<size_t>(std::min<int64_t>(static_cast<int64_t>(glyph), metrics - 1)));
+        if (glyph < static_cast<uint64_t>(glyphs))
+            out.advances[code] =
+                hmtx.u16(4 * static_cast<size_t>(std::min<int64_t>(static_cast<int64_t>(glyph), metrics - 1)));
     const std::optional<int64_t> height = height_units(font);
     if (!ok || !height || *height <= 0) return std::nullopt;
     out.height_units = *height;
@@ -332,7 +350,9 @@ std::optional<FontWidths> widths_of(const Font &font) {
 
 // ---- "name": what the font is called ----
 
-bool plain(uint32_t c) { return (c >= 0x20 && c <= 0x7E) || c == 0x09 || c == 0x0A || c == 0x0D; }
+bool plain(uint32_t c) {
+    return (c >= 0x20 && c <= 0x7E) || c == 0x09 || c == 0x0A || c == 0x0D;
+}
 
 // Strict UTF-16, big end first: no half of a surrogate pair on its own.
 std::optional<std::u32string> utf16_be(Bytes bytes) {
@@ -366,7 +386,8 @@ NameEncoding name_encoding(uint16_t platform, uint16_t encoding, uint16_t langua
         if (encoding == 0) {
             // Icelandic, Turkish, Croatian, Romanian and the Central European languages have Mac tables of their own
             static constexpr uint16_t other[] = {15, 17, 18, 24, 25, 26, 27, 28, 36, 37, 38, 39, 40};
-            return std::find(std::begin(other), std::end(other), language) != std::end(other) ? NameEncoding::NotRead : NameEncoding::MacRoman;
+            return std::find(std::begin(other), std::end(other), language) != std::end(other) ? NameEncoding::NotRead
+                                                                                              : NameEncoding::MacRoman;
         }
         // Japanese, Chinese, Korean, Greek, Cyrillic and three more tables of their own
         for (const int listed : {1, 2, 3, 6, 7, 25, 29, 35, 37})
@@ -415,7 +436,8 @@ std::optional<std::string> name_text(uint16_t platform, uint16_t encoding, uint1
         break;
     }
     case NameEncoding::MacRoman: {
-        const auto decoded = enc::decode(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), "macintosh");
+        const auto decoded =
+            enc::decode(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), "macintosh");
         if (!decoded) return std::nullopt;
         text = py::code_points(decoded->text);
         break;
@@ -452,10 +474,15 @@ std::optional<FontNames> names_of(const Font &font) {
     for (size_t i = 0; i < count; i++) {
         const size_t record = 6 + 12 * i;
         if (record + 12 > table.size()) break; // the records run out
-        const uint16_t platform = table.u16(record), encoding = table.u16(record + 2), language = table.u16(record + 4), id = table.u16(record + 6);
+        const uint16_t platform = table.u16(record), encoding = table.u16(record + 2), language = table.u16(record + 4),
+                       id = table.u16(record + 6);
         const size_t length = table.u16(record + 8), offset = table.u16(record + 10);
         if (offset + length > strings.size()) continue; // points outside the table
-        std::string *into = id == 1 ? &names.family_name : id == 2 ? &names.subfamily : id == 4 ? &names.full_name : id == 6 ? &names.postscript_name : nullptr;
+        std::string *into = id == 1   ? &names.family_name
+                            : id == 2 ? &names.subfamily
+                            : id == 4 ? &names.full_name
+                            : id == 6 ? &names.postscript_name
+                                      : nullptr;
         // the first record of each kind that reads as text and is not empty
         const std::optional<std::string> text = name_text(platform, encoding, language, strings.slice(offset, length));
         if (text && into && into->empty()) *into = *text;
@@ -500,12 +527,17 @@ std::vector<FontFile> scan_fonts(const std::string &folder, bool include_subfold
         std::error_code failed;
         if (!entry.is_regular_file(failed) || failed) return;
         const std::string ending = py::lower_ascii(entry.path().extension().string());
-        if (ending == ".ttf" || ending == ".otf" || ending == ".ttc" || ending == ".woff" || ending == ".woff2") found.push_back(entry.path().string());
+        if (ending == ".ttf" || ending == ".otf" || ending == ".ttc" || ending == ".woff" || ending == ".woff2")
+            found.push_back(entry.path().string());
     };
     if (include_subfolders) {
-        for (fs::recursive_directory_iterator it(folder, fs::directory_options::skip_permission_denied, error), end; !error && it != end; it.increment(error)) take(*it);
+        for (fs::recursive_directory_iterator it(folder, fs::directory_options::skip_permission_denied, error), end;
+             !error && it != end; it.increment(error))
+            take(*it);
     } else {
-        for (fs::directory_iterator it(folder, fs::directory_options::skip_permission_denied, error), end; !error && it != end; it.increment(error)) take(*it);
+        for (fs::directory_iterator it(folder, fs::directory_options::skip_permission_denied, error), end;
+             !error && it != end; it.increment(error))
+            take(*it);
     }
     // in path order; a file that several links lead to is taken once, by the first of them
     std::sort(found.begin(), found.end());

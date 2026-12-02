@@ -44,7 +44,8 @@ std::vector<std::string> listed_models(const std::string &text, bool &has_key) {
                 while (from <= inside.size()) {
                     size_t comma = inside.find(',', from);
                     if (comma == std::string::npos) comma = inside.size();
-                    if (std::string item = clean(inside.substr(from, comma - from)); !item.empty()) names.push_back(item);
+                    if (std::string item = clean(inside.substr(from, comma - from)); !item.empty())
+                        names.push_back(item);
                     from = comma + 1;
                 }
                 under_key = false;
@@ -94,8 +95,9 @@ SeparationTimeout separation_timeout(int64_t samples, int64_t rate, int64_t time
     } else {
         out.seconds = std::min(timeout_seconds * pieces, most);
         if (pieces > 1)
-            out.log.push_back({LogLevel::Info, Msg::None,
-                               std::format("[SOURCE SEPARATION] {} windows; timeout scaled to {}s", pieces, out.seconds)});
+            out.log.push_back(
+                {LogLevel::Info, Msg::None,
+                 std::format("[SOURCE SEPARATION] {} windows; timeout scaled to {}s", pieces, out.seconds)});
     }
     return out;
 }
@@ -107,21 +109,25 @@ Result<SeparationModel> find_separation_model(const std::string &folder, const s
     if (name.empty() || !fs::is_regular_file(file, ignored))
         return fail(Msg::SeparationModelMissing, std::format("the separation model {} is not in {}", name, folder));
     if (file.extension() != ".yaml")
-        return fail(Msg::SeparationModelUnsupported,
-                    std::format("the separation model {} is of a kind the app cannot run yet (only Demucs model lists, like "
-                                "htdemucs.yaml)",
-                                name));
+        return fail(
+            Msg::SeparationModelUnsupported,
+            std::format("the separation model {} is of a kind the app cannot run yet (only Demucs model lists, like "
+                        "htdemucs.yaml)",
+                        name));
     std::ifstream in(file, std::ios::binary);
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     bool has_key = false;
     const std::vector<std::string> models = listed_models(text, has_key);
     if (!has_key)
-        return fail(Msg::SeparationModelUnsupported,
-                    std::format("the separation model {} is of a kind the app cannot run yet (it is not a Demucs model list)", name));
+        return fail(
+            Msg::SeparationModelUnsupported,
+            std::format("the separation model {} is of a kind the app cannot run yet (it is not a Demucs model list)",
+                        name));
     if (models.empty()) return fail(Msg::SeparationModelInvalid, std::format("{} lists no model", file.string()));
     if (models.size() > 1)
-        return fail(Msg::SeparationModelUnsupported,
-                    std::format("{} lists {} models to be used together; the app runs a single one", name, models.size()));
+        return fail(
+            Msg::SeparationModelUnsupported,
+            std::format("{} lists {} models to be used together; the app runs a single one", name, models.size()));
 
     // "<signature>-<checksum>.th", or "<signature>.th" with no checksum to verify
     const std::string &signature = models[0];
@@ -133,13 +139,15 @@ Result<SeparationModel> find_separation_model(const std::string &folder, const s
         const size_t dash = stem.find('-');
         if (stem.substr(0, dash) != signature) continue;
         if (!weights.empty())
-            return fail(Msg::SeparationModelInvalid, std::format("{} holds more than one weights file for the model {}", folder, signature));
+            return fail(Msg::SeparationModelInvalid,
+                        std::format("{} holds more than one weights file for the model {}", folder, signature));
         weights = entry.path();
         checksum = dash == std::string::npos ? std::string() : stem.substr(dash + 1);
     }
     if (weights.empty())
         return fail(Msg::SeparationModelMissing,
-                    std::format("the weights of the separation model {} ({}-<checksum>.th) are not in {}", name, signature, folder));
+                    std::format("the weights of the separation model {} ({}-<checksum>.th) are not in {}", name,
+                                signature, folder));
     if (!checksum.empty()) {
         auto mapped = MappedFile::open(weights.string());
         if (!mapped) return std::unexpected(mapped.error());
@@ -148,8 +156,8 @@ Result<SeparationModel> find_separation_model(const std::string &folder, const s
         const std::string actual = sum.hex();
         if (!actual.starts_with(checksum))
             return fail(Msg::SeparationModelInvalid,
-                        std::format("{} is damaged: its name says its SHA-256 starts with {}, and it starts with {}", weights.string(),
-                                    checksum, actual.substr(0, checksum.size())));
+                        std::format("{} is damaged: its name says its SHA-256 starts with {}, and it starts with {}",
+                                    weights.string(), checksum, actual.substr(0, checksum.size())));
     }
     return SeparationModel{weights.string()};
 }

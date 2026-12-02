@@ -26,7 +26,8 @@ namespace vsg::subtitles {
 // sits exactly on a frame of the source video moves to the paired frame of
 // Source 1 (so frame-locked lines land dead on their frame), and every other
 // time takes the delay. Returns how many lines were moved.
-int64_t apply_delay_to_events(Data &data, double delay_ms, bool snapped_to_frame = false, const FrameShift *frame_shift = nullptr);
+int64_t apply_delay_to_events(Data &data, double delay_ms, bool snapped_to_frame = false,
+                              const FrameShift *frame_shift = nullptr);
 
 // An exact whole-frame shift for a source, or nothing when one flat delay is
 // the right move. Only when the delay came from frame matching (not from the
@@ -42,8 +43,9 @@ int64_t apply_delay_to_events(Data &data, double delay_ms, bool snapped_to_frame
 // stand-in: the flat delay is right.
 //
 // The grids must outlive the shift returned.
-std::optional<FrameShift> build_frame_shift(const std::function<const FrameTable *()> &load_source, const FrameGrid *target,
-                                            const FrameClock *target_clock, const MatchDetails &details, double global_shift_ms, bool fallback,
+std::optional<FrameShift> build_frame_shift(const std::function<const FrameTable *()> &load_source,
+                                            const FrameGrid *target, const FrameClock *target_clock,
+                                            const MatchDetails &details, double global_shift_ms, bool fallback,
                                             std::vector<std::string> &log, std::vector<std::string> &warnings);
 
 // The time-based sync mode. Without use_raw_values (the default setting)

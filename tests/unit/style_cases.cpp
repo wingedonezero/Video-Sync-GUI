@@ -37,17 +37,27 @@ std::string hexed(const std::string &text) {
     return out;
 }
 
-Size size_of(const json &j) { return {j[0].get<int64_t>(), j[1].get<int64_t>()}; }
-std::optional<Size> optional_size(const json &j) { return j.is_null() ? std::nullopt : std::optional(size_of(j)); }
-Ratio ratio_of(const json &j) { return {j[0].get<int64_t>(), j[1].get<int64_t>()}; }
-std::optional<Ratio> optional_ratio(const json &j) { return j.is_null() ? std::nullopt : std::optional(ratio_of(j)); }
-
-RescaleGeometry geometry_of(const json &a) {
-    return rescale_geometry(size_of(a["play"]), size_of(a["target"]), optional_ratio(a["dar"]), ratio_of(a["sar"]), optional_size(a["layout"]),
-                            optional_size(a["size"]), a["scaled"].get<bool>());
+Size size_of(const json &j) {
+    return {j[0].get<int64_t>(), j[1].get<int64_t>()};
+}
+std::optional<Size> optional_size(const json &j) {
+    return j.is_null() ? std::nullopt : std::optional(size_of(j));
+}
+Ratio ratio_of(const json &j) {
+    return {j[0].get<int64_t>(), j[1].get<int64_t>()};
+}
+std::optional<Ratio> optional_ratio(const json &j) {
+    return j.is_null() ? std::nullopt : std::optional(ratio_of(j));
 }
 
-json optional_bits(const std::optional<double> &x) { return x ? json(float_bits(*x)) : json(nullptr); }
+RescaleGeometry geometry_of(const json &a) {
+    return rescale_geometry(size_of(a["play"]), size_of(a["target"]), optional_ratio(a["dar"]), ratio_of(a["sar"]),
+                            optional_size(a["layout"]), optional_size(a["size"]), a["scaled"].get<bool>());
+}
+
+json optional_bits(const std::optional<double> &x) {
+    return x ? json(float_bits(*x)) : json(nullptr);
+}
 
 // What a file operation gave: its result, the record it left on the track, the log, the file as written.
 json done(const OperationResult &result, const Data &data, const std::vector<std::string> &log) {
@@ -58,8 +68,8 @@ json done(const OperationResult &result, const Data &data, const std::vector<std
     }
     const auto bytes = ass_bytes(data, "floor");
     return {{"result",
-             {result.success, result.operation, result.events_affected, result.styles_affected, result.summary, unit::fields_json(result.details),
-              result.error ? json(*result.error) : json(nullptr)}},
+             {result.success, result.operation, result.events_affected, result.styles_affected, result.summary,
+              unit::fields_json(result.details), result.error ? json(*result.error) : json(nullptr)}},
             {"record", record},
             {"log", log},
             {"ass", bytes ? json(hexed(*bytes)) : json{{"fails", true}}}};
@@ -70,18 +80,21 @@ json run(const json &c) {
     if (op == "geometry") {
         const RescaleGeometry g = geometry_of(c);
         json factors = json::array();
-        for (const char *tag : {"blur", "be", "bord", "ybord", "shad", "yshad", "xbord", "xshad", "fs", "fsp", "pbo", "pos", "fscx", "", "BORD"})
+        for (const char *tag : {"blur", "be", "bord", "ybord", "shad", "yshad", "xbord", "xshad", "fs", "fsp", "pbo",
+                                "pos", "fscx", "", "BORD"})
             factors.push_back(optional_bits(g.size_factor(tag)));
         return {{"geometry",
-                 {float_bits(g.scale_x), float_bits(g.scale_y), float_bits(g.offset_x), float_bits(g.offset_y), float_bits(g.text_x), optional_bits(g.video_x),
-                  optional_bits(g.video_y), g.scaled_borders, g.layout_res ? json{g.layout_res->first, g.layout_res->second} : json(nullptr)}},
+                 {float_bits(g.scale_x), float_bits(g.scale_y), float_bits(g.offset_x), float_bits(g.offset_y),
+                  float_bits(g.text_x), optional_bits(g.video_x), optional_bits(g.video_y), g.scaled_borders,
+                  g.layout_res ? json{g.layout_res->first, g.layout_res->second} : json(nullptr)}},
                 {"factors", factors},
                 {"identity", g.is_identity()}};
     }
     if (op == "tags" || op == "effect") {
         const RescaleGeometry g = geometry_of(c["geometry"]);
         json out = json::array();
-        for (const std::string text : c[op == "tags" ? "texts" : "effects"]) out.push_back(op == "tags" ? scale_override_tags(text, g) : scale_effect(text, g));
+        for (const std::string text : c[op == "tags" ? "texts" : "effects"])
+            out.push_back(op == "tags" ? scale_override_tags(text, g) : scale_effect(text, g));
         return out;
     }
     if (op == "drawing") {
@@ -103,7 +116,8 @@ json run(const json &c) {
     if (!data) return {{"fails", "read"}};
     std::vector<std::string> log;
     if (op == "rescale") {
-        const auto result = apply_rescale(*data, size_of(c["target"]), log, optional_ratio(c["dar"]), ratio_of(c["sar"]), optional_size(c["size"]));
+        const auto result = apply_rescale(*data, size_of(c["target"]), log, optional_ratio(c["dar"]),
+                                          ratio_of(c["sar"]), optional_size(c["size"]));
         if (!result) return {{"raises", true}};
         return done(*result, *data, log);
     }
@@ -111,7 +125,8 @@ json run(const json &c) {
         std::vector<StylePatch> patches;
         for (const json &patch : c["patches"]) {
             Fields attributes;
-            for (const json &pair : patch[1]) attributes.emplace_back(pair[0].get<std::string>(), unit::value_of(pair[1]));
+            for (const json &pair : patch[1])
+                attributes.emplace_back(pair[0].get<std::string>(), unit::value_of(pair[1]));
             patches.emplace_back(patch[0].get<std::string>(), std::move(attributes));
         }
         return done(apply_style_patch(*data, patches, log), *data, log);
@@ -123,7 +138,8 @@ json run(const json &c) {
     }
     if (op == "size") return done(apply_size_multiplier(*data, c["multiplier"], log), *data, log);
     if (op == "filter")
-        return done(apply_style_filter(*data, c["styles"], c["mode"], c["forced_include"], c["forced_exclude"], log), *data, log);
+        return done(apply_style_filter(*data, c["styles"], c["mode"], c["forced_include"], c["forced_exclude"], log),
+                    *data, log);
     return {{"unknown", op}};
 }
 

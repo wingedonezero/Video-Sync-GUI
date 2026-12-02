@@ -38,7 +38,8 @@ json run(const json &c, const json &timelines, const std::tm &when) {
     if (c["grid"].contains("clock"))
         grid = std::make_unique<FrameClock>(c["grid"]["clock"][0].get<int64_t>(), c["grid"]["clock"][1].get<int64_t>());
     else
-        grid = std::make_unique<FrameTable>(*FrameTable::from_timestamps(timelines[c["grid"]["table"].get<std::string>()].get<std::vector<double>>(), "ffms2 index"));
+        grid = std::make_unique<FrameTable>(*FrameTable::from_timestamps(
+            timelines[c["grid"]["table"].get<std::string>()].get<std::vector<double>>(), "ffms2 index"));
     Data data;
     for (const json &line : c["lines"]) {
         Event e;
@@ -54,17 +55,35 @@ json run(const json &c, const json &timelines, const std::tm &when) {
     const std::string report = written ? read_file(*written) : std::string();
     json issues = json::array();
     for (const FrameAuditIssue &i : audit.issues)
-        issues.push_back({i.line_index, i.text_preview, i.timestamp_display, bits(i.exact_start_ms), i.rounded_start_ms, i.target_start_frame,
-                          i.actual_start_frame, i.start_drift, i.start_fix_needed_ms, bits(i.exact_end_ms), i.rounded_end_ms, i.target_end_frame,
-                          i.actual_end_frame, i.end_drift, i.end_fix_needed_ms, bits(i.original_duration_ms), i.rounded_duration_ms, i.duration_delta_ms,
+        issues.push_back({i.line_index, i.text_preview, i.timestamp_display, bits(i.exact_start_ms), i.rounded_start_ms,
+                          i.target_start_frame, i.actual_start_frame, i.start_drift, i.start_fix_needed_ms,
+                          bits(i.exact_end_ms), i.rounded_end_ms, i.target_end_frame, i.actual_end_frame, i.end_drift,
+                          i.end_fix_needed_ms, bits(i.original_duration_ms), i.rounded_duration_ms, i.duration_delta_ms,
                           i.issue_type()});
-    const json counts = {audit.total_events, audit.audited_events, audit.start_ok, audit.start_early, audit.start_late, audit.end_ok, audit.end_early,
-                         audit.end_late, audit.span_ok, audit.span_changed, audit.duration_unchanged, audit.duration_delta_10ms,
-                         audit.duration_delta_frame_time, audit.duration_delta_20ms, audit.duration_delta_large, audit.floor_issues, audit.round_issues,
-                         audit.ceil_issues, audit.predicted_corrections, audit.predicted_correction_events};
+    const json counts = {audit.total_events,
+                         audit.audited_events,
+                         audit.start_ok,
+                         audit.start_early,
+                         audit.start_late,
+                         audit.end_ok,
+                         audit.end_early,
+                         audit.end_late,
+                         audit.span_ok,
+                         audit.span_changed,
+                         audit.duration_unchanged,
+                         audit.duration_delta_10ms,
+                         audit.duration_delta_frame_time,
+                         audit.duration_delta_20ms,
+                         audit.duration_delta_large,
+                         audit.floor_issues,
+                         audit.round_issues,
+                         audit.ceil_issues,
+                         audit.predicted_corrections,
+                         audit.predicted_correction_events};
     const std::vector<std::string> summary = frame_audit_summary(audit);
     for (std::string &line : log)
-        if (const size_t at = line.find("reports/"); at != std::string::npos) line = line.substr(0, at) + "<folder>" + line.substr(at + 7);
+        if (const size_t at = line.find("reports/"); at != std::string::npos)
+            line = line.substr(0, at) + "<folder>" + line.substr(at + 7);
     audit.apply_correction_stats(surgical_round_batch(data.events, *grid).stats);
     return {{"fps", bits(audit.fps)},
             {"frame_duration_ms", bits(audit.frame_duration_ms)},

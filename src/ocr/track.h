@@ -54,9 +54,9 @@ struct TrackJob {
     std::string started;    // "2026-12-01T12:00:00.123456": the report's own time
 
     PostProcessConfig fixups;
-    KeepColours keep;               // Blu-ray lines that keep their colour, by zone
-    double font_size_ratio = 5.80;  // the font size in percent of the picture's height
-    std::string font_name;          // empty: the default name, no font file measured
+    KeepColours keep;              // Blu-ray lines that keep their colour, by zone
+    double font_size_ratio = 5.80; // the font size in percent of the picture's height
+    std::string font_name;         // empty: the default name, no font file measured
     bool generate_report = true;
     bool debug_output = false;
     bool save_object_crops = false; // a Blu-ray subtitle's objects as pictures in the debug folder
@@ -82,7 +82,7 @@ struct TrackOutcome {
     std::string summary_json; // the report's short form
     std::string debug_dir;    // empty when no debug folder was written
     std::vector<std::pair<std::string, int64_t>> verification_counts, grouping_counts;
-    int64_t sized_lines = 0;  // positioned lines given a size from their disc box
+    int64_t sized_lines = 0; // positioned lines given a size from their disc box
     double average_confidence = 0;
     int64_t total_fixes = 0;
     int64_t unknown_words = 0;
@@ -92,7 +92,8 @@ struct TrackOutcome {
 // The language name the track and the report carry for a three-letter code ("chi" is "chi_sim"; most are themselves).
 std::string ocr_language(const std::string &code);
 
-Result<TrackOutcome> run_track(const subtitles::ImageParse &parsed, const TrackJob &job, const Recogniser &recogniser, const TrackCallbacks &callbacks);
+Result<TrackOutcome> run_track(const subtitles::ImageParse &parsed, const TrackJob &job, const Recogniser &recogniser,
+                               const TrackCallbacks &callbacks);
 
 // Answers as a JSON file ({"answers": [{"index": 0, "spotting": "...", "text_only": null}, ...]}), written and read.
 Result<void> save_answers(const std::map<int64_t, TrackAnswer> &answers, const std::string &path);

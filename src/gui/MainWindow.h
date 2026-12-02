@@ -95,19 +95,19 @@ class MainWindow : public QMainWindow {
     // ---- the engine ----
     template <class Call> void ask(Call call); // one command, in the engine's thread
     void jobsDone(vsg::Status status);
-    void startAnalyze();                    // every job of the queue, top to bottom
-    void stopQueue();                       // the running job ends, the rest are not started
+    void startAnalyze(); // every job of the queue, top to bottom
+    void stopQueue();    // the running job ends, the rest are not started
     void jobStarted(const vsg::EventJobStarted &started);
     void jobFinished(const vsg::EventJobFinished &finished);
     void queueDone(vsg::Status status);
-    void showJob(Place place);              // a job's row brought up to date
+    void showJob(Place place);                                      // a job's row brought up to date
     void paintJob(QTreeWidgetItem *row, const QueueJob &job) const; // its status, in the colour of how it went
     QString batchStatus(const QueueEntry &entry) const;
-    void openSettings();                    // asks the engine for every setting, then shows them
+    void openSettings(); // asks the engine for every setting, then shows them
     void settingsListed(vsg::Status status);
     void settingsStored(vsg::Status status);
     void tracksArrived(const vsg::EventTrackList &list);
-    void openSetup(Place place);            // asks the engine what the job's set-up opens with, then shows its window
+    void openSetup(Place place); // asks the engine what the job's set-up opens with, then shows its window
     void setupArrived(vsg::Status status);
     void setupSaved(vsg::Status status);
     void layoutArrived(const vsg::EventLayout &layout); // a job has a layout now: its row says so
@@ -139,7 +139,7 @@ class MainWindow : public QMainWindow {
     QThread engineThread_;
     EngineHost *host_ = nullptr; // lives in engineThread_
     bool ready_ = false;
-    int pending_ = 0; // commands sent to the engine and not ended yet
+    int pending_ = 0;    // commands sent to the engine and not ended yet
     QStringList errors_; // the error lines of the command at work
     // the settings window: the engine's list being gathered for it
     bool gatheringSettings_ = false;
@@ -151,8 +151,8 @@ class MainWindow : public QMainWindow {
     QList<QueueEntry> queue_;
     bool filling_ = false;
     bool autoscroll_ = true; // the log follows its newest line (the setting log.autoscroll)
-    bool running_ = false;  // the queue is being worked through: it cannot be changed meanwhile
-    bool stopping_ = false; // Stop was pressed
+    bool running_ = false;   // the queue is being worked through: it cannot be changed meanwhile
+    bool stopping_ = false;  // Stop was pressed
     int analyzed_ = 0, failed_ = 0;
     int stopAtJob_ = 0; // the tests: press Stop as this job (counted from 1) begins
     // a file's tracks, once read; and the files asked for, in the order asked

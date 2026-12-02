@@ -41,7 +41,8 @@ RgbImage annotate_lines(const RgbImage &picture, const std::vector<Line> &lines)
 // for a group of several lines), every line's own box in it, a label (the
 // zone, the number of lines, how sure the grouping was), and beside a group
 // of several lines the gap between each two of them in pixels.
-RgbImage draw_regions(const RgbImage &picture, const std::vector<Region> &regions, int64_t frame_width, int64_t frame_height);
+RgbImage draw_regions(const RgbImage &picture, const std::vector<Region> &regions, int64_t frame_width,
+                      int64_t frame_height);
 
 } // namespace vsg::ocr
 

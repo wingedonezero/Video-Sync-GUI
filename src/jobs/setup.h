@@ -93,9 +93,9 @@ Setup open_setup(TrackInfo tracks, const LayoutData *saved, std::vector<ChapterC
 
 // What a user does. A row is counted from 0.
 Result<void> add_track(Setup &setup, std::string_view source, int64_t id);
-Result<void> click_default(Setup &setup, size_t row); // tick: the only Default of its type; untick: none
-Result<void> click_forced(Setup &setup, size_t row);  // subtitles; tick: the only Forced
-Result<void> click_name(Setup &setup, size_t row);    // keep the track's name
+Result<void> click_default(Setup &setup, size_t row);    // tick: the only Default of its type; untick: none
+Result<void> click_forced(Setup &setup, size_t row);     // subtitles; tick: the only Forced
+Result<void> click_name(Setup &setup, size_t row);       // keep the track's name
 Result<void> move_row(Setup &setup, size_t row, int by); // -1 up, +1 down; at the end it stays
 Result<void> remove_row(Setup &setup, size_t row);
 // What the track settings change of a row; what is not given stays as it

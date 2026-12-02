@@ -28,8 +28,8 @@ struct Job {
 };
 
 struct Found {
-    bool batch = false;  // Source 1 was a folder
-    std::string folder;  // that folder (batch only)
+    bool batch = false; // Source 1 was a folder
+    std::string folder; // that folder (batch only)
     std::vector<Job> jobs;
     // sources that were named and are in no job, each with why (a warning)
     std::vector<Error> left_out;

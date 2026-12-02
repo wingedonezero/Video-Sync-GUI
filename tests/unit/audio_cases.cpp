@@ -42,7 +42,9 @@ using nlohmann::json;
 using namespace vsg;
 using namespace vsg::audio;
 
-double from_bits(const std::string &hex) { return std::bit_cast<double>(std::stoull(hex, nullptr, 16)); }
+double from_bits(const std::string &hex) {
+    return std::bit_cast<double>(std::stoull(hex, nullptr, 16));
+}
 
 std::string to_bits(double value) {
     char text[17];
@@ -50,7 +52,9 @@ std::string to_bits(double value) {
     return text;
 }
 
-json refusal(const Error &error) { return {{"error", error.text}, {"msg", static_cast<int>(error.code)}}; }
+json refusal(const Error &error) {
+    return {{"error", error.text}, {"msg", static_cast<int>(error.code)}};
+}
 
 Result<EditPlan> plan_of(const json &c) {
     std::vector<EditOp> ops;
@@ -86,7 +90,8 @@ json listed(const FrameMap &map) {
     for (Samples s : map.samples) samples.push_back(s.value);
     std::string entry;
     for (uint8_t e : map.entry) entry += e ? '1' : '0';
-    return json::array({map.rate, map.file_size, map.end(), map.pos, map.size, std::move(samples), entry, map.problems});
+    return json::array(
+        {map.rate, map.file_size, map.end(), map.pos, map.size, std::move(samples), entry, map.problems});
 }
 
 std::vector<uint8_t> unhex(const std::string &hex) {
@@ -161,7 +166,8 @@ json ogg_opus_of(const json &c, const json &streams) {
         if (!packet.empty()) packet[0] = extra[0].get<uint8_t>();
         packets.push_back(std::move(packet));
     }
-    const auto written = build_ogg_opus(*stream, packets, Samples(c["pre_skip"].get<int64_t>()), Samples(c["end"].get<int64_t>()));
+    const auto written =
+        build_ogg_opus(*stream, packets, Samples(c["pre_skip"].get<int64_t>()), Samples(c["end"].get<int64_t>()));
     if (!written) return refusal(written.error());
     if (written->size() <= 3000) return hex_of(*written);
     return json::array({written->size(), ogg_crc(*written)});
@@ -171,9 +177,13 @@ json ogg_opus_of(const json &c, const json &streams) {
 
 std::string work_dir; // where cut cases write their files (the third argument)
 
-json opt(const std::optional<Ns> &value) { return value ? json(value->value) : json(nullptr); }
+json opt(const std::optional<Ns> &value) {
+    return value ? json(value->value) : json(nullptr);
+}
 
-std::optional<Ns> opt_ns(const json &value) { return value.is_null() ? std::nullopt : std::optional(Ns(value.get<int64_t>())); }
+std::optional<Ns> opt_ns(const json &value) {
+    return value.is_null() ? std::nullopt : std::optional(Ns(value.get<int64_t>()));
+}
 
 void write_bytes(const std::string &path, std::span<const uint8_t> data) {
     std::ofstream file(path, std::ios::binary | std::ios::trunc);
@@ -218,7 +228,8 @@ json passthrough_of(const json &c, const json &files) {
         head.resize(static_cast<size_t>(std::min<int64_t>(file_size, 65536)), 0);
         const auto layout = parse_wav_layout(head, file_size);
         if (!layout) return refusal(layout.error());
-        return json::array({hex_of(layout->fmt_chunk), layout->data_offset, layout->data_bytes, layout->block_align, layout->rate});
+        return json::array(
+            {hex_of(layout->fmt_chunk), layout->data_offset, layout->data_bytes, layout->block_align, layout->rate});
     }
     if (op == "wav_header") {
         WavLayout layout;
@@ -288,13 +299,14 @@ std::vector<uint8_t> lcg(uint32_t seed, size_t count) {
 // A refusal with the test's folder written as <WORK>.
 json placed_refusal(const Error &error) {
     std::string text = error.text;
-    for (size_t at; !work_dir.empty() && (at = text.find(work_dir)) != std::string::npos;) text.replace(at, work_dir.size(), "<WORK>");
+    for (size_t at; !work_dir.empty() && (at = text.find(work_dir)) != std::string::npos;)
+        text.replace(at, work_dir.size(), "<WORK>");
     return {{"error", text}, {"msg", static_cast<int>(error.code)}};
 }
 
 json listed(const SourceFormat &f) {
-    return json::array({f.codec_name, f.sample_rate, f.channels, f.channel_layout ? json(*f.channel_layout) : json(nullptr),
-                        f.bits, f.sample_fmt});
+    return json::array({f.codec_name, f.sample_rate, f.channels,
+                        f.channel_layout ? json(*f.channel_layout) : json(nullptr), f.bits, f.sample_fmt});
 }
 
 SourceFormat format_of(const json &f) {
@@ -329,7 +341,8 @@ json flac_of(const json &c) {
         const auto format = parse_source_format(c["text"].get<std::string>(), "<WORK>/src.mka", 2);
         if (!format) return refusal(format.error());
         json out = listed(*format);
-        out.insert(out.end(), {format->is_float(), format->requantized(), format->out_bits(), format->flac_sample_fmt()});
+        out.insert(out.end(),
+                   {format->is_float(), format->requantized(), format->out_bits(), format->flac_sample_fmt()});
         return out;
     }
     if (op == "command") {
@@ -339,7 +352,8 @@ json flac_of(const json &c) {
         for (const json &tag : c["tags"]) tags.emplace_back(tag[0], tag[1]);
         const auto graph = build_filter_graph(c["stream"], format, *plan);
         if (!graph) return refusal(graph.error());
-        const auto command = build_encode_command("ffmpeg", "<WORK>/in put.thd", c["stream"], format, *plan, tags, "<WORK>/out.flac");
+        const auto command =
+            build_encode_command("ffmpeg", "<WORK>/in put.thd", c["stream"], format, *plan, tags, "<WORK>/out.flac");
         if (!command) return refusal(command.error());
         return json::array({*graph, *command});
     }
@@ -365,7 +379,8 @@ json flac_of(const json &c) {
     }
     if (op == "streaminfo") {
         const std::vector<uint8_t> head = unhex(c["head"]);
-        const auto info = parse_streaminfo(std::span(head).first(std::min<size_t>(head.size(), 42)), "<WORK>/head.flac");
+        const auto info =
+            parse_streaminfo(std::span(head).first(std::min<size_t>(head.size(), 42)), "<WORK>/head.flac");
         if (!info) return refusal(info.error());
         return json::array({info->sample_rate, info->channels, info->bits, info->total_samples, hex_of(info->md5)});
     }
@@ -375,7 +390,8 @@ json flac_of(const json &c) {
     }
     if (op == "stream_failure") {
         const std::vector<uint8_t> text = unhex(c["text"]);
-        const auto failure = media::stream_failure("ffmpeg", {reinterpret_cast<const char *>(text.data()), text.size()}, c["rc"]);
+        const auto failure =
+            media::stream_failure("ffmpeg", {reinterpret_cast<const char *>(text.data()), text.size()}, c["rc"]);
         json lines = json::array();
         for (const auto &line : failure.lines) lines.push_back(line.text);
         return json::array({std::move(lines), failure.message});
@@ -405,24 +421,26 @@ json flac_of(const json &c) {
     const auto plan = plan_of(c);
     const double delay_ms = from_bits(c["delay_ms"]);
     const std::string out = work_dir + "/out.flac";
-    const auto result = finish(work_dir + "/src.bin", 0, *plan, out,
-                               [&](const ExpectedOutput &expected) -> Result<Tags> {
-                                   return edit_tags(delay_ms, *plan, "A_TEST", expected.source_samples);
-                               },
-                               tools);
+    const auto result = finish(
+        work_dir + "/src.bin", 0, *plan, out,
+        [&](const ExpectedOutput &expected) -> Result<Tags> {
+            return edit_tags(delay_ms, *plan, "A_TEST", expected.source_samples);
+        },
+        tools);
     if (!result) return placed_refusal(result.error());
-    return json::array({listed(result->format),
-                        json::array({result->expected.source_samples.value, result->expected.output_samples.value,
-                                     result->expected.sha256}),
-                        result->tags,
-                        result->check ? json::array({result->check->output_samples.value, result->check->problems}) : json(nullptr),
-                        result->ok(), std::filesystem::exists(out), result->native_layout()});
+    return json::array(
+        {listed(result->format),
+         json::array(
+             {result->expected.source_samples.value, result->expected.output_samples.value, result->expected.sha256}),
+         result->tags,
+         result->check ? json::array({result->check->output_samples.value, result->check->problems}) : json(nullptr),
+         result->ok(), std::filesystem::exists(out), result->native_layout()});
 }
 
 json run(const json &c, const json &streams) {
     const std::string op = c["op"];
-    if (op == "layout" || op == "native" || op == "source_format" || op == "command" || op == "scan" || op == "streaminfo" ||
-        op == "canonical" || op == "stream_failure" || op == "finish")
+    if (op == "layout" || op == "native" || op == "source_format" || op == "command" || op == "scan" ||
+        op == "streaminfo" || op == "canonical" || op == "stream_failure" || op == "finish")
         return flac_of(c);
     if (op == "kind" || op == "plan_frames" || op == "plan_samples" || op == "wav_layout" || op == "wav_header" ||
         op == "cut" || op == "verify")
@@ -435,7 +453,8 @@ json run(const json &c, const json &streams) {
     if (op == "read" || op == "write") return ogg_opus_of(c, streams);
     if (op == "crc16") return crc16(unhex(c["frame"]));
     if (op == "frame") return dialnorm_of(unhex(c["frame"]));
-    if (op == "frames") return listed(parse_frames(*family_from_name(c["family"].get<std::string>()), stream_of(c, streams)));
+    if (op == "frames")
+        return listed(parse_frames(*family_from_name(c["family"].get<std::string>()), stream_of(c, streams)));
     if (op == "ac3_header") {
         const auto h = ac3_header(stream_of(c, streams), c["pos"].get<size_t>());
         if (!h) return nullptr;
@@ -506,7 +525,8 @@ int dump_frame_file(const char *family_name_text, const char *path) {
         std::fprintf(stderr, "%s\n", map.error().text.c_str());
         return 1;
     }
-    const json head = {{"rate", map->rate}, {"file_size", map->file_size}, {"units", map->units()}, {"problems", map->problems}};
+    const json head = {
+        {"rate", map->rate}, {"file_size", map->file_size}, {"units", map->units()}, {"problems", map->problems}};
     std::printf("%s\n", head.dump(-1, ' ', true).c_str());
     std::fwrite(map->pos.data(), sizeof(int64_t), map->pos.size(), stdout);
     std::fwrite(map->size.data(), sizeof(int64_t), map->size.size(), stdout);
@@ -547,7 +567,8 @@ int dialnorm_file(const char *path) {
         pos += size;
     }
     std::fwrite(data.data() + pos, 1, data.size() - pos, stdout);
-    const json counts = {{"frames", frames}, {"changed", changed}, {"crcs_right", crcs_right}, {"crcrsv_set", crcrsv_set}};
+    const json counts = {
+        {"frames", frames}, {"changed", changed}, {"crcs_right", crcs_right}, {"crcrsv_set", crcrsv_set}};
     std::fprintf(stderr, "%s\n", counts.dump().c_str());
     return 0;
 }
@@ -572,9 +593,12 @@ int opus_file(const char *path) {
         if (n) samples += n->value;
     }
     const auto pre_skip = stream->pre_skip();
-    json head = {{"serial", stream->serial}, {"packets", stream->packets.size()}, {"granules", std::move(granules)},
+    json head = {{"serial", stream->serial},
+                 {"packets", stream->packets.size()},
+                 {"granules", std::move(granules)},
                  {"pre_skip", pre_skip ? json(pre_skip->value) : json(nullptr)},
-                 {"final_granule", stream->final_granule().value}, {"samples", countable ? json(samples) : json(nullptr)}};
+                 {"final_granule", stream->final_granule().value},
+                 {"samples", countable ? json(samples) : json(nullptr)}};
     const auto written = pre_skip ? build_ogg_opus(*stream, stream->packets, *pre_skip, stream->final_granule())
                                   : Result<std::vector<uint8_t>>(std::vector<uint8_t>());
     head["written"] = written ? json(written->size()) : json(written.error().text);
@@ -593,7 +617,9 @@ int run_audio_cases(const char *path, const char *work) {
     const json data = json::parse(std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
     // ASCII only, so a line of output is a line whatever the text in it.
     if (data.contains("tools")) tools_of_file = data["tools"];
-    const json streams = data.contains("streams") ? data["streams"] : data.contains("files") ? data["files"] : json::object();
+    const json streams = data.contains("streams") ? data["streams"]
+                         : data.contains("files") ? data["files"]
+                                                  : json::object();
     for (const json &c : data["cases"]) {
         if (c["op"] == "sweep") {
             // one byte through all its values

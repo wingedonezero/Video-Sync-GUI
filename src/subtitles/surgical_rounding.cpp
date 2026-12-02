@@ -8,8 +8,12 @@ namespace {
 
 // Python's math.floor(x / p) * p and math.ceil(x / p) * p: the division in
 // floating point, the rest in whole numbers.
-int64_t floor_to(double ms, int64_t p) { return static_cast<int64_t>(std::floor(ms / static_cast<double>(p))) * p; }
-int64_t ceil_to(double ms, int64_t p) { return static_cast<int64_t>(std::ceil(ms / static_cast<double>(p))) * p; }
+int64_t floor_to(double ms, int64_t p) {
+    return static_cast<int64_t>(std::floor(ms / static_cast<double>(p))) * p;
+}
+int64_t ceil_to(double ms, int64_t p) {
+    return static_cast<int64_t>(std::ceil(ms / static_cast<double>(p))) * p;
+}
 
 } // namespace
 
@@ -19,10 +23,12 @@ SurgicalRound surgical_round_single(double exact_ms, const FrameGrid &grid, int6
 
     const int64_t floor_val = floor_to(exact_ms, p);
     const int64_t floor_frame = grid.frame_of(static_cast<double>(floor_val));
-    if (floor_frame == target_frame) return {floor_to(exact_ms, 10), floor_val, false, target_frame, floor_frame, "floor"};
+    if (floor_frame == target_frame)
+        return {floor_to(exact_ms, 10), floor_val, false, target_frame, floor_frame, "floor"};
 
     const int64_t ceil_val = ceil_to(exact_ms, p);
-    if (grid.frame_of(static_cast<double>(ceil_val)) == target_frame) return {ceil_to(exact_ms, 10), ceil_val, true, target_frame, floor_frame, "ceil"};
+    if (grid.frame_of(static_cast<double>(ceil_val)) == target_frame)
+        return {ceil_to(exact_ms, 10), ceil_val, true, target_frame, floor_frame, "ceil"};
 
     // Neither lands on the frame: the time of the frame itself, rounded down.
     const double real_target = grid.frame_ms(target_frame);
@@ -39,7 +45,8 @@ SurgicalEvent surgical_round_event(double start_ms, double end_ms, const FrameGr
     if (out.start.was_adjusted && !out.end.was_adjusted) {
         const int64_t ceil_end = ceil_to(end_ms, p);
         const int64_t end_target_frame = grid.frame_of(end_ms);
-        if (grid.frame_of(static_cast<double>(ceil_end)) == end_target_frame && ceil_end - out.start.rounded_ms == floor_duration) {
+        if (grid.frame_of(static_cast<double>(ceil_end)) == end_target_frame &&
+            ceil_end - out.start.rounded_ms == floor_duration) {
             out.end = {ceil_to(end_ms, 10), ceil_end, true, end_target_frame, out.end.floor_frame, "coordinated_ceil"};
             out.coordination_applied = true;
         }
@@ -61,7 +68,8 @@ SurgicalBatch surgical_round_batch(std::span<const Event> events, const FrameGri
         stats.ends_adjusted += result.end.was_adjusted;
         stats.ends_coordinated += result.coordination_applied;
         (result.duration_preserved ? stats.durations_preserved : stats.durations_changed)++;
-        for (const bool adjusted : {result.start.was_adjusted, result.end.was_adjusted}) (adjusted ? stats.points_different_from_floor : stats.points_identical_to_floor)++;
+        for (const bool adjusted : {result.start.was_adjusted, result.end.was_adjusted})
+            (adjusted ? stats.points_different_from_floor : stats.points_identical_to_floor)++;
         stats.events_with_adjustments += result.start.was_adjusted || result.end.was_adjusted;
         batch.results.emplace(static_cast<int64_t>(i), result);
     }

@@ -22,8 +22,8 @@ bool ends_with(const std::string &text, const std::string &end) {
 // The regex package's \s, which splits a line into words here; it is not
 // str.isspace() (U+001C to U+001F are spaces only to the latter).
 bool regex_space(char32_t c) {
-    return (c >= 0x9 && c <= 0xD) || c == 0x20 || c == 0x85 || c == 0xA0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 ||
-           c == 0x202F || c == 0x205F || c == 0x3000;
+    return (c >= 0x9 && c <= 0xD) || c == 0x20 || c == 0x85 || c == 0xA0 || c == 0x1680 ||
+           (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000;
 }
 
 // re.findall(r"\S+|\s+", text): the line in pieces, words and the spaces between.
@@ -74,17 +74,21 @@ std::string dollar_groups(const std::string &replacement, RegexDialect dialect) 
     return out ? *out : replacement;
 }
 
-SeCorrector::SeCorrector(SeDictionaries dictionaries, const SpellChecker *spell_checker, const ValidationManager *manager, Notes *notes)
+SeCorrector::SeCorrector(SeDictionaries dictionaries, const SpellChecker *spell_checker,
+                         const ValidationManager *manager, Notes *notes)
     : dictionaries_(std::move(dictionaries)), spell_checker_(spell_checker), manager_(manager) {
     for (const SeRule &rule : dictionaries_.regex_rules) {
         Result<PyRegex> regex = PyRegex::compile(rule.from_text, RegexDialect::Regex);
         if (!regex) {
-            if (notes) notes->push_back({LogLevel::Warning, regex.error().code, "Subtitle Edit rule left out: " + regex.error().text});
+            if (notes)
+                notes->push_back(
+                    {LogLevel::Warning, regex.error().code, "Subtitle Edit rule left out: " + regex.error().text});
             continue;
         }
         regexes_.push_back({rule.from_text, std::move(*regex), dollar_groups(rule.to_text, RegexDialect::Regex)});
     }
-    for (const SeRule &rule : dictionaries_.whole_words) whole_words_[rule.from_text] = rule.to_text; // of two rules for one word the later counts
+    for (const SeRule &rule : dictionaries_.whole_words)
+        whole_words_[rule.from_text] = rule.to_text; // of two rules for one word the later counts
 }
 
 bool SeCorrector::is_protected(const std::string &word) const {
@@ -115,7 +119,8 @@ bool SeCorrector::try_fix_word(const std::string &word, std::string &fixed, std:
     const std::string prefix = py::utf8(view.substr(0, first)), suffix = py::utf8(view.substr(last));
     const std::string clean = py::utf8(view.substr(first, last - first));
     if (is_protected(clean)) return false; // a word some list knows is not touched
-    if (const auto whole = whole_words_.find(clean); whole != whole_words_.end() && is_valid_fix_result(whole->second)) {
+    if (const auto whole = whole_words_.find(clean);
+        whole != whole_words_.end() && is_valid_fix_result(whole->second)) {
         fixed = prefix + whole->second + suffix;
         description = "whole_word: " + clean + " -> " + whole->second;
         return true;
@@ -208,7 +213,8 @@ Result<SeCorrector::Fixed> SeCorrector::apply(const std::string &original) const
             for (bool more = true; more;) {
                 const size_t line_end = text.find('\n', line_start);
                 more = line_end != std::string::npos;
-                const std::vector<std::string> words = py::split(std::string_view(text).substr(line_start, more ? line_end - line_start : std::string::npos));
+                const std::vector<std::string> words = py::split(
+                    std::string_view(text).substr(line_start, more ? line_end - line_start : std::string::npos));
                 for (size_t i = 0; i < words.size(); ++i) spaced += (i ? " " : "") + words[i];
                 if (more) spaced += '\n';
                 line_start = line_end + 1;

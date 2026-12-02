@@ -50,7 +50,7 @@ struct Scan {
         uint64_t value = 0;
         for (; at < text.size(); at++) {
             const char32_t c = text[at];
-            const int digit = c >= U'0' && c <= U'9' ? static_cast<int>(c - U'0')
+            const int digit = c >= U'0' && c <= U'9'   ? static_cast<int>(c - U'0')
                               : c >= U'a' && c <= U'f' ? static_cast<int>(c - U'a') + 10
                               : c >= U'A' && c <= U'F' ? static_cast<int>(c - U'A') + 10
                                                        : -1;
@@ -100,7 +100,10 @@ std::optional<uint64_t> python_hex(Text text) {
             continue;
         }
         int digit = py::decimal_digit(c);
-        if (digit < 0) digit = c >= U'a' && c <= U'f' ? static_cast<int>(c - U'a') + 10 : c >= U'A' && c <= U'F' ? static_cast<int>(c - U'A') + 10 : -1;
+        if (digit < 0)
+            digit = c >= U'a' && c <= U'f'   ? static_cast<int>(c - U'a') + 10
+                    : c >= U'A' && c <= U'F' ? static_cast<int>(c - U'A') + 10
+                                             : -1;
         if (digit < 0) return std::nullopt;
         value = value * 16 + static_cast<uint64_t>(digit);
         any = true;
@@ -125,15 +128,19 @@ struct Header {
 // _parse_idx
 void parse_idx(Bytes bytes, Header &header, std::vector<IdxEntry> &entries) {
     // the default palette: 16 greys
-    for (int i = 0; i < 16; i++) header.palette.push_back({static_cast<uint8_t>(i * 17), static_cast<uint8_t>(i * 17), static_cast<uint8_t>(i * 17)});
+    for (int i = 0; i < 16; i++)
+        header.palette.push_back(
+            {static_cast<uint8_t>(i * 17), static_cast<uint8_t>(i * 17), static_cast<uint8_t>(i * 17)});
     // text mode: UTF-8 with bad bytes replaced; a line ends at "\n", "\r\n" or "\r"
-    const std::u32string all = py::code_points(py::decode_utf8_replace(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size())));
+    const std::u32string all = py::code_points(
+        py::decode_utf8_replace(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size())));
     size_t line_start = 0;
     while (line_start < all.size()) {
         size_t line_end = line_start;
         while (line_end < all.size() && all[line_end] != U'\n' && all[line_end] != U'\r') line_end++;
         const Text line = stripped(Text(all).substr(line_start, line_end - line_start));
-        line_start = line_end + (line_end + 1 < all.size() && all[line_end] == U'\r' && all[line_end + 1] == U'\n' ? 2 : 1);
+        line_start =
+            line_end + (line_end + 1 < all.size() && all[line_end] == U'\r' && all[line_end + 1] == U'\n' ? 2 : 1);
 
         Scan s{line};
         if (line.starts_with(U"size:")) {
@@ -158,7 +165,8 @@ void parse_idx(Bytes bytes, Header &header, std::vector<IdxEntry> &entries) {
                 const Text colour = stripped(rest.substr(0, comma));
                 if (!colour.empty()) {
                     if (const auto rgb = python_hex(colour))
-                        header.palette.push_back({static_cast<uint8_t>(*rgb >> 16), static_cast<uint8_t>(*rgb >> 8), static_cast<uint8_t>(*rgb)});
+                        header.palette.push_back({static_cast<uint8_t>(*rgb >> 16), static_cast<uint8_t>(*rgb >> 8),
+                                                  static_cast<uint8_t>(*rgb)});
                     else
                         header.palette.push_back({128, 128, 128});
                 }
@@ -208,7 +216,8 @@ void parse_idx(Bytes bytes, Header &header, std::vector<IdxEntry> &entries) {
 // about 640 KB, and what is decoded is the first subtitle in what it took.)
 std::vector<uint8_t> read_pes_packets(Bytes file, int64_t position) {
     std::vector<uint8_t> data;
-    size_t at = position < 0 || static_cast<uint64_t>(position) > file.size() ? file.size() : static_cast<size_t>(position);
+    size_t at =
+        position < 0 || static_cast<uint64_t>(position) > file.size() ? file.size() : static_cast<size_t>(position);
     // f.read(n): what is there, up to n bytes
     const auto read = [&](size_t n) {
         const size_t got = std::min(n, file.size() - at);
@@ -245,7 +254,8 @@ std::vector<uint8_t> read_pes_packets(Bytes file, int64_t position) {
             const size_t payload_start = 3 + static_cast<size_t>(packet[2]);
             if (payload_start < packet.size()) {
                 const uint8_t substream = packet[payload_start];
-                if (substream >= 0x20 && substream <= 0x3F) data.insert(data.end(), packet.begin() + static_cast<ptrdiff_t>(payload_start) + 1, packet.end());
+                if (substream >= 0x20 && substream <= 0x3F)
+                    data.insert(data.end(), packet.begin() + static_cast<ptrdiff_t>(payload_start) + 1, packet.end());
             }
         }
         if (stream_id == 0xB9) break; // the programme's end code
@@ -253,7 +263,9 @@ std::vector<uint8_t> read_pes_packets(Bytes file, int64_t position) {
     return data;
 }
 
-uint16_t be16(Bytes data, size_t at) { return static_cast<uint16_t>(data[at] << 8 | data[at + 1]); }
+uint16_t be16(Bytes data, size_t at) {
+    return static_cast<uint16_t>(data[at] << 8 | data[at + 1]);
+}
 
 // What a subtitle's control sequences say.
 struct Control {
@@ -413,7 +425,8 @@ void decode_field(Bytes data, size_t offset, ImagePart &part, int start_line, in
                 break;
             }
             if (y < height && part.colours[static_cast<size_t>(run.colour)][3] > 0)
-                part.indices[static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)] = static_cast<uint8_t>(run.colour);
+                part.indices[static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)] =
+                    static_cast<uint8_t>(run.colour);
             x++;
         }
         if (x >= width) {
@@ -457,9 +470,11 @@ std::optional<Decoded> decode_packet(Bytes data, const Header &header) {
     // the four colours: the disc's own, with the alpha stretched to 0..255
     for (int i = 0; i < 4; i++) {
         const size_t number = static_cast<size_t>(control->colour_numbers[static_cast<size_t>(i)]);
-        const std::array<uint8_t, 3> rgb = number < header.palette.size() ? header.palette[number] : std::array<uint8_t, 3>{0, 0, 0};
+        const std::array<uint8_t, 3> rgb =
+            number < header.palette.size() ? header.palette[number] : std::array<uint8_t, 3>{0, 0, 0};
         // int(alpha * 255 / 15)
-        const uint8_t alpha = static_cast<uint8_t>(static_cast<double>(control->alphas[static_cast<size_t>(i)] * 255) / 15);
+        const uint8_t alpha =
+            static_cast<uint8_t>(static_cast<double>(control->alphas[static_cast<size_t>(i)] * 255) / 15);
         part.colours.push_back({rgb[0], rgb[1], rgb[2], alpha});
     }
     part.colours.push_back({0, 0, 0, 0});
@@ -531,7 +546,8 @@ ImageParse parse_vobsub(const std::string &path) {
         if (duration > kVobSubMaxDurationMs) end_ms = entry.timestamp_ms + kVobSubMaxDurationMs;
         // a stop time of the disc's own is trusted however short; a made-up one is at least a second
         if (!has_duration && duration < kVobSubMinDurationMs)
-            end_ms = has_next ? std::min(entry.timestamp_ms + kVobSubMinDurationMs, entries[i + 1].timestamp_ms - kVobSubMinGapMs)
+            end_ms = has_next ? std::min(entry.timestamp_ms + kVobSubMinDurationMs,
+                                         entries[i + 1].timestamp_ms - kVobSubMinGapMs)
                               : entry.timestamp_ms + kVobSubMinDurationMs;
 
         ImageSubtitle sub;

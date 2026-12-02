@@ -35,8 +35,12 @@ template <typename T> T pairwise(std::span<const T> a) {
 
 } // namespace
 
-double sum(std::span<const double> values) { return pairwise(values); }
-float sum(std::span<const float> values) { return pairwise(values); }
+double sum(std::span<const double> values) {
+    return pairwise(values);
+}
+float sum(std::span<const float> values) {
+    return pairwise(values);
+}
 
 double mean(std::span<const double> values) {
     if (values.empty()) return std::numeric_limits<double>::quiet_NaN();

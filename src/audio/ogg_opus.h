@@ -62,8 +62,8 @@ Result<OggOpus> read_ogg_opus(const std::string &path);
 // The file for stream's headers and these packets: one packet per page, each
 // page's granule the samples decoded so far (RFC 7845 4.3), the last page's
 // end_granule (the end trim, 4.4), the head's pre-skip set to pre_skip.
-Result<std::vector<uint8_t>> build_ogg_opus(const OggOpus &stream, std::span<const OpusPacket> packets, Samples pre_skip,
-                                            Samples end_granule);
+Result<std::vector<uint8_t>> build_ogg_opus(const OggOpus &stream, std::span<const OpusPacket> packets,
+                                            Samples pre_skip, Samples end_granule);
 // build_ogg_opus, written to path.
 Result<void> write_ogg_opus(const std::string &path, const OggOpus &stream, std::span<const OpusPacket> packets,
                             Samples pre_skip, Samples end_granule);

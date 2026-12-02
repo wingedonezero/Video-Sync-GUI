@@ -35,12 +35,12 @@ namespace vsg::media {
 
 // What mediainfo said: only the fields it gave a value for.
 struct MediaInfoProps {
-    std::optional<double> fps;          // FrameRate
+    std::optional<double> fps;             // FrameRate
     std::optional<std::string> fps_mode;   // "CFR" or "VFR"
     std::optional<std::string> scan_type;  // "Progressive", "Interlaced", "MBAFF", ...
     std::optional<std::string> scan_order; // "TFF", "BFF", "2:3 Pulldown", ...
-    std::optional<double> original_fps; // FrameRate_Original (set for soft telecine)
-    std::optional<std::string> codec;   // "MPEG Video", "AVC", ...
+    std::optional<double> original_fps;    // FrameRate_Original (set for soft telecine)
+    std::optional<std::string> codec;      // "MPEG Video", "AVC", ...
     // Whether it gave any "key=value" line with a value at all (the Python
     // app goes by that, whatever the key).
     bool any = false;
@@ -57,8 +57,8 @@ struct VideoProperties {
     bool is_vfr = false;
     bool is_soft_telecine = false;
     bool interlaced = false;
-    std::string field_order = "progressive"; // "progressive", "tff", "bff", "unknown"
-    std::string scan_type = "progressive";   // "progressive", "interlaced"
+    std::string field_order = "progressive";  // "progressive", "tff", "bff", "unknown"
+    std::string scan_type = "progressive";    // "progressive", "interlaced"
     std::string content_type = "progressive"; // "progressive", "interlaced", "soft_telecine", "unknown"
     bool is_sd = false;
     bool is_dvd = false;
@@ -90,8 +90,8 @@ struct ToolAnswer {
 // the file's name for the log; the Python app's log lines are added to `log`.
 // mediainfo is asked only when ffprobe's answer could be read that far, as
 // in the Python app: so it is a function.
-VideoProperties video_properties(std::string_view name, const ToolAnswer &ffprobe, const std::function<ToolAnswer()> &mediainfo,
-                                 std::vector<std::string> &log);
+VideoProperties video_properties(std::string_view name, const ToolAnswer &ffprobe,
+                                 const std::function<ToolAnswer()> &mediainfo, std::vector<std::string> &log);
 
 // The video's frame rate alone (ffprobe's r_frame_rate), 23.976 when it
 // cannot be found: the Python app's detect_video_fps.
@@ -113,12 +113,14 @@ struct VideoComparison {
     std::vector<std::string> warnings;
     std::string detection_confidence; // the lower of the two
 };
-VideoComparison compare_video_properties(const VideoProperties &source, const VideoProperties &target, std::vector<std::string> &log);
+VideoComparison compare_video_properties(const VideoProperties &source, const VideoProperties &target,
+                                         std::vector<std::string> &log);
 
 // Runs the programs and logs the lines. mediainfo: its path, empty when it
 // is not installed.
-VideoProperties detect_video_properties(const std::string &video, const std::string &ffprobe, const std::string &mediainfo,
-                                        const ToolLogOptions &options, const std::atomic<bool> *cancel = nullptr);
+VideoProperties detect_video_properties(const std::string &video, const std::string &ffprobe,
+                                        const std::string &mediainfo, const ToolLogOptions &options,
+                                        const std::atomic<bool> *cancel = nullptr);
 double detect_video_fps(const std::string &video, const std::string &ffprobe, const ToolLogOptions &options,
                         const std::atomic<bool> *cancel = nullptr);
 

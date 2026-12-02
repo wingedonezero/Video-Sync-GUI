@@ -36,17 +36,24 @@ const NativePlace kNative[] = {
 
 } // namespace
 
-std::span<const LayoutRow> pythonLayout() { return kPython; }
+std::span<const LayoutRow> pythonLayout() {
+    return kPython;
+}
 
-std::span<const NativePlace> nativePlaces() { return kNative; }
+std::span<const NativePlace> nativePlaces() {
+    return kNative;
+}
 
-std::span<const LayoutButton> pythonButtons() { return kButtons; }
+std::span<const LayoutButton> pythonButtons() {
+    return kButtons;
+}
 
 QString nativeFor(const QString &python, const QStringList &native) {
     for (const QString &name : native) {
         const qsizetype dot = name.indexOf(QLatin1Char('.'));
         const QString group = name.left(dot), key = name.mid(dot + 1);
-        // the same name in any group ("dense_window_s", "output_folder"), or the group in front ("ocr_font_name", "log_compact")
+        // the same name in any group ("dense_window_s", "output_folder"), or the group in front ("ocr_font_name",
+        // "log_compact")
         if (key == python || group + QLatin1Char('_') + key == python) return name;
     }
     return {};

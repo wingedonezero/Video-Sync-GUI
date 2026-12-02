@@ -53,15 +53,19 @@ json run(const json &request) {
         subtitle.start_ms = sub["start_ms"];
         subtitle.end_ms = sub["end_ms"];
         subtitle.is_forced = sub["forced"];
-        record_subtitle(report, debugger, subtitle, image, given, *reading, results_of(*reading, subtitle, image, pgs, keep, fixups));
+        record_subtitle(report, debugger, subtitle, image, given, *reading,
+                        results_of(*reading, subtitle, image, pgs, keep, fixups));
     }
     // as the Python pipeline goes on once every subtitle is read
     report.pixel_verification = debugger.verification_counts();
     report.finalize();
     report.duration_seconds = 12.5;
-    if (const auto saved = report.save(vsg::py::path_join(out, "report.json")); !saved) return {{"failed", saved.error().text}};
+    if (const auto saved = report.save(vsg::py::path_join(out, "report.json")); !saved)
+        return {{"failed", saved.error().text}};
     if (const auto saved = debugger.save(); !saved) return {{"failed", saved.error().text}};
-    return {{"summary", json::parse(report.summary_json())}, {"verification_counts", debugger.verification_counts()}, {"grouping_counts", debugger.grouping_counts()}};
+    return {{"summary", json::parse(report.summary_json())},
+            {"verification_counts", debugger.verification_counts()},
+            {"grouping_counts", debugger.grouping_counts()}};
 }
 
 } // namespace

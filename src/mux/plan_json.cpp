@@ -165,7 +165,8 @@ MergePlan read_plan(const json &value) {
     plan.subtitle_delays_ms = o.numbers_by_name("subtitle_delays_ms");
     const json &items = o.need("items");
     if (!items.is_array()) bad(o.at("items"), "must be a list");
-    for (size_t i = 0; i < items.size(); i++) plan.items.push_back(read_item(items[i], std::format("plan.items[{}]", i)));
+    for (size_t i = 0; i < items.size(); i++)
+        plan.items.push_back(read_item(items[i], std::format("plan.items[{}]", i)));
     o.done();
     return plan;
 }

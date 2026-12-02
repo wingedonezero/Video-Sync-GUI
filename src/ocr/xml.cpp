@@ -31,7 +31,8 @@ void on_start(void *user, const XML_Char *name, const XML_Char **attributes) {
     auto &builder = *static_cast<Builder *>(user);
     XmlElement element;
     element.tag = fixed_name(name);
-    for (size_t i = 0; attributes[i]; i += 2) element.attributes.emplace_back(fixed_name(attributes[i]), attributes[i + 1]);
+    for (size_t i = 0; attributes[i]; i += 2)
+        element.attributes.emplace_back(fixed_name(attributes[i]), attributes[i + 1]);
     if (builder.open.empty()) {
         builder.root = std::move(element);
         builder.have_root = true;
@@ -51,7 +52,8 @@ void on_end(void *user, const XML_Char *) {
 void on_text(void *user, const XML_Char *text, int length) {
     auto &builder = *static_cast<Builder *>(user);
     // only what stands before the element's first child is its text
-    if (!builder.open.empty() && builder.open.back()->children.empty()) builder.open.back()->text.append(text, static_cast<size_t>(length));
+    if (!builder.open.empty() && builder.open.back()->children.empty())
+        builder.open.back()->text.append(text, static_cast<size_t>(length));
 }
 
 void collect(const XmlElement &element, std::string_view tag, std::vector<const XmlElement *> &out) {
@@ -96,7 +98,8 @@ Result<XmlElement> parse_xml(std::string_view bytes) {
     const XML_Status status = XML_Parse(parser, bytes.data(), static_cast<int>(bytes.size()), /*isFinal=*/1);
     std::string fault;
     if (status != XML_STATUS_OK)
-        fault = std::format("{}: line {}, column {}", XML_ErrorString(XML_GetErrorCode(parser)), XML_GetCurrentLineNumber64(parser), XML_GetCurrentColumnNumber64(parser));
+        fault = std::format("{}: line {}, column {}", XML_ErrorString(XML_GetErrorCode(parser)),
+                            XML_GetCurrentLineNumber64(parser), XML_GetCurrentColumnNumber64(parser));
     XML_ParserFree(parser);
     if (!fault.empty()) return fail(Msg::OcrXmlUnreadable, fault);
     if (!builder.have_root) return fail(Msg::OcrXmlUnreadable, "no element found");

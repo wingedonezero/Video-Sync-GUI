@@ -38,7 +38,9 @@ std::optional<std::pair<int64_t, size_t>> position_token(std::u32string_view tex
 }
 
 // int(a * b / 1000): the division in floating point, the result cut to a whole number.
-int64_t thousandths(int64_t a, int64_t b) { return static_cast<int64_t>(static_cast<double>(a * b) / 1000.0); }
+int64_t thousandths(int64_t a, int64_t b) {
+    return static_cast<int64_t>(static_cast<double>(a * b) / 1000.0);
+}
 
 } // namespace
 
@@ -68,8 +70,9 @@ std::vector<SpottedLine> parse_spotting(std::string_view answer, int64_t frame_w
         if (numbers.size() >= 8) {
             // four corners (x, y each) to the upright box around the left and right pairs
             const auto &c = numbers;
-            line.box = Box{thousandths(std::min(c[0], c[6]), frame_width), thousandths(std::min(c[1], c[3]), frame_height),
-                           thousandths(std::max(c[2], c[4]), frame_width), thousandths(std::max(c[5], c[7]), frame_height)};
+            line.box =
+                Box{thousandths(std::min(c[0], c[6]), frame_width), thousandths(std::min(c[1], c[3]), frame_height),
+                    thousandths(std::max(c[2], c[4]), frame_width), thousandths(std::max(c[5], c[7]), frame_height)};
         }
         lines.push_back(std::move(line));
     }

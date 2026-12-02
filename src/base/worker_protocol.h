@@ -37,9 +37,13 @@ inline void send_log(std::string_view level, std::string_view text) {
     send({{"type", "log"}, {"level", level}, {"text", text}});
 }
 
-inline void send_progress(double done) { send({{"type", "progress"}, {"done", done}}); }
+inline void send_progress(double done) {
+    send({{"type", "progress"}, {"done", done}});
+}
 
-inline void send_error(std::string_view text) { send({{"type", "error"}, {"text", text}}); }
+inline void send_error(std::string_view text) {
+    send({{"type", "error"}, {"text", text}});
+}
 
 // fields: the reply's own fields; "type" is added here.
 inline void send_reply(nlohmann::json fields) {

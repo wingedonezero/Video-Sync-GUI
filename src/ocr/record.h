@@ -22,8 +22,9 @@ namespace vsg::ocr {
 // `image`: the picture that was read. `pgs_objects`: what read_picture was
 // given (null for a DVD subtitle). `results`: what results_of made of the
 // reading.
-void record_subtitle(OcrReport &report, OcrDebugger &debugger, const subtitles::ImageSubtitle &subtitle, const subtitles::RgbaImage &image,
-                     const std::vector<subtitles::PgsObject> *pgs_objects, const Reading &reading, const std::vector<OcrResult> &results);
+void record_subtitle(OcrReport &report, OcrDebugger &debugger, const subtitles::ImageSubtitle &subtitle,
+                     const subtitles::RgbaImage &image, const std::vector<subtitles::PgsObject> *pgs_objects,
+                     const Reading &reading, const std::vector<OcrResult> &results);
 
 } // namespace vsg::ocr
 

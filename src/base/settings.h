@@ -31,7 +31,7 @@ struct SettingDef {
     int64_t min = 0, max = 0;              // Int
     std::vector<std::string_view> choices; // Choice
     std::string_view help;
-    bool kept = false; // a value a front end keeps for itself (window size): not shown in the settings view
+    bool kept = false;        // a value a front end keeps for itself (window size): not shown in the settings view
     double low = 0, high = 0; // Number
 };
 

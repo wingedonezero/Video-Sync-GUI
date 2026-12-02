@@ -14,9 +14,13 @@ namespace vsg::analysis {
 
 namespace {
 
-Note info(std::string text) { return {LogLevel::Info, Msg::None, std::move(text)}; }
+Note info(std::string text) {
+    return {LogLevel::Info, Msg::None, std::move(text)};
+}
 
-std::unexpected<Error> invalid(std::string text) { return fail(Msg::AnalysisInputInvalid, std::move(text)); }
+std::unexpected<Error> invalid(std::string text) {
+    return fail(Msg::AnalysisInputInvalid, std::move(text));
+}
 
 // int(round(x)): a half to the even neighbour. Empty when Python raises
 // (not a number, infinite) or the value is beyond any real sample count.
@@ -27,7 +31,9 @@ bool rounded(double x, int64_t &out) {
 }
 
 // Python's floor division of two whole numbers, b above 0.
-int64_t floor_div(int64_t a, int64_t b) { return a / b - ((a % b != 0 && a < 0) ? 1 : 0); }
+int64_t floor_div(int64_t a, int64_t b) {
+    return a / b - ((a % b != 0 && a < 0) ? 1 : 0);
+}
 
 const std::string kRule(70, '=');
 
@@ -49,15 +55,18 @@ double level_of(float level) {
 void add_header(std::vector<Note> &log, Method method, const JobPlan &plan) {
     const WindowPlan &w = plan.windows;
     log.push_back(info(std::format("[Dense Correlation] {}", method_name(method))));
-    log.push_back(info(std::format("  Window: {}s, Hop: {}s, Range: {:.0f}%-{:.0f}% ({:.1f}s - {:.1f}s)", py::repr_float(plan.window_s),
-                                   py::repr_float(plan.hop_s), plan.start_pct, plan.end_pct,
-                                   py::int_true_divide(w.scan_start, w.rate), py::int_true_divide(w.scan_end, w.rate))));
+    log.push_back(
+        info(std::format("  Window: {}s, Hop: {}s, Range: {:.0f}%-{:.0f}% ({:.1f}s - {:.1f}s)",
+                         py::repr_float(plan.window_s), py::repr_float(plan.hop_s), plan.start_pct, plan.end_pct,
+                         py::int_true_divide(w.scan_start, w.rate), py::int_true_divide(w.scan_end, w.rate))));
     log.push_back(info(std::format("  Total windows: {}", w.total_positions)));
 }
 
 Result<Method> resolve_method(const CorrelationSettings &settings, bool source_separated) {
-    const std::string &name = source_separated ? settings.correlation_method_source_separated : settings.correlation_method;
-    if (name.find("Standard Correlation") != std::string::npos || name.find("SCC") != std::string::npos) return Method::Scc;
+    const std::string &name =
+        source_separated ? settings.correlation_method_source_separated : settings.correlation_method;
+    if (name.find("Standard Correlation") != std::string::npos || name.find("SCC") != std::string::npos)
+        return Method::Scc;
     for (int m = 0; m < kMethodCount; m++)
         if (name == method_name(static_cast<Method>(m))) return static_cast<Method>(m);
     return invalid(std::format("unknown correlation method {}", py::repr_str(name)));
@@ -91,7 +100,8 @@ const char *method_id(Method method) {
 
 Result<WindowPlan> plan_windows(int64_t ref_samples, int64_t tgt_samples, int64_t rate, double window_s, double hop_s,
                                 double start_pct, double end_pct) {
-    if (rate <= 0 || ref_samples < 0 || tgt_samples < 0) return invalid("the audio's length or sample rate is not valid");
+    if (rate <= 0 || ref_samples < 0 || tgt_samples < 0)
+        return invalid("the audio's length or sample rate is not valid");
     WindowPlan plan;
     plan.rate = rate;
     const double sr = static_cast<double>(rate);
@@ -109,7 +119,8 @@ Result<WindowPlan> plan_windows(int64_t ref_samples, int64_t tgt_samples, int64_
     if (plan.hop_samples <= 0) return invalid("the step between windows is shorter than one sample");
     if (plan.scan_start < 0) return invalid("the scan range starts before the audio");
     plan.samples = min_len;
-    plan.total_positions = std::max<int64_t>(0, floor_div(plan.scan_end - plan.scan_start - plan.window_samples, plan.hop_samples) + 1);
+    plan.total_positions =
+        std::max<int64_t>(0, floor_div(plan.scan_end - plan.scan_start - plan.window_samples, plan.hop_samples) + 1);
     return plan;
 }
 
@@ -118,9 +129,13 @@ float rms(std::span<const float> samples) {
     return rms_with(samples, squares);
 }
 
-double level_db(std::span<const float> samples) { return level_of(rms(samples)); }
+double level_db(std::span<const float> samples) {
+    return level_of(rms(samples));
+}
 
-bool is_silent(std::span<const float> samples, double threshold_db) { return level_db(samples) < threshold_db; }
+bool is_silent(std::span<const float> samples, double threshold_db) {
+    return level_db(samples) < threshold_db;
+}
 
 ActiveWindows find_active_windows(std::span<const float> ref, std::span<const float> tgt, const WindowPlan &plan,
                                   double threshold_db) {
@@ -139,8 +154,8 @@ ActiveWindows find_active_windows(std::span<const float> ref, std::span<const fl
     return out;
 }
 
-std::vector<WindowResult> window_results(const WindowPlan &plan, std::span<const int64_t> starts, const MethodValues &values,
-                                         double min_match) {
+std::vector<WindowResult> window_results(const WindowPlan &plan, std::span<const int64_t> starts,
+                                         const MethodValues &values, double min_match) {
     std::vector<WindowResult> out;
     out.reserve(starts.size());
     const double half_window = py::int_true_divide(plan.window_samples, 2);
@@ -187,13 +202,14 @@ Result<JobPlan> plan_job(std::span<const float> ref, std::span<const float> tgt,
         if (!method) return std::unexpected(method.error());
         plan.methods = {*method};
     }
-    const auto windows = plan_windows(static_cast<int64_t>(ref.size()), static_cast<int64_t>(tgt.size()), rate, plan.window_s,
-                                      plan.hop_s, start_pct, end_pct);
+    const auto windows = plan_windows(static_cast<int64_t>(ref.size()), static_cast<int64_t>(tgt.size()), rate,
+                                      plan.window_s, plan.hop_s, start_pct, end_pct);
     if (!windows) return std::unexpected(windows.error());
     plan.windows = *windows;
     plan.active = find_active_windows(ref, tgt, plan.windows, settings.dense_silence_threshold_db);
     if (plan.multi)
-        plan.log.push_back(info(std::format("\n[MULTI-CORRELATION] Running {} methods (dense sliding window)", plan.methods.size())));
+        plan.log.push_back(
+            info(std::format("\n[MULTI-CORRELATION] Running {} methods (dense sliding window)", plan.methods.size())));
     else
         add_header(plan.log, plan.methods[0], plan);
     return plan;
@@ -204,8 +220,8 @@ JobResult finish_job(const JobPlan &plan, std::span<const MethodValues> values, 
     out.selected = plan.methods[0];
     const int64_t active = static_cast<int64_t>(plan.active.starts.size());
     const int64_t windows = active + plan.active.silent;
-    const Note done = info(std::format("  Done: {} active + {} silence = {} windows in {:.1f}s ({:.0f} windows/s)", active,
-                                       plan.active.silent, windows, elapsed_s,
+    const Note done = info(std::format("  Done: {} active + {} silence = {} windows in {:.1f}s ({:.0f} windows/s)",
+                                       active, plan.active.silent, windows, elapsed_s,
                                        static_cast<double>(windows) / std::max(elapsed_s, 0.001)));
     for (size_t m = 0; m < plan.methods.size(); m++) {
         if (plan.multi) {
@@ -218,8 +234,9 @@ JobResult finish_job(const JobPlan &plan, std::span<const MethodValues> values, 
         out.log.push_back(done);
         const WindowPlan &w = plan.windows;
         std::vector<Note> summary =
-            dense_summary(out.by_method.back(), plan.active.silent, method_name(plan.methods[m]), py::int_true_divide(w.samples, w.rate),
-                          py::int_true_divide(w.scan_start, w.rate), py::int_true_divide(w.scan_end, w.rate), plan.summary);
+            dense_summary(out.by_method.back(), plan.active.silent, method_name(plan.methods[m]),
+                          py::int_true_divide(w.samples, w.rate), py::int_true_divide(w.scan_start, w.rate),
+                          py::int_true_divide(w.scan_end, w.rate), plan.summary);
         out.log.insert(out.log.end(), summary.begin(), summary.end());
     }
     if (!plan.multi) return out;
@@ -243,12 +260,14 @@ JobResult finish_job(const JobPlan &plan, std::span<const MethodValues> values, 
         const double median = np::median(delays);
         int64_t outliers = 0;
         for (double d : delays) outliers += std::fabs(d - median) > 50.0 ? 1 : 0;
-        out.log.push_back(info(std::format("  {}: {:+.3f}ms median | std={:.3f}ms | conf={:.1f}% | accepted={}/{} | outliers={}", name,
-                                           median, np::std(delays), py::sum(matches) / static_cast<double>(matches.size()),
-                                           delays.size(), out.by_method[m].size(), outliers)));
+        out.log.push_back(
+            info(std::format("  {}: {:+.3f}ms median | std={:.3f}ms | conf={:.1f}% | accepted={}/{} | outliers={}",
+                             name, median, np::std(delays), py::sum(matches) / static_cast<double>(matches.size()),
+                             delays.size(), out.by_method[m].size(), outliers)));
     }
     out.log.push_back(info(kRule + "\n"));
-    out.log.push_back(info(std::format("[MULTI-CORRELATION] Using '{}' results for delay calculation", method_name(out.selected))));
+    out.log.push_back(
+        info(std::format("[MULTI-CORRELATION] Using '{}' results for delay calculation", method_name(out.selected))));
     return out;
 }
 

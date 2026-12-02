@@ -24,9 +24,10 @@ std::vector<std::string> split_on(const std::string &text, char separator) {
 } // namespace
 
 Data::Data()
-    : styles_format{"Name",      "Fontname", "Fontsize", "PrimaryColour", "SecondaryColour", "OutlineColour", "BackColour", "Bold",
-                    "Italic",    "Underline", "StrikeOut", "ScaleX",       "ScaleY",          "Spacing",       "Angle",      "BorderStyle",
-                    "Outline",   "Shadow",   "Alignment", "MarginL",      "MarginR",         "MarginV",       "Encoding"},
+    : styles_format{"Name",       "Fontname", "Fontsize", "PrimaryColour", "SecondaryColour", "OutlineColour",
+                    "BackColour", "Bold",     "Italic",   "Underline",     "StrikeOut",       "ScaleX",
+                    "ScaleY",     "Spacing",  "Angle",    "BorderStyle",   "Outline",         "Shadow",
+                    "Alignment",  "MarginL",  "MarginR",  "MarginV",       "Encoding"},
       events_format{"Layer", "Start", "End", "Style", "Name", "MarginL", "MarginR", "MarginV", "Effect", "Text"} {}
 
 const Style *Data::style(const std::string &name) const {
@@ -66,7 +67,8 @@ std::vector<std::pair<std::string, int64_t>> Data::style_counts() const {
     std::vector<std::pair<std::string, int64_t>> counts;
     for (const Event &event : events) {
         if (event.is_comment) continue;
-        const auto found = std::find_if(counts.begin(), counts.end(), [&](const auto &c) { return c.first == event.style; });
+        const auto found =
+            std::find_if(counts.begin(), counts.end(), [&](const auto &c) { return c.first == event.style; });
         if (found == counts.end())
             counts.emplace_back(event.style, 1);
         else
@@ -91,8 +93,10 @@ std::vector<std::string> Data::validate() const {
     for (size_t i = 0; i < events.size(); i++) {
         const Event &event = events[i];
         if (event.end_ms <= event.start_ms)
-            warnings.push_back(std::format("Event {}: end ({}) <= start ({})", i, py::repr_float(event.end_ms), py::repr_float(event.start_ms)));
-        if (event.start_ms < 0) warnings.push_back(std::format("Event {}: negative start time ({})", i, py::repr_float(event.start_ms)));
+            warnings.push_back(std::format("Event {}: end ({}) <= start ({})", i, py::repr_float(event.end_ms),
+                                           py::repr_float(event.start_ms)));
+        if (event.start_ms < 0)
+            warnings.push_back(std::format("Event {}: negative start time ({})", i, py::repr_float(event.start_ms)));
         if (!style(event.style) && event.style != "Default")
             warnings.push_back(std::format("Event {}: references unknown style '{}'", i, event.style));
     }

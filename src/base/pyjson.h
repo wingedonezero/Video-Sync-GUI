@@ -31,15 +31,19 @@ class JsonWriter {
     void null() { out += "null"; }
     void truth(bool b) { out += b ? "true" : "false"; }
     void whole(int64_t n) { out += std::to_string(n); }
-    void number(double x) { out += std::isnan(x) ? "NaN" : std::isinf(x) ? (x > 0 ? "Infinity" : "-Infinity") : repr_float(x); }
+    void number(double x) {
+        out += std::isnan(x) ? "NaN" : std::isinf(x) ? (x > 0 ? "Infinity" : "-Infinity") : repr_float(x);
+    }
     void text(std::string_view s) {
         out += '"';
         if (ensure_ascii_) {
             for (const char32_t c : code_points(s)) escaped(c);
         } else {
             for (const char c : s) {
-                if (static_cast<unsigned char>(c) < 0x80) escaped(static_cast<unsigned char>(c));
-                else out += c;
+                if (static_cast<unsigned char>(c) < 0x80)
+                    escaped(static_cast<unsigned char>(c));
+                else
+                    out += c;
             }
         }
         out += '"';

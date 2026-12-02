@@ -45,7 +45,8 @@ std::vector<std::string> split_on_hyphen(const std::string &word) {
 } // namespace
 
 std::vector<WordListConfig> default_word_lists() {
-    const auto list = [](const char *name, const char *source, int64_t order, const char *file, bool known, bool protects, bool accepts) {
+    const auto list = [](const char *name, const char *source, int64_t order, const char *file, bool known,
+                         bool protects, bool accepts) {
         WordListConfig config;
         config.name = name;
         config.source = source;
@@ -70,7 +71,9 @@ std::vector<WordListConfig> default_word_lists() {
     };
 }
 
-bool WordList::contains(const std::string &word) const { return words.contains(py::lower(word)) || words.contains(word); }
+bool WordList::contains(const std::string &word) const {
+    return words.contains(py::lower(word)) || words.contains(word);
+}
 
 void ValidationStats::add_validated(const std::string &source_name) {
     total_validated++;
@@ -78,13 +81,15 @@ void ValidationStats::add_validated(const std::string &source_name) {
 }
 
 void ValidationStats::add_unknown(const std::string &word) {
-    if (std::find(unknown_words.begin(), unknown_words.end(), word) == unknown_words.end()) unknown_words.push_back(word);
+    if (std::find(unknown_words.begin(), unknown_words.end(), word) == unknown_words.end())
+        unknown_words.push_back(word);
 }
 
 std::string ValidationStats::summary() const {
     if (by_source.empty()) return "0 words validated";
     std::string parts;
-    for (const auto &[source, count] : by_source) parts += std::format("{}{} {}", parts.empty() ? "" : ", ", count, source);
+    for (const auto &[source, count] : by_source)
+        parts += std::format("{}{} {}", parts.empty() ? "" : ", ", count, source);
     std::string out = std::format("{} words validated ({})", total_validated, parts);
     if (!unknown_words.empty()) {
         std::string preview;
@@ -103,16 +108,21 @@ std::unordered_set<std::string> load_text_wordlist(const std::string &path, Note
         const std::string word = py::strip(line);
         if (!word.empty() && !word.starts_with('#')) words.insert(py::lower(word));
     }
-    if (failed && notes) notes->push_back({LogLevel::Error, Msg::OcrListUnreadable, std::format("[WordLists] Error loading {}: the file is not UTF-8 all through", path)});
+    if (failed && notes)
+        notes->push_back({LogLevel::Error, Msg::OcrListUnreadable,
+                          std::format("[WordLists] Error loading {}: the file is not UTF-8 all through", path)});
     return words;
 }
 
-std::unordered_set<std::string> load_se_xml_wordlist(const std::string &path, const std::string &element_name, Notes *notes) {
+std::unordered_set<std::string> load_se_xml_wordlist(const std::string &path, const std::string &element_name,
+                                                     Notes *notes) {
     std::unordered_set<std::string> words;
     if (!file_exists(path)) return words;
     const Result<XmlElement> root = read_xml_file(path);
     if (!root) {
-        if (notes) notes->push_back({LogLevel::Error, Msg::OcrXmlUnreadable, std::format("[WordLists] Error loading {}: {}", path, root.error().text)});
+        if (notes)
+            notes->push_back({LogLevel::Error, Msg::OcrXmlUnreadable,
+                              std::format("[WordLists] Error loading {}: {}", path, root.error().text)});
         return words;
     }
     // every element of that name anywhere in the file
@@ -121,12 +131,15 @@ std::unordered_set<std::string> load_se_xml_wordlist(const std::string &path, co
     return words;
 }
 
-std::pair<std::unordered_set<std::string>, std::unordered_set<std::string>> load_se_names_xml(const std::string &path, Notes *notes) {
+std::pair<std::unordered_set<std::string>, std::unordered_set<std::string>> load_se_names_xml(const std::string &path,
+                                                                                              Notes *notes) {
     std::unordered_set<std::string> names, blacklist;
     if (!file_exists(path)) return {names, blacklist};
     const Result<XmlElement> root = read_xml_file(path);
     if (!root) {
-        if (notes) notes->push_back({LogLevel::Error, Msg::OcrXmlUnreadable, std::format("[WordLists] Error loading {}: {}", path, root.error().text)});
+        if (notes)
+            notes->push_back({LogLevel::Error, Msg::OcrXmlUnreadable,
+                              std::format("[WordLists] Error loading {}: {}", path, root.error().text)});
         return {names, blacklist};
     }
     if (const XmlElement *listed = root->find("blacklist"))
@@ -143,8 +156,9 @@ std::pair<std::unordered_set<std::string>, std::unordered_set<std::string>> load
 
 const std::vector<std::pair<std::string, std::string>> &ValidationManager::protection_languages() {
     // languages often met in anime subtitles
-    static const std::vector<std::pair<std::string, std::string>> languages = {{"it_IT", "Italian"}, {"fr_FR", "French"},     {"de_DE", "German"},
-                                                                              {"es_ES", "Spanish"}, {"pt_BR", "Portuguese"}, {"nl_NL", "Dutch"}};
+    static const std::vector<std::pair<std::string, std::string>> languages = {
+        {"it_IT", "Italian"}, {"fr_FR", "French"},     {"de_DE", "German"},
+        {"es_ES", "Spanish"}, {"pt_BR", "Portuguese"}, {"nl_NL", "Dutch"}};
     return languages;
 }
 
@@ -154,7 +168,9 @@ std::vector<WordListConfig> ValidationManager::load_config(Notes *notes) const {
     const std::string path = py::path_join(config_dir_, "ocr_config.json");
     if (!file_exists(path)) return default_word_lists();
     const auto unreadable = [&](const std::string &why) {
-        if (notes) notes->push_back({LogLevel::Error, Msg::OcrListUnreadable, std::format("[WordLists] Error loading config: {}", why)});
+        if (notes)
+            notes->push_back(
+                {LogLevel::Error, Msg::OcrListUnreadable, std::format("[WordLists] Error loading config: {}", why)});
         return default_word_lists();
     };
     const std::optional<std::string> text = read_text(path);
@@ -194,12 +210,15 @@ std::vector<WordListConfig> ValidationManager::load_config(Notes *notes) const {
     return configs;
 }
 
-void ValidationManager::add_word_list(WordListConfig config, std::unordered_set<std::string> words) { lists_.push_back({std::move(config), std::move(words)}); }
+void ValidationManager::add_word_list(WordListConfig config, std::unordered_set<std::string> words) {
+    lists_.push_back({std::move(config), std::move(words)});
+}
 
 std::vector<const WordList *> ValidationManager::word_lists() const {
     std::vector<const WordList *> sorted;
     for (const WordList &list : lists_) sorted.push_back(&list);
-    std::stable_sort(sorted.begin(), sorted.end(), [](const WordList *a, const WordList *b) { return a->config.order < b->config.order; });
+    std::stable_sort(sorted.begin(), sorted.end(),
+                     [](const WordList *a, const WordList *b) { return a->config.order < b->config.order; });
     return sorted;
 }
 
@@ -209,7 +228,8 @@ const WordList *ValidationManager::word_list_by_name(const std::string &name) co
     return nullptr;
 }
 
-void ValidationManager::initialize(SpellChecker *spell_checker, Notes *notes, const std::vector<std::pair<std::string, std::string>> *languages) {
+void ValidationManager::initialize(SpellChecker *spell_checker, Notes *notes,
+                                   const std::vector<std::pair<std::string, std::string>> *languages) {
     lists_.clear();
     if (spell_checker) spell_checker_ = spell_checker;
 
@@ -224,7 +244,9 @@ void ValidationManager::initialize(SpellChecker *spell_checker, Notes *notes, co
             loaded += std::format("{}{} ({})", count++ ? ", " : "", name, code);
         }
     }
-    if (count && notes) notes->push_back({LogLevel::Info, Msg::None, std::format("[WordLists] Loaded {} protection language(s): {}", count, loaded)});
+    if (count && notes)
+        notes->push_back({LogLevel::Info, Msg::None,
+                          std::format("[WordLists] Loaded {} protection language(s): {}", count, loaded)});
 
     for (WordListConfig &config : load_config(notes)) {
         std::unordered_set<std::string> words;
@@ -242,12 +264,15 @@ void ValidationManager::initialize(SpellChecker *spell_checker, Notes *notes, co
         add_word_list(std::move(config), std::move(words));
     }
     if (notes) {
-        notes->push_back({LogLevel::Info, Msg::None, std::format("[WordLists] Initialized {} word lists:", lists_.size())});
+        notes->push_back(
+            {LogLevel::Info, Msg::None, std::format("[WordLists] Initialized {} word lists:", lists_.size())});
         notes->push_back({LogLevel::Info, Msg::None, list_summary()});
     }
 }
 
-bool ValidationManager::spell_knows(const std::string &word) const { return spell_checker_->check(word) || spell_checker_->check(py::lower(word)); }
+bool ValidationManager::spell_knows(const std::string &word) const {
+    return spell_checker_->check(word) || spell_checker_->check(py::lower(word));
+}
 
 bool ValidationManager::in_protection_languages(const std::string &word) const {
     for (const std::unique_ptr<SpellChecker> &checker : protection_checkers_)
@@ -296,7 +321,8 @@ ValidationResult ValidationManager::is_known_word(const std::string &word, bool 
 
 bool ValidationManager::is_protected_word(const std::string &word) const {
     const WordList *system = word_list_by_name("System Dictionary");
-    if (system && system->config.enabled && system->config.protects_from_fix && spell_checker_ && spell_knows(word)) return true;
+    if (system && system->config.enabled && system->config.protects_from_fix && spell_checker_ && spell_knows(word))
+        return true;
     for (const WordList *list : word_lists()) {
         if (!list->config.enabled || !list->config.protects_from_fix || list->config.source == "system") continue;
         if (list->contains(word)) return true;
@@ -304,14 +330,17 @@ bool ValidationManager::is_protected_word(const std::string &word) const {
     if (in_protection_languages(word)) return true;
     if (word.find('-') != std::string::npos) {
         const std::vector<std::string> parts = split_on_hyphen(word);
-        if (std::all_of(parts.begin(), parts.end(), [&](const std::string &part) { return !part.empty() && is_protected_word(part); })) return true;
+        if (std::all_of(parts.begin(), parts.end(),
+                        [&](const std::string &part) { return !part.empty() && is_protected_word(part); }))
+            return true;
     }
     return false;
 }
 
 bool ValidationManager::is_valid_fix_result(const std::string &word) const {
     const WordList *system = word_list_by_name("System Dictionary");
-    if (system && system->config.enabled && system->config.accepts_as_fix_result && spell_checker_ && spell_knows(word)) return true;
+    if (system && system->config.enabled && system->config.accepts_as_fix_result && spell_checker_ && spell_knows(word))
+        return true;
     for (const WordList *list : word_lists()) {
         if (!list->config.enabled || !list->config.accepts_as_fix_result || list->config.source == "system") continue;
         if (list->contains(word)) return true;
@@ -327,8 +356,9 @@ std::string ValidationManager::list_summary() const {
         if (list->config.protects_from_fix) flags += 'P';
         if (list->config.accepts_as_fix_result) flags += 'A';
         if (!out.empty()) out += '\n';
-        out += std::format("  [{:02d}] {}: {} words ({}) [{}]", list->config.order, list->config.name, with_commas(list->words.size()),
-                           list->config.enabled ? "enabled" : "disabled", flags.empty() ? "-" : flags);
+        out += std::format("  [{:02d}] {}: {} words ({}) [{}]", list->config.order, list->config.name,
+                           with_commas(list->words.size()), list->config.enabled ? "enabled" : "disabled",
+                           flags.empty() ? "-" : flags);
     }
     return out;
 }

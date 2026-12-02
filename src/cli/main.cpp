@@ -19,8 +19,8 @@
 
 namespace {
 
-using vsg::Event;
 using nlohmann::json;
+using vsg::Event;
 
 const char *const kUsage = R"(usage: vsg [options] <command> [arguments]
 
@@ -176,25 +176,33 @@ json to_json(const vsg::EventLog &e) {
             {"heading", e.line.heading}};
 }
 
-json to_json(const vsg::EventProgress &e) { return {{"event", "progress"}, {"task", e.task}, {"done", e.done}}; }
+json to_json(const vsg::EventProgress &e) {
+    return {{"event", "progress"}, {"task", e.task}, {"done", e.done}};
+}
 
 json to_json(const vsg::EventSetting &e) {
-    return {{"event", "setting"}, {"name", e.name},       {"kind", e.kind},       {"value", e.value},
-            {"default", e.default_value}, {"choices", e.choices}, {"help", e.help}, {"changed", e.changed},
+    return {{"event", "setting"},
+            {"name", e.name},
+            {"kind", e.kind},
+            {"value", e.value},
+            {"default", e.default_value},
+            {"choices", e.choices},
+            {"help", e.help},
+            {"changed", e.changed},
             {"range", e.least.empty() && e.most.empty() ? json(nullptr) : json::array({e.least, e.most})}};
 }
 
 json to_json(const vsg::EventTool &e) {
-    return {{"event", "tool"},       {"name", e.tool.name},   {"path", e.tool.path},
+    return {{"event", "tool"},           {"name", e.tool.name},   {"path", e.tool.path},
             {"version", e.tool.version}, {"found", e.tool.found}, {"bundled", e.tool.bundled}};
 }
 
 json to_json(const vsg::EventFile &e) {
     json streams = json::array();
     for (const vsg::media::StreamInfo &s : e.file.streams) {
-        json j = {{"index", s.index},       {"kind", vsg::media::kind_name(s.kind)},
-                  {"codec", s.codec},       {"language", s.language},
-                  {"title", s.title},       {"default", s.is_default},
+        json j = {{"index", s.index},  {"kind", vsg::media::kind_name(s.kind)},
+                  {"codec", s.codec},  {"language", s.language},
+                  {"title", s.title},  {"default", s.is_default},
                   {"forced", s.forced}};
         if (s.kind == vsg::media::StreamKind::Video) {
             j["width"] = s.width;
@@ -258,11 +266,11 @@ json to_json(const vsg::EventAudioDelay &e) {
 }
 
 json to_json(const vsg::EventAudioFrames &e) {
-    return {{"event", "audio_frames"}, {"path", e.path},
-            {"family", e.family},      {"rate", e.rate},
-            {"units", e.units},        {"entry_units", e.entry_units},
+    return {{"event", "audio_frames"},    {"path", e.path},
+            {"family", e.family},         {"rate", e.rate},
+            {"units", e.units},           {"entry_units", e.entry_units},
             {"samples", e.samples.value}, {"end", e.end},
-            {"file_size", e.file_size}, {"problems", e.problems}};
+            {"file_size", e.file_size},   {"problems", e.problems}};
 }
 
 json to_json(const vsg::EventAudioOpus &e) {
@@ -324,8 +332,8 @@ json to_json(const vsg::EventAudioFinish &e) {
 }
 
 json to_json(const vsg::EventDecoded &e) {
-    return {{"event", "decoded"}, {"path", e.path}, {"stream", e.stream}, {"rate", e.rate}, {"samples", e.samples.value},
-            {"sha256", e.sha256}};
+    return {{"event", "decoded"},         {"path", e.path},    {"stream", e.stream}, {"rate", e.rate},
+            {"samples", e.samples.value}, {"sha256", e.sha256}};
 }
 
 // How steady a source's delays were: the record a job's result carries, under the Python app's names.
@@ -356,9 +364,9 @@ json stability_json(const vsg::analysis::SyncStability &s) {
             out["cluster_issues"] = json::array();
             for (const vsg::analysis::ClusterIssue &issue : s.cluster_issues)
                 out["cluster_issues"].push_back({{"cluster_id", issue.cluster_id},
-                                                       {"mean_delay", issue.mean_delay},
-                                                       {"variance", issue.variance},
-                                                       {"outlier_count", issue.outlier_count}});
+                                                 {"mean_delay", issue.mean_delay},
+                                                 {"variance", issue.variance},
+                                                 {"outlier_count", issue.outlier_count}});
         }
     }
     return out;
@@ -383,8 +391,11 @@ json to_json(const vsg::EventCorrelation &e) {
                  {"total_windows", e.delay->total_windows}};
     // what the results show
     const vsg::analysis::Diagnosis &d = e.diagnosis;
-    json diagnosis = {{"kind", vsg::analysis::diagnosis_name(d.kind)}, {"ref_framerate", e.ref_framerate}, {"tgt_codec_id", e.tgt_codec_id}};
-    if (d.kind == vsg::analysis::DiagnosisKind::PalDrift || d.kind == vsg::analysis::DiagnosisKind::LinearDrift) diagnosis["rate"] = d.rate;
+    json diagnosis = {{"kind", vsg::analysis::diagnosis_name(d.kind)},
+                      {"ref_framerate", e.ref_framerate},
+                      {"tgt_codec_id", e.tgt_codec_id}};
+    if (d.kind == vsg::analysis::DiagnosisKind::PalDrift || d.kind == vsg::analysis::DiagnosisKind::LinearDrift)
+        diagnosis["rate"] = d.rate;
     if (d.kind == vsg::analysis::DiagnosisKind::Stepping) {
         json clusters = json::array();
         for (const vsg::analysis::ClusterDiagnostic &c : d.cluster_details)
@@ -411,7 +422,8 @@ json to_json(const vsg::EventCorrelation &e) {
     }
     const json stability = e.stability ? stability_json(*e.stability) : json(nullptr);
     json separation = nullptr;
-    if (e.separation) separation = {{"mode", e.separation->mode}, {"model", e.separation->model}, {"applied", e.separation->applied}};
+    if (e.separation)
+        separation = {{"mode", e.separation->mode}, {"model", e.separation->model}, {"applied", e.separation->applied}};
     return {{"event", "correlation"},
             {"separation", std::move(separation)},
             {"diagnosis", std::move(diagnosis)},
@@ -448,12 +460,18 @@ json to_json(const vsg::EventSubtitles &e) {
             {"first_ms", e.first_ms},
             {"last_ms", e.last_ms},
             {"warnings", e.warnings},
-            {"written", e.written.empty() ? json(nullptr) : json{{"path", e.written}, {"bytes", e.written_bytes}, {"rounding", e.rounding}}},
+            {"written", e.written.empty()
+                            ? json(nullptr)
+                            : json{{"path", e.written}, {"bytes", e.written_bytes}, {"rounding", e.rounding}}},
             {"delay_ms", e.delay_ms ? json(*e.delay_ms) : json(nullptr)},
-            {"operations", [&] {
+            {"operations",
+             [&] {
                  json all = json::array();
                  for (const auto &done : e.operations)
-                     all.push_back({{"operation", done.operation}, {"summary", done.summary}, {"events", done.events_affected}, {"styles", done.styles_affected}});
+                     all.push_back({{"operation", done.operation},
+                                    {"summary", done.summary},
+                                    {"events", done.events_affected},
+                                    {"styles", done.styles_affected}});
                  return all;
              }()},
             {"lines_moved", e.lines_moved},
@@ -467,8 +485,12 @@ json to_json(const vsg::EventSubtitles &e) {
                                                      {"durations_changed", e.surgical.durations_changed}}}};
 }
 
-json fraction(const std::optional<std::pair<int64_t, int64_t>> &f) { return f ? json{f->first, f->second} : json(nullptr); }
-template <class T> json or_null(const std::optional<T> &value) { return value ? json(*value) : json(nullptr); }
+json fraction(const std::optional<std::pair<int64_t, int64_t>> &f) {
+    return f ? json{f->first, f->second} : json(nullptr);
+}
+template <class T> json or_null(const std::optional<T> &value) {
+    return value ? json(*value) : json(nullptr);
+}
 
 json to_json(const vsg::EventVideoProperties &e) {
     const vsg::media::VideoProperties &p = e.props;
@@ -507,24 +529,20 @@ json to_json(const vsg::EventVideoProperties &e) {
 
 json to_json(const vsg::EventVideoComparison &e) {
     const vsg::media::VideoComparison &r = e.result;
-    return {{"event", "video_comparison"},
-            {"source", e.source_path},
-            {"target", e.target_path},
-            {"strategy", r.strategy},
-            {"pair_type", r.pair_type},
-            {"fps_match", r.fps_match},
-            {"fps_ratio", r.fps_ratio},
-            {"content_type_match", r.content_type_match},
-            {"needs_scaling", r.needs_scaling},
-            {"scale_factor", r.scale_factor},
-            {"warnings", r.warnings},
-            {"detection_confidence", r.detection_confidence}};
+    return {{"event", "video_comparison"},      {"source", e.source_path},
+            {"target", e.target_path},          {"strategy", r.strategy},
+            {"pair_type", r.pair_type},         {"fps_match", r.fps_match},
+            {"fps_ratio", r.fps_ratio},         {"content_type_match", r.content_type_match},
+            {"needs_scaling", r.needs_scaling}, {"scale_factor", r.scale_factor},
+            {"warnings", r.warnings},           {"detection_confidence", r.detection_confidence}};
 }
 
 json to_json(const vsg::EventFrameTable &e) {
     json gaps = json::array(), notes = json::array();
-    for (const auto &gap : e.gaps) gaps.push_back({{"frame", gap.frame}, {"before_ms", gap.before_ms}, {"after_ms", gap.after_ms}});
-    for (const auto &note : e.notes) notes.push_back({{"severity", note.warning ? "warning" : "info"}, {"message", note.message}});
+    for (const auto &gap : e.gaps)
+        gaps.push_back({{"frame", gap.frame}, {"before_ms", gap.before_ms}, {"after_ms", gap.after_ms}});
+    for (const auto &note : e.notes)
+        notes.push_back({{"severity", note.warning ? "warning" : "info"}, {"message", note.message}});
     return {{"event", "frame_table"},
             {"path", e.path},
             {"index_file", e.index_file},
@@ -543,8 +561,11 @@ json to_json(const vsg::EventFrameTable &e) {
 
 // A match as the Python app's "details" of it, under its names.
 json match_json(const vsg::analysis::FrameMatchResult &m) {
-    json d = {{"reason", m.reason}, {"backend", m.backend}, {"audio_correlation_ms", m.audio_correlation_ms},
-              {"video_offset_ms", m.video_offset_ms}, {"final_offset_ms", m.final_offset_ms}};
+    json d = {{"reason", m.reason},
+              {"backend", m.backend},
+              {"audio_correlation_ms", m.audio_correlation_ms},
+              {"video_offset_ms", m.video_offset_ms},
+              {"final_offset_ms", m.final_offset_ms}};
     if (!m.error.empty()) d["error"] = m.error;
     if (m.source_fps) d["source_fps"] = *m.source_fps;
     if (m.target_fps) d["target_fps"] = *m.target_fps;
@@ -554,9 +575,18 @@ json match_json(const vsg::analysis::FrameMatchResult &m) {
     const auto number = [](const std::optional<double> &x) { return x ? json(*x) : json(nullptr); };
     json positions = json::array();
     for (const vsg::analysis::MatchPosition &r : m.positions)
-        positions.push_back({{"position_pct", r.position_pct}, {"src_start", r.src_start}, {"offset_frames", r.offset_frames}, {"offset_ms", r.offset_ms},
-                             {"index_offset_frames", r.index_offset_frames}, {"divergence_frames", r.divergence_frames}, {"pts_based", r.pts_based},
-                             {"score", r.score}, {"matches", r.matches}, {"total", r.total}, {"gradient", r.gradient}, {"time_s", r.time_s}});
+        positions.push_back({{"position_pct", r.position_pct},
+                             {"src_start", r.src_start},
+                             {"offset_frames", r.offset_frames},
+                             {"offset_ms", r.offset_ms},
+                             {"index_offset_frames", r.index_offset_frames},
+                             {"divergence_frames", r.divergence_frames},
+                             {"pts_based", r.pts_based},
+                             {"score", r.score},
+                             {"matches", r.matches},
+                             {"total", r.total},
+                             {"gradient", r.gradient},
+                             {"time_s", r.time_s}});
     d.update({{"backend_display_name", m.backend_display_name},
               {"frame_offset", m.frame_offset},
               {"confidence", m.confidence},
@@ -587,23 +617,48 @@ json match_json(const vsg::analysis::FrameMatchResult &m) {
 }
 
 json to_json(const vsg::EventFrameMatch &e) {
-    json out = {{"event", "frame_match"}, {"source", e.source}, {"target", e.target}, {"total_delay_ms", e.total_delay_ms},
-                {"global_shift_ms", e.global_shift_ms}, {"match", match_json(e.match)}, {"cross_match", nullptr}, {"cross_check", nullptr}};
+    json out = {{"event", "frame_match"},
+                {"source", e.source},
+                {"target", e.target},
+                {"total_delay_ms", e.total_delay_ms},
+                {"global_shift_ms", e.global_shift_ms},
+                {"match", match_json(e.match)},
+                {"cross_match", nullptr},
+                {"cross_check", nullptr}};
     if (e.cross_match) out["cross_match"] = match_json(*e.cross_match);
     if (e.cross_check) {
         const vsg::analysis::CrossCheck &c = *e.cross_check;
-        out["cross_check"] = {{"backend", c.backend}, {"offset_ms", c.offset_ms}, {"agreed", c.agreed}, {"failed", c.failed},
-                              {"failed_reason", c.failed_reason}, {"diff_frames", std::isfinite(c.diff_frames) ? json(c.diff_frames) : json(nullptr)},
+        out["cross_check"] = {{"backend", c.backend},
+                              {"offset_ms", c.offset_ms},
+                              {"agreed", c.agreed},
+                              {"failed", c.failed},
+                              {"failed_reason", c.failed_reason},
+                              {"diff_frames", std::isfinite(c.diff_frames) ? json(c.diff_frames) : json(nullptr)},
                               {"tolerance_frames", c.tolerance_frames}};
     }
     return out;
 }
 
 json to_json(const vsg::EventOcr &e) {
-    return {{"event", "ocr"}, {"input", e.input}, {"format", e.format}, {"output", e.output}, {"json", e.json_out}, {"report", e.report_path},
-            {"debug_dir", e.debug_dir}, {"subtitles", e.subtitles}, {"results", e.results}, {"events", e.events}, {"sized_lines", e.sized_lines},
-            {"verification", e.verification}, {"grouping", e.grouping}, {"average_confidence", e.average_confidence}, {"total_fixes", e.total_fixes},
-            {"unknown_words", e.unknown_words}, {"seconds", e.seconds}, {"model_load_seconds", e.model_load_seconds}, {"replayed", e.replayed}};
+    return {{"event", "ocr"},
+            {"input", e.input},
+            {"format", e.format},
+            {"output", e.output},
+            {"json", e.json_out},
+            {"report", e.report_path},
+            {"debug_dir", e.debug_dir},
+            {"subtitles", e.subtitles},
+            {"results", e.results},
+            {"events", e.events},
+            {"sized_lines", e.sized_lines},
+            {"verification", e.verification},
+            {"grouping", e.grouping},
+            {"average_confidence", e.average_confidence},
+            {"total_fixes", e.total_fixes},
+            {"unknown_words", e.unknown_words},
+            {"seconds", e.seconds},
+            {"model_load_seconds", e.model_load_seconds},
+            {"replayed", e.replayed}};
 }
 
 json to_json(const vsg::EventVideoDiff &e) {
@@ -654,13 +709,16 @@ json to_json(const vsg::EventTracks &e) {
 json to_json(const vsg::EventFolders &e) {
     json folders = json::array();
     for (const vsg::EventFolders::Row &row : e.folders)
-        folders.push_back({{"name", row.folder.name}, {"path", row.folder.path}, {"use", row.folder.use}, {"made_at_start", row.folder.made},
+        folders.push_back({{"name", row.folder.name},
+                           {"path", row.folder.path},
+                           {"use", row.folder.use},
+                           {"made_at_start", row.folder.made},
                            {"exists", row.exists}});
     return {{"event", "folders"}, {"settings_file", e.settings_file}, {"folders", std::move(folders)}};
 }
 
 json to_json(const vsg::EventJobStarted &e) {
-    return {{"event", "job_started"}, {"entry", e.entry}, {"job", e.job},   {"number", e.number},
+    return {{"event", "job_started"}, {"entry", e.entry}, {"job", e.job},       {"number", e.number},
             {"total", e.total},       {"name", e.name},   {"folder", e.folder}, {"log_file", e.log_file}};
 }
 
@@ -680,7 +738,8 @@ json to_json(const vsg::EventJobFinished &e) {
             {"stepping_sources", e.stepping_sources},
             {"stepping_detected_disabled", e.stepping_detected_disabled},
             {"stepping_detected_separated", e.stepping_detected_separated},
-            {"sync_stability", [&e] {
+            {"sync_stability",
+             [&e] {
                  json all = json::array();
                  for (const vsg::analysis::SyncStability &s : e.sync_stability) all.push_back(stability_json(s));
                  return all;
@@ -711,17 +770,19 @@ json sources_json(const vsg::jobs::Job &job) {
 json source_settings_json(const std::vector<vsg::jobs::SourceSettings> &all) {
     json out = json::array();
     for (const vsg::jobs::SourceSettings &s : all)
-        out.push_back({{"source", s.source},
-                       {"correlation_ref_track", s.correlation_ref_track ? json(*s.correlation_ref_track) : json()},
-                       {"correlation_source_track", s.correlation_source_track ? json(*s.correlation_source_track) : json()},
-                       {"use_source_separation", s.use_source_separation}});
+        out.push_back(
+            {{"source", s.source},
+             {"correlation_ref_track", s.correlation_ref_track ? json(*s.correlation_ref_track) : json()},
+             {"correlation_source_track", s.correlation_source_track ? json(*s.correlation_source_track) : json()},
+             {"use_source_separation", s.use_source_separation}});
     return out;
 }
 
 json to_json(const vsg::EventSetup &e) {
     const vsg::jobs::Setup &s = e.setup;
     json tracks = json::array();
-    for (const auto &[source, list] : s.tracks) tracks.push_back({{"source", source}, {"tracks", track_list_json(list)}});
+    for (const auto &[source, list] : s.tracks)
+        tracks.push_back({{"source", source}, {"tracks", track_list_json(list)}});
     json choices = json::array();
     for (const vsg::jobs::ChapterChoice &c : s.chapter_choices)
         choices.push_back({{"source", c.source}, {"usable", c.usable}, {"why_not", c.why_not}, {"probed", c.probed}});
@@ -748,11 +809,14 @@ json to_json(const vsg::EventLayout &e) {
 
 json to_json(const vsg::EventLayoutStates &e) {
     json jobs = json::array();
-    for (const vsg::EventLayoutStates::One &job : e.jobs) jobs.push_back({{"job_id", job.job_id}, {"name", job.name}, {"configured", job.configured}});
+    for (const vsg::EventLayoutStates::One &job : e.jobs)
+        jobs.push_back({{"job_id", job.job_id}, {"name", job.name}, {"configured", job.configured}});
     return {{"event", "layout_states"}, {"jobs", std::move(jobs)}};
 }
 
-json to_json(const vsg::EventTrackList &e) { return {{"event", "track_list"}, {"tracks", track_list_json(e.tracks)}}; }
+json to_json(const vsg::EventTrackList &e) {
+    return {{"event", "track_list"}, {"tracks", track_list_json(e.tracks)}};
+}
 
 json track_list_json(const std::vector<vsg::media::ListedTrack> &list) {
     json tracks = json::array();
@@ -773,14 +837,23 @@ json track_list_json(const std::vector<vsg::media::ListedTrack> &list) {
 json to_json(const vsg::EventExtracted &e) {
     json tracks = json::array();
     for (const vsg::mux::ExtractedTrack &t : e.tracks)
-        tracks.push_back({{"id", t.id},     {"type", t.type},         {"lang", t.lang},    {"name", t.name},
-                          {"path", t.path}, {"codec_id", t.codec_id}, {"source", t.source}});
+        tracks.push_back({{"id", t.id},
+                          {"type", t.type},
+                          {"lang", t.lang},
+                          {"name", t.name},
+                          {"path", t.path},
+                          {"codec_id", t.codec_id},
+                          {"source", t.source}});
     return {{"event", "extracted"}, {"tracks", std::move(tracks)}};
 }
 
-json to_json(const vsg::EventAttachments &e) { return {{"event", "attachments"}, {"files", e.files}}; }
+json to_json(const vsg::EventAttachments &e) {
+    return {{"event", "attachments"}, {"files", e.files}};
+}
 
-json to_json(const vsg::EventToolOutput &e) { return {{"event", "tool_output"}, {"output", e.output}}; }
+json to_json(const vsg::EventToolOutput &e) {
+    return {{"event", "tool_output"}, {"output", e.output}};
+}
 
 json to_json(const vsg::EventResult &e) {
     return {{"event", "result"}, {"command", e.command}, {"status", vsg::status_name(e.status)}};
@@ -791,7 +864,9 @@ json to_json(const vsg::EventResult &e) {
 // U+2028, ...) can appear inside a record and split it for a reader. Bytes
 // that are not valid UTF-8 (a file name can hold any) become U+FFFD instead
 // of stopping the output.
-std::string one_line(const json &record) { return record.dump(-1, ' ', true, json::error_handler_t::replace); }
+std::string one_line(const json &record) {
+    return record.dump(-1, ' ', true, json::error_handler_t::replace);
+}
 
 void print_event(const Event &event, bool as_json) {
     if (as_json) {
@@ -842,8 +917,10 @@ const Command kCommands[] = {
     {"audio-delay", 2, 3, "audio-delay takes a delay in ms, a sample rate and, if wanted, the video's end in ns"},
     {"audio-frames", 2, 2, "audio-frames takes a codec family (ac3, truehd, dts, aac, mpa) and a file"},
     {"audio-opus", 1, 1, "audio-opus takes one file"},
-    {"audio-cut", 4, 5, "audio-cut takes a kind, a delay in ms, the file, the file to write and, if wanted, the video's end in ns"},
-    {"audio-finish", 3, 4, "audio-finish takes the file, a delay in ms, the FLAC to write and, if wanted, the video's end in ns"},
+    {"audio-cut", 4, 5,
+     "audio-cut takes a kind, a delay in ms, the file, the file to write and, if wanted, the video's end in ns"},
+    {"audio-finish", 3, 4,
+     "audio-finish takes the file, a delay in ms, the FLAC to write and, if wanted, the video's end in ns"},
     {"decode", 1, 2, "decode takes a file and, if wanted, which audio stream (0 is the first)"},
     {"correlate", 2, 2, "correlate takes two files"},
     {"videodiff", 2, 2, "videodiff takes two files"},
@@ -851,7 +928,8 @@ const Command kCommands[] = {
     {"sub-convert", 2, 2, "sub-convert takes a subtitle file and the file to write"},
     {"video-props", 1, 2, "video-props takes a video and, if wanted, a second to compare it with"},
     {"frame-table", 2, 2, "frame-table takes a video and the folder its index is kept in"},
-    {"video-verify", 3, 3, "video-verify takes the source video, the target video and the folder their indexes are kept in"},
+    {"video-verify", 3, 3,
+     "video-verify takes the source video, the target video and the folder their indexes are kept in"},
     {"ocr", 1, 2, "ocr takes an image subtitle track and, if wanted, the subtitle file to write"},
     {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
 };
@@ -936,7 +1014,8 @@ int main(int argc, char **argv) {
             const char *v = value("--rounding");
             if (!v) return 2;
             rounding = v;
-            if (rounding != "floor" && rounding != "round" && rounding != "ceil") return usage_error("--rounding takes floor, round or ceil");
+            if (rounding != "floor" && rounding != "round" && rounding != "ceil")
+                return usage_error("--rounding takes floor, round or ceil");
         } else if (arg == "--delay") {
             const char *v = value("--delay");
             if (!v) return 2;
@@ -955,7 +1034,8 @@ int main(int argc, char **argv) {
             const auto first = at == std::string_view::npos ? std::nullopt : vsg::py::to_int(text.substr(0, at));
             const auto second = at == std::string_view::npos ? std::nullopt : vsg::py::to_int(text.substr(at + 1));
             if (!first || !second || *first <= 0 || *second <= 0)
-                return usage_error(name == "--rescale" || name == "--source-size" ? "a size is written as 1920x1080" : "an aspect is written as 16:9");
+                return usage_error(name == "--rescale" || name == "--source-size" ? "a size is written as 1920x1080"
+                                                                                  : "an aspect is written as 16:9");
             const std::pair<int64_t, int64_t> pair{*first, *second};
             if (name == "--rescale") subtitle_work.rescale_to = pair;
             if (name == "--source-size") subtitle_work.source_size = pair;
@@ -974,17 +1054,23 @@ int main(int argc, char **argv) {
             if (!v) return 2;
             const char *end = v + std::strlen(v);
             const auto read = std::from_chars(v, end, global_shift_ms);
-            if (read.ec != std::errc() || read.ptr != end) return usage_error("--global-shift takes a number of milliseconds");
+            if (read.ec != std::errc() || read.ptr != end)
+                return usage_error("--global-shift takes a number of milliseconds");
         } else if (arg == "--report-folder") {
             const char *v = value("--report-folder");
             if (!v) return 2;
             report_folder = v;
-        } else if (arg == "--track-json" || arg == "--lang" || arg == "--logs-folder" || arg == "--debug-folder" || arg == "--save-answers" || arg == "--answers") {
+        } else if (arg == "--track-json" || arg == "--lang" || arg == "--logs-folder" || arg == "--debug-folder" ||
+                   arg == "--save-answers" || arg == "--answers") {
             const std::string name(arg);
             const char *v = value(name.c_str());
             if (!v) return 2;
-            (name == "--track-json" ? ocr_work.json_out : name == "--lang" ? ocr_work.language : name == "--logs-folder" ? ocr_work.logs_folder
-             : name == "--debug-folder" ? ocr_work.debug_folder : name == "--save-answers" ? ocr_work.answers_out : ocr_work.answers_in) = v;
+            (name == "--track-json"     ? ocr_work.json_out
+             : name == "--lang"         ? ocr_work.language
+             : name == "--logs-folder"  ? ocr_work.logs_folder
+             : name == "--debug-folder" ? ocr_work.debug_folder
+             : name == "--save-answers" ? ocr_work.answers_out
+                                        : ocr_work.answers_in) = v;
         } else if (arg == "--frames-of" || arg == "--index-folder") {
             const char *v = value(arg == "--frames-of" ? "--frames-of" : "--index-folder");
             if (!v) return 2;
@@ -998,7 +1084,8 @@ int main(int argc, char **argv) {
             const char *v = value(arg == "--ref-track" ? "--ref-track" : "--tgt-track");
             if (!v) return 2;
             const auto index = vsg::py::to_int(v);
-            if (!index || *index < 0) return usage_error(std::string(arg) + " takes an audio stream's number, 0 for the first");
+            if (!index || *index < 0)
+                return usage_error(std::string(arg) + " takes an audio stream's number, 0 for the first");
             (arg == "--ref-track" ? ref_track : tgt_track) = *index;
         } else if (arg == "--steps") {
             const char *v = value("--steps");
@@ -1098,7 +1185,8 @@ int main(int argc, char **argv) {
         const char *end = args[1].data() + args[1].size();
         const auto read = std::from_chars(args[1].data(), end, delay_ms);
         const auto video_end = args.size() > 4 ? vsg::py::to_int(args[4]) : std::optional<int64_t>();
-        if (read.ec != std::errc() || read.ptr != end || (args.size() > 4 && !video_end)) return usage_error(known->usage);
+        if (read.ec != std::errc() || read.ptr != end || (args.size() > 4 && !video_end))
+            return usage_error(known->usage);
         status = engine.audio_cut(args[0], delay_ms, args[2], args[3],
                                   video_end ? std::optional(vsg::Ns(*video_end)) : std::nullopt, remove_dialnorm);
     }
@@ -1107,8 +1195,10 @@ int main(int argc, char **argv) {
         const char *end = args[1].data() + args[1].size();
         const auto read = std::from_chars(args[1].data(), end, delay_ms);
         const auto video_end = args.size() > 3 ? vsg::py::to_int(args[3]) : std::optional<int64_t>();
-        if (read.ec != std::errc() || read.ptr != end || (args.size() > 3 && !video_end)) return usage_error(known->usage);
-        status = engine.audio_finish(args[0], delay_ms, args[2], video_end ? std::optional(vsg::Ns(*video_end)) : std::nullopt);
+        if (read.ec != std::errc() || read.ptr != end || (args.size() > 3 && !video_end))
+            return usage_error(known->usage);
+        status = engine.audio_finish(args[0], delay_ms, args[2],
+                                     video_end ? std::optional(vsg::Ns(*video_end)) : std::nullopt);
     }
     if (command == "decode") {
         const auto stream = args.size() > 1 ? vsg::py::to_int(args[1]) : std::optional<int64_t>(0);
@@ -1120,7 +1210,8 @@ int main(int argc, char **argv) {
     if (command == "videodiff") status = engine.videodiff(args[0], args[1]);
     if (command == "sub-info") status = engine.subtitles(args[0], "", "");
     if (command == "sub-convert") {
-        if (subtitle_work.frames_of.empty() != subtitle_work.index_folder.empty()) return usage_error("--frames-of and --index-folder go together");
+        if (subtitle_work.frames_of.empty() != subtitle_work.index_folder.empty())
+            return usage_error("--frames-of and --index-folder go together");
         subtitle_work.rounding = rounding;
         status = engine.subtitles(args[0], args[1], subtitle_work);
     }

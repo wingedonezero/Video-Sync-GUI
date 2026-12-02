@@ -25,7 +25,7 @@ class Input {
     Input(const std::string &path, size_t bytes) : size_(bytes) {
         const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
         if (fd < 0) throw std::runtime_error("cannot open " + path + ": " + std::strerror(errno));
-        struct stat info {};
+        struct stat info{};
         if (::fstat(fd, &info) != 0 || static_cast<size_t>(info.st_size) < bytes) {
             ::close(fd);
             throw std::runtime_error(path + " holds fewer than " + std::to_string(bytes) + " bytes");
@@ -44,7 +44,7 @@ class Input {
     explicit Input(const std::string &path) {
         const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
         if (fd < 0) throw std::runtime_error("cannot open " + path + ": " + std::strerror(errno));
-        struct stat info {};
+        struct stat info{};
         if (::fstat(fd, &info) != 0) {
             ::close(fd);
             throw std::runtime_error("cannot read the size of " + path);

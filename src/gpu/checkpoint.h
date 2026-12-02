@@ -38,7 +38,7 @@ struct Value {
         Bool,
         Int,
         Float,
-        Text,    // a str (or a Python 2 byte string)
+        Text, // a str (or a Python 2 byte string)
         Tuple,
         List,
         Dict,    // pairs, in the file's order
@@ -73,7 +73,7 @@ class Checkpoint {
 
   private:
     Input file_;
-    std::string prefix_; // the archive's top folder
+    std::string prefix_;                                       // the archive's top folder
     std::map<std::string, std::pair<size_t, size_t>> entries_; // name -> where its bytes are, how many
     ValuePtr root_;
 };

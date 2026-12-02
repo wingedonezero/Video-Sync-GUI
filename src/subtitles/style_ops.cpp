@@ -16,7 +16,8 @@ namespace {
 using Text = std::u32string;
 
 std::string now_text() {
-    const auto local = std::chrono::current_zone()->to_local(std::chrono::floor<std::chrono::microseconds>(std::chrono::system_clock::now()));
+    const auto local = std::chrono::current_zone()->to_local(
+        std::chrono::floor<std::chrono::microseconds>(std::chrono::system_clock::now()));
     return std::format("{:%Y-%m-%dT%H:%M:%S}", local);
 }
 
@@ -79,13 +80,21 @@ std::string trimmed(double x) {
     return text;
 }
 
-Text u32(std::string_view text) { return py::code_points(text); }
+Text u32(std::string_view text) {
+    return py::code_points(text);
+}
 
-bool is_ascii_letter(char32_t c) { return (c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z'); }
-bool is_digit(char32_t c) { return py::decimal_digit(c) >= 0; }
+bool is_ascii_letter(char32_t c) {
+    return (c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z');
+}
+bool is_digit(char32_t c) {
+    return py::decimal_digit(c) >= 0;
+}
 
 // str.strip() of a piece of text
-Text stripped(const Text &text) { return u32(py::strip(py::utf8(text))); }
+Text stripped(const Text &text) {
+    return u32(py::strip(py::utf8(text)));
+}
 
 Text lowered(const Text &text) {
     Text out = text;
@@ -166,7 +175,8 @@ Text scale_tag(const Text &name, const Text &args, const RescaleGeometry &g) {
             parts[i] = scale_value(parts[i], *size);
         } else if (((tag == "pos" || tag == "org") && i < 2) || (clip && i < 4) || (tag == "move" && i < 4)) {
             // x and y in turn: \pos and \org (x, y), \clip (x1, y1, x2, y2), \move (x1, y1, x2, y2, then times)
-            parts[i] = i % 2 == 0 ? scale_value(parts[i], g.scale_x, g.offset_x) : scale_value(parts[i], g.scale_y, g.offset_y);
+            parts[i] = i % 2 == 0 ? scale_value(parts[i], g.scale_x, g.offset_x)
+                                  : scale_value(parts[i], g.scale_y, g.offset_y);
         }
         // everything else (times, percentages) stays
     }
@@ -279,7 +289,9 @@ Text scale_text(const Text &text, const RescaleGeometry &g) {
     Text out;
     int64_t drawing_mode = 0;
     size_t i = 0;
-    const auto run = [&](const Text &segment) { out += drawing_mode > 0 ? scale_drawing_text(segment, g.scale_x / g.text_x, g.scale_y, 0.0, 0.0) : segment; };
+    const auto run = [&](const Text &segment) {
+        out += drawing_mode > 0 ? scale_drawing_text(segment, g.scale_x / g.text_x, g.scale_y, 0.0, 0.0) : segment;
+    };
     while (i < text.size()) {
         const size_t open = text.find(U'{', i);
         const size_t close = open == std::u32string::npos ? open : text.find(U'}', open);
@@ -308,7 +320,9 @@ Text scale_text(const Text &text, const RescaleGeometry &g) {
     return out;
 }
 
-bool finite_size(Size size) { return size.first > 0 && size.second > 0; }
+bool finite_size(Size size) {
+    return size.first > 0 && size.second > 0;
+}
 
 // int(text) of a [Script Info] value; nothing when the key is not there gives the default.
 std::optional<int64_t> info_int(const Data &data, const std::string &key, bool &bad) {
@@ -369,9 +383,10 @@ struct StyleFields {
                                                                      {"secondary_color", &Style::secondary_color},
                                                                      {"outline_color", &Style::outline_color},
                                                                      {"back_color", &Style::back_color}};
-    std::vector<std::pair<const char *, double Style::*>> numbers{{"fontsize", &Style::fontsize}, {"scale_x", &Style::scale_x}, {"scale_y", &Style::scale_y},
-                                                                  {"spacing", &Style::spacing},   {"angle", &Style::angle},     {"outline", &Style::outline},
-                                                                  {"shadow", &Style::shadow}};
+    std::vector<std::pair<const char *, double Style::*>> numbers{
+        {"fontsize", &Style::fontsize}, {"scale_x", &Style::scale_x}, {"scale_y", &Style::scale_y},
+        {"spacing", &Style::spacing},   {"angle", &Style::angle},     {"outline", &Style::outline},
+        {"shadow", &Style::shadow}};
     std::vector<std::pair<const char *, int64_t Style::*>> wholes{{"bold", &Style::bold},
                                                                   {"italic", &Style::italic},
                                                                   {"underline", &Style::underline},
@@ -398,11 +413,12 @@ std::optional<double> RescaleGeometry::size_factor(std::string_view tag) const {
 }
 
 bool RescaleGeometry::is_identity() const {
-    return scale_x == 1.0 && scale_y == 1.0 && offset_x == 0.0 && offset_y == 0.0 && text_x == 1.0 && (!video_x || *video_x == 1.0) && (!video_y || *video_y == 1.0);
+    return scale_x == 1.0 && scale_y == 1.0 && offset_x == 0.0 && offset_y == 0.0 && text_x == 1.0 &&
+           (!video_x || *video_x == 1.0) && (!video_y || *video_y == 1.0);
 }
 
-RescaleGeometry rescale_geometry(Size play_res, Size target, std::optional<Ratio> source_dar, Ratio target_sar, std::optional<Size> layout_res,
-                                 std::optional<Size> source_size, bool scaled_borders) {
+RescaleGeometry rescale_geometry(Size play_res, Size target, std::optional<Ratio> source_dar, Ratio target_sar,
+                                 std::optional<Size> layout_res, std::optional<Size> source_size, bool scaled_borders) {
     const Whole px = play_res.first, py_ = play_res.second, tw = target.first, th = target.second;
     const Frac play_ar(px, py_);
     const Frac src_dar = source_dar ? Frac(source_dar->num, source_dar->den) : play_ar;
@@ -439,9 +455,12 @@ RescaleGeometry rescale_geometry(Size play_res, Size target, std::optional<Ratio
     return g;
 }
 
-std::string scale_override_tags(const std::string &text, const RescaleGeometry &geometry) { return py::utf8(scale_text(u32(text), geometry)); }
+std::string scale_override_tags(const std::string &text, const RescaleGeometry &geometry) {
+    return py::utf8(scale_text(u32(text), geometry));
+}
 
-std::string scale_drawing(const std::string &drawing, double scale_x, double scale_y, double offset_x, double offset_y) {
+std::string scale_drawing(const std::string &drawing, double scale_x, double scale_y, double offset_x,
+                          double offset_y) {
     return py::utf8(scale_drawing_text(u32(drawing), scale_x, scale_y, offset_x, offset_y));
 }
 
@@ -458,7 +477,9 @@ std::string scale_effect(const std::string &effect, const RescaleGeometry &g) {
     const auto delay = [&](size_t i, double factor) {
         if (i >= parts.size()) return;
         if (const std::optional<int64_t> value = py::to_int(py::utf8(parts[i])))
-            parts[i] = u32(*value ? std::to_string(std::max<int64_t>(py::round_half_even(static_cast<double>(*value) / factor), 1)) : "0");
+            parts[i] = u32(
+                *value ? std::to_string(std::max<int64_t>(py::round_half_even(static_cast<double>(*value) / factor), 1))
+                       : "0");
     };
     if (name == "scroll up" || name == "scroll down") {
         number(1, g.scale_y, g.offset_y);
@@ -474,14 +495,16 @@ std::string scale_effect(const std::string &effect, const RescaleGeometry &g) {
 
 // ---- rescale ----
 
-Result<OperationResult> apply_rescale(Data &data, Size target, std::vector<std::string> &log, std::optional<Ratio> source_dar, Ratio target_sar,
+Result<OperationResult> apply_rescale(Data &data, Size target, std::vector<std::string> &log,
+                                      std::optional<Ratio> source_dar, Ratio target_sar,
                                       std::optional<Size> source_size) {
     OperationResult result;
     result.success = true;
     result.operation = "rescale";
     const auto [target_x, target_y] = target;
     bool bad = false;
-    const std::optional<int64_t> current_x = info_int(data, "PlayResX", bad), current_y = bad ? std::nullopt : info_int(data, "PlayResY", bad);
+    const std::optional<int64_t> current_x = info_int(data, "PlayResX", bad),
+                                 current_y = bad ? std::nullopt : info_int(data, "PlayResY", bad);
     if (bad) return fail(Msg::SubtitleValueInvalid, "PlayResX or PlayResY of the script is not a whole number");
     const std::string target_text = std::format("{}x{}", target_x, target_y);
 
@@ -502,7 +525,8 @@ Result<OperationResult> apply_rescale(Data &data, Size target, std::vector<std::
     std::optional<Size> layout_res;
     {
         bool none = false;
-        const std::optional<int64_t> lx = info_int(data, "LayoutResX", none), ly = none ? std::nullopt : info_int(data, "LayoutResY", none);
+        const std::optional<int64_t> lx = info_int(data, "LayoutResX", none),
+                                     ly = none ? std::nullopt : info_int(data, "LayoutResY", none);
         if (!none && *lx > 0 && *ly > 0) layout_res = Size{*lx, *ly};
     }
     // ScaledBorderAndShadow: borders in script pixels (yes) or in the video's; missing is no, as in libass
@@ -510,7 +534,8 @@ Result<OperationResult> apply_rescale(Data &data, Size target, std::vector<std::
     const std::string scaled_text = py::lower_for_compare(py::strip(scaled ? *scaled : "no"));
     const bool scaled_borders = scaled_text == "yes" || scaled_text == "1" || scaled_text == "true";
 
-    const RescaleGeometry g = rescale_geometry({*current_x, *current_y}, target, source_dar, target_sar, layout_res, source_size, scaled_borders);
+    const RescaleGeometry g = rescale_geometry({*current_x, *current_y}, target, source_dar, target_sar, layout_res,
+                                               source_size, scaled_borders);
     const bool anamorphic_target = target_sar.num != target_sar.den;
     const Size new_layout = g.layout_res ? *g.layout_res : target;
     // LayoutRes is written when the script had one, when the target's pixels
@@ -530,8 +555,11 @@ Result<OperationResult> apply_rescale(Data &data, Size target, std::vector<std::
         const std::string source = source_dar ? [&] {
             const Frac dar(source_dar->num, source_dar->den);
             return std::format("picture {}:{}", static_cast<int64_t>(dar.n), static_cast<int64_t>(dar.d));
-        }() : std::string("no source video, PlayRes taken as square pixels");
-        const std::string shown_as = anamorphic_target ? std::format("shown {}x{}", (Frac(target_x) * sar).rounded(), target_y) : std::string("square pixels");
+        }()
+                                              : std::string("no source video, PlayRes taken as square pixels");
+        const std::string shown_as = anamorphic_target
+                                         ? std::format("shown {}x{}", (Frac(target_x) * sar).rounded(), target_y)
+                                         : std::string("square pixels");
         std::string what = std::format("x {:.4f}, y {:.4f}", g.scale_x, g.scale_y);
         if (g.offset_x != 0)
             what += std::format(", side bars {:.1f} px", g.offset_x);
@@ -541,11 +569,14 @@ Result<OperationResult> apply_rescale(Data &data, Size target, std::vector<std::
             what += ", same picture shape, no bars";
         if (g.text_x != 1.0) what += std::format(", text width x{:.4f}", g.text_x);
         if (write_layout) what += std::format(", LayoutRes {}x{}", new_layout.first, new_layout.second);
-        log.push_back(std::format("[Rescale] {}x{} ({}) -> {} ({}): {}", *current_x, *current_y, source, target_text, shown_as, what));
+        log.push_back(std::format("[Rescale] {}x{} ({}) -> {} ({}): {}", *current_x, *current_y, source, target_text,
+                                  shown_as, what));
     }
 
     // int(x + 0.5), as the Python app rounds margins
-    const auto margin = [](int64_t value, double scale, double offset) { return static_cast<int64_t>(static_cast<double>(value) * scale + offset + 0.5); };
+    const auto margin = [](int64_t value, double scale, double offset) {
+        return static_cast<int64_t>(static_cast<double>(value) * scale + offset + 0.5);
+    };
     // (a factor of 0 counts as none, as Python's "or" has it)
     const auto or_y = [&](std::optional<double> factor) { return factor && *factor != 0 ? *factor : g.scale_y; };
     int64_t styles_affected = 0, events_affected = 0;
@@ -590,10 +621,15 @@ Result<OperationResult> apply_rescale(Data &data, Size target, std::vector<std::
     result.summary = std::format("Rescaled from {}x{} to {}", *current_x, *current_y, target_text);
     result.styles_affected = styles_affected;
     result.events_affected = events_affected;
-    result.details = {{"scale_x", g.scale_x}, {"scale_y", g.scale_y}, {"offset_x", g.offset_x}, {"offset_y", g.offset_y}, {"text_x", g.text_x}};
+    result.details = {{"scale_x", g.scale_x},
+                      {"scale_y", g.scale_y},
+                      {"offset_x", g.offset_x},
+                      {"offset_y", g.offset_y},
+                      {"text_x", g.text_x}};
     Fields parameters = {{"from", std::format("{}x{}", *current_x, *current_y)}, {"to", target_text}};
     parameters.insert(parameters.end(), result.details.begin(), result.details.end());
-    data.operations.push_back({"rescale", now_text(), std::move(parameters), events_affected, styles_affected, result.summary});
+    data.operations.push_back(
+        {"rescale", now_text(), std::move(parameters), events_affected, styles_affected, result.summary});
     log.push_back(std::format("[Rescale] Successfully rescaled to {}", target_text));
     return result;
 }
@@ -616,7 +652,8 @@ OperationResult apply_style_patch(Data &data, const std::vector<StylePatch> &pat
         ValueList names;
         for (const auto &[attr, value] : attributes) names.emplace_back(attr);
         patched.emplace_back(style_name, std::move(names));
-        const auto found = std::find_if(data.styles.begin(), data.styles.end(), [&](const Style &s) { return s.name == style_name; });
+        const auto found =
+            std::find_if(data.styles.begin(), data.styles.end(), [&](const Style &s) { return s.name == style_name; });
         if (found == data.styles.end()) {
             log.push_back(std::format("[StylePatch] WARNING: Style '{}' not found", style_name));
             continue;
@@ -628,7 +665,9 @@ OperationResult apply_style_patch(Data &data, const std::vector<StylePatch> &pat
                 changes.emplace_back(std::format("{}.{}: {} -> {}", style_name, field, before, after));
             };
             const auto refused = [&] {
-                log.push_back(std::format("[StylePatch] WARNING: The value given for '{}' of style '{}' is not of that field's kind", attr, style_name));
+                log.push_back(std::format(
+                    "[StylePatch] WARNING: The value given for '{}' of style '{}' is not of that field's kind", attr,
+                    style_name));
             };
             bool known = false;
             for (const auto &[name, member] : fields.texts) {
@@ -679,19 +718,23 @@ OperationResult apply_style_patch(Data &data, const std::vector<StylePatch> &pat
                 changed(std::to_string(style.*member), std::to_string(converted));
                 style.*member = converted;
             }
-            if (!known) log.push_back(std::format("[StylePatch] WARNING: Unknown attribute '{}' for style '{}'", attr, style_name));
+            if (!known)
+                log.push_back(
+                    std::format("[StylePatch] WARNING: Unknown attribute '{}' for style '{}'", attr, style_name));
         }
         styles_affected++;
     }
     result.styles_affected = styles_affected;
     result.summary = std::format("Patched {} style(s)", styles_affected);
-    data.operations.push_back({"style_patch", now_text(), {{"patches", std::move(patched)}}, 0, styles_affected, result.summary});
+    data.operations.push_back(
+        {"style_patch", now_text(), {{"patches", std::move(patched)}}, 0, styles_affected, result.summary});
     log.push_back(std::format("[StylePatch] Applied {} change(s) to {} style(s)", changes.size(), styles_affected));
     result.details = {{"changes", std::move(changes)}};
     return result;
 }
 
-OperationResult apply_font_replacement(Data &data, const std::vector<std::pair<std::string, std::string>> &replacements, std::vector<std::string> &log) {
+OperationResult apply_font_replacement(Data &data, const std::vector<std::pair<std::string, std::string>> &replacements,
+                                       std::vector<std::string> &log) {
     OperationResult result;
     result.success = true;
     result.operation = "font_replacement";
@@ -703,7 +746,8 @@ OperationResult apply_font_replacement(Data &data, const std::vector<std::pair<s
     int64_t styles_affected = 0;
     for (Style &style : data.styles) {
         // (a name given twice: the later one counts, as in a dictionary)
-        const auto found = std::find_if(replacements.rbegin(), replacements.rend(), [&](const auto &r) { return r.first == style.fontname; });
+        const auto found = std::find_if(replacements.rbegin(), replacements.rend(),
+                                        [&](const auto &r) { return r.first == style.fontname; });
         if (found == replacements.rend()) continue;
         changes.emplace_back(std::format("{}: {} -> {}", style.name, style.fontname, found->second));
         style.fontname = found->second;
@@ -719,7 +763,8 @@ OperationResult apply_font_replacement(Data &data, const std::vector<std::pair<s
     }
     result.styles_affected = styles_affected;
     result.summary = std::format("Replaced fonts in {} style(s)", styles_affected);
-    data.operations.push_back({"font_replacement", now_text(), {{"replacements", std::move(given)}}, 0, styles_affected, result.summary});
+    data.operations.push_back(
+        {"font_replacement", now_text(), {{"replacements", std::move(given)}}, 0, styles_affected, result.summary});
     log.push_back(std::format("[FontReplacement] Replaced {} font(s)", styles_affected));
     result.details = {{"changes", std::move(changes)}};
     return result;
@@ -748,18 +793,22 @@ OperationResult apply_size_multiplier(Data &data, double multiplier, std::vector
     }
     result.styles_affected = styles_affected;
     result.summary = std::format("Scaled {} style(s) by {}x", styles_affected, py::repr_float(multiplier));
-    data.operations.push_back({"size_multiplier", now_text(), {{"multiplier", multiplier}}, 0, styles_affected, result.summary});
-    log.push_back(std::format("[SizeMultiplier] Scaled {} style(s) by {}x", styles_affected, py::repr_float(multiplier)));
+    data.operations.push_back(
+        {"size_multiplier", now_text(), {{"multiplier", multiplier}}, 0, styles_affected, result.summary});
+    log.push_back(
+        std::format("[SizeMultiplier] Scaled {} style(s) by {}x", styles_affected, py::repr_float(multiplier)));
     result.details = {{"changes", std::move(changes)}};
     return result;
 }
 
-OperationResult apply_style_filter(Data &data, const std::vector<std::string> &styles, const std::string &mode, const std::vector<int64_t> &forced_include,
+OperationResult apply_style_filter(Data &data, const std::vector<std::string> &styles, const std::string &mode,
+                                   const std::vector<int64_t> &forced_include,
                                    const std::vector<int64_t> &forced_exclude, std::vector<std::string> &log) {
     OperationResult result;
     result.success = true;
     result.operation = "style_filter";
-    const std::set<int64_t> always_in(forced_include.begin(), forced_include.end()), always_out(forced_exclude.begin(), forced_exclude.end());
+    const std::set<int64_t> always_in(forced_include.begin(), forced_include.end()),
+        always_out(forced_exclude.begin(), forced_exclude.end());
     if (styles.empty() && always_in.empty() && always_out.empty()) {
         result.summary = "No styles specified for filtering";
         return result;
@@ -774,12 +823,14 @@ OperationResult apply_style_filter(Data &data, const std::vector<std::string> &s
     for (size_t i = 0; i < data.events.size(); i++) {
         const int64_t index = static_cast<int64_t>(i);
         if (always_out.contains(index)) continue;
-        if (always_in.contains(index) || wanted.contains(data.events[i].style) == include) kept.push_back(std::move(data.events[i]));
+        if (always_in.contains(index) || wanted.contains(data.events[i].style) == include)
+            kept.push_back(std::move(data.events[i]));
     }
     data.events = std::move(kept);
     const int64_t filtered_count = static_cast<int64_t>(data.events.size()), removed = original_count - filtered_count;
     const std::string done = include ? "Included" : "Excluded";
-    log.push_back(std::format("[StyleFilter] {} {} style(s), removed {}/{} events", done, found.size(), removed, original_count));
+    log.push_back(
+        std::format("[StyleFilter] {} {} style(s), removed {}/{} events", done, found.size(), removed, original_count));
     ValueList found_list, missing_list, given_list, in_list, out_list;
     std::string found_text, missing_text;
     for (const std::string &name : found) {
@@ -791,15 +842,20 @@ OperationResult apply_style_filter(Data &data, const std::vector<std::string> &s
             missing_list.emplace_back(name);
             missing_text += (missing_text.empty() ? "" : ", ") + name;
         }
-    if (!missing_list.empty()) log.push_back(std::format("[StyleFilter] WARNING: Styles not found in file: {}", missing_text));
+    if (!missing_list.empty())
+        log.push_back(std::format("[StyleFilter] WARNING: Styles not found in file: {}", missing_text));
     for (const std::string &name : styles) given_list.emplace_back(name);
     for (const int64_t index : always_in) in_list.emplace_back(index);
     for (const int64_t index : always_out) out_list.emplace_back(index);
     result.events_affected = removed;
-    result.summary = std::format("{} styles: {}, removed {} events", done, found_text.empty() ? "none" : found_text, removed);
+    result.summary =
+        std::format("{} styles: {}, removed {} events", done, found_text.empty() ? "none" : found_text, removed);
     data.operations.push_back({"style_filter",
                                now_text(),
-                               {{"styles", std::move(given_list)}, {"mode", mode}, {"forced_include", std::move(in_list)}, {"forced_exclude", std::move(out_list)}},
+                               {{"styles", std::move(given_list)},
+                                {"mode", mode},
+                                {"forced_include", std::move(in_list)},
+                                {"forced_exclude", std::move(out_list)}},
                                removed,
                                0,
                                result.summary});
@@ -828,17 +884,22 @@ std::optional<int64_t> hex_pair(std::string_view text) {
     if (text.empty()) return std::nullopt;
     int64_t value = 0;
     for (const char c : text) {
-        const int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+        const int digit = c >= '0' && c <= '9'   ? c - '0'
+                          : c >= 'A' && c <= 'F' ? c - 'A' + 10
+                          : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                                                 : -1;
         if (digit < 0) return std::nullopt;
         value = value * 16 + digit;
     }
     return negative ? -value : value;
 }
 
-// The colour without its prefix, in capitals, filled with zeros on the left to eight characters (after a sign, as str.zfill does).
+// The colour without its prefix, in capitals, filled with zeros on the left to eight characters (after a sign, as
+// str.zfill does).
 std::optional<std::string> eight(std::string_view color, std::string_view prefix) {
     for (const char c : color)
-        if (static_cast<unsigned char>(c) >= 0x80) return std::nullopt; // (only plain ASCII is matched to the Python app)
+        if (static_cast<unsigned char>(c) >= 0x80)
+            return std::nullopt; // (only plain ASCII is matched to the Python app)
     while (!color.empty() && prefix.find(color.front()) != std::string_view::npos) color.remove_prefix(1);
     std::string text = py::upper_ascii(color);
     if (text.size() < 8) {
@@ -849,7 +910,9 @@ std::optional<std::string> eight(std::string_view color, std::string_view prefix
 }
 
 // f"{n:02X}"
-std::string hex2(int64_t n) { return n < 0 ? std::format("-{:X}", -n) : std::format("{:02X}", n); }
+std::string hex2(int64_t n) {
+    return n < 0 ? std::format("-{:X}", -n) : std::format("{:02X}", n);
+}
 
 } // namespace
 

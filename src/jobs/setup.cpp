@@ -35,11 +35,14 @@ Result<void> no_row(const Setup &setup, size_t row) {
 std::vector<std::string> available_sources(const TrackInfo &tracks) {
     std::vector<std::string> out;
     for (const auto &[source, list] : tracks) out.push_back(source);
-    std::stable_sort(out.begin(), out.end(), [](const std::string &a, const std::string &b) { return number_in(a) < number_in(b); });
+    std::stable_sort(out.begin(), out.end(),
+                     [](const std::string &a, const std::string &b) { return number_in(a) < number_in(b); });
     return out;
 }
 
-bool is_blocked_video(std::string_view type, std::string_view source) { return type == "video" && source != "Source 1"; }
+bool is_blocked_video(std::string_view type, std::string_view source) {
+    return type == "video" && source != "Source 1";
+}
 
 LayoutItem item_of(const media::ListedTrack &track) {
     LayoutItem row;
@@ -66,7 +69,8 @@ double size_box(double value) {
     double rounded = 1.0;
     const double eighths = value * 8.0; // exact
     if (eighths == std::floor(eighths) && std::fmod(eighths, 2.0) == 1.0) {
-        rounded = (eighths * 25.0 + 1.0) / 2.0 / 100.0; // value * 100 is a whole number and a half: the next whole number, as hundredths
+        rounded = (eighths * 25.0 + 1.0) / 2.0 /
+                  100.0; // value * 100 is a whole number and a half: the next whole number, as hundredths
     } else {
         const std::string printed = std::format("{:.2f}", value);
         std::from_chars(printed.data(), printed.data() + printed.size(), rounded);
@@ -168,9 +172,12 @@ Setup open_setup(TrackInfo tracks, const LayoutData *saved, std::vector<ChapterC
     const std::vector<std::string> sources = available_sources(setup.tracks);
     // a choice for every source in the window's order (one not looked at cannot be used), then "None"
     for (const std::string &source : sources) {
-        const auto it = std::find_if(chapter_choices.begin(), chapter_choices.end(), [&](const ChapterChoice &c) { return c.source == source; });
-        if (it != chapter_choices.end()) setup.chapter_choices.push_back(*it);
-        else setup.chapter_choices.push_back({source, source == "Source 1", "", source == "Source 1"});
+        const auto it = std::find_if(chapter_choices.begin(), chapter_choices.end(),
+                                     [&](const ChapterChoice &c) { return c.source == source; });
+        if (it != chapter_choices.end())
+            setup.chapter_choices.push_back(*it);
+        else
+            setup.chapter_choices.push_back({source, source == "Source 1", "", source == "Source 1"});
     }
     setup.chapter_choices.push_back({"None", true, "", true});
     if (!saved) return setup;
@@ -179,7 +186,8 @@ Setup open_setup(TrackInfo tracks, const LayoutData *saved, std::vector<ChapterC
     setup.from_saved = !rows.empty();
     setup.rows = prepopulate(rows, setup.tracks);
     for (const std::string &source : sources)
-        if (std::find(saved->attachment_sources.begin(), saved->attachment_sources.end(), source) != saved->attachment_sources.end())
+        if (std::find(saved->attachment_sources.begin(), saved->attachment_sources.end(), source) !=
+            saved->attachment_sources.end())
             setup.attachment_sources.push_back(source);
     setup.source_settings = saved->source_settings;
     const auto choice = std::find_if(setup.chapter_choices.begin(), setup.chapter_choices.end(),
@@ -194,7 +202,8 @@ Result<void> add_track(Setup &setup, std::string_view source, int64_t id) {
         for (const media::ListedTrack &t : list) {
             if (t.id != id) continue;
             if (is_blocked_video(t.type, t.source))
-                return fail(Msg::SetupVideoBlocked, "Video from other sources is disabled. Only Source 1 video is allowed.");
+                return fail(Msg::SetupVideoBlocked,
+                            "Video from other sources is disabled. Only Source 1 video is allowed.");
             setup.rows.push_back(item_of(t));
             return {};
         }
@@ -214,7 +223,8 @@ Result<void> click_default(Setup &setup, size_t row) {
 
 Result<void> click_forced(Setup &setup, size_t row) {
     if (row >= setup.rows.size()) return no_row(setup, row);
-    if (setup.rows[row].type != "subtitles") return fail(Msg::SetupNotForType, std::format("row {} is no subtitle track: Forced is a subtitle's", row));
+    if (setup.rows[row].type != "subtitles")
+        return fail(Msg::SetupNotForType, std::format("row {} is no subtitle track: Forced is a subtitle's", row));
     const bool ticked = !setup.rows[row].is_forced_display;
     for (LayoutItem &other : setup.rows)
         if (other.type == "subtitles") other.is_forced_display = false;
@@ -258,19 +268,23 @@ Result<void> set_row_options(Setup &setup, size_t row, const RowOptions &options
 void set_attachments(Setup &setup, const std::vector<std::string> &sources) {
     setup.attachment_sources.clear();
     for (const std::string &source : available_sources(setup.tracks))
-        if (std::find(sources.begin(), sources.end(), source) != sources.end()) setup.attachment_sources.push_back(source);
+        if (std::find(sources.begin(), sources.end(), source) != sources.end())
+            setup.attachment_sources.push_back(source);
 }
 
 Result<void> set_chapter_source(Setup &setup, std::string_view source) {
     for (const ChapterChoice &choice : setup.chapter_choices) {
         if (choice.source != source) continue;
         if (!choice.usable)
-            return fail(Msg::SetupStepUnknown, choice.probed ? std::format("Cannot use {} as chapter donor: {}.", source, choice.why_not)
-                                                             : std::format("Could not probe video stream of {} for compatibility check.", source));
+            return fail(Msg::SetupStepUnknown,
+                        choice.probed
+                            ? std::format("Cannot use {} as chapter donor: {}.", source, choice.why_not)
+                            : std::format("Could not probe video stream of {} for compatibility check.", source));
         setup.chapter_source = std::string(source);
         return {};
     }
-    return fail(Msg::SetupStepUnknown, std::format("chapters cannot be taken from {}: the job has no such source", source));
+    return fail(Msg::SetupStepUnknown,
+                std::format("chapters cannot be taken from {}: the job has no such source", source));
 }
 
 void set_source_settings(Setup &setup, SourceSettings settings) {
@@ -295,7 +309,8 @@ void set_source_settings(Setup &setup, SourceSettings settings) {
 Result<LayoutData> finish(const Setup &setup, const Job &job) {
     std::vector<LayoutItem> rows = final_rows(setup.rows);
     if (rows.empty()) return fail(Msg::SetupEmpty, "no track is in the output: a set-up without one is not saved");
-    return make_layout(job, std::move(rows), setup.attachment_sources, setup.tracks, setup.source_settings, setup.chapter_source);
+    return make_layout(job, std::move(rows), setup.attachment_sources, setup.tracks, setup.source_settings,
+                       setup.chapter_source);
 }
 
 // ---- the steps as a file ----
@@ -304,10 +319,13 @@ namespace {
 
 using Json = nlohmann::json;
 
-Result<void> bad_step(std::string_view what) { return fail(Msg::SetupStepUnknown, std::string(what)); }
+Result<void> bad_step(std::string_view what) {
+    return fail(Msg::SetupStepUnknown, std::string(what));
+}
 
 Result<size_t> row_of(const Json &value) {
-    if (!value.is_number_integer() || value.get<int64_t>() < 0) return fail(Msg::SetupStepUnknown, "a row is a whole number, counted from 0");
+    if (!value.is_number_integer() || value.get<int64_t>() < 0)
+        return fail(Msg::SetupStepUnknown, "a row is a whole number, counted from 0");
     return static_cast<size_t>(value.get<int64_t>());
 }
 
@@ -315,7 +333,8 @@ Result<size_t> row_of(const Json &value) {
 
 Result<void> apply_step(Setup &setup, std::string_view step_json) {
     const Json step = Json::parse(step_json, nullptr, false);
-    if (step.is_discarded() || !step.is_object() || step.size() != 1) return bad_step("a step is an object with one name: what is done, and to what");
+    if (step.is_discarded() || !step.is_object() || step.size() != 1)
+        return bad_step("a step is an object with one name: what is done, and to what");
     const std::string &what = step.begin().key();
     const Json &to = step.begin().value();
 
@@ -327,34 +346,43 @@ Result<void> apply_step(Setup &setup, std::string_view step_json) {
     if (what == "default" || what == "forced" || what == "name" || what == "remove") {
         const auto row = row_of(to);
         if (!row) return std::unexpected(row.error());
-        return what == "default" ? click_default(setup, *row)
+        return what == "default"  ? click_default(setup, *row)
                : what == "forced" ? click_forced(setup, *row)
                : what == "name"   ? click_name(setup, *row)
                                   : remove_row(setup, *row);
     }
     if (what == "move") {
-        if (!to.is_array() || to.size() != 2 || !to[1].is_number_integer()) return bad_step("move takes a row and -1 (up) or 1 (down): [2, -1]");
+        if (!to.is_array() || to.size() != 2 || !to[1].is_number_integer())
+            return bad_step("move takes a row and -1 (up) or 1 (down): [2, -1]");
         const auto row = row_of(to[0]);
         if (!row) return std::unexpected(row.error());
         const int64_t by = to[1].get<int64_t>();
         return move_row(setup, *row, by == -1 ? -1 : by == 1 ? 1 : 0);
     }
     if (what == "options") {
-        if (!to.is_array() || to.size() != 2 || !to[1].is_object()) return bad_step("options takes a row and what is set: [1, {\"convert_to_flac\": true}]");
+        if (!to.is_array() || to.size() != 2 || !to[1].is_object())
+            return bad_step("options takes a row and what is set: [1, {\"convert_to_flac\": true}]");
         const auto row = row_of(to[0]);
         if (!row) return std::unexpected(row.error());
         RowOptions options;
         for (const auto &[name, value] : to[1].items()) {
-            std::optional<bool> *truth = name == "perform_ocr"      ? &options.perform_ocr
+            std::optional<bool> *truth = name == "perform_ocr"       ? &options.perform_ocr
                                          : name == "convert_to_ass"  ? &options.convert_to_ass
                                          : name == "convert_to_flac" ? &options.convert_to_flac
                                          : name == "rescale"         ? &options.rescale
                                                                      : nullptr;
-            std::optional<std::string> *text = name == "custom_lang" ? &options.custom_lang : name == "custom_name" ? &options.custom_name : nullptr;
-            if (truth && value.is_boolean()) *truth = value.get<bool>();
-            else if (text && value.is_string()) *text = value.get<std::string>();
-            else if (name == "size_multiplier" && value.is_number()) options.size_multiplier = value.get<double>();
-            else return bad_step(std::format("options: {} is not an option of a row, or its value is not of its kind", name));
+            std::optional<std::string> *text = name == "custom_lang"   ? &options.custom_lang
+                                               : name == "custom_name" ? &options.custom_name
+                                                                       : nullptr;
+            if (truth && value.is_boolean())
+                *truth = value.get<bool>();
+            else if (text && value.is_string())
+                *text = value.get<std::string>();
+            else if (name == "size_multiplier" && value.is_number())
+                options.size_multiplier = value.get<double>();
+            else
+                return bad_step(
+                    std::format("options: {} is not an option of a row, or its value is not of its kind", name));
         }
         return set_row_options(setup, *row, options);
     }
@@ -371,18 +399,26 @@ Result<void> apply_step(Setup &setup, std::string_view step_json) {
         return set_chapter_source(setup, to.get<std::string>());
     }
     if (what == "source-settings") {
-        if (!to.is_object() || !to.contains("source") || !to["source"].is_string()) return bad_step("source-settings takes an object with the source's name");
+        if (!to.is_object() || !to.contains("source") || !to["source"].is_string())
+            return bad_step("source-settings takes an object with the source's name");
         SourceSettings settings;
         for (const auto &[name, value] : to.items()) {
-            if (name == "source") settings.source = value.get<std::string>();
+            if (name == "source")
+                settings.source = value.get<std::string>();
             else if (name == "correlation_ref_track" && (value.is_null() || value.is_number_integer()))
-                settings.correlation_ref_track = value.is_null() ? std::nullopt : std::optional<int64_t>(value.get<int64_t>());
+                settings.correlation_ref_track =
+                    value.is_null() ? std::nullopt : std::optional<int64_t>(value.get<int64_t>());
             else if (name == "correlation_source_track" && (value.is_null() || value.is_number_integer()))
-                settings.correlation_source_track = value.is_null() ? std::nullopt : std::optional<int64_t>(value.get<int64_t>());
-            else if (name == "use_source_separation" && value.is_boolean()) settings.use_source_separation = value.get<bool>();
-            else return bad_step(std::format("source-settings: {} is not a setting of a source, or its value is not of its kind", name));
+                settings.correlation_source_track =
+                    value.is_null() ? std::nullopt : std::optional<int64_t>(value.get<int64_t>());
+            else if (name == "use_source_separation" && value.is_boolean())
+                settings.use_source_separation = value.get<bool>();
+            else
+                return bad_step(std::format(
+                    "source-settings: {} is not a setting of a source, or its value is not of its kind", name));
         }
-        if (std::find_if(setup.tracks.begin(), setup.tracks.end(), [&](const auto &s) { return s.first == settings.source; }) == setup.tracks.end())
+        if (std::find_if(setup.tracks.begin(), setup.tracks.end(),
+                         [&](const auto &s) { return s.first == settings.source; }) == setup.tracks.end())
             return bad_step(std::format("source-settings: the job has no source {}", settings.source));
         set_source_settings(setup, std::move(settings));
         return {};

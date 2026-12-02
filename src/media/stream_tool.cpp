@@ -25,7 +25,8 @@ StreamFailure stream_failure(std::string_view name, std::string_view error_outpu
     if (!text.empty()) {
         // The first line, by Python's idea of where a line ends.
         std::string first = py::splitlines_keepends(text).front();
-        for (std::string_view ending : {"\r\n", "\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\xc2\x85", "\xe2\x80\xa8", "\xe2\x80\xa9"})
+        for (std::string_view ending :
+             {"\r\n", "\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\xc2\x85", "\xe2\x80\xa8", "\xe2\x80\xa9"})
             if (first.ends_with(ending)) {
                 first.resize(first.size() - ending.size());
                 break;
@@ -36,7 +37,8 @@ StreamFailure stream_failure(std::string_view name, std::string_view error_outpu
 }
 
 Result<void> stream_tool(const std::vector<std::string> &argv, std::string_view name,
-                         const std::function<void(std::span<const uint8_t>)> &on_bytes, const std::atomic<bool> *cancel) {
+                         const std::function<void(std::span<const uint8_t>)> &on_bytes,
+                         const std::atomic<bool> *cancel) {
     if (argv.empty()) return fail(Msg::ProcessStartFailed, "no command given");
     std::string pretty;
     for (const std::string &arg : argv) {
@@ -76,7 +78,8 @@ std::vector<ToolLogLine> binary_run_log(std::string_view error_output, int exit_
     return lines;
 }
 
-Result<void> run_tool_bytes(const std::vector<std::string> &argv, const std::function<void(std::span<const uint8_t>)> &on_bytes,
+Result<void> run_tool_bytes(const std::vector<std::string> &argv,
+                            const std::function<void(std::span<const uint8_t>)> &on_bytes,
                             const std::atomic<bool> *cancel) {
     if (argv.empty()) return fail(Msg::ProcessStartFailed, "no command given");
     std::string pretty;

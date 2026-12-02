@@ -81,8 +81,8 @@ struct MatchBackend {
 };
 
 struct MatchInputs {
-    std::string source_video; // the video whose subtitles are to be moved
-    std::string target_video; // the video they are moved onto (Source 1)
+    std::string source_video;   // the video whose subtitles are to be moved
+    std::string target_video;   // the video they are moved onto (Source 1)
     double total_delay_ms = 0;  // the audio delay, global shift included
     double global_shift_ms = 0; // the global shift that is in it
     FrameMatchSettings settings;
@@ -115,7 +115,8 @@ struct SlideScores {
 // The source window's descriptors laid over the target's at every shift
 // (rows of `dim` numbers; as many shifts as the target has rows more, plus
 // one). Each row is first brought to length 1. Likeness is the cosine.
-SlideScores cosine_slide(std::span<const float> source, std::span<const float> target, int64_t dim, float match_threshold = 0.5F);
+SlideScores cosine_slide(std::span<const float> source, std::span<const float> target, int64_t dim,
+                         float match_threshold = 0.5F);
 
 // How sharp a peak is: the mean drop of the score per frame of distance,
 // over the five shifts on each side of the best one.
@@ -198,8 +199,8 @@ using Clock = std::function<double()>;
 // Matches the two videos. `open` is called once, after the opening lines of
 // the log, and gives both clips or the reason they cannot be opened. With no
 // clock the machine's own is used.
-FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &backend, const std::function<Result<MatchClips>()> &open,
-                        const Clock &clock = {});
+FrameMatchResult match_frames(const MatchInputs &inputs, const MatchBackend &backend,
+                              const std::function<Result<MatchClips>()> &open, const Clock &clock = {});
 
 // The report of a match (every place's result and its scores around the
 // peak), as the lines of a text file.
@@ -213,7 +214,8 @@ FrameMatchResult unknown_backend(const MatchInputs &inputs, const std::string &b
 // Whether the second pass is run: not after a failed first pass, not when
 // no second backend is named or it is the first one again. Logs why not, or
 // that it runs.
-bool wants_cross_check(const FrameMatchResult &primary, const std::string &primary_backend, const std::string &cross_backend, std::vector<Note> &log);
+bool wants_cross_check(const FrameMatchResult &primary, const std::string &primary_backend,
+                       const std::string &cross_backend, std::vector<Note> &log);
 
 struct CrossCheck {
     std::string backend;
@@ -228,8 +230,9 @@ struct CrossCheck {
 // Compares the two passes: they agree when their delays are no further apart
 // than `tolerance_frames` frames of the source video. The first pass's
 // result stands either way.
-CrossCheck cross_check(const FrameMatchResult &primary, const FrameMatchResult &cross, const std::string &primary_backend, const std::string &cross_backend,
-                       int64_t tolerance_frames, std::vector<Note> &log);
+CrossCheck cross_check(const FrameMatchResult &primary, const FrameMatchResult &cross,
+                       const std::string &primary_backend, const std::string &cross_backend, int64_t tolerance_frames,
+                       std::vector<Note> &log);
 
 // ---- which sources are matched at all ----
 

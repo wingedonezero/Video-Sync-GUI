@@ -30,8 +30,10 @@ namespace {
 
 // Runs the worker and reads what it says until it ends. on_reply and on_stdin
 // are a session's; a single task leaves them empty.
-Result<void> run_worker(const std::vector<std::string> &arguments, int device, const std::atomic<bool> &cancel, const GpuWorkerCallbacks &callbacks,
-                        const std::function<void(const std::string &json)> &on_reply, const std::function<void(int fd)> &on_stdin) {
+Result<void> run_worker(const std::vector<std::string> &arguments, int device, const std::atomic<bool> &cancel,
+                        const GpuWorkerCallbacks &callbacks,
+                        const std::function<void(const std::string &json)> &on_reply,
+                        const std::function<void(int fd)> &on_stdin) {
     std::string program = program_dir() + "/vsg-gpu";
     if (::access(program.c_str(), X_OK) != 0)
         return fail(Msg::GpuWorkerMissing,
@@ -87,8 +89,7 @@ Result<void> run_worker(const std::vector<std::string> &arguments, int device, c
     if (!failure.empty()) return fail(Msg::GpuWorkerFailed, "GPU worker: " + failure);
     if (!status->ok()) {
         // It died without saying why: its last lines are the only account there is.
-        for (const std::string &line : last_lines)
-            log_line({LogLevel::Error, Msg::None, "gpu", line, false});
+        for (const std::string &line : last_lines) log_line({LogLevel::Error, Msg::None, "gpu", line, false});
         return fail(Msg::GpuWorkerCrashed, std::format("GPU worker ended abnormally: {}", status->describe()));
     }
     if (!got_result) return fail(Msg::GpuWorkerFailed, "GPU worker ended without a result");
@@ -102,8 +103,8 @@ Result<void> run_gpu_worker(const std::vector<std::string> &arguments, int devic
     return run_worker(arguments, device, cancel, callbacks, {}, {});
 }
 
-Result<std::unique_ptr<GpuSession>> GpuSession::start(const std::vector<std::string> &arguments, int device, const std::atomic<bool> &cancel,
-                                                      std::string *ready) {
+Result<std::unique_ptr<GpuSession>> GpuSession::start(const std::vector<std::string> &arguments, int device,
+                                                      const std::atomic<bool> &cancel, std::string *ready) {
     std::unique_ptr<GpuSession> session(new GpuSession());
     GpuSession *self = session.get();
     self->reader_ = std::thread([self, arguments, device, &cancel] {
@@ -174,6 +175,8 @@ Result<void> GpuSession::finish() {
     return outcome_;
 }
 
-GpuSession::~GpuSession() { (void)finish(); }
+GpuSession::~GpuSession() {
+    (void)finish();
+}
 
 } // namespace vsg

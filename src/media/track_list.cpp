@@ -31,13 +31,27 @@ std::optional<int64_t> whole(const json &object, const char *key) {
 // The readable name of a Matroska codec id, where the app has one.
 const std::map<std::string, std::string, std::less<>> &codec_names() {
     static const std::map<std::string, std::string, std::less<>> names = {
-        {"V_MPEGH/ISO/HEVC", "HEVC/H.265"}, {"V_MPEG4/ISO/AVC", "AVC/H.264"}, {"V_MPEG1", "MPEG-1"},
-        {"V_MPEG2", "MPEG-2"},              {"V_VP9", "VP9"},                 {"V_AV1", "AV1"},
-        {"A_AC3", "AC-3"},                  {"A_EAC3", "E-AC3 / DD+"},        {"A_DTS", "DTS"},
-        {"A_TRUEHD", "TrueHD"},             {"A_FLAC", "FLAC"},               {"A_AAC", "AAC"},
-        {"A_OPUS", "Opus"},                 {"A_VORBIS", "Vorbis"},           {"A_PCM/INT/LIT", "PCM"},
-        {"A_MS/ACM", "MS-ACM"},             {"S_HDMV/PGS", "PGS"},            {"S_TEXT/UTF8", "SRT"},
-        {"S_TEXT/ASS", "ASS"},              {"S_TEXT/SSA", "SSA"},            {"S_VOBSUB", "VobSub"},
+        {"V_MPEGH/ISO/HEVC", "HEVC/H.265"},
+        {"V_MPEG4/ISO/AVC", "AVC/H.264"},
+        {"V_MPEG1", "MPEG-1"},
+        {"V_MPEG2", "MPEG-2"},
+        {"V_VP9", "VP9"},
+        {"V_AV1", "AV1"},
+        {"A_AC3", "AC-3"},
+        {"A_EAC3", "E-AC3 / DD+"},
+        {"A_DTS", "DTS"},
+        {"A_TRUEHD", "TrueHD"},
+        {"A_FLAC", "FLAC"},
+        {"A_AAC", "AAC"},
+        {"A_OPUS", "Opus"},
+        {"A_VORBIS", "Vorbis"},
+        {"A_PCM/INT/LIT", "PCM"},
+        {"A_MS/ACM", "MS-ACM"},
+        {"S_HDMV/PGS", "PGS"},
+        {"S_TEXT/UTF8", "SRT"},
+        {"S_TEXT/ASS", "ASS"},
+        {"S_TEXT/SSA", "SSA"},
+        {"S_VOBSUB", "VobSub"},
     };
     return names;
 }
@@ -74,10 +88,13 @@ std::string with_thousands(int64_t value) {
 }
 
 // Python's floor division by 1000.
-int64_t floor_thousands(int64_t value) { return value >= 0 ? value / 1000 : -((-value + 999) / 1000); }
+int64_t floor_thousands(int64_t value) {
+    return value >= 0 ? value / 1000 : -((-value + 999) / 1000);
+}
 
 void video_details(const FfprobeStream &d, std::vector<std::string> &out) {
-    if (d.width && d.height && *d.width != 0 && *d.height != 0) out.push_back(std::format("{}x{}", *d.width, *d.height));
+    if (d.width && d.height && *d.width != 0 && *d.height != 0)
+        out.push_back(std::format("{}x{}", *d.width, *d.height));
 
     // "24000/1001" as frames per second. Anything that is not two whole
     // numbers with a non-zero second one is left out.
@@ -114,7 +131,8 @@ void video_details(const FfprobeStream &d, std::vector<std::string> &out) {
 
 Result<std::vector<FfprobeStream>> parse_ffprobe_streams(std::string_view json_text) {
     const json root = json::parse(json_text, nullptr, /*allow_exceptions=*/false);
-    if (root.is_discarded() || !root.is_object()) return fail(Msg::MediaNoStreamInfo, "[WARN] Failed to parse ffprobe JSON output.");
+    if (root.is_discarded() || !root.is_object())
+        return fail(Msg::MediaNoStreamInfo, "[WARN] Failed to parse ffprobe JSON output.");
     std::vector<FfprobeStream> streams;
     auto found = root.find("streams");
     if (found == root.end() || !found->is_array()) return streams;
@@ -175,7 +193,8 @@ std::string describe_track(const MkvTrack &track, const FfprobeStream *details) 
             parts.push_back(std::format("{} Hz", *track.audio_sampling_frequency));
         if (track.audio_bits_per_sample && *track.audio_bits_per_sample != 0)
             parts.push_back(std::format("{}-bit", *track.audio_bits_per_sample));
-        if (track.audio_channels && *track.audio_channels != 0) parts.push_back(std::format("{} ch", *track.audio_channels));
+        if (track.audio_channels && *track.audio_channels != 0)
+            parts.push_back(std::format("{} ch", *track.audio_channels));
 
         // A layout the file names itself, else the usual name for the channel count.
         if (track.channel_layout) {
@@ -202,7 +221,7 @@ std::string describe_track(const MkvTrack &track, const FfprobeStream *details) 
 std::vector<ListedTrack> list_tracks(const std::string &source, const std::string &path, const TrackListTools &tools,
                                      const ToolLogOptions &log, const std::atomic<bool> *cancel) {
     std::vector<ListedTrack> out;
-    struct stat st {};
+    struct stat st{};
     if (path.empty() || ::stat(path.c_str(), &st) != 0) return out;
 
     auto info = read_mkv_info(tools.mkvmerge, path, log, cancel);
@@ -217,8 +236,10 @@ std::vector<ListedTrack> list_tracks(const std::string &source, const std::strin
                              [](const FfprobeStream &a, const FfprobeStream &b) { return a.index < b.index; });
             for (FfprobeStream &s : *streams) {
                 // ffprobe says "subtitle" where mkvmerge says "subtitles"
-                if (s.codec_type == "video" || s.codec_type == "audio") by_type[s.codec_type].push_back(std::move(s));
-                else if (s.codec_type == "subtitle") by_type["subtitles"].push_back(std::move(s));
+                if (s.codec_type == "video" || s.codec_type == "audio")
+                    by_type[s.codec_type].push_back(std::move(s));
+                else if (s.codec_type == "subtitle")
+                    by_type["subtitles"].push_back(std::move(s));
             }
         } else {
             log_text(LogLevel::Warning, "{}", streams.error().text);

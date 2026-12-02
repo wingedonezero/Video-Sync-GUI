@@ -11,11 +11,16 @@ namespace vsg::mux {
 
 namespace {
 
-bool mpeg2(const ChapterProbe &p) { return p.codec_name == "mpeg2video" || p.codec_name == "mpeg1video"; }
-bool progressive(const ChapterProbe &p) { return p.field_order == "progressive"; }
+bool mpeg2(const ChapterProbe &p) {
+    return p.codec_name == "mpeg2video" || p.codec_name == "mpeg1video";
+}
+bool progressive(const ChapterProbe &p) {
+    return p.field_order == "progressive";
+}
 // a DVD's picture sizes, with a DVD's kind of video
 bool dvd_picture(const ChapterProbe &p) {
-    return mpeg2(p) && (p.width == 720 || p.width == 704) && (p.height == 480 || p.height == 486 || p.height == 576 || p.height == 578);
+    return mpeg2(p) && (p.width == 720 || p.width == 704) &&
+           (p.height == 480 || p.height == 486 || p.height == 576 || p.height == 578);
 }
 
 // Python's `str(value or fallback)` of a JSON value that is text or a number.
@@ -42,7 +47,8 @@ int64_t whole_or_zero(const nlohmann::json &object, const char *key) {
 
 ChapterProbe parse_chapter_probe(std::string_view ffprobe_json) {
     ChapterProbe fail;
-    const nlohmann::json root = nlohmann::json::parse(ffprobe_json.empty() ? std::string_view("{}") : ffprobe_json, nullptr, false);
+    const nlohmann::json root =
+        nlohmann::json::parse(ffprobe_json.empty() ? std::string_view("{}") : ffprobe_json, nullptr, false);
     if (root.is_discarded() || !root.is_object()) return fail;
     const auto streams = root.find("streams");
     if (streams == root.end() || !streams->is_array() || streams->empty() || !streams->front().is_object()) return fail;
@@ -75,9 +81,10 @@ ChapterProbe parse_chapter_probe(std::string_view ffprobe_json) {
 
 ChapterProbe probe_chapter_video(const std::string &path, const std::string &ffprobe, const media::ToolLogOptions &log,
                                  const std::atomic<bool> *cancel) {
-    const auto printed = media::run_tool({ffprobe, "-v", "quiet", "-select_streams", "v:0", "-show_entries",
-                                          "stream=codec_name,r_frame_rate,field_order,width,height", "-of", "json", path},
-                                         log, cancel);
+    const auto printed =
+        media::run_tool({ffprobe, "-v", "quiet", "-select_streams", "v:0", "-show_entries",
+                         "stream=codec_name,r_frame_rate,field_order,width,height", "-of", "json", path},
+                        log, cancel);
     if (!printed) return {};
     return parse_chapter_probe(*printed);
 }
@@ -90,7 +97,8 @@ std::optional<std::string> chapter_donor_refusal(const ChapterProbe &source1, co
     if (!progressive(donor)) return std::format("donor is {} (not progressive)", donor.field_order);
     if (!progressive(source1)) return std::format("Source 1 is {} (not progressive)", source1.field_order);
     if (source1.fps_num != donor.fps_num || source1.fps_den != donor.fps_den) {
-        const double a = source1.fps_den ? static_cast<double>(source1.fps_num) / static_cast<double>(source1.fps_den) : 0.0;
+        const double a =
+            source1.fps_den ? static_cast<double>(source1.fps_num) / static_cast<double>(source1.fps_den) : 0.0;
         const double b = donor.fps_den ? static_cast<double>(donor.fps_num) / static_cast<double>(donor.fps_den) : 0.0;
         return std::format("fps mismatch ({:.3f} vs {:.3f})", a, b);
     }

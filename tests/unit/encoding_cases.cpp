@@ -92,7 +92,8 @@ json run(const json &c) {
         for (int a = 0xA1; a <= 0xFE; a++)
             for (int b = 0xA1; b <= 0xFE; b++) one(std::string{'\x8F', static_cast<char>(a), static_cast<char>(b)});
     } else if (kind == "escapes") {
-        // every pair of bytes after each of the five escapes (but, in katakana and two-byte mode, an escape cut short by the end)
+        // every pair of bytes after each of the five escapes (but, in katakana and two-byte mode, an escape cut short
+        // by the end)
         int mode = 0;
         for (const char *escape : {"\x1B\x28\x42", "\x1B\x28\x4A", "\x1B\x28\x49", "\x1B\x24\x40", "\x1B\x24\x42"}) {
             for (int a = 0; a < 256; a++)
@@ -107,7 +108,8 @@ json run(const json &c) {
             for (int b = 0x30; b <= 0x39; b++)
                 for (int d = 0x81; d <= 0xFE; d++)
                     for (int e = 0x30; e <= 0x39; e++)
-                        one(std::string{static_cast<char>(a), static_cast<char>(b), static_cast<char>(d), static_cast<char>(e)});
+                        one(std::string{static_cast<char>(a), static_cast<char>(b), static_cast<char>(d),
+                                        static_cast<char>(e)});
     }
     return sum.hex();
 }

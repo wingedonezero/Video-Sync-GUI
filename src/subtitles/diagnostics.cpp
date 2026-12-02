@@ -11,7 +11,9 @@ namespace {
 
 using Text = std::u32string;
 
-bool is_digit(char32_t c) { return py::decimal_digit(c) >= 0; }
+bool is_digit(char32_t c) {
+    return py::decimal_digit(c) >= 0;
+}
 
 // digits ":" digits ":" digits "." digits at `at`; the place after it, or nothing
 size_t time_at(const Text &s, size_t at) {
@@ -50,7 +52,8 @@ std::vector<RawTimes> raw_ass_timestamps(std::string_view utf8, int64_t max_even
                 if (stop != std::u32string::npos && stop < s.size() && s[stop] == U',') {
                     const size_t style_end = s.find(U',', stop + 1);
                     if (style_end != std::u32string::npos) {
-                        times = {py::utf8(s.substr(start, start_end - start)), py::utf8(s.substr(start_end + 1, stop - start_end - 1)),
+                        times = {py::utf8(s.substr(start, start_end - start)),
+                                 py::utf8(s.substr(start_end + 1, stop - start_end - 1)),
                                  py::utf8(s.substr(stop + 1, style_end - stop - 1))};
                         end = style_end + 1;
                     }
@@ -74,7 +77,8 @@ std::vector<RawTimes> raw_ass_timestamps(std::string_view utf8, int64_t max_even
 std::vector<RawTimes> read_raw_ass_timestamps(const std::string &path, int64_t max_events) {
     const auto file = MappedFile::open(path);
     if (!file) return {};
-    const DecodedFile decoded = decode_file(std::string_view(reinterpret_cast<const char *>(file->bytes().data()), file->bytes().size()));
+    const DecodedFile decoded =
+        decode_file(std::string_view(reinterpret_cast<const char *>(file->bytes().data()), file->bytes().size()));
     return raw_ass_timestamps(py::universal_newlines(decoded.text), max_events);
 }
 
@@ -92,11 +96,13 @@ double parse_ass_time_text(std::string_view time) {
     // the seconds and, after the first point, the centiseconds (what follows a second point is not looked at)
     const size_t point = parts[2].find('.');
     const std::string seconds_text = parts[2].substr(0, point);
-    const std::optional<int64_t> hours = py::to_int(parts[0]), minutes = py::to_int(parts[1]), seconds = py::to_int(seconds_text);
+    const std::optional<int64_t> hours = py::to_int(parts[0]), minutes = py::to_int(parts[1]),
+                                 seconds = py::to_int(seconds_text);
     std::optional<int64_t> centiseconds = 0;
     if (point != std::string::npos) {
         const size_t second_point = parts[2].find('.', point + 1);
-        centiseconds = py::to_int(parts[2].substr(point + 1, second_point == std::string::npos ? std::string::npos : second_point - point - 1));
+        centiseconds = py::to_int(parts[2].substr(
+            point + 1, second_point == std::string::npos ? std::string::npos : second_point - point - 1));
     }
     if (!hours || !minutes || !seconds || !centiseconds) return 0.0;
     return static_cast<double>(*hours * 3'600'000 + *minutes * 60'000 + *seconds * 1000 + *centiseconds * 10);

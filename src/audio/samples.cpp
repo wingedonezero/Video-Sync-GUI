@@ -11,7 +11,9 @@ namespace {
 constexpr int64_t kNsPerSecond = 1'000'000'000;
 }
 
-Ns ms_to_ns(double ms) { return Ns(py::round_half_even(ms * 1'000'000)); }
+Ns ms_to_ns(double ms) {
+    return Ns(py::round_half_even(ms * 1'000'000));
+}
 
 Samples ns_to_samples(Ns ns, int64_t rate) {
     // |ns| * rate in 128 bits: hours of audio at 192 kHz pass 64 bits.
@@ -27,10 +29,13 @@ double DelayBake::residual_ns() const {
     // Python: samples * NS_PER_S / rate - delay_ns. The division is of two
     // whole numbers and is rounded once; the delay is then subtracted as a
     // double.
-    return py::int_true_divide(static_cast<__int128>(samples.value) * kNsPerSecond, rate) - static_cast<double>(delay.value);
+    return py::int_true_divide(static_cast<__int128>(samples.value) * kNsPerSecond, rate) -
+           static_cast<double>(delay.value);
 }
 
-DelayBake bake_delay(Ns delay, int64_t rate) { return {delay, rate, ns_to_samples(delay, rate)}; }
+DelayBake bake_delay(Ns delay, int64_t rate) {
+    return {delay, rate, ns_to_samples(delay, rate)};
+}
 
 Result<Samples> end_cap_samples(Ns video_end, int64_t rate) {
     if (video_end.value <= 0)
