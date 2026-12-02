@@ -1,10 +1,12 @@
 #include "SettingsDialog.h"
 
+#include <cmath>
 #include <limits>
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -24,6 +26,40 @@
 namespace {
 
 QString text(const std::string &s) { return QString::fromStdString(s); }
+
+// The digits after the point in a number written as text ("0.75": 2).
+int decimalsOf(const QString &number) {
+    const qsizetype point = number.indexOf(QLatin1Char('.'));
+    if (point < 0 || number.contains(QLatin1Char('e'), Qt::CaseInsensitive)) return 0;
+    QString digits = number.mid(point + 1);
+    while (digits.endsWith(QLatin1Char('0'))) digits.chop(1);
+    return static_cast<int>(digits.size());
+}
+
+// A number as the engine takes it: with a decimal point, without needless zeros ("12.5", "7.0").
+QString numberText(double value, int decimals) {
+    QString out = QString::number(value, 'f', decimals);
+    if (!out.contains(QLatin1Char('.'))) return out + QLatin1String(".0");
+    while (out.endsWith(QLatin1Char('0')) && !out.endsWith(QLatin1String(".0"))) out.chop(1);
+    return out;
+}
+
+double boxStep(const QWidget *editor) {
+    if (const auto *box = qobject_cast<const QDoubleSpinBox *>(editor)) return box->singleStep();
+    if (const auto *box = qobject_cast<const QSpinBox *>(editor)) return box->singleStep();
+    return 0;
+}
+
+QString boxSuffix(const QWidget *editor) {
+    if (const auto *box = qobject_cast<const QDoubleSpinBox *>(editor)) return box->suffix();
+    if (const auto *box = qobject_cast<const QSpinBox *>(editor)) return box->suffix();
+    return {};
+}
+
+QString boxText(const QWidget *editor) {
+    const auto *box = qobject_cast<const QAbstractSpinBox *>(editor);
+    return box ? box->text() : QString();
+}
 
 // A text setting that names a folder or a program gets a button to pick it.
 enum class Pick { None, Folder, File };
@@ -53,7 +89,7 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
     QStringList placed;
     for (const LayoutRow &row : pythonLayout()) {
         Row made{QString::fromUtf8(row.tab), QString::fromUtf8(row.group), QString::fromUtf8(row.heading), QString::fromUtf8(row.python), {},
-                 QString::fromUtf8(row.label), QString::fromUtf8(row.kind), false, nullptr, {}};
+                 QString::fromUtf8(row.label), QString::fromUtf8(row.kind), false, nullptr, {}, row.step, row.decimals, QString::fromUtf8(row.suffix)};
         made.native = nativeFor(made.python, names);
         made.built = !made.native.isEmpty();
         if (made.built) placed.append(made.native);
@@ -65,11 +101,11 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
         const QString native = QString::fromLatin1(place.native);
         if (!names.contains(native) || placed.contains(native)) continue;
         placed.append(native);
-        extra.append({QString::fromUtf8(place.tab), QString::fromUtf8(place.group), {}, {}, native, QString::fromUtf8(place.label), {}, true, nullptr, {}});
+        extra.append({QString::fromUtf8(place.tab), QString::fromUtf8(place.group), {}, {}, native, QString::fromUtf8(place.label), {}, true, nullptr, {}, 0, 0, {}});
     }
     // a setting nobody gave a place: never out of reach
     for (const QString &native : std::as_const(names))
-        if (!placed.contains(native)) extra.append({tr("Other"), {}, {}, {}, native, native + QLatin1Char(':'), {}, true, nullptr, {}});
+        if (!placed.contains(native)) extra.append({tr("Other"), {}, {}, {}, native, native + QLatin1Char(':'), {}, true, nullptr, {}, 0, 0, {}});
     for (const Row &row : std::as_const(extra))
         if (!tabTitles.contains(row.tab)) tabTitles.append(row.tab);
 
@@ -117,9 +153,31 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
             first = false;
         };
 
+        // the Python window's buttons that open another window: after its rows, in the box each is in there
+        bool buttonsDone = false;
+        auto addButtons = [&] {
+            if (buttonsDone) return;
+            buttonsDone = true;
+            for (const LayoutButton &python : pythonButtons()) {
+                if (QString::fromUtf8(python.tab) != title) continue;
+                const QString box = QString::fromUtf8(python.group);
+                if (formOf.contains(box)) {
+                    form = formOf.value(box);
+                } else {
+                    startBox(box);
+                }
+                auto *button = new QPushButton(QString::fromUtf8(python.text));
+                button->setEnabled(false);
+                button->setToolTip(tr("Not built yet.") + (python.tooltip[0] ? QLatin1String("\n\n") + QString::fromUtf8(python.tooltip) : QString()));
+                form->addRow(button);
+                buttons_.append({title, box, QString::fromUtf8(python.text), button});
+            }
+        };
+
         int missing = 0, python = 0;
         for (Row &row : rows_) {
             if (row.tab != title) continue;
+            if (row.python.isEmpty()) addButtons();
             if (row.python.isEmpty()) {
                 // a setting of ours alone: into the box of its group, or a new box at the tab's end
                 if (formOf.contains(row.group)) {
@@ -182,7 +240,25 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                 const bool ranged = !setting.least.empty();
                 box->setRange(ranged ? text(setting.least).toInt() : std::numeric_limits<int>::min(),
                               ranged ? text(setting.most).toInt() : std::numeric_limits<int>::max());
+                if (row.step >= 1) box->setSingleStep(static_cast<int>(row.step));
+                box->setSuffix(row.suffix);
                 box->setValue(row.original.toInt());
+                row.editor = field = box;
+            } else if (row.kind == QLatin1String("number")) {
+                // A number box with arrows, as the Python window has. It shows
+                // as many decimals as the Python box, and never fewer than
+                // the value, its default or its range are written with: the
+                // box must not round a value just by showing it.
+                auto *box = new QDoubleSpinBox;
+                for (const std::string &written : {setting.value, setting.default_value, setting.least, setting.most})
+                    row.decimals = std::max(row.decimals, decimalsOf(text(written)));
+                row.decimals = std::max(row.decimals, 1);
+                box->setDecimals(row.decimals);
+                const bool ranged = !setting.least.empty();
+                box->setRange(ranged ? text(setting.least).toDouble() : -1e12, ranged ? text(setting.most).toDouble() : 1e12);
+                box->setSingleStep(row.step > 0 ? row.step : std::pow(10.0, -row.decimals));
+                box->setSuffix(row.suffix);
+                box->setValue(row.original.toDouble());
                 row.editor = field = box;
             } else {
                 auto *edit = new QLineEdit(row.original);
@@ -215,6 +291,7 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                 form->addRow(label, field);
             }
         }
+        addButtons();
         column->addStretch();
 
         const QString said = python == 0      ? tr("These settings are the native app's own; the Python window has no such tab.")
@@ -268,6 +345,11 @@ QString SettingsDialog::valueOf(const Row &row) const {
     if (const auto *box = qobject_cast<const QCheckBox *>(row.editor)) return box->isChecked() ? QStringLiteral("true") : QStringLiteral("false");
     if (const auto *box = qobject_cast<const QComboBox *>(row.editor)) return box->currentText();
     if (const auto *box = qobject_cast<const QSpinBox *>(row.editor)) return QString::number(box->value());
+    if (const auto *box = qobject_cast<const QDoubleSpinBox *>(row.editor)) {
+        // untouched, it is the value as the engine wrote it; changed, the box's number
+        const double before = QString::number(row.original.toDouble(), 'f', row.decimals).toDouble();
+        return box->value() == before ? row.original : numberText(box->value(), row.decimals);
+    }
     if (const auto *edit = qobject_cast<const QLineEdit *>(row.editor)) return edit->text();
     return {};
 }
@@ -316,6 +398,11 @@ bool SettingsDialog::setValue(const QString &name, const QString &value) {
             choice->setCurrentText(value);
         } else if (auto *number = qobject_cast<QSpinBox *>(row.editor)) {
             number->setValue(value.toInt()); // held to the range, as for a user
+        } else if (auto *decimal = qobject_cast<QDoubleSpinBox *>(row.editor)) {
+            bool isNumber = false;
+            const double typed = value.toDouble(&isNumber);
+            if (!isNumber) return false; // a number box takes no letters
+            decimal->setValue(typed); // held to the range and to its decimals, as for a user
         } else if (auto *edit = qobject_cast<QLineEdit *>(row.editor)) {
             edit->setText(value);
         } else {
@@ -348,9 +435,25 @@ QJsonObject SettingsDialog::state() const {
                                     {QStringLiteral("built"), row.built},
                                     {QStringLiteral("enabled"), row.editor && row.editor->isEnabledTo(tabs_)},
                                     {QStringLiteral("value"), valueOf(row)},
+                                    {QStringLiteral("box"), qobject_cast<const QAbstractSpinBox *>(row.editor)
+                                                                ? QJsonValue(QJsonObject{{QStringLiteral("step"), boxStep(row.editor)},
+                                                                                         {QStringLiteral("decimals"), row.decimals},
+                                                                                         {QStringLiteral("suffix"), boxSuffix(row.editor)},
+                                                                                         {QStringLiteral("shown"), boxText(row.editor)}})
+                                                                : QJsonValue(QJsonValue::Null)},
                                     {QStringLiteral("tooltip"), row.editor ? row.editor->toolTip() : QString()}});
         }
-        tabs.append(QJsonObject{{QStringLiteral("title"), titles_.value(i)}, {QStringLiteral("summary"), summaries_.value(i)}, {QStringLiteral("rows"), rows}});
+        QJsonArray buttons;
+        for (const Button &button : buttons_)
+            if (button.tab == titles_.value(i))
+                buttons.append(QJsonObject{{QStringLiteral("text"), button.text},
+                                           {QStringLiteral("group"), button.group},
+                                           {QStringLiteral("enabled"), button.button->isEnabledTo(tabs_)},
+                                           {QStringLiteral("tooltip"), button.button->toolTip()}});
+        tabs.append(QJsonObject{{QStringLiteral("title"), titles_.value(i)},
+                                {QStringLiteral("summary"), summaries_.value(i)},
+                                {QStringLiteral("rows"), rows},
+                                {QStringLiteral("buttons"), buttons}});
     }
     return {{QStringLiteral("tabs"), tabs},
             {QStringLiteral("current_tab"), titles_.value(tabs_->currentIndex())},

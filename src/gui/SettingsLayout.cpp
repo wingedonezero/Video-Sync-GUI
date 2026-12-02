@@ -6,6 +6,10 @@ const LayoutRow kPython[] = {
 #include "settings_layout.inc"
 };
 
+const LayoutButton kButtons[] = {
+#include "settings_buttons.inc"
+};
+
 const NativePlace kNative[] = {
     {"fonts.directory", "Storage & Tools", "Paths", "Fonts Directory:"},
     {"ocr.config_dir", "Storage & Tools", "Paths", "OCR Rules and Word Lists:"},
@@ -35,6 +39,8 @@ const NativePlace kNative[] = {
 std::span<const LayoutRow> pythonLayout() { return kPython; }
 
 std::span<const NativePlace> nativePlaces() { return kNative; }
+
+std::span<const LayoutButton> pythonButtons() { return kButtons; }
 
 QString nativeFor(const QString &python, const QStringList &native) {
     for (const QString &name : native) {

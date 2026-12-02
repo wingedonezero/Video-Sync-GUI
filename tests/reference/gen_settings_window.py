@@ -13,7 +13,9 @@ setting (a tab's `widgets`): the setting's name, the tab, the group box it
 sits in (the nearest one; none for a control outside every group), the
 heading line it stands under inside the group (the nearest line of bold
 text above it; none where there is none), its label (a check box's own text, or the text beside it in its form), the kind
-of control, a list's choices, and its tooltip.
+of control, a list's choices, a number box's step, decimals and suffix, and
+its tooltip. And every button that holds no setting and opens something
+(the model manager, the dictionary editor, ...), with the group it is in.
 
 The native window must show the same tabs in the same order, and in each
 the same controls in the same order under the same groups: one that has a
@@ -32,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 
 from PySide6.QtWidgets import (  # noqa: E402
-    QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QLabel, QLineEdit, QSpinBox, QWidget)
+    QAbstractButton, QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QLabel, QLineEdit, QRadioButton, QSpinBox, QWidget)
 
 from vsg_qt.options_dialog import tabs as tabs_module  # noqa: E402
 
@@ -113,10 +115,20 @@ def main() -> None:
         tab = cls(fonts_dir=ROOT / "build" / "reference-work" / "no-fonts") if made[attribute] == "OCRTab" else cls()
         rows = []
         for key, widget in tab.widgets.items():
+            box = isinstance(widget, (QSpinBox, QDoubleSpinBox))
             rows.append({"setting": key, "group": group_of(widget), "heading": heading_of(widget), "label": label_of(widget), "kind": kind_of(widget),
                          "choices": [widget.itemText(i) for i in range(widget.count())] if isinstance(widget, QComboBox) else [],
+                         # a number box: how far one press of an arrow goes, how many decimals it shows, what stands after the number
+                         "step": float(widget.singleStep()) if box else 0.0,
+                         "decimals": widget.decimals() if isinstance(widget, QDoubleSpinBox) else 0,
+                         "suffix": widget.suffix() if box else "",
+                         "range": [float(widget.minimum()), float(widget.maximum())] if box else None,
                          "tooltip": widget.toolTip()})
-        out.append({"tab": title, "class": made[attribute], "rows": rows})
+        # the buttons that hold no setting and open something (not the ones that pick a path)
+        keyed = {id(widget) for widget in tab.widgets.values()}
+        buttons = [{"text": b.text(), "group": group_of(b), "tooltip": b.toolTip()} for b in tab.findChildren(QAbstractButton)
+                   if not isinstance(b, (QCheckBox, QRadioButton)) and id(b) not in keyed and b.text() != "Browse…"]
+        out.append({"tab": title, "class": made[attribute], "rows": rows, "buttons": buttons})
     target = ROOT / "tests" / "data" / "settings_window.json"
     target.write_text(json.dumps({"tabs": out}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"{len(out)} tabs, {sum(len(t['rows']) for t in out)} controls -> {target}")
@@ -124,15 +136,22 @@ def main() -> None:
     # the same as a table the native window is built from (src/gui/SettingsLayout.cpp includes it)
     def text(value: str) -> str:
         return json.dumps(value, ensure_ascii=False)
-    lines = ["// The Python app's options window: every control that holds a setting, in the",
-             "// window's order. Made by tests/reference/gen_settings_window.py from the",
-             "// window itself; not to be edited (run the script again).",
-             "// {tab, group, heading, the Python setting, label, kind, tooltip}", ""]
+    head = ["// The Python app's options window: %s, in the", "// window's order. Made by tests/reference/gen_settings_window.py from the",
+            "// window itself; not to be edited (run the script again)."]
+    lines = [head[0] % "every control that holds a setting", *head[1:],
+             "// {tab, group, heading, the Python setting, label, kind, tooltip, a number box's step, decimals and suffix}", ""]
     for tab in out:
         for row in tab["rows"]:
             lines.append("{" + ", ".join(text(v) for v in (tab["tab"], row["group"], row["heading"], row["setting"], row["label"].strip(), row["kind"],
-                                                           row["tooltip"])) + "},")
+                                                           row["tooltip"])) + f", {row['step']!r}, {row['decimals']}, {text(row['suffix'])}" + "},")
     table = ROOT / "src" / "gui" / "settings_layout.inc"
+    table.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"-> {table}")
+    lines = [head[0] % "every button that opens something", *head[1:], "// {tab, group, text, tooltip}", ""]
+    for tab in out:
+        for button in tab["buttons"]:
+            lines.append("{" + ", ".join(text(v) for v in (tab["tab"], button["group"], button["text"], button["tooltip"])) + "},")
+    table = ROOT / "src" / "gui" / "settings_buttons.inc"
     table.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"-> {table}")
     for t in out:

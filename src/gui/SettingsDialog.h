@@ -51,7 +51,17 @@ class SettingsDialog : public QDialog {
         bool built = false;
         QWidget *editor = nullptr;
         QString original;
+        // a number box, as the Python window has it
+        double step = 0;
+        int decimals = 0;
+        QString suffix;
     };
+    // A button of the Python window that opens another window: shown where it is there, not built yet.
+    struct Button {
+        QString tab, group, text;
+        QPushButton *button = nullptr;
+    };
+    QList<Button> buttons_;
     QString valueOf(const Row &row) const;
 
     QList<Row> rows_;

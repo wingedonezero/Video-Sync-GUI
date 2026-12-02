@@ -24,10 +24,24 @@ struct LayoutRow {
     const char *label;
     const char *kind;    // bool, choice, int, number, text
     const char *tooltip; // the Python window's
+    // a number box: how far one press of an arrow goes, the decimals shown, what stands after the number
+    double step;
+    int decimals;
+    const char *suffix;
 };
 
-// Every control of the Python window, in its order.
+// A button of the Python window that holds no setting and opens something
+// (the model manager, the dictionary editor).
+struct LayoutButton {
+    const char *tab;
+    const char *group; // an existing box of the tab, or a box of its own
+    const char *text;
+    const char *tooltip;
+};
+
+// Every control of the Python window, in its order, and its buttons.
 std::span<const LayoutRow> pythonLayout();
+std::span<const LayoutButton> pythonButtons();
 
 // The engine's setting ("group.key") behind a Python one, among the names the
 // engine has; empty when there is none.

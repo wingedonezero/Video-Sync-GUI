@@ -94,6 +94,11 @@ def test_the_reference_is_whole():
     headings = {r["heading"] for t in REFERENCE for r in t["rows"]}
     assert {"", "Detection Settings", "Quality Validation", "Boundary Refinement", "Track Naming"} <= headings
     assert "" in {r["group"] for t in REFERENCE for r in t["rows"]}  # the Chapters tab has no box
+    assert [(t["tab"], b["text"]) for t in REFERENCE for b in t["buttons"]] == [
+        ("Storage & Tools", "Remove Invalid Config Entries"), ("Analysis", "Manage Models..."), ("OCR", "Edit Dictionaries..."), ("OCR", "Scan"),
+        ("Merge Behavior", "Manage Saved Track Names…")]
+    boxes = [r for t in REFERENCE for r in t["rows"] if r["kind"] in ("int", "number")]
+    assert len(boxes) == 46 and all(r["step"] > 0 for r in boxes) and {r["suffix"] for r in boxes} >= {"", " s", " ms", " %", " Hz", " dB"}
 
 
 def test_the_tabs_and_rows_are_the_python_windows(opened):
@@ -122,6 +127,57 @@ def test_what_is_not_built_is_greyed_out_and_says_what_it_will_be(opened):
                                   else f"{len(missing)} of the {python} settings of this tab are not built yet (greyed out).")
     assert sum(len(v) for v in NOT_BUILT.values()) == 63
     assert opened["settings"]["footer"].startswith("78 of the Python app's 141 settings are here; 63 are not built yet.")
+
+
+def test_the_buttons_that_open_other_windows_are_there_and_not_built(opened):
+    for tab, want in zip(opened["settings"]["tabs"], REFERENCE):
+        assert [(b["text"], b["group"]) for b in tab["buttons"]] == [(b["text"], b["group"]) for b in want["buttons"]], tab["title"]
+        for button, python in zip(tab["buttons"], want["buttons"]):
+            assert button["enabled"] is False
+            assert button["tooltip"] == "Not built yet." + ("\n\n" + python["tooltip"] if python["tooltip"] else "")
+
+
+def test_a_number_is_a_box_with_arrows_as_in_the_python_window(opened):
+    """A whole number or a number is set in a box with arrows: one press goes as far as in
+    the Python window, with its unit after the number, and inside the engine's range."""
+    python = {r["setting"]: r for t in REFERENCE for r in t["rows"]}
+    engine = {e["name"]: e for e in opened["engine"]}
+    rows = [r for tab in opened["settings"]["tabs"] for r in tab["rows"] if r["built"] and r["kind"] in ("int", "number")]
+    assert len(rows) == sum(e["kind"] in ("int", "number") for e in engine.values()) and len(rows) > 40
+    seen_steps = set()
+    for row in rows:
+        box, setting = row["box"], engine[row["native"]]
+        assert box is not None, row["native"]
+        if row["python"] and python[row["python"]]["kind"] in ("int", "number"):  # (a whole number here may be a list there)
+            want = python[row["python"]]
+            assert (box["step"], box["suffix"]) == (want["step"], want["suffix"]), row["native"]
+            assert box["decimals"] >= want["decimals"]
+            seen_steps.add(box["step"])
+        if row["kind"] == "number":
+            # as many decimals as the value is written with: showing a value must not round it
+            assert box["decimals"] >= 1 and float(box["shown"].removesuffix(box["suffix"])) == float(setting["value"]), row["native"]
+            assert row["value"] == setting["value"]  # untouched, it is the engine's own text
+        else:
+            assert box["shown"] == setting["value"] + box["suffix"] and box["decimals"] == 0
+    assert len(seen_steps) >= 4  # not one step for all: 1, 2, 0.1, 0.001, ...
+    # everything else is no number box
+    assert all(r["box"] is None for tab in opened["settings"]["tabs"] for r in tab["rows"] if not (r["built"] and r["kind"] in ("int", "number")))
+
+
+def test_a_number_box_holds_what_is_typed_to_its_range_and_decimals(tmp_path):
+    steps = [dict(OPEN), {"do": "set-value", "name": "gpu.memory_share", "value": "7"}, {"do": "set-value", "name": "analysis.dense_window_s", "value": "12.34"},
+             {"do": "set-value", "name": "analysis.sync_stability_variance_threshold", "value": "0.0125"},
+             {"do": "set-value", "name": "analysis.filter_lowpass_taps", "value": "9"}, dict(STATE), {"do": "save-settings"}, dict(STATE)]
+    edited, saved = window(tmp_path, steps)
+    shown = {r["native"]: r for tab in edited["settings"]["tabs"] for r in tab["rows"] if r["built"]}
+    assert shown["gpu.memory_share"]["value"] == "1.0"                          # the most it may be
+    assert shown["analysis.dense_window_s"]["value"] == "12.3"                  # one decimal, as the Python box
+    assert shown["analysis.sync_stability_variance_threshold"]["value"] == "0.013"  # three
+    assert shown["analysis.filter_lowpass_taps"]["value"] == "11"               # the least it may be
+    assert saved["settings"] is None
+    engine = {e["name"]: e["value"] for e in vsg(tmp_path / "vsg.toml", "settings").of("setting")}
+    assert (engine["gpu.memory_share"], engine["analysis.dense_window_s"], engine["analysis.sync_stability_variance_threshold"],
+            engine["analysis.filter_lowpass_taps"]) == ("1.0", "12.3", "0.013", "11")
 
 
 def test_every_setting_of_the_engine_is_in_the_window_once_with_its_value(opened):
@@ -166,23 +222,25 @@ def test_saving_stores_through_the_engine(tmp_path):
     assert ends == ["settings: ok", "set: ok", "settings: ok"]
 
 
-def test_a_value_the_engine_refuses_is_said_and_the_window_stays(tmp_path):
-    steps = [dict(OPEN), {"do": "set-value", "name": "analysis.dense_window_s", "value": "abc"}, {"do": "set-value", "name": "gpu.memory_share", "value": "7"},
-             {"do": "set-value", "name": "ocr.font_name", "value": "Some Font"}, {"do": "save-settings"}, dict(STATE),
-             # put right and saved again: only what is still different is sent
-             {"do": "set-value", "name": "analysis.dense_window_s", "value": "12.5"}, {"do": "set-value", "name": "gpu.memory_share", "value": "0.5"},
-             {"do": "save-settings"}, dict(STATE)]
-    refused, saved = window(tmp_path, steps)
+def test_what_the_engine_cannot_store_is_said_and_the_window_stays(tmp_path):
+    """The controls leave little to refuse; a settings file that cannot be written is still refused."""
+    config = tmp_path / "vsg.toml"
+    assert vsg(config, "settings").status == "ok"  # the file is there and up to date
+    steps = [dict(OPEN), {"do": "set-value", "name": "gpu.device", "value": "3"}, {"do": "set-value", "name": "ocr.font_name", "value": "Some Font"},
+             {"do": "save-settings"}, dict(STATE), {"do": "close-settings"}]
+    config.chmod(0o444)
+    tmp_path.chmod(0o555)  # nothing can be made beside the file either (its logs folder is already there)
+    try:
+        (refused,) = window(tmp_path / "logs" / "run", steps, "--config", str(config))
+    finally:
+        tmp_path.chmod(0o755)
+        config.chmod(0o644)
     problem = refused["settings"]["problem"].split("\n")
-    assert sorted(line.split(": ")[0] for line in problem) == ["analysis.dense_window_s", "gpu.memory_share"]  # every refusal, one a line
+    assert len(problem) == 2 and all("vsg.toml" in line for line in problem)  # every refusal, one a line
     assert refused["settings"]["busy"] is False
     shown = {r["native"]: r["value"] for tab in refused["settings"]["tabs"] for r in tab["rows"] if r["built"]}
-    assert shown["analysis.dense_window_s"] == "abc" and shown["ocr.font_name"] == "Some Font"  # as typed, to be put right
-    assert saved["settings"] is None
-    engine = {e["name"]: e["value"] for e in vsg(tmp_path / "vsg.toml", "settings").of("setting")}
-    assert (engine["analysis.dense_window_s"], engine["gpu.memory_share"], engine["ocr.font_name"]) == ("12.5", "0.5", "Some Font")
-    (log_file,) = (tmp_path / "logs").glob("vsg-gui_*.log")
-    assert [line[20:] for line in log_file.read_text().split("\n") if line[20:].startswith("set: ")] == ["set: failed", "set: ok"]
+    assert (shown["gpu.device"], shown["ocr.font_name"]) == ("3", "Some Font")  # as set, to be saved again
+    assert not any(e["changed"] for e in vsg(config, "settings").of("setting"))
 
 
 def test_cancel_changes_nothing_and_a_list_only_takes_what_is_in_it(tmp_path):
@@ -195,10 +253,11 @@ def test_cancel_changes_nothing_and_a_list_only_takes_what_is_in_it(tmp_path):
     assert not any(e["changed"] for e in vsg(tmp_path / "vsg.toml", "settings").of("setting"))
     # a list has no place for a word that is not one of its choices
     script = tmp_path / "bad.json"
-    script.write_text(json.dumps([dict(OPEN), {"do": "set-value", "name": "log.level", "value": "loud"}]))
-    done = subprocess.run([str(VSG_GUI), "--config", str(tmp_path / "vsg.toml"), "--test-script", str(script)], capture_output=True, text=True, timeout=120,
-                          env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
-    assert done.returncode == 3
+    for name, value in (("log.level", "loud"), ("analysis.dense_window_s", "abc")):  # nor a number box for letters
+        script.write_text(json.dumps([dict(OPEN), {"do": "set-value", "name": name, "value": value}]))
+        done = subprocess.run([str(VSG_GUI), "--config", str(tmp_path / "vsg.toml"), "--test-script", str(script)], capture_output=True, text=True,
+                              timeout=120, env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+        assert done.returncode == 3
 
 
 # ------------------------------------------------------------------ vsg set

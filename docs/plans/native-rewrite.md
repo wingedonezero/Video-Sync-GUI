@@ -254,10 +254,15 @@ first, so the rewrite is nearly whole, then come back to these.
   ways of showing mkvmerge's options). Most belong to the job and come
   with it; some are choices the commands take as options today (the OCR
   language, a subtitle's rounding).
-- **The settings window's other parts** of the Python one are not there:
-  "Remove Invalid Config Entries" (the native settings file is brought up
-  to date at every start), the model manager (downloads), the custom
-  track names, the status line under the FFmpeg folder.
+- **The settings window's buttons that open another window** are in
+  their places, switched off until what they open is built: "Remove
+  Invalid Config Entries" (the native settings file is brought up to
+  date at every start, so this one may have nothing to do), "Manage
+  Models..." (the model manager: downloads), "Edit Dictionaries..." (the
+  OCR dictionary editor), "Scan" (the fonts folder read again, for a
+  list of fonts to choose from: the font is a text field here so far),
+  "Manage Saved Track Names…". Not there: the status line under the
+  FFmpeg folder.
 - **Of the Python app's `.config` folder, not there yet**: the reports,
   the favourite colours and the track names (each comes with its piece).
 - **Downloads** (maintainer, 2026-12-01): whatever the app needs to
@@ -1181,9 +1186,7 @@ gives what the Python app gives).
   the tools, the fonts and OCR folders, the model folders, the GPU, the
   VideoDiff numbers and a few more are settings of the Python app (or of
   its environment) without a control there; here each is in the tab it
-  belongs to, after that tab's own rows. A number is typed into a text
-  field and checked by the engine when saved; the Python window has
-  number boxes with arrows.
+  belongs to, after that tab's own rows.
 - **The settings file is inside `.config`** (`.config/vsg.toml` next to
   the programs); the Python app's `settings.json` is beside the app. All
   models are under `.config/models`; the Python app has `models/` beside
@@ -1921,6 +1924,16 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   second box here, titled "(continued)".
 - **Saving is one engine command** for everything that changed; a value
   that is refused does not keep the others from being stored.
+- **A number is set in a box with arrows** (maintainer, 2026-12-02: the
+  arrows are how values were tried and adjusted). One press goes as far
+  as in the Python window and the unit after the number is its (" s",
+  " ms", " dB", " %": read off the Python boxes with the rest of the
+  layout); the range is the engine's. The box shows as many decimals as
+  the Python one, and never fewer than the value, its default or its
+  range are written with, so that showing a value cannot round it; a
+  value that was not touched is sent to nobody. Six more rules broken on
+  purpose, all caught (the settings and window tests; the engine was not
+  changed, so the whole suite was not run again).
 - **10 rules broken on purpose; all fail a test.** An eleventh showed a
   table of two renamed settings to be dead code (the name rule already
   finds them); it was removed. Whole suite, debug build:
