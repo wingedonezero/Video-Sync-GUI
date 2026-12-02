@@ -48,6 +48,16 @@ def lines(path: Path) -> list[str]:
     return out
 
 
+def clocked(path: Path) -> list[str]:
+    """A job's log: its lines without the time of day in front (a line that goes on over several has it once)."""
+    out = []
+    for line in path.read_text(encoding="utf-8").split("\n")[:-1]:
+        if line[:1] == "[" and line[3] == ":" and line[6] == ":" and line[9:11] == "] ":
+            line = line[11:]
+        out.append(line)
+    return out
+
+
 # ---------------------------------------------------------------- folders
 
 def test_the_folders_are_next_to_the_programs(tmp_path):
@@ -140,9 +150,9 @@ def test_which_line_goes_into_which_file(tmp_path):
         "WARNING: a command's warning (#120)", "ERROR: a command's error (#121)", "[Lib] a library's info line", "an app line inside a command",
         "WARNING: a warning while a job is open", "an app line while a job is open", "an info line after the command"]
     # a job's log: everything from when it was opened, but the detail lines and the app log's own
-    assert (tmp_path / "job.log").read_text().split("\n") == ["an info line while a job is open", "WARNING: a warning while a job is open", "a result", ""]
-    assert (tmp_path / "debug.log").read_text().split("\n") == ["an info line while a job is open", "a detail line while a job is open",
-                                                               "WARNING: a warning while a job is open", "a result", ""]
+    assert clocked(tmp_path / "job.log") == ["an info line while a job is open", "WARNING: a warning while a job is open", "a result"]
+    assert clocked(tmp_path / "debug.log") == ["an info line while a job is open", "a detail line while a job is open",
+                                               "WARNING: a warning while a job is open", "a result"]
     # a window's log: a file of its own for every start (starts within one second are numbered), the newest three kept
     given = [Path(line).name for line in done.stdout.split("\n") if line]
     stem = given[0][:-len(".log")]
@@ -197,10 +207,10 @@ def test_a_log_file_of_the_run_holds_its_lines_and_its_results(config, sample_mk
     run = vsg(config, "--log", str(out), "tracks", str(sample_mkv))
     assert run.status == "ok"
     text = out.read_text(encoding="utf-8")
-    assert text.startswith(f"$ mkvmerge -J {sample_mkv}\n") and "\n  #1 audio      A_AC3 [eng] delay +0 ms default\n" in text
+    assert clocked(out)[0] == f"$ mkvmerge -J {sample_mkv}" and "\n  #1 audio      A_AC3 [eng] delay +0 ms default\n" in text
     # added to, not written over
     vsg(config, "--log", str(out), "jobs", str(sample_mkv))
-    assert out.read_text(encoding="utf-8").startswith(text) and out.read_text(encoding="utf-8").endswith(f"1 job(s):\n  job 1\n    Source 1: {sample_mkv}\n")
+    assert out.read_text(encoding="utf-8").startswith(text) and out.read_text(encoding="utf-8").endswith(f" 1 job(s):\n  job 1\n    Source 1: {sample_mkv}\n")
     assert vsg(config, "--log", str(tmp_path / "no folder" / "run.log"), "settings").code != 0  # a log that cannot be opened stops the run
 
 

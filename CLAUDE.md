@@ -58,8 +58,10 @@ src/cli/     command line          -+ and events
              pop-up, a details panel and the log; the settings window,
              laid out as the Python app's options window)
 src/engine/  commands, events, the GPU worker's launcher (for one task, or
-             kept running for a task that takes many requests) (later: jobs,
-             orchestrator, steps)
+             kept running for a task that takes many requests), a queue of
+             jobs worked through, a job's shell (its folder, its log, its
+             work folder) and its first step, the analysis (later: the
+             other steps)
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing, a video's frame index (ffms2), its
              pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
@@ -188,6 +190,12 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
 - **The GUI holds no rule.** What a window shows is an engine call's
   answer; a rule a dialog needs is written in a module, gets an engine
   call and a `vsg` command, and the window uses that.
+- **A job writes into its own place**: a folder under the output folder (a
+  batch's jobs share one, a job added alone has its own), its log there,
+  its work folder under the temp folder, removed when the job ends
+  (`src/engine/analyze.cpp`). A step's lines are the Python app's, in its
+  order; the reference for a step is the Python job itself, run on made
+  files (`tests/reference/gen_analyze.py`).
 - **A new setting needs no change to the settings window** when its name
   is the Python app's (the key, or group and key): its row turns on by
   itself, and its name comes off `NOT_BUILT` in `tests/test_gui_settings.py`.

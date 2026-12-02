@@ -11,6 +11,7 @@
 #define VSG_ENGINE_ENGINE_H
 
 #include <atomic>
+#include <functional>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -69,6 +70,20 @@ class Engine {
     // The jobs the sources give (jobs/discover.h): paths by position, Source 1
     // first; a file is one job, a folder a batch. In the queue's order.
     Status jobs(const std::vector<std::string> &paths);
+    // The analysis of every job of a queue, top to bottom: for each, its
+    // folder under the output folder and its own log there, the tools
+    // checked, then the delay of every other source against Source 1 (by the
+    // audio, or by the pictures when the method is VideoDiff), as a job's
+    // first step does it. Nothing is extracted or merged. A cancel ends the
+    // running job and starts no other. Each job is an EventJobStarted and an
+    // EventJobFinished.
+    struct QueueEntry {
+        bool batch = false; // a folder's jobs, kept together: they write into one folder
+        std::vector<jobs::Job> jobs;
+    };
+    Status analyze(const std::vector<QueueEntry> &queue);
+    // The same for the jobs the sources give (jobs/discover.h): one job, or a folder's as a batch.
+    Status analyze_sources(const std::vector<std::string> &paths);
     // Extracts tracks (all, or the given ids) into out_dir, named for role ("Source 2").
     Status extract(const std::string &path, const std::string &out_dir, const std::string &role,
                    const std::optional<std::vector<int64_t>> &track_ids);
@@ -213,6 +228,29 @@ class Engine {
                        const std::string &model_name, const std::string &role);
     Result<std::vector<float>> separate_track(std::span<const float> pcm, int64_t rate, const std::string &target,
                                               const std::string &folder, const std::string &weights);
+
+    // One audio track measured against another: what `correlate` reports. A
+    // failure comes back as its error, not logged, for the caller to word.
+    struct PairWork {
+        std::string ref_path;
+        int64_t ref_stream = 0;
+        std::string tgt_path;
+        int64_t tgt_stream = 0;
+        std::string role;
+        bool separate = false;
+        // a job's analysis: the lines the Python app's step writes around the decode and the run
+        bool step_lines = false;
+        // called once the results' diagnosis is logged, before a delay is chosen from them
+        std::function<void(const analysis::Diagnosis &)> after_diagnosis;
+    };
+    Status correlate_pair(const PairWork &work, std::optional<EventCorrelation> &out, Error &error);
+    Status videodiff_pair(const std::string &ref_path, const std::string &tgt_path, std::optional<EventVideoDiff> &out, Error &error);
+
+    // analyze.cpp: the queue, a job's shell, the analysis step
+    struct StepOutcome;
+    Status run_queue(const std::vector<QueueEntry> &queue);
+    EventJobFinished analyze_job(const QueueEntry &entry, int64_t entry_at, int64_t job_at, int64_t number, int64_t total);
+    StepOutcome analysis_step(const jobs::Job &job);
 };
 
 } // namespace vsg

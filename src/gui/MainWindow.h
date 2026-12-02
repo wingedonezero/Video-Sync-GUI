@@ -67,6 +67,8 @@ class MainWindow : public QMainWindow {
         vsg::jobs::Job job;
         QString status;
         bool open = false; // its sources are shown
+        // what its last run left: the delays found, where it wrote, why it failed
+        QString delays, folder, logFile, error;
     };
     // One row at the top of the queue: a job added alone, or a batch.
     struct QueueEntry {
@@ -87,6 +89,12 @@ class MainWindow : public QMainWindow {
     // ---- the engine ----
     template <class Call> void ask(Call call); // one command, in the engine's thread
     void jobsDone(vsg::Status status);
+    void startAnalyze();                    // every job of the queue, top to bottom
+    void stopQueue();                       // the running job ends, the rest are not started
+    void jobStarted(const vsg::EventJobStarted &started);
+    void jobFinished(const vsg::EventJobFinished &finished);
+    void queueDone(vsg::Status status);
+    void showJob(Place place);              // a job's row brought up to date
     void openSettings();                    // asks the engine for every setting, then shows them
     void settingsListed(vsg::Status status);
     void settingsStored(vsg::Status status);
@@ -128,6 +136,10 @@ class MainWindow : public QMainWindow {
 
     QList<QueueEntry> queue_;
     bool filling_ = false;
+    bool running_ = false;  // the queue is being worked through: it cannot be changed meanwhile
+    bool stopping_ = false; // Stop was pressed
+    int analyzed_ = 0, failed_ = 0;
+    int stopAtJob_ = 0; // the tests: press Stop as this job (counted from 1) begins
     // a file's tracks, once read; and the files asked for, in the order asked
     QHash<QByteArray, QStringList> tracks_;
     QList<QByteArray> trackRequests_;
@@ -137,6 +149,8 @@ class MainWindow : public QMainWindow {
     QPlainTextEdit *details_ = nullptr;
     QPlainTextEdit *log_ = nullptr;
     QPushButton *removeButton_ = nullptr, *clearButton_ = nullptr, *upButton_ = nullptr, *downButton_ = nullptr;
+    QPushButton *addButton_ = nullptr, *settingsButton_ = nullptr, *analyzeButton_ = nullptr, *stopButton_ = nullptr;
+    QAction *add_ = nullptr, *settings_ = nullptr;
     QAction *remove_ = nullptr, *clear_ = nullptr, *up_ = nullptr, *down_ = nullptr;
     QAction *configure_ = nullptr, *copyLayout_ = nullptr, *pasteLayout_ = nullptr;
     QPointer<AddJobDialog> addDialog_;

@@ -27,6 +27,8 @@ double median(std::span<const double> values);
 // numpy.std (the whole set, not a sample of one): the square root of the
 // mean squared distance from the mean. Not a number for no values.
 double std(std::span<const double> values);
+// The same of 32-bit floats, worked out in 32 bits as numpy does it.
+float std(std::span<const float> values);
 
 } // namespace vsg::np
 

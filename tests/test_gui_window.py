@@ -81,12 +81,12 @@ def test_a_folder_becomes_a_batch_and_a_file_a_job_of_its_own(files, tmp_path):
     assert [Path(job["sources"][0][1]).name for job in engine["jobs"]] == ["Show - 01.mkv", "Show - 02.mkv", "show - 3.mkv", "Show - 10.mkv"]
     assert len(batch["tree"]) == 1 and batch["dialog"] is None
     top = batch["tree"][0]
-    assert top["cells"] == ["Show BD  (batch)", "4 job(s)", str(files / "Show BD")] and top["open"] and top["selected"]
-    assert [job["cells"] for job in top["children"]] == [[Path(job["sources"][0][1]).name, NEEDS, " + ".join(name for name, _ in job["sources"])]
+    assert top["cells"] == ["Show BD  (batch)", "4 job(s)", "", str(files / "Show BD")] and top["open"] and top["selected"]
+    assert [job["cells"] for job in top["children"]] == [[Path(job["sources"][0][1]).name, NEEDS, "", " + ".join(name for name, _ in job["sources"])]
                                                          for job in engine["jobs"]]
-    assert [job["cells"][2] for job in top["children"]] == ["Source 1 + Source 2", "Source 1", "Source 1", "Source 1 + Source 2"]
+    assert [job["cells"][3] for job in top["children"]] == ["Source 1 + Source 2", "Source 1", "Source 1", "Source 1 + Source 2"]
     # under a job, its sources with their paths
-    assert [[source["cells"] for source in job["children"]] for job in top["children"]] == [[[name, "", path] for name, path in job["sources"]]
+    assert [[source["cells"] for source in job["children"]] for job in top["children"]] == [[[name, "", "", path] for name, path in job["sources"]]
                                                                                            for job in engine["jobs"]]
     assert not any(job["open"] for job in top["children"])
     assert batch["queue_label"] == "Queue: 4 job(s), 1 batch(es)"
@@ -95,11 +95,11 @@ def test_a_folder_becomes_a_batch_and_a_file_a_job_of_its_own(files, tmp_path):
     # then the file: a row of its own after the batch, and the one selected now
     assert names(both) == [["Show BD  (batch)", ["Show - 01.mkv", "Show - 02.mkv", "show - 3.mkv", "Show - 10.mkv"]], "Movie BD.mkv"]
     single = both["tree"][1]
-    assert single["cells"] == ["Movie BD.mkv", NEEDS, "Source 1 + Source 2"] and single["selected"] and not both["tree"][0]["selected"]
-    assert [source["cells"] for source in single["children"]] == [["Source 1", "", str(files / "Movie" / "Movie BD.mkv")],
-                                                                 ["Source 2", "", str(files / "Movie" / "Movie DVD.mkv")]]
+    assert single["cells"] == ["Movie BD.mkv", NEEDS, "", "Source 1 + Source 2"] and single["selected"] and not both["tree"][0]["selected"]
+    assert [source["cells"] for source in single["children"]] == [["Source 1", "", "", str(files / "Movie" / "Movie BD.mkv")],
+                                                                 ["Source 2", "", "", str(files / "Movie" / "Movie DVD.mkv")]]
     assert both["queue_label"] == "Queue: 5 job(s), 1 batch(es)"
-    assert both["buttons"] == {"add": True, "remove": True, "clear": True, "up": True, "down": False, "settings": True, "analyze": False, "run": False,
+    assert both["buttons"] == {"add": True, "remove": True, "clear": True, "up": True, "down": False, "settings": True, "analyze": True, "run": False,
                                "stop": False}
 
 
@@ -125,7 +125,7 @@ def test_the_pop_up_says_why_nothing_was_added_and_stays_open(files, tmp_path):
 
 def test_a_source_left_out_is_a_warning_in_the_log(files, tmp_path):
     (state,) = window(tmp_path, [*drop(files / "Movie" / "Movie BD.mkv", files / "Show DVD"), dict(STATE)])
-    assert rows(state) == [[["Movie BD.mkv", NEEDS, "Source 1"], [[["Source 1", "", str(files / "Movie" / "Movie BD.mkv")]]]]]
+    assert rows(state) == [[["Movie BD.mkv", NEEDS, "", "Source 1"], [[["Source 1", "", "", str(files / "Movie" / "Movie BD.mkv")]]]]]
     assert "WARNING: Source 2 is left out" in state["log"] and "(#555)" in state["log"]
 
 

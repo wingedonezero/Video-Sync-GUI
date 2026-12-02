@@ -68,4 +68,16 @@ double std(std::span<const double> values) {
     return std::sqrt(sum(squared) / n);
 }
 
+float std(std::span<const float> values) {
+    if (values.empty()) return std::numeric_limits<float>::quiet_NaN();
+    const float n = static_cast<float>(values.size());
+    const float centre = sum(values) / n;
+    std::vector<float> squared(values.size());
+    for (size_t i = 0; i < values.size(); i++) {
+        const float d = values[i] - centre;
+        squared[i] = d * d;
+    }
+    return std::sqrt(sum(std::span<const float>(squared)) / n);
+}
+
 } // namespace vsg::np

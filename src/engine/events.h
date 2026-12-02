@@ -118,6 +118,35 @@ struct EventJobs {
     std::vector<jobs::Job> jobs;
 };
 
+// A job of the queue begins.                                (JSON "job_started")
+struct EventJobStarted {
+    int64_t entry = 0, job = 0;    // its place in the queue: which row, and which job of that row
+    int64_t number = 0, total = 0; // the how-manieth job of how many
+    std::string name;              // Source 1's file name
+    std::string folder;            // where the job writes
+    std::string log_file;          // its own log
+};
+
+// A job of the queue ended.                                 (JSON "job_finished")
+struct EventJobFinished {
+    int64_t entry = 0, job = 0;
+    std::string name;
+    std::string status; // "Analyzed", "Failed", "Stopped"
+    std::string error;  // why it failed
+    struct SourceDelay {
+        std::string source;
+        Ms delay{0};       // for mkvmerge
+        double raw_ms = 0; // unrounded
+    };
+    std::vector<SourceDelay> delays; // every source with a delay, Source 1 among them, by name
+    Ms global_shift{0};
+    double raw_global_shift_ms = 0;
+    // the sources whose delays come in steps: where correction would run, where it is switched
+    // off, and where it cannot run because the pair was separated
+    std::vector<std::string> stepping_sources, stepping_detected_disabled, stepping_detected_separated;
+    std::string folder, log_file;
+};
+
 // The tracks taken out of a file.                            (JSON "extracted")
 struct EventExtracted {
     std::vector<mux::ExtractedTrack> tracks;
@@ -322,7 +351,7 @@ struct EventResult {
 
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
-                 EventTrackList, EventFolders, EventJobs, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
+                 EventTrackList, EventFolders, EventJobs, EventJobStarted, EventJobFinished, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
                  EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
                  EventVideoComparison, EventFrameTable, EventToolOutput, EventResult>;
 

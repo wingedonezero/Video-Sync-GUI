@@ -32,6 +32,7 @@ class EngineHost : public QObject {
     void runJobs(const QStringList &fields);
     void runTrackList(const std::string &path, const std::string &role);
     void runSet(const QList<QPair<QString, QString>> &changes); // settings changed and written
+    void runAnalyze(const std::vector<vsg::Engine::QueueEntry> &queue); // every job of the queue analysed
 
   public Q_SLOTS:
     void start(); // reads the settings; ready() when the engine can take commands

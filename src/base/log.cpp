@@ -78,6 +78,7 @@ std::chrono::zoned_seconds now_here() {
 }
 
 std::string timestamp() { return std::format("{:%Y-%m-%d %H:%M:%S} ", now_here()); }
+std::string clock() { return std::format("[{:%H:%M:%S}] ", now_here()); }
 
 void to_terminal(const LogLine &line, bool verbose) {
     if (line.level == LogLevel::Detail && !verbose) return;
@@ -98,8 +99,8 @@ void to_terminal(const LogLine &line, bool verbose) {
     write_all(fd, text);
 }
 
-Result<int> open_append(const std::string &path) {
-    int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
+Result<int> open_append(const std::string &path, bool fresh = false) {
+    int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | (fresh ? O_TRUNC : 0), 0644);
     if (fd < 0) return fail(Msg::None, std::format("cannot open log file {}: {}", path, std::strerror(errno)));
     return fd;
 }
@@ -136,8 +137,9 @@ void deliver(const LogLine &line, bool terminal) {
                 s.early.push_back(timestamp() + text);
             }
         }
-        if (s.job_fd >= 0 && !detail) write_all(s.job_fd, text);
-        if (s.debug_fd >= 0) write_all(s.debug_fd, text);
+        // a job's log says when, to the second, as the Python app's does for most of its lines
+        if (s.job_fd >= 0 && !detail) write_all(s.job_fd, clock() + text);
+        if (s.debug_fd >= 0) write_all(s.debug_fd, clock() + text);
         if (!s.sink) {
             if (terminal) to_terminal(line, s.verbose);
             return;
@@ -276,12 +278,12 @@ Result<std::string> log_open_session_file(const std::string &folder, const std::
     return folder + "/" + mine.file;
 }
 
-Result<void> log_open_job_files(const std::string &path, const std::string &debug_path) {
-    auto job = open_append(path);
+Result<void> log_open_job_files(const std::string &path, const std::string &debug_path, bool fresh) {
+    auto job = open_append(path, fresh);
     if (!job) return std::unexpected(job.error());
     int debug = -1;
     if (!debug_path.empty()) {
-        auto d = open_append(debug_path);
+        auto d = open_append(debug_path, fresh);
         if (!d) {
             ::close(*job);
             return std::unexpected(d.error());
@@ -322,8 +324,8 @@ void log_app_ready() {
 
 void log_job_line(const std::string &text) {
     std::lock_guard lock(state().mutex);
-    if (state().job_fd >= 0) write_all(state().job_fd, text + "\n");
-    if (state().debug_fd >= 0) write_all(state().debug_fd, text + "\n");
+    if (state().job_fd >= 0) write_all(state().job_fd, clock() + text + "\n");
+    if (state().debug_fd >= 0) write_all(state().debug_fd, clock() + text + "\n");
 }
 
 void log_error(const Error &error) { log_line({LogLevel::Error, error.code, {}, error.text, false}); }

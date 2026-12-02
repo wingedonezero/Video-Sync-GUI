@@ -38,7 +38,7 @@
 
 namespace {
 
-enum Column { C_JOB, C_STATUS, C_SOURCES, C_COUNT };
+enum Column { C_JOB, C_STATUS, C_DELAYS, C_SOURCES, C_COUNT };
 const int kEntryRole = Qt::UserRole, kJobRole = Qt::UserRole + 1, kSourceRole = Qt::UserRole + 2;
 
 QString text(const std::string &s) { return QString::fromStdString(s); }
@@ -83,19 +83,26 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
     QPushButton *analyzeButton = button(tr("Analyze Only"), "analyze");
     QPushButton *runButton = button(tr("Run Queue"), "run");
     QPushButton *stopButton = button(tr("Stop"), "stop");
-    for (QPushButton *later : {analyzeButton, runButton, stopButton}) {
-        later->setEnabled(false);
-        later->setToolTip(tr("Not built yet"));
-    }
+    runButton->setEnabled(false);
+    runButton->setToolTip(tr("Not built yet"));
+    analyzeButton->setToolTip(tr("Measure the delay of every other source against Source 1, for every job of the queue.\nNothing is extracted or merged."));
+    stopButton->setToolTip(tr("End the job that is running and start no other."));
+    addButton_ = addButton;
+    settingsButton_ = settingsButton;
+    analyzeButton_ = analyzeButton;
+    stopButton_ = stopButton;
+    connect(analyzeButton, &QPushButton::clicked, this, &MainWindow::startAnalyze);
+    connect(stopButton, &QPushButton::clicked, this, &MainWindow::stopQueue);
 
     // ---- the queue ----
     tree_ = new QTreeWidget;
     tree_->setColumnCount(C_COUNT);
-    tree_->setHeaderLabels({tr("Job"), tr("Status"), tr("Sources")});
+    tree_->setHeaderLabels({tr("Job"), tr("Status"), tr("Delays"), tr("Sources")});
     tree_->header()->setSectionResizeMode(QHeaderView::Interactive);
     tree_->header()->setStretchLastSection(true);
-    tree_->setColumnWidth(C_JOB, 460);
-    tree_->setColumnWidth(C_STATUS, 180);
+    tree_->setColumnWidth(C_JOB, 380);
+    tree_->setColumnWidth(C_STATUS, 170);
+    tree_->setColumnWidth(C_DELAYS, 260);
     tree_->setSelectionMode(QAbstractItemView::ExtendedSelection);
     tree_->setUniformRowHeights(true);
     tree_->setTextElideMode(Qt::ElideMiddle);
@@ -170,6 +177,8 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
 
     QMenu *tools = menuBar()->addMenu(tr("&Tools"));
     QAction *settings = tools->addAction(tr("&Settings…"));
+    settings_ = settings;
+    add_ = add;
     connect(settings, &QAction::triggered, this, &MainWindow::openSettings);
     connect(settingsButton, &QPushButton::clicked, this, &MainWindow::openSettings);
     tools->addSeparator();
@@ -313,6 +322,14 @@ void MainWindow::onEvent(const vsg::Event &event) {
         }
         if (settingsDialog_) settingsDialog_->stored(text(setting->name), text(setting->value));
     }
+    if (const auto *started = std::get_if<vsg::EventJobStarted>(&event)) {
+        jobStarted(*started); // the row shows it; the job's own lines follow in the log
+        return;
+    }
+    if (const auto *finished = std::get_if<vsg::EventJobFinished>(&event)) {
+        jobFinished(*finished);
+        return;
+    }
     if (const auto *list = std::get_if<vsg::EventTrackList>(&event)) {
         tracksArrived(*list); // the details panel shows them
         return;
@@ -339,6 +356,7 @@ void MainWindow::onEvent(const vsg::Event &event) {
         if (result->command == "set") settingsStored(result->status);
         errors_.clear();
         updateStatus();
+        if (result->command == "analyze") queueDone(result->status);
         if (start_.smokeTest) QApplication::exit(result->status == vsg::Status::Ok ? 0 : 1);
         if (testing_) scheduleTest();
         return;
@@ -358,6 +376,93 @@ void MainWindow::jobsDone(vsg::Status status) {
         addToQueue(*found);
         addDialog_->accept();
     }
+}
+
+// ---------------------------------------------------------- running the queue
+
+void MainWindow::startAnalyze() {
+    if (running_ || !ready_ || queue_.isEmpty()) return;
+    std::vector<vsg::Engine::QueueEntry> queue;
+    for (QueueEntry &entry : queue_) {
+        vsg::Engine::QueueEntry one;
+        one.batch = entry.batch;
+        for (QueueJob &job : entry.jobs) {
+            one.jobs.push_back(job.job);
+            job.status = tr("Waiting");
+            job.delays.clear();
+            job.error.clear();
+        }
+        queue.push_back(std::move(one));
+    }
+    running_ = true;
+    stopping_ = false;
+    analyzed_ = failed_ = 0;
+    QList<Place> selected;
+    for (const QTreeWidgetItem *item : tree_->selectedItems()) selected.append(placeOf(item));
+    fillTree(selected);
+    ask([host = host_, queue] { host->runAnalyze(queue); });
+}
+
+void MainWindow::stopQueue() {
+    if (!running_ || stopping_) return;
+    stopping_ = true;
+    host_->cancel();
+    updateControls();
+    statusBar()->showMessage(tr("Stopping…"));
+}
+
+void MainWindow::showJob(Place place) {
+    QTreeWidgetItem *row = itemAt(place);
+    if (!row) return;
+    const QueueJob &job = queue_[place.entry].jobs[place.job];
+    row->setText(C_STATUS, job.status);
+    row->setText(C_DELAYS, job.delays);
+    row->setToolTip(C_STATUS, job.error);
+    updateDetails();
+}
+
+void MainWindow::jobStarted(const vsg::EventJobStarted &started) {
+    const Place place{static_cast<int>(started.entry), static_cast<int>(started.job), -1};
+    if (place.entry >= count(queue_) || place.job >= count(queue_[place.entry].jobs)) return;
+    QueueJob &job = queue_[place.entry].jobs[place.job];
+    job.status = tr("Analyzing…");
+    job.folder = text(started.folder);
+    job.logFile = text(started.log_file);
+    showJob(place);
+    if (QTreeWidgetItem *row = itemAt(place)) tree_->scrollToItem(row);
+    if (stopAtJob_ > 0 && started.number == stopAtJob_) stopQueue(); // (the tests)
+}
+
+void MainWindow::jobFinished(const vsg::EventJobFinished &finished) {
+    const Place place{static_cast<int>(finished.entry), static_cast<int>(finished.job), -1};
+    if (place.entry >= count(queue_) || place.job >= count(queue_[place.entry].jobs)) return;
+    QueueJob &job = queue_[place.entry].jobs[place.job];
+    job.status = text(finished.status);
+    job.error = text(finished.error);
+    QStringList delays;
+    for (const vsg::EventJobFinished::SourceDelay &delay : finished.delays)
+        if (delay.source != "Source 1") delays.append(QStringLiteral("%1: %2%3 ms").arg(text(delay.source), delay.delay.value >= 0 ? QStringLiteral("+") : QString()).arg(delay.delay.value));
+    job.delays = delays.join(QStringLiteral(",  "));
+    if (finished.status == "Analyzed") {
+        ++analyzed_;
+        if (finished.delays.empty()) job.delays = tr("(only Source 1)");
+    }
+    if (finished.status == "Failed") ++failed_;
+    showJob(place);
+}
+
+void MainWindow::queueDone(vsg::Status status) {
+    running_ = false;
+    stopping_ = false;
+    // what was not reached keeps saying so
+    for (QueueEntry &entry : queue_)
+        for (QueueJob &job : entry.jobs)
+            if (job.status == tr("Waiting")) job.status = tr("Not run");
+    QList<Place> selected;
+    for (const QTreeWidgetItem *item : tree_->selectedItems()) selected.append(placeOf(item));
+    fillTree(selected);
+    statusBar()->showMessage(status == vsg::Status::Cancelled ? tr("Stopped: %1 analyzed, %2 failed").arg(analyzed_).arg(failed_)
+                                                               : tr("Done: %1 analyzed, %2 failed").arg(analyzed_).arg(failed_));
 }
 
 void MainWindow::openSettings() {
@@ -423,7 +528,12 @@ void MainWindow::addToQueue(const vsg::EventJobs &found) {
     QueueEntry entry;
     entry.batch = found.batch;
     entry.folder = text(found.folder);
-    for (const vsg::jobs::Job &job : found.jobs) entry.jobs.append({job, tr("Needs Configuration"), false});
+    for (const vsg::jobs::Job &job : found.jobs) {
+        QueueJob added;
+        added.job = job;
+        added.status = tr("Needs Configuration");
+        entry.jobs.append(std::move(added));
+    }
     queue_.append(std::move(entry));
     const int at = count(queue_) - 1;
     fillTree({found.batch ? Place{at, -1, -1} : Place{at, 0, -1}});
@@ -526,6 +636,8 @@ void MainWindow::fillTree(const QList<Place> &select) {
             }
             row->setText(C_JOB, job.job.sources.empty() ? QString() : nameOf(text(job.job.sources.front().path)));
             row->setText(C_STATUS, job.status);
+            row->setText(C_DELAYS, job.delays);
+            row->setToolTip(C_STATUS, job.error);
             row->setText(C_SOURCES, names.join(QStringLiteral(" + ")));
             row->setToolTip(C_JOB, paths.join(QLatin1Char('\n')));
             row->setToolTip(C_SOURCES, paths.join(QLatin1Char('\n')));
@@ -580,14 +692,22 @@ void MainWindow::updateControls() {
             down = at + 1 < size;
         }
     }
-    removeButton_->setEnabled(any);
-    remove_->setEnabled(any);
-    clearButton_->setEnabled(!queue_.isEmpty());
-    clear_->setEnabled(!queue_.isEmpty());
-    upButton_->setEnabled(up);
-    up_->setEnabled(up);
-    downButton_->setEnabled(down);
-    down_->setEnabled(down);
+    // while the queue is worked through it stays as it is: only Stop is left
+    const bool free = !running_;
+    removeButton_->setEnabled(free && any);
+    remove_->setEnabled(free && any);
+    clearButton_->setEnabled(free && !queue_.isEmpty());
+    clear_->setEnabled(free && !queue_.isEmpty());
+    upButton_->setEnabled(free && up);
+    up_->setEnabled(free && up);
+    downButton_->setEnabled(free && down);
+    down_->setEnabled(free && down);
+    addButton_->setEnabled(free);
+    add_->setEnabled(free);
+    settingsButton_->setEnabled(free);
+    settings_->setEnabled(free);
+    analyzeButton_->setEnabled(free && ready_ && !queue_.isEmpty());
+    stopButton_->setEnabled(running_ && !stopping_);
 }
 
 void MainWindow::updateQueueLabel() {
@@ -625,8 +745,12 @@ void MainWindow::updateDetails() {
         }
     } else if (place.source < 0) {
         const QueueJob &job = entry.jobs[place.job];
-        lines << tr("Job: %1").arg(nameOf(text(job.job.sources.front().path))) << tr("Status: %1").arg(job.status) << QString();
+        lines << tr("Job: %1").arg(nameOf(text(job.job.sources.front().path))) << tr("Status: %1").arg(job.status);
+        if (!job.delays.isEmpty()) lines << tr("Delays: %1").arg(job.delays);
+        if (!job.error.isEmpty()) lines << QString() << job.error;
+        lines << QString();
         for (const vsg::jobs::Source &source : job.job.sources) lines << QStringLiteral("%1: %2").arg(text(source.name), text(source.path));
+        if (!job.logFile.isEmpty()) lines << QString() << tr("Folder: %1").arg(job.folder) << tr("Log: %1").arg(job.logFile);
     } else {
         const vsg::jobs::Source &source = entry.jobs[place.job].job.sources[static_cast<size_t>(place.source)];
         lines << text(source.name) << text(source.path) << QString();
@@ -755,6 +879,11 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
     if (what == QLatin1String("close-settings")) {
         if (!settingsDialog_) return false;
         settingsDialog_->reject();
+        return true;
+    }
+    if (what == QLatin1String("stop-at")) {
+        // Stop pressed as that job of the next run begins (counted from 1)
+        stopAtJob_ = step.value(QStringLiteral("job")).toInt();
         return true;
     }
     if (what == QLatin1String("press")) {

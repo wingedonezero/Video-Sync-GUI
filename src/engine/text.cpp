@@ -110,6 +110,21 @@ std::string text_of(const EventJobs &e) {
     return out;
 }
 
+std::string text_of(const EventJobStarted &e) {
+    return std::format("job {} of {}: {}\n  folder: {}\n  log:    {}", e.number, e.total, e.name, e.folder, e.log_file);
+}
+
+std::string text_of(const EventJobFinished &e) {
+    std::string out = std::format("{}: {}", e.name, e.status);
+    if (!e.error.empty()) out += std::format("\n  {}", e.error.substr(0, e.error.find('\n')));
+    for (const EventJobFinished::SourceDelay &d : e.delays) out += std::format("\n  {}: {:+d} ms (raw {:+.6f})", d.source, d.delay.value, d.raw_ms);
+    if (!e.delays.empty()) out += std::format("\n  global shift: +{} ms", e.global_shift.value);
+    for (const std::string &source : e.stepping_sources) out += std::format("\n  {}: delays in steps", source);
+    for (const std::string &source : e.stepping_detected_disabled) out += std::format("\n  {}: delays in steps (correction is off)", source);
+    for (const std::string &source : e.stepping_detected_separated) out += std::format("\n  {}: delays in steps (separated: no correction)", source);
+    return out;
+}
+
 std::string text_of(const EventExtracted &e) {
     std::string out = std::format("extracted {} track(s):", e.tracks.size());
     for (const mux::ExtractedTrack &t : e.tracks) out += std::format("\n  #{} {} -> {}", t.id, t.type, t.path);

@@ -70,6 +70,7 @@ Started 2026-11-13.
 | GUI, step 1. Which files make a job, and the main window with its queue (`src/jobs/discover`: a new module; `src/gui`) | `vsg jobs <source 1> [<source 2> ...]`, `Engine::jobs`, `EventJobs`: a file for Source 1 gives one job with every other source that is a file; a folder gives a batch, a job for every video in it with the files of the same name from the other folders; the jobs in the order the queue shows them (numbers in a name by value, letters without case). The main window (`vsg-gui`): the queue as a tree (a job added alone is a row; a batch is one row that opens into its jobs and stays together), the add pop-up (opened by the button, by a file or folder dropped on the window, or by paths on the command line), remove, clear, move up and down, a details panel (a source's tracks from `Engine::track_list`), the log; Qt's own messages into the log and the app log. Run queue, Analyze only, Stop, Settings, Configure and the layout actions are on the window, switched off. **Same as the Python app's `discover_jobs`, add-job dialog and queue order on 52 cases (507 jobs) over a made tree of 406 files, folders, links and pipes** |
 | GUI, step 2. The folders and the app log (`src/base/folders`, `src/base/log`) | `vsg folders [make]`, `Engine::folders`, `EventFolders`: every folder the app keeps things in, from one place (`resolve_folders`): `.config` next to the programs (the settings file `vsg.toml`, `logs`, `ocr`, `fonts`, `models`), `sync_output` and `temp_work` beside it; the settings `paths.output_folder` and `paths.temp_root`. The window makes its folders when it opens, as the Python app does. The app log is apart from what a command does: the command line adds to one `logs/vsg.log` (the run's first line, warnings and errors, how the command ended; put aside at 2 MB, three old files kept), the window starts a file of its own at every start (`logs/vsg-gui_<date>_<time>.log`, the newest ten kept). In it too: what Qt and libraries say, and what anything writes straight to the terminal (`log_capture_stderr`), also the last words before a crash. `--log <file>` keeps a command's whole run (its lines and its results) in a file. Not a port: the Python app has no app log |
 | GUI, step 3. The settings window (`src/gui/SettingsDialog`, `SettingsLayout`, `settings_layout.inc`) and `vsg set` | The window is the Python app's options window, tab by tab: its eight tabs, its groups, its headings, its rows and their labels, in its order (the layout table is made from the Python window itself). A row the engine has a setting for is a control that changes it (a tick box, a list, a number box, a text field with a Browse button for a folder or a program), with the engine's help as its tip; a row it has none for is greyed out and carries the Python window's tip, and every tab says how many of its rows are not built. The settings the Python window has no control for (the tools, the model folders, the GPU, VideoDiff, a few more) are in the tab each belongs to. Save stores through the engine (`Engine::set_settings`); what the engine refuses is said in the window, which stays open. `vsg set <group.key> <value> ...` does the same from the command line; a setting reports its range. **The window's rows are the Python window's on all 141 controls of its 8 tabs; every one of the engine's 99 settings is in it once.** 78 of the 141 are built, 63 are not (the list is in `tests/test_gui_settings.py`, `NOT_BUILT`) |
+| GUI, step 4. A job's analysis: `vsg analyze`, Analyze Only and Stop (`src/engine/analyze.cpp`: the first step and the job's shell) | `vsg analyze <source 1> <source 2> ...`, `Engine::analyze` (a queue of jobs, top to bottom), `EventJobStarted`, `EventJobFinished`. For each job: its folder under the output folder and its own log there (every line with the time of day), the tools checked, its work folder under the temp folder (gone when the job ends), then the analysis step: the sync mode, Source 1's container delays, each source's audio track by the language settings, the measurement (`correlate`'s, or VideoDiff's when that is the method), stepping and drift notes, the delay chain, the global shift, the final delays. In the window: Analyze Only runs the queue, each row shows its status and its delays, Stop ends the running job and starts no other. Four settings added (`analysis.sync_mode`, `lang_source1`, `lang_others`, `stepping_enabled`) and VideoDiff as a method. **Same as the Python app's own job run to analyse only (`JobPipeline.run_job`, as its Analyze Only does) on 20 cases over made files: every log line in the same order and every delay; 16 analysed, 4 failed as there** |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -222,8 +223,8 @@ first, so the rewrite is nearly whole, then come back to these.
   it; its test runs only against a release build. `./build.sh` has no
   one-step "test the release build" yet.
 - **No orchestrator or step yet**: they arrive with the first real step.
-- **The main window**: Run queue, Analyze only, Stop, Configure, Copy
-  and Paste Layout are there and switched off.
+- **The main window**: Run queue, Configure, Copy and Paste Layout are
+  there and switched off.
   The queue is not kept between runs; rows are moved with the buttons,
   not by dragging; a job's status is always "Needs Configuration" (it is
   the layouts that say otherwise).
@@ -239,14 +240,26 @@ first, so the rewrite is nearly whole, then come back to these.
   Python app writes into the job's output folder (`<Source 1's name>.log`);
   the batch reports, which it writes to its `logs_folder` setting
   (`.config/logs`): that setting has no native one yet.
+- **Around a job's analysis, not there yet** (maintainer, 2026-12-02:
+  the step, the logging and the folders first): the batch report the
+  Python app writes to its reports folder and its "batch finished"
+  window with the Show Report button (the native run logs a summary of
+  how many jobs went well and how many failed); the audit trail file of
+  timing values in the job's work folder; the debug output folders; the
+  per-source choices of the source settings window (which track of a
+  source is correlated, source separation for a source), without which
+  no pair is separated in a job; with a layout, the first segment of a
+  stepped source as its delay and the data kept for the correction; the
+  status line "Analyzed" lasting beyond the run (a row's status and
+  delays are the window's until the queue is changed).
 - **63 of the Python options window's 141 settings have no native
-  setting yet**; the settings window shows each greyed out, and
-  `NOT_BUILT` in `tests/test_gui_settings.py` is the list, which the test
-  keeps true. By tab: Storage & Tools 4 (reports folder, VideoDiff path,
-  FFmpeg folder, OCR custom word list), Analysis 5 (run in a subprocess,
-  the two language choices, the sync mode, log audio drift), Stepping
-  Correction 27 (everything but detection and cluster quality: the
-  correction itself is piece 8), Subtitles 10 (sync mode, rounding, clamp
+  setting yet** (59 since the analysis step, 2026-12-02); the settings
+  window shows each greyed out, and `NOT_BUILT` in
+  `tests/test_gui_settings.py` is the list, which the test keeps true.
+  By tab: Storage & Tools 4 (reports folder, VideoDiff path, FFmpeg
+  folder, OCR custom word list), Analysis 2 (run in a subprocess, log
+  audio drift), Stepping Correction 26 (everything but detection,
+  cluster quality and the switch itself: the correction is piece 8), Subtitles 10 (sync mode, rounding, clamp
   to the video's end, raw values, SSIM input size, run in a subprocess,
   the three audits and reports), Chapters 5 (all), OCR 5 (enabled, the
   two engines, language, output format), Merge Behavior 4 (trim audio to
@@ -1063,6 +1076,26 @@ a mistake or a doubtful choice. None is changed without a decision.
     paths.
 118. **A video is a file ending .mkv, .mp4 or .m4v** in any case; a name
     that is only the ending (".mkv") is none.
+119. **A language given in two letters picks one track for the choice and
+    another for the decode.** The analysis language "en" is made "eng"
+    where the track to decode is looked for, but compared as it is where
+    the track is chosen for its container delay and, for the other
+    sources, for the track to measure: there "en" matches no track and
+    the first one is taken. With a file whose first track is not the
+    English one the two disagree (in the reference case the job fails:
+    the two tracks measured have nothing in common).
+120. **"Analysis Complete (No Merge)" is logged twice**: by the step
+    runner and by the job.
+121. **A source that mkvmerge finds no audio in is set aside with a
+    warning** and the job goes on without a delay for it; so is a file
+    that is no media file. When that source is Source 1 the job fails
+    ("Could not locate required audio streams for correlation.").
+122. **A job that is only analysed chooses no tracks**, so no source
+    "gives audio": in positive-only mode no global shift is applied (the
+    step says "subtitle-only exception"), and a stepped source keeps the
+    delay its delay mode gives, with stepping correction on or off.
+123. **The sources are taken in the order of their names as text**, so
+    "Source 10" comes before "Source 2".
 
 ### Fixed here: the Python app is wrong
 
@@ -1188,6 +1221,28 @@ gives what the Python app gives).
 
 ### Differences from the Python app, on purpose
 
+- **A job added alone writes into a folder of its own** under the output
+  folder, named after its Source 1 file (maintainer, 2026-12-02); the
+  Python app puts a single job's files straight into the output folder,
+  where the logs and debug files of two single jobs mix. A batch has its
+  folder as there, named after the folder its Source 1 files are in;
+  here a batch is a row of the queue (a folder that was added), so a
+  folder with one video is a batch too, and a queue of several rows
+  gives each its own folder (the Python app decides once for the whole
+  run, by whether it has more than one job).
+- **A job's log has the time of day in front of every line**; the Python
+  app's has it in front of the lines its tool runner logs and not of the
+  others. A warning is marked as one and carries its message number.
+  Lines keep the spaces they begin with (the Python job log loses them).
+- **Stop ends the job that is running**; the Python app can only be
+  stopped between two jobs. The stopped job's row says "Stopped", the
+  ones after it "Not run".
+- **The measurement always runs in the GPU worker**, a process of its
+  own; the Python app has a setting for that (on by default). The job
+  logs the line the Python app logs when it is on.
+- **After the jobs the log has a short summary** (how many went well,
+  how many failed, how many were not run); the Python app's comes from
+  its report, with a count of jobs with warnings.
 - **The settings window has rows the Python one has not**: the paths of
   the tools, the fonts and OCR folders, the model folders, the GPU, the
   VideoDiff numbers and a few more are settings of the Python app (or of
@@ -1907,6 +1962,44 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 - **zimg releases**: 3.0.5 (2023-06, the system's) and 3.0.6 (2025-08:
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
+
+#### GUI, step 4: the analysis step, notes (2026-12-02)
+
+- **The first step, and the job's shell with it.** `src/engine/analyze.cpp`
+  holds the queue's loop (the Python worker's), a job's shell (the
+  Python job's: folder, log, tools, work folder, the step, the lines
+  around it) and the analysis step. The step calls what was ported
+  before (`src/analysis`: track choice, container delays, the delay
+  chain, the global shift; the measurement itself is the `correlate`
+  command's, now a function both use: `Engine::correlate_pair`, and
+  `videodiff_pair`). A failure inside comes back as its error and the
+  job words it as the Python app does ("[FATAL] Analysis phase failed:
+  ...").
+- **The reference is the Python job itself**: `tests/reference/gen_analyze.py`
+  calls `JobPipeline.run_job(and_merge=False)` on files made by
+  `analyze_media.py` (noise moved by known amounts, PCM in Matroska,
+  with container delays, languages, a step, a file without audio, one
+  that is no media) and keeps every line it logs and its result. The
+  first comparison had 17 of 19 cases the same to the line; the other
+  two were the reference's: the Python app had decoded the pictures with
+  another FFmpeg (it is given ours now, as its FFmpeg folder setting
+  would), and one case passed a file the job discovery never lets
+  through.
+- **What a comparison sets aside**: the lines that run a program, the
+  "[Tools]" lines, the time of day, how long the windows took, the
+  audit trail's lines, and the native run's one line saying the
+  measurement has its own process.
+- **numpy's spread of 32-bit audio** (`np::std` of floats, worked out in
+  32 bits) was added for the step's "[DECODE DEBUG]" lines; they match
+  the Python app's to the last digit shown.
+- **`--log <file>` and a job's own log** are one stream: with `--log`
+  the job's lines go to that file and the job's folder gets no log.
+- **A warning of a job is in the app log too** (the rule that warnings
+  and errors always are); the job's other lines are not.
+- **In the window** the queue cannot be changed while it is worked
+  through. The test step "stop-at" presses Stop as a given job begins.
+- **12 rules broken on purpose; all fail a test.** Whole suite,
+  debug build: 1,816 passed, 2 skipped.
 
 #### GUI, step 3: the settings window, notes (2026-12-02)
 

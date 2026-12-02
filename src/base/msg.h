@@ -66,6 +66,11 @@ enum class Msg : int {
     JobsSourcesMixed = 553,           // Source 1 is a folder and another source is a file
     JobsSourceUnreadable = 554,       // a source's path or folder cannot be looked at (no permission, a read error)
     JobsSourceLeftOut = 555,          // Source 1 is a file and another source is no file: it is in no job
+    JobToolMissing = 560,             // a program every job needs was not found
+    JobFolderFailed = 561,            // a job's folder or its log could not be made
+    JobFailed = 562,                  // a job ended without its result (the line says why)
+    JobStopped = 563,                 // the queue was stopped: the running job was ended and the rest not started
+    AnalysisSourceSkipped = 564,      // a source could not be analysed (no track list, no audio track) and has no delay
 
     // 600: audio
     AudioPlanInvalid = 600,

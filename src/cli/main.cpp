@@ -43,6 +43,12 @@ commands:
   folders [make]             where the app keeps things (settings, logs, output, work files,
                              OCR lists, fonts, models) and which folders are there; with
                              make, the ones the window makes when it opens are made
+  analyze <source 1> <source 2> [<source 3> ...]
+                             a job's first step for the jobs these sources give (see jobs): the
+                             delay of every other source against Source 1, by their audio (or by
+                             their pictures when the method set is VideoDiff). Each job gets a
+                             folder under the output folder and its own log there. Nothing is
+                             extracted or merged
   extract <file> <folder>    extract tracks into a folder (--role, --tracks)
   attachments <file> <folder>
                              extract the font attachments into a folder (--role)
@@ -632,6 +638,31 @@ json to_json(const vsg::EventFolders &e) {
     return {{"event", "folders"}, {"settings_file", e.settings_file}, {"folders", std::move(folders)}};
 }
 
+json to_json(const vsg::EventJobStarted &e) {
+    return {{"event", "job_started"}, {"entry", e.entry}, {"job", e.job},   {"number", e.number},
+            {"total", e.total},       {"name", e.name},   {"folder", e.folder}, {"log_file", e.log_file}};
+}
+
+json to_json(const vsg::EventJobFinished &e) {
+    json delays = json::array();
+    for (const vsg::EventJobFinished::SourceDelay &d : e.delays)
+        delays.push_back({{"source", d.source}, {"delay_ms", d.delay.value}, {"raw_ms", d.raw_ms}});
+    return {{"event", "job_finished"},
+            {"entry", e.entry},
+            {"job", e.job},
+            {"name", e.name},
+            {"status", e.status},
+            {"error", e.error},
+            {"delays", std::move(delays)},
+            {"global_shift_ms", e.global_shift.value},
+            {"raw_global_shift_ms", e.raw_global_shift_ms},
+            {"stepping_sources", e.stepping_sources},
+            {"stepping_detected_disabled", e.stepping_detected_disabled},
+            {"stepping_detected_separated", e.stepping_detected_separated},
+            {"folder", e.folder},
+            {"log_file", e.log_file}};
+}
+
 json to_json(const vsg::EventJobs &e) {
     json jobs = json::array();
     for (const vsg::jobs::Job &job : e.jobs) {
@@ -716,6 +747,7 @@ const Command kCommands[] = {
     {"tracks", 1, 1, "tracks takes one file"},
     {"track-list", 1, 1, "track-list takes one file"},
     {"folders", 0, 1, "folders takes nothing, or the word make"},
+    {"analyze", 1, 64, "analyze takes Source 1 and the other sources (each a file or a folder)"},
     {"jobs", 0, 64, "jobs takes Source 1 and, if wanted, more sources (each a file or a folder)"},
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
@@ -924,6 +956,7 @@ int main(int argc, char **argv) {
     if (command == "tracks") status = engine.tracks(args[0]);
     if (command == "track-list") status = engine.track_list(args[0], role);
     if (command == "jobs") status = engine.jobs(args);
+    if (command == "analyze") status = engine.analyze_sources(args);
     if (command == "folders") {
         if (!args.empty() && args[0] != "make") return usage_error(known->usage);
         status = engine.folders(!args.empty());

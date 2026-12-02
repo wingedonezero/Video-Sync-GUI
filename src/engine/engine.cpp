@@ -1,5 +1,6 @@
 #include "engine/engine.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <cmath>
@@ -16,6 +17,7 @@
 #include "base/crash.h"
 #include "base/folders.h"
 #include "base/log.h"
+#include "base/npmath.h"
 #include "base/process.h"
 #include "base/pytext.h"
 #include "analysis/decode.h"
@@ -639,10 +641,35 @@ bool Engine::separate_pair(std::vector<float> &ref, std::vector<float> &tgt, int
 Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const std::string &tgt_path, int64_t tgt_stream,
                          const std::string &role, bool separate) {
     begin();
-    const auto failed = [this](const Error &error) {
-        log_error(error);
+    if (settings_.get_text("analysis.correlation_method") == "VideoDiff") {
+        log_msg(Msg::UsageError, LogLevel::Error, "The method set is VideoDiff, which measures two videos: use the videodiff command");
         return finish("correlate", Status::Failed);
+    }
+    PairWork work;
+    work.ref_path = ref_path;
+    work.ref_stream = ref_stream;
+    work.tgt_path = tgt_path;
+    work.tgt_stream = tgt_stream;
+    work.role = role;
+    work.separate = separate;
+    std::optional<EventCorrelation> event;
+    Error error;
+    const Status status = correlate_pair(work, event, error);
+    if (status == Status::Failed) log_error(error);
+    if (status != Status::Ok || !event) return finish("correlate", status);
+    send(*event);
+    return finish("correlate", event->delay ? Status::Ok : Status::Failed);
+}
+
+Status Engine::correlate_pair(const PairWork &work, std::optional<EventCorrelation> &out, Error &error) {
+    const std::string &ref_path = work.ref_path, &tgt_path = work.tgt_path, &role = work.role;
+    const int64_t ref_stream = work.ref_stream, tgt_stream = work.tgt_stream;
+    const bool separate = work.separate;
+    const auto failed = [&error](const Error &why) {
+        error = why;
+        return Status::Failed;
     };
+    const auto say = [](std::string text) { log_line({LogLevel::Info, Msg::None, {}, std::move(text), false}); };
     const auto log_notes = [](std::vector<analysis::Note> &notes) {
         for (analysis::Note &note : notes) log_line({note.level, note.code, {}, std::move(note.text), false});
     };
@@ -650,12 +677,27 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
 
     // Both streams as the correlation gets them, then the filter the settings name.
     const bool use_soxr = settings_.get_bool("analysis.use_soxr");
+    if (work.step_lines) say(std::format("[DECODE DEBUG] Decoding ref: -map 0:a:{} from {}", ref_stream, py::path_name(ref_path)));
     auto ref = analysis::decode_audio(ref_path, ref_stream, rate, use_soxr, tool_path("ffmpeg", true), &cancel_);
     if (!ref) return failed(ref.error());
     log_notes(ref->log);
+    if (work.step_lines) say(std::format("[DECODE DEBUG] Decoding tgt: -map 0:a:{} from {}", tgt_stream, py::path_name(tgt_path)));
     auto tgt = analysis::decode_audio(tgt_path, tgt_stream, rate, use_soxr, tool_path("ffmpeg", true), &cancel_);
     if (!tgt) return failed(tgt.error());
     log_notes(tgt->log);
+    if (work.step_lines) {
+        // what was decoded, as numpy describes an array of 32-bit floats
+        const auto stats = [&say](const char *name, const std::vector<float> &pcm) {
+            if (pcm.empty()) return; // (numpy has no least or greatest of nothing: the Python app stops there)
+            const auto [low, high] = std::minmax_element(pcm.begin(), pcm.end());
+            say(std::format("[DECODE DEBUG] {}: shape=({},), min={:.6f}, max={:.6f}, std={:.6f}", name, pcm.size(), static_cast<double>(*low),
+                            static_cast<double>(*high), static_cast<double>(np::std(std::span<const float>(pcm)))));
+        };
+        if (ref->samples.empty() || tgt->samples.empty())
+            return failed(Error{Msg::AnalysisWorkerResultInvalid, "zero-size array to reduction operation minimum which has no identity"});
+        stats("ref_pcm", ref->samples);
+        stats("tgt_pcm", tgt->samples);
+    }
 
     // Source separation, for a pair that asks for it when a mode is set. The
     // method and the delay mode for separated pairs are then used whether or
@@ -667,7 +709,7 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
     if (source_separated) {
         separation = EventCorrelation::Separation{separation_mode, settings_.get_text("analysis.source_separation_model"), false};
         separation->applied = separate_pair(ref->samples, tgt->samples, rate, separation_target, separation->model, role);
-        if (cancel_.load()) return finish("correlate", Status::Cancelled);
+        if (cancel_.load()) return Status::Cancelled;
     }
 
     analysis::FilterSettings filter;
@@ -679,6 +721,8 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
     filter.filter_lowpass_taps = settings_.get_int("analysis.filter_lowpass_taps");
     std::vector<analysis::Note> filter_log = analysis::apply_filtering(ref->samples, tgt->samples, rate, filter);
     log_notes(filter_log);
+    // (the measurement always runs in the worker, a process of its own; a job says so, as the Python app's does)
+    if (work.step_lines) say("[Correlation] Running dense correlation in subprocess (GPU isolation)...");
 
     // The audio goes into shared memory, where the worker reads it without a
     // copy; each block is gone when this command ends.
@@ -719,7 +763,7 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
                                    settings_.get_number("analysis.scan_end_percentage"));
     if (!plan) return failed(plan.error());
     log_notes(plan->log);
-    if (cancel_.load()) return finish("correlate", Status::Cancelled);
+    if (cancel_.load()) return Status::Cancelled;
 
     // The worker measures every window that is not silent, with every method.
     const size_t active = plan->active.starts.size();
@@ -764,11 +808,11 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
             if (!result.is_object() || !result.contains("runs") || result["runs"].size() != values.size()) return;
             device = result.value("device", "");
             // (a value that is not a number arrives as null)
-            const auto numbers = [active](const nlohmann::json &list, std::vector<double> &out) {
+            const auto numbers = [active](const nlohmann::json &list, std::vector<double> &into) {
                 if (!list.is_array() || list.size() != active) return false;
                 for (const nlohmann::json &v : list) {
                     if (!v.is_number() && !v.is_null()) return false;
-                    out.push_back(v.is_null() ? std::nan("") : v.get<double>());
+                    into.push_back(v.is_null() ? std::nan("") : v.get<double>());
                 }
                 return true;
             };
@@ -780,6 +824,7 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
         };
         auto ran = run_gpu_worker({"correlate", request_block->path()}, static_cast<int>(settings_.get_int("gpu.device")), cancel_,
                                   callbacks);
+        if (cancel_.load()) return Status::Cancelled;
         if (!ran) return failed(ran.error());
         if (!valid) return failed(Error{Msg::AnalysisWorkerResultInvalid, "the GPU worker's result is not what was asked for"});
     }
@@ -827,6 +872,7 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
     event.diagnosis = analysis::diagnose_audio_issue(job.by_method[0], diagnosis_settings, event.ref_framerate, event.tgt_codec_id);
     log_notes(event.diagnosis.log);
     event.diagnosis.log.clear();
+    if (work.after_diagnosis) work.after_diagnosis(event.diagnosis);
 
     // One delay from the first method's windows.
     analysis::DelaySettings delay_settings;
@@ -869,8 +915,8 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
     for (size_t m = 0; m < plan->methods.size(); m++)
         event.methods.push_back({analysis::method_name(plan->methods[m]), std::move(job.by_method[m])});
     event.delay = selected.delay;
-    send(event);
-    return finish("correlate", event.delay ? Status::Ok : Status::Failed);
+    out = std::move(event);
+    return Status::Ok;
 }
 
 Status Engine::subtitles(const std::string &path, const std::string &out, const std::string &rounding) {
@@ -975,6 +1021,15 @@ Status Engine::subtitles(const std::string &path, const std::string &out, const 
 
 Status Engine::videodiff(const std::string &ref_path, const std::string &tgt_path) {
     begin();
+    std::optional<EventVideoDiff> event;
+    Error error;
+    const Status status = videodiff_pair(ref_path, tgt_path, event, error);
+    if (status == Status::Failed) log_error(error);
+    if (status == Status::Ok && event) send(*event);
+    return finish("videodiff", status);
+}
+
+Status Engine::videodiff_pair(const std::string &ref_path, const std::string &tgt_path, std::optional<EventVideoDiff> &out, Error &error) {
     const auto log_notes = [](std::vector<analysis::Note> &notes) {
         for (analysis::Note &note : notes) log_line({note.level, note.code, {}, std::move(note.text), false});
         notes.clear();
@@ -1006,19 +1061,19 @@ Status Engine::videodiff(const std::string &ref_path, const std::string &tgt_pat
         return frames;
     };
     const analysis::FrameHashes ref = read(ref_path, event.ref_fps);
-    if (cancel_.load()) return finish("videodiff", Status::Cancelled);
+    if (cancel_.load()) return Status::Cancelled;
     const analysis::FrameHashes tgt = read(tgt_path, event.tgt_fps);
-    if (cancel_.load()) return finish("videodiff", Status::Cancelled);
+    if (cancel_.load()) return Status::Cancelled;
 
     const auto analyzed = analysis::analyze_frames(ref, tgt, settings, ref_path, tgt_path, log);
     log_notes(log);
     if (!analyzed) {
-        log_error(analyzed.error());
-        return finish("videodiff", Status::Failed);
+        error = analyzed.error();
+        return Status::Failed;
     }
     event.result = *analyzed;
-    send(event);
-    return finish("videodiff", Status::Ok);
+    out = std::move(event);
+    return Status::Ok;
 }
 
 media::ToolLogOptions Engine::tool_log_options() const {

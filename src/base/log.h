@@ -61,9 +61,11 @@ Result<void> log_open_app_file(const std::string &path, long long limit = 2 * 10
 // the newest keep are left. Gives the file's path.
 Result<std::string> log_open_session_file(const std::string &folder, const std::string &name, int keep = 10);
 
-// A job's log (plain text, written as it goes) and, with a non-empty
-// debug_path, a second file that also holds every detail line.
-Result<void> log_open_job_files(const std::string &path, const std::string &debug_path);
+// A job's log (plain text, written as it goes, each line with the time of
+// day in front) and, with a non-empty debug_path, a second file that also
+// holds every detail line. fresh: the
+// files start empty (a job's log is that run's alone); else they are added to.
+Result<void> log_open_job_files(const std::string &path, const std::string &debug_path, bool fresh = false);
 void log_close_job_files();
 
 // One finished line as it is. The app log takes it when it is a warning or
