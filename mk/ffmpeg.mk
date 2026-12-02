@@ -8,10 +8,13 @@
 # (it rebuilds only what changed); configure only when its arguments change.
 #
 # Against the fork's own build.sh (the FFmpeg the Python app is run with):
-# that one has no libass, and has what this one has not yet: bzip2 and LZMA
-# (Matroska tracks compressed that way), Rubberband (the tempo filter of the
-# drift corrections and of stepping's resampling) and the DVD libraries
-# (libdvdnav, libdvdread: a DVD read as a disc, which this app does not do).
+# that one has no libass, and has what this one has not: Rubberband (the
+# tempo filter of the drift corrections and of stepping's resampling: wanted
+# here, later), the DVD libraries (libdvdnav, libdvdread: a DVD read as a
+# disc, which this app does not do), and two this app has no use for: bzip2
+# (FFmpeg reading a Matroska track stored bzip2-compressed; mkvmerge only
+# writes tracks plain or zlib-compressed, and zlib is in) and LZMA (FFmpeg's
+# TIFF picture decoder).
 
 FFMPEG_SRC := $(LIBS)/ffmpeg
 FFMPEG     := $(BUILD)/ffmpeg/install
