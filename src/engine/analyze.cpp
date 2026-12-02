@@ -292,8 +292,13 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
 
     // ---- Step 1: Source 1's container delays, and the track of it that is analysed ----
     say("--- Getting Source 1 Container Delays for Analysis ---");
-    const std::string lang_source1 = settings_.get_text("analysis.lang_source1");
-    const std::string lang_others = settings_.get_text("analysis.lang_others");
+    // The analysis languages as three-letter codes ("en" is "eng"), for every
+    // place a track is looked for by its language. (The Python app translates
+    // a two-letter code only where the track to decode is looked for and
+    // compares it as typed where the track is chosen: with "en" it could
+    // choose one track and decode another. Fixed here, maintainer 2026-12-02.)
+    const std::string lang_source1 = analysis::normalize_lang(settings_.get_text("analysis.lang_source1")).value_or("");
+    const std::string lang_others = analysis::normalize_lang(settings_.get_text("analysis.lang_others")).value_or("");
     const Result<media::MkvInfo> info1 = media::read_mkv_info(mkvmerge, source1, tool_log_options(), &cancel_);
     if (cancel_.load()) return (out.status = Status::Cancelled, out);
     std::optional<analysis::ContainerDelayInfo> container;

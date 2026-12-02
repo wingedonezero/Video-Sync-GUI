@@ -40,6 +40,9 @@ import analyze_media  # noqa: E402
 
 REFERENCE = json.loads((ROOT / "tests" / "data" / "analyze.json").read_text(encoding="utf-8"))
 CASES = REFERENCE["cases"]
+# Where the native app does not follow the Python app (the plan, "Fixed here"): the case, and the case whose answer is
+# the right one. A language in two letters ("en") finds the same track everywhere, as the same language in three ("eng").
+FIXED = {"a language in two letters": "tracks by language"}
 OWN_PROCESS = "[Correlation] Running dense correlation in subprocess (GPU isolation)..."
 JOB_FAILED, STEPPED_OFF = 562, 564
 
@@ -85,6 +88,8 @@ def test_the_reference_is_whole():
     assert by_name["delays in steps, correction off"]["result"]["stepping_detected_disabled"] == ["Source 2"]
     assert by_name["delays in steps, correction on"]["result"]["stepping_sources"] == ["Source 2"]
     assert by_name["Source 1 only"]["result"]["delays"] == {}
+    # the Python app's own answer to a language in two letters is a failed job
+    assert by_name["a language in two letters"]["result"]["status"] == "Failed" and set(FIXED) | set(FIXED.values()) <= set(by_name)
     text = "\n".join(line for c in CASES for line in c["log"])
     for said in ("[SYNC MODE] Negative delays are ALLOWED", "[Container Delay] Audio track", "[WARN] No audio tracks found in Source 2. Skipping.",
                  "Could not determine a reliable delay", "[VideoDiff] Confidence:",
@@ -97,7 +102,8 @@ def test_the_reference_is_whole():
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["name"])
 def test_the_job_logs_and_finds_what_the_python_job_does(media, tmp_path, case):
     code, events = run(tmp_path, [media / file for file in case["files"]], case["settings"])
-    want = case["result"]
+    answer = next(c for c in CASES if c["name"] == FIXED.get(case["name"], case["name"]))
+    want = answer["result"]
     (finished,) = [e for e in events if e["event"] == "job_finished"]
     assert finished["status"] == want["status"] and finished["name"] == want["name"]
     assert {d["source"]: d["delay_ms"] for d in finished["delays"]} == (want["delays"] or {})
@@ -109,7 +115,7 @@ def test_the_job_logs_and_finds_what_the_python_job_does(media, tmp_path, case):
 
     texts = [e["text"].replace(str(media), "{MEDIA}") for e in events if e["event"] == "log"]
     job_lines = texts[:texts.index("=== Job Finished ===") + 1]
-    native, python = lines_of(job_lines), lines_of(case["log"])
+    native, python = lines_of(job_lines), lines_of(answer["log"])
     wrong = next((i for i, (a, b) in enumerate(zip(native, python)) if a != b), min(len(native), len(python)))
     assert native == python, f"line {wrong}: {native[wrong:wrong + 2]} against Python's {python[wrong:wrong + 2]}"
     # the native run says once for every source it measures by the audio that the measuring has a process of its own

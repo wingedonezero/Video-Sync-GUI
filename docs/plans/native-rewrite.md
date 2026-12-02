@@ -1076,14 +1076,8 @@ a mistake or a doubtful choice. None is changed without a decision.
     paths.
 118. **A video is a file ending .mkv, .mp4 or .m4v** in any case; a name
     that is only the ending (".mkv") is none.
-119. **A language given in two letters picks one track for the choice and
-    another for the decode.** The analysis language "en" is made "eng"
-    where the track to decode is looked for, but compared as it is where
-    the track is chosen for its container delay and, for the other
-    sources, for the track to measure: there "en" matches no track and
-    the first one is taken. With a file whose first track is not the
-    English one the two disagree (in the reference case the job fails:
-    the two tracks measured have nothing in common).
+119. (A language given in two letters: fixed on 2026-12-02, see "Fixed
+    here".)
 120. **"Analysis Complete (No Merge)" is logged twice**: by the step
     runner and by the job.
 121. **A source that mkvmerge finds no audio in is set aside with a
@@ -1101,6 +1095,19 @@ a mistake or a doubtful choice. None is changed without a decision.
 
 **A_MS/ACM audio with chosen tracks extracted the wrong track** (decided
 2026-11-13: fixed in the native code; the Python app is unchanged).
+
+- **A two-letter analysis language chose one track and decoded another**
+  (maintainer, 2026-12-02: "it should pick the first matching one; en
+  and eng are the same"). The Python app turns "en" into "eng" only
+  where it looks for the track to decode; where it chooses the track
+  (for Source 1's container delay, and the track of the other sources)
+  it compares the code as typed, "en" matches no track and the first is
+  taken. With a file whose first track is another language the job
+  measured two tracks that do not belong together (it fails in the
+  reference case). Here the language is made a three-letter code once
+  and used everywhere, so "en" and "eng" give the same job; so does a
+  code in capitals or with spaces around it. (`src/engine/analyze.cpp`;
+  the test takes the three-letter case's answer for the two-letter one.)
 
 - **What the Python app does.** `extract_tracks` hands A_MS/ACM audio to
   ffmpeg as `-map 0:a:N`. ffmpeg's N counts all the file's audio tracks; the
