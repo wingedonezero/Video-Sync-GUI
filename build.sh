@@ -43,7 +43,7 @@ case $mode in
     lint) need clang-tidy; exec make MODE=debug lint ;;
 esac
 
-tools="cc c++ make nasm pkg-config cmake"
+tools="cc c++ make nasm pkg-config cmake meson ninja gperf"
 [ "$mode" = test ] && tools="$tools python3"
 # shellcheck disable=SC2086
 need $tools

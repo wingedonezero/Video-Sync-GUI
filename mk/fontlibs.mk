@@ -72,3 +72,37 @@ $(BUILD)/fontconfig/.installed: $(BUILD)/fontconfig/args $(BUILD)/freetype/.inst
 	cp -f $(BUILD)/fontconfig/stage$(FONTLIBS)/lib/pkgconfig/fontconfig.pc $(FONTLIBS_PC)/
 	cp -rf $(BUILD)/fontconfig/stage$(FONTLIBS)/include/fontconfig $(FONTLIBS)/include/
 	touch $@
+
+# ---- HarfBuzz 15.2.0 (libs/harfbuzz) ----
+# The shaping library alone: none of its drawing, subsetting or tool parts,
+# and none of the libraries it can sit on (libass hands it FreeType's
+# numbers itself). (OpenCV has a cut-down copy of its own for its labels,
+# built with OpenCV; the two are never in one program.)
+HARFBUZZ_OFF  := glib gobject cairo chafa png zlib icu freetype raster vector gpu subset tests introspection docs utilities
+HARFBUZZ_ARGS := $(MESON_COMMON) $(foreach o,$(HARFBUZZ_OFF),-D$(o)=disabled)
+$(call args_stamp,$(BUILD)/harfbuzz/args,$(HARFBUZZ_ARGS))
+
+$(BUILD)/harfbuzz/.installed: $(BUILD)/harfbuzz/args
+	@rm -rf $(BUILD)/harfbuzz/build
+	$(FONTLIBS_ENV) meson setup $(BUILD)/harfbuzz/build $(LIBS)/harfbuzz $(HARFBUZZ_ARGS) > $(BUILD)/harfbuzz/configure.log 2>&1 \
+	    || { tail -30 $(BUILD)/harfbuzz/configure.log; exit 1; }
+	ninja -C $(BUILD)/harfbuzz/build -j$(JOBS) install > $(BUILD)/harfbuzz/build.log 2>&1 \
+	    || { grep -B2 -A12 "error" $(BUILD)/harfbuzz/build.log | head -60; exit 1; }
+	touch $@
+
+# ---- libass 0.17.5 (libs/libass) ----
+# The subtitle renderer. Fonts of the machine through fontconfig; its
+# assembly routines built with nasm; no libunibreak (line breaking by the
+# Unicode rules, an optional extra).
+LIBASS_ARGS := $(MESON_COMMON) -Dfontconfig=enabled -Dasm=enabled -Dlibunibreak=disabled -Ddirectwrite=disabled -Dcoretext=disabled \
+  -Dtest=disabled -Dcompare=disabled -Dprofile=disabled -Dfuzz=disabled -Dcheckasm=disabled
+$(call args_stamp,$(BUILD)/libass/args,$(LIBASS_ARGS))
+
+$(BUILD)/libass/.installed: $(BUILD)/libass/args $(BUILD)/freetype/.installed $(BUILD)/fribidi/.installed $(BUILD)/harfbuzz/.installed \
+                            $(BUILD)/fontconfig/.installed
+	@rm -rf $(BUILD)/libass/build
+	$(FONTLIBS_ENV) meson setup $(BUILD)/libass/build $(LIBS)/libass $(LIBASS_ARGS) > $(BUILD)/libass/configure.log 2>&1 \
+	    || { tail -30 $(BUILD)/libass/configure.log; exit 1; }
+	ninja -C $(BUILD)/libass/build -j$(JOBS) install > $(BUILD)/libass/build.log 2>&1 \
+	    || { grep -B2 -A12 "error" $(BUILD)/libass/build.log | head -60; exit 1; }
+	touch $@

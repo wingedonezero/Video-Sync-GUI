@@ -179,14 +179,22 @@ first, so the rewrite is nearly whole, then come back to these.
 - **clang-format and clang-tidy are not installed here**, so
   `./build.sh format` and `./build.sh lint` and the two config files are
   untested. Debian: `sudo apt install clang-format clang-tidy`.
-- **FFmpeg is built without libass** (second library batch): the built
-  `ffmpeg` has no `ass` or `subtitles` filter. Two things need it: the
-  job's final audit (the check whether a rescaled subtitle lands in the
-  black bars draws the muxed track with `ffmpeg`'s `ass` filter:
-  `postprocess/auditors/subtitle_bars.py`), so it has to be in by piece 7,
-  and the subtitle editor's preview (piece 9). To add: libass with
-  FreeType, HarfBuzz, FriBidi and fontconfig, then FFmpeg configured with
-  libass (maintainer, 2026-12-01: not yet, jobs cannot run so far).
+- **FFmpeg has libass since 2026-12-01**: libass 0.17.5 with FreeType
+  2.15.0, FriBidi 1.0.18, HarfBuzz 15.2.0 and fontconfig 2.18.4, all in
+  `libs/` and built by `mk/fontlibs.mk`; the `ffmpeg` program has the
+  `ass` and `subtitles` filters (`tests/test_ffmpeg_subtitles.py` draws
+  with them: a font from a folder, a font of the machine, kerning, a
+  right-to-left line; whole suite, debug build: 1,698 passed, 1 skipped). Two things use it later: the job's final audit (the check
+  whether a rescaled subtitle lands in the black bars draws the muxed
+  track with the `ass` filter: `postprocess/auditors/subtitle_bars.py`)
+  and the subtitle editor's preview (piece 9). The FFmpeg build the
+  Python app is pointed at (the maintainer's fork as built for it) has
+  neither filter, so that check has had nothing to draw with there.
+- **When the GUI draws subtitles inside its own program** (the preview),
+  libass's HarfBuzz and the cut-down HarfBuzz inside OpenCV would meet in
+  one program. Today libass is only in the `ffmpeg` program. To be
+  settled with the preview: one of the two copies hidden, or OpenCV built
+  on ours.
 - **No GPU memory cap** in `vsg-gpu` yet (needs the HIP headers; see the
   PaddleOCR-VL findings).
 - **The crash handler is only active in release builds** (the debug build
@@ -1852,8 +1860,8 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   `ocr_pgs_save_object_crops` (the debugger takes a Blu-ray subtitle's
   objects as pictures; making them from the track is the command's),
   and the two summary lines the pipeline logs.
-- **libass is needed before the GUI**: the job's final audit draws
-  rescaled subtitles with `ffmpeg`'s `ass` filter (see "Not done").
+- **libass was missing then** (in since 2026-12-01): the job's final
+  audit draws rescaled subtitles with `ffmpeg`'s `ass` filter.
 - **The first comparison had 8 of 1,516 files off**: 4 from the
   reference script reading its own files with line ends translated, 4
   the order within `low_confidence.txt`. Every picture matched at once.
@@ -2897,7 +2905,8 @@ sanitizers in the debug build.
 - **libass**: the subtitle editor preview draws through FFmpeg's `subtitles`
   filter, and the final audit's check of rescaled subtitles against black
   bars runs `ffmpeg` with the `ass` filter (`subtitle_bars.py`). libass
-  needs FreeType, HarfBuzz, FriBidi, fontconfig.
+  needs FreeType, HarfBuzz, FriBidi, fontconfig. All five are in `libs/`
+  and in our `ffmpeg` since 2026-12-01.
 - **Programs besides the main four**: `mkvpropedit`, `mediainfo` (looked up),
   `fc-query`, `videodiff`, `xdg-open`.
 - **Exact fractions**: seven files use Python's `Fraction` for frame maths.
@@ -3196,9 +3205,10 @@ his own. Each piece uses only pieces already checked.
 7. The job: chapters, the steps (analysis, extract, audio processing,
    subtitles, attachments, chapters, mux), the orchestrator, `vsg merge`
    on a job description; then the final audit's checks, which are how a
-   merged file is verified. Next. Before a job can run: libass with its
-   font libraries in `libs/` and FFmpeg built with it (the final audit's
-   check of rescaled subtitles against black bars draws with it).
+   merged file is verified. libass and its font libraries are in `libs/` and
+   in FFmpeg since 2026-12-01 (the final audit's check of rescaled
+   subtitles against black bars draws with it). See "Direction": no full
+   job yet; pieces as commands, and the GUI brought forward.
 8. Stepping correction.
 9. GUI dialogs, with the reports shown in them.
 

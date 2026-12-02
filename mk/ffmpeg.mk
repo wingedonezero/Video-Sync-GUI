@@ -1,15 +1,16 @@
 # FFmpeg (libs/ffmpeg, the maintainer's fork): its own configure + make, out
 # of tree, static. Nothing installed on the host is picked up (autodetection
-# is off); zlib is ours. libass and the subtitle filter join when the
-# subtitle editor's preview is ported (libass and its font libraries are the
-# second library batch). FFmpeg's own make is run every time (it rebuilds
-# only what changed); configure only when its arguments change.
+# is off); zlib is ours, and so is libass with the libraries under it
+# (mk/fontlibs.mk), which gives the `ffmpeg` program its ass and subtitles
+# filters: a subtitle track drawn onto a picture. FFmpeg's own make is run
+# every time (it rebuilds only what changed); configure only when its
+# arguments change.
 
 FFMPEG_SRC := $(LIBS)/ffmpeg
 FFMPEG     := $(BUILD)/ffmpeg/install
 FFMPEG_PCS := $(PC)/zlib.pc
 
-FFMPEG_ARGS := --prefix=$(FFMPEG) --enable-gpl --disable-autodetect --enable-zlib \
+FFMPEG_ARGS := --prefix=$(FFMPEG) --enable-gpl --disable-autodetect --enable-zlib --enable-libass \
   --enable-static --disable-shared --enable-pic --disable-doc --disable-ffplay \
   --pkg-config=pkg-config --pkg-config-flags=--static
 ifeq ($(MODE),debug)
@@ -21,9 +22,9 @@ FFMPEG_LISTS := $(FFMPEG_SRC)/libavcodec/parsers.c $(FFMPEG_SRC)/libavcodec/allc
   $(FFMPEG_SRC)/libavcodec/bitstream_filters.c $(FFMPEG_SRC)/libavformat/allformats.c \
   $(FFMPEG_SRC)/libavformat/protocols.c
 
-$(BUILD)/ffmpeg/build/ffbuild/config.mak: $(BUILD)/ffmpeg/args $(FFMPEG_PCS) $(ZLIB_LIB) $(FFMPEG_SRC)/configure $(FFMPEG_LISTS)
+$(BUILD)/ffmpeg/build/ffbuild/config.mak: $(BUILD)/ffmpeg/args $(FFMPEG_PCS) $(ZLIB_LIB) $(BUILD)/libass/.installed $(FFMPEG_SRC)/configure $(FFMPEG_LISTS)
 	@mkdir -p $(BUILD)/ffmpeg/build
-	cd $(BUILD)/ffmpeg/build && PKG_CONFIG_PATH=$(PC) PKG_CONFIG_LIBDIR=$(PC) $(FFMPEG_SRC)/configure $(FFMPEG_ARGS)
+	cd $(BUILD)/ffmpeg/build && $(FONTLIBS_ENV) $(FFMPEG_SRC)/configure $(FFMPEG_ARGS)
 	touch $@
 
 .PHONY: ffmpeg-make
@@ -42,4 +43,4 @@ $(BUILD)/ffmpeg/.installed: ffmpeg-make
 
 $(BUILD)/bin/ffmpeg $(BUILD)/bin/ffprobe: $(BUILD)/ffmpeg/.installed
 
-FFMPEG_PC := PKG_CONFIG_PATH=$(FFMPEG)/lib/pkgconfig:$(PC) PKG_CONFIG_LIBDIR=$(FFMPEG)/lib/pkgconfig:$(PC)
+FFMPEG_PC := PKG_CONFIG_PATH=$(FFMPEG)/lib/pkgconfig:$(FONTLIBS_PC):$(PC) PKG_CONFIG_LIBDIR=$(FFMPEG)/lib/pkgconfig:$(FONTLIBS_PC):$(PC)

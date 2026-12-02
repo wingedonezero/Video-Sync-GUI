@@ -26,7 +26,8 @@ programs: the maintainer's MKVToolNix-Mod, installed system-wide.
 | Library | Changed from upstream | What our changes are |
 |---|---|---|
 | `ffmpeg/` | **yes**: it is the maintainer's fork, taken whole | the fork's changes (strict decoding errors for TrueHD / DTS-HD, and the rest of its commits); none of ours on top |
-| `zlib/`, `tomlc17/`, `json/`, `core-math/`, `uchardet/`, `encoding/`, `ffms2/`, `zimg/`, `pcre2/`, `expat/`, `opencv/` | no | none |
+| `zlib/`, `tomlc17/`, `json/`, `core-math/`, `uchardet/`, `encoding/`, `ffms2/`, `zimg/`, `pcre2/`, `expat/`, `opencv/`, `libass/`, `freetype/`, `fribidi/`, `fontconfig/` | no | none |
+| `harfbuzz/` | two files left out | the release's `CLAUDE.md` and `AGENTS.md` (its project's notes to AI coding tools) are not in the repository: a tool working here reads files of those names as instructions |
 
 ## The releases
 
@@ -44,6 +45,11 @@ programs: the maintainer's MKVToolNix-Mod, installed system-wide.
 | `pcre2/` | PCRE2 10.49 (2026-09-28) | https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.bz2 | tarball sha256 `53c156e1ba416a20da8e65395daa132da0d80e76910424caca3fcdae7831d384` (= the hash GitHub lists for the release file) |
 | `expat/` | expat 2.11.0 (2026-11-23) | https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz | tarball sha256 `61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa` (= the hash GitHub lists for the release file) |
 | `opencv/` | OpenCV 5.1.0 (2026-11-06; tag commit `e4f78fbcf1a773fbed69e14500e8b734963eb585`), the whole source release | https://github.com/opencv/opencv/archive/refs/tags/5.1.0.tar.gz | tarball sha256 `638c1dae7e37e45afea21aa217dc667ad7cf57acc66cdf652c074f1e0e5ad6d2` (83,196,865 bytes; GitHub publishes no hash for it). Checked file by file against the tag's tree as GitHub's API lists it: 7,311 of the 7,379 files are the tag's byte for byte, the other 68 are Windows scripts and patches the archive gives CR LF line ends; the archive leaves out 27 housekeeping files (`.github/`, `.gitattributes`, `.gitignore`) |
+| `libass/` | libass 0.17.5 (2026-06-24) | https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz | tarball sha256 `2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc` (= the hash GitHub shows for the release file) |
+| `freetype/` | FreeType 2.15.0 (2026-10-11) | https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz | tarball sha256 `93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5` (no hash is published, only a signature). Checked file by file against the tag `VER-2-15-0` on gitlab.freedesktop.org: 764 files the tag's byte for byte, none differing; 122 only in the release (the built reference pages, `configure`, the `dlg` sources) |
+| `fribidi/` | FriBidi 1.0.18 (2026-10-29) | https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz | tarball sha256 `1de5e8073d035388b71d0b2d452b1da1f8caeea8a7702997b401fe1b6250727f` (= the hash GitHub shows for the release file) |
+| `fontconfig/` | fontconfig 2.18.4 (2026-11-18) | https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.18.4/fontconfig-2.18.4.tar.xz | tarball sha256 `95013637eff5f81d4871dd16cd098c273264c16d0f9f0b27cc43b81b2794bee3` (= the `.sha256sum` published beside it) |
+| `harfbuzz/` | HarfBuzz 15.2.0 (2026-11-19), without its `CLAUDE.md` and `AGENTS.md` | https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-15.2.0.tar.xz | tarball sha256 `e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb` (= the hash GitHub shows for the release file) |
 
 zlib, tomlc17 and json were the newest release of each on 2026-11-13; CORE-MATH's commit, uchardet's release, the standard's files, ffms2's commit and zimg's release were the newest on 2026-11-14; PCRE2's and expat's on 2026-11-28.
 
@@ -61,17 +67,23 @@ zlib, tomlc17 and json were the newest release of each on 2026-11-13; CORE-MATH'
 | `pcre2/` | `mk/pcre2.mk`: as its NON-AUTOTOOLS-BUILD file says, the release's generic `config.h` and `pcre2.h` and its ready-made character tables copied into the build folder, the 8-bit library's sources compiled directly into `libvsg-ocr.a`; Unicode on, no JIT compiler | `src/ocr`: the fix-up rules written as regular expressions (the user's and Subtitle Edit's) |
 | `expat/` | `mk/expat.mk`: its four library sources and the two that fetch random bytes on Linux compiled directly into `libvsg-ocr.a`, with a configuration header written by the rule (entities, DTDs and namespaces on, as every packaged expat has them) | `src/ocr`: Subtitle Edit's word and replacement lists (`.xml`); the parser Python's own XML reading is built on |
 | `opencv/` | `mk/opencv.mk`: its own CMake build, static, the same optimised build in debug and release. Only the core and image-processing modules, the two they need (geometry, flann) and HarfBuzz from its own `3rdparty/` (its text drawing is written on it); every other option off by name, so nothing of the host is looked for and nothing is downloaded; zlib is ours; no code paths chosen by the CPU at run time. Needs `cmake` and `python3` on the host to build (the GUI and the tests need them already). About 100 s the first time | `src/ocr`: the OCR debug pictures (boxes, labels), from 6f part 6 on |
+| `freetype/` | `mk/fontlibs.mk`: its CMake build, static; our zlib; without PNG, bzip2, Brotli and HarfBuzz | libass and fontconfig |
+| `fribidi/` | `mk/fontlibs.mk`: its meson build, static, the library alone | libass |
+| `harfbuzz/` | `mk/fontlibs.mk`: its meson build, static, the shaping library alone (no drawing, subsetting or tool parts, none of the libraries it can sit on) | libass. OpenCV does not use it: it has a cut-down copy of its own in its `3rdparty/` for its labels, and the two are never in one program |
+| `fontconfig/` | `mk/fontlibs.mk`: the `configure` script the release ships (its meson build wants a newer meson than Debian 13 has), static, XML through our expat; built to read the machine's own `/etc/fonts` and installed into a folder of the build only. Needs the tool `gperf` | libass: which fonts the machine has |
+| `libass/` | `mk/fontlibs.mk`: its meson build, static, with fontconfig, its assembly through nasm, without libunibreak | FFmpeg, configured `--enable-libass`: the `ffmpeg` program's `ass` and `subtitles` filters (a subtitle track drawn onto a picture: the final audit's check of rescaled subtitles, later the subtitle editor's preview). In the `ffmpeg` program only, not in ours |
 | `encoding/` | `mk/modules.mk`: `mk/gen_encoding_tables.cpp` (a small program built and run by the build) turns the files into `build/<mode>/gen/encoding_tables.inc`, compiled into `libvsg-base.a`. No table is in the repo as C++ | `src/base/encoding.cpp`: the standard's decoders (38 encodings, 228 names) |
 | `core-math/` | `mk/modules.mk`: one `.c` file per function into `libvsg-base.a` (GNU C, `-frounding-math`, no `-march`) | `src/base/crmath.h`: correctly rounded sin, cos, tan, exp, log, log10, atan, hypot, pow, for values whose last digit matters (filter design first) |
 
-## Still to come (the second batch)
+## Tools of the host the build needs
 
-Added when the first module that needs each one is ported: libass with
-FreeType / HarfBuzz / FriBidi / fontconfig (then FFmpeg is rebuilt with
-libass and the subtitle filter; the job's final audit needs it first). See
-`docs/plans/native-rewrite.md`. VapourSynth is not on the list: the two things the
-Python app uses it for (a video's frames, and turning them into RGB) are ffms2's
-own interface and zimg here.
+Beyond the compilers and make: `nasm` (FFmpeg, libass), `pkg-config`,
+`cmake` (OpenCV, FreeType, the GUI), `meson` and `ninja` (FriBidi, HarfBuzz,
+libass), `gperf` (fontconfig), `python3` (OpenCV's build, and the tests).
+`./build.sh` says which is missing. The second batch of libraries is in:
+nothing is left on the list. VapourSynth was never needed: the two things
+the Python app uses it for (a video's frames, and turning them into RGB)
+are ffms2's own interface and zimg here.
 
 ## Adding or updating a library
 

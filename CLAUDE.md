@@ -212,7 +212,10 @@ Sources in `libs/`, pinned, built by `./build.sh`; record every addition in
 `libs/README.md` (release, source, checksum, how it was verified). Qt is the
 host's, and so is enchant (the spell checker; `libenchant-2-dev`). torch is a
 pinned prebuilt package outside the repo. MKVToolNix is the installed
-MKVToolNix-Mod.
+MKVToolNix-Mod. Our `ffmpeg` is built with libass (and FreeType, FriBidi,
+HarfBuzz, fontconfig from `libs/`): it has the `ass` and `subtitles`
+filters. Tools of the host the build needs: nasm, pkg-config, cmake, meson,
+ninja, gperf, python3.
 
 ## Commands (Python app)
 
