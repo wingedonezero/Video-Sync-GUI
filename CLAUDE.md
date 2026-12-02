@@ -55,7 +55,8 @@ only program that links torch.
 src/gui/     Qt front end          -+ both use only the engine's calls
 src/cli/     command line          -+ and events
              (the GUI: the main window with the queue of jobs, the add
-             pop-up, a details panel and the log)
+             pop-up, a details panel and the log; the settings window,
+             laid out as the Python app's options window)
 src/engine/  commands, events, the GPU worker's launcher (for one task, or
              kept running for a task that takes many requests) (later: jobs,
              orchestrator, steps)
@@ -187,6 +188,11 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
 - **The GUI holds no rule.** What a window shows is an engine call's
   answer; a rule a dialog needs is written in a module, gets an engine
   call and a `vsg` command, and the window uses that.
+- **A new setting needs no change to the settings window** when its name
+  is the Python app's (the key, or group and key): its row turns on by
+  itself, and its name comes off `NOT_BUILT` in `tests/test_gui_settings.py`.
+  A setting the Python window has no row for gets a place in
+  `src/gui/SettingsLayout.cpp` (`kNative`).
 - **The GUI is tested through `vsg-gui --test-script <file>`**: steps that
   do what a user would, and `state` (what the window shows, as JSON) or
   `snapshot` (a picture). A new control gets a step and a field of the

@@ -40,6 +40,12 @@ void EngineHost::runJobs(const QStringList &fields) {
 
 void EngineHost::runTrackList(const std::string &path, const std::string &role) { engine_->track_list(path, role); }
 
+void EngineHost::runSet(const QList<QPair<QString, QString>> &changes) {
+    std::vector<std::pair<std::string, std::string>> pairs;
+    for (const auto &[name, value] : changes) pairs.emplace_back(name.toStdString(), value.toStdString());
+    engine_->set_settings(pairs);
+}
+
 void EngineHost::storeSetting(const QString &name, const QString &value) {
     engine_->store_setting(name.toStdString(), value.toStdString());
 }

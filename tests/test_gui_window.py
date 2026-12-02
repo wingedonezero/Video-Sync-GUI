@@ -73,7 +73,7 @@ def test_a_folder_becomes_a_batch_and_a_file_a_job_of_its_own(files, tmp_path):
     empty, batch, both = window(tmp_path, [dict(STATE), *drop(files / "Show BD", files / "Show DVD"), dict(STATE),
                                            *drop(files / "Movie" / "Movie BD.mkv", files / "Movie" / "Movie DVD.mkv"), dict(STATE)])
     assert empty["tree"] == [] and empty["queue_label"].startswith("Queue: empty") and empty["dialog"] is None
-    assert empty["buttons"] == {"add": True, "remove": False, "clear": False, "up": False, "down": False, "settings": False, "analyze": False, "run": False,
+    assert empty["buttons"] == {"add": True, "remove": False, "clear": False, "up": False, "down": False, "settings": True, "analyze": False, "run": False,
                                 "stop": False}
 
     # the batch: one row that opens into its jobs, in the order the engine gives (`vsg jobs`)
@@ -99,7 +99,7 @@ def test_a_folder_becomes_a_batch_and_a_file_a_job_of_its_own(files, tmp_path):
     assert [source["cells"] for source in single["children"]] == [["Source 1", "", str(files / "Movie" / "Movie BD.mkv")],
                                                                  ["Source 2", "", str(files / "Movie" / "Movie DVD.mkv")]]
     assert both["queue_label"] == "Queue: 5 job(s), 1 batch(es)"
-    assert both["buttons"] == {"add": True, "remove": True, "clear": True, "up": True, "down": False, "settings": False, "analyze": False, "run": False,
+    assert both["buttons"] == {"add": True, "remove": True, "clear": True, "up": True, "down": False, "settings": True, "analyze": False, "run": False,
                                "stop": False}
 
 

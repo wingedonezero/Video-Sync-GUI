@@ -1,0 +1,1449 @@
+{
+ "tabs": [
+  {
+   "tab": "Storage & Tools",
+   "class": "StorageTab",
+   "rows": [
+    {
+     "setting": "output_folder",
+     "group": "Paths",
+     "heading": "",
+     "label": "Output Directory:",
+     "kind": "text",
+     "choices": [],
+     "tooltip": "The default directory where final merged files will be saved."
+    },
+    {
+     "setting": "temp_root",
+     "group": "Paths",
+     "heading": "",
+     "label": "Temporary Directory:",
+     "kind": "text",
+     "choices": [],
+     "tooltip": "The root directory for storing temporary files during processing (e.g., extracted tracks, logs)."
+    },
+    {
+     "setting": "logs_folder",
+     "group": "Paths",
+     "heading": "",
+     "label": "Reports Directory:",
+     "kind": "text",
+     "choices": [],
+     "tooltip": "Directory for batch report files. Reports are saved after each job completes for persistent tracking."
+    },
+    {
+     "setting": "videodiff_path",
+     "group": "Paths",
+     "heading": "",
+     "label": "VideoDiff Path (optional):",
+     "kind": "text",
+     "choices": [],
+     "tooltip": "Optional. The full path to the 'videodiff' executable if it's not in your system's PATH."
+    },
+    {
+     "setting": "ffmpeg_dir",
+     "group": "Paths",
+     "heading": "",
+     "label": "FFmpeg Folder (optional):",
+     "kind": "text",
+     "choices": [],
+     "tooltip": "Optional. A folder holding both 'ffmpeg' and 'ffprobe' (e.g. a static\nbuild) to run instead of the system ones. Leave empty for the system\ntools. Only the command-line tools change; PyAV and VapourSynth keep\nthe system FFmpeg libraries. Applies to the next job; every job log\nnames the build it used."
+    },
+    {
+     "setting": "ocr_custom_wordlist_path",
+     "group": "Paths",
+     "heading": "",
+     "label": "OCR Custom Wordlist:",
+     "kind": "text",
+     "choices": [],
+     "tooltip": "Path to custom wordlist file for OCR. Contains words to not flag as unknown (anime names, romaji, etc.). One word per line."
+    }
+   ]
+  },
+  {
+   "tab": "Analysis",
+   "class": "AnalysisTab",
+   "rows": [
+    {
+     "setting": "source_separation_mode",
+     "group": "Step 1: Audio Pre-Processing",
+     "heading": "",
+     "label": "Source Separation:",
+     "kind": "choice",
+     "choices": [
+      "None (Use Original Audio)",
+      "Instrumental (No Vocals)",
+      "Vocals Only"
+     ],
+     "tooltip": "Enable audio separation before correlation.\n\n• None - Use original audio (default)\n• Instrumental - Remove vocals for cross-language sync (JP↔EN)\n• Vocals Only - Isolate dialogue for speech-based correlation"
+    },
+    {
+     "setting": "source_separation_model",
+     "group": "Step 1: Audio Pre-Processing",
+     "heading": "",
+     "label": "Separation Model:",
+     "kind": "choice",
+     "choices": [
+      "Default (Audio Separator)",
+      "(No models installed - click Manage Models)"
+     ],
+     "tooltip": "No models are installed yet.\n\nClick 'Manage Models...' to browse and download models."
+    },
+    {
+     "setting": "source_separation_model_dir",
+     "group": "Step 1: Audio Pre-Processing",
+     "heading": "",
+     "label": "Model Directory:",
+     "kind": "text",
+     "choices": [],
+     "tooltip": "Directory where audio-separator stores models.\n\nDefaults to the application's audio_separator_models folder.\nModels are downloaded automatically on first use."
+    },
+    {
+     "setting": "filtering_method",
+     "group": "Step 1: Audio Pre-Processing",
+     "heading": "",
+     "label": "Audio Filtering:",
+     "kind": "choice",
+     "choices": [
+      "None",
+      "Low-Pass Filter",
+      "Dialogue Band-Pass Filter"
+     ],
+     "tooltip": "Apply a filter to the audio before analysis to improve the signal-to-noise ratio.\n'Dialogue Band-Pass' is recommended for most content."
+    },
+    {
+     "setting": "audio_bandlimit_hz",
+     "group": "Step 1: Audio Pre-Processing",
+     "heading": "",
+     "label": "Low-Pass Cutoff:",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "For the Low-Pass Filter, specifies the frequency (in Hz) above which audio data is cut off."
+    },
+    {
+     "setting": "correlation_method",
+     "group": "Step 2: Core Analysis Engine",
+     "heading": "",
+     "label": "Correlation Method:",
+     "kind": "choice",
+     "choices": [
+      "Standard Correlation (SCC)",
+      "Phase Correlation (GCC-PHAT)",
+      "Onset Detection",
+      "GCC-SCOT",
+      "Whitened Cross-Correlation",
+      "Spectrogram Correlation",
+      "VideoDiff"
+     ],
+     "tooltip": "The correlation algorithm used to find the time offset between audio sources.\nApplied to each sliding window independently.\n\n• SCC - Standard cross-correlation. Precise for identical audio sources.\n• GCC-PHAT - Phase correlation. Most robust to noise and different mixes.\n• Onset Detection - Matches audio transients (hits, speech onsets). Best for\n  different releases/mixes where waveforms differ but events align.\n• GCC-SCOT - Smoothed Coherence Transform. Better when one signal is noisier.\n• Whitened - GCC with spectral whitening. Similar to PHAT but less aggressive.\n• Spectrogram - Correlates mel spectrograms. Captures frequency+time structure.\n• VideoDiff - External tool for video-based sync (not GPU-accelerated)."
+    },
+    {
+     "setting": "correlation_method_source_separated",
+     "group": "Step 2: Core Analysis Engine",
+     "heading": "",
+     "label": "Correlation (Source-Separated):",
+     "kind": "choice",
+     "choices": [
+      "Standard Correlation (SCC)",
+      "Phase Correlation (GCC-PHAT)",
+      "Onset Detection",
+      "GCC-SCOT",
+      "Whitened Cross-Correlation",
+      "Spectrogram Correlation"
+     ],
+     "tooltip": "Correlation method used ONLY for sources that undergo source separation.\n\nThis method is automatically applied when:\n• Source Separation is enabled (Instrumental or Vocals)\n• AND the comparison matches 'Apply To' setting\n\nRecommended: Phase Correlation (GCC-PHAT)\n• More robust to noise and artifacts from stem separation\n• Works well with Demucs/RoFormer separated audio\n\nNote: Ignored when Multi-Correlation Comparison is enabled."
+    },
+    {
+     "setting": "dense_window_s",
+     "group": "Step 2: Core Analysis Engine",
+     "heading": "",
+     "label": "Window Duration:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Duration of each analysis window in seconds.\n\nThe full file is analyzed using overlapping windows of this size.\nLarger windows = more robust per-window results but coarser time resolution.\nSmaller windows = finer resolution but may be less reliable individually.\n\nMust be larger than the expected delay between sources.\nDefault: 10s"
+    },
+    {
+     "setting": "dense_hop_s",
+     "group": "Step 2: Core Analysis Engine",
+     "heading": "",
+     "label": "Hop (Step) Size:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Step size between consecutive analysis windows in seconds.\n\nControls how densely the file is sampled. A 23-minute file with 2s hop\nproduces ~650 windows. Smaller hops = more windows = finer resolution\nbut slower processing.\n\nDefault: 2s"
+    },
+    {
+     "setting": "dense_silence_threshold_db",
+     "group": "Step 2: Core Analysis Engine",
+     "heading": "",
+     "label": "Silence Threshold:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "RMS energy threshold below which a window is considered silent and skipped.\n\nSilent windows produce unreliable correlation results.\nLower values = only skip near-total silence.\nHigher values = also skip quiet passages.\n\nDefault: -60 dB"
+    },
+    {
+     "setting": "dense_outlier_threshold_ms",
+     "group": "Step 2: Core Analysis Engine",
+     "heading": "",
+     "label": "Outlier Threshold:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Distance from median delay beyond which a window is flagged as an outlier.\n\nUsed in summary statistics and logging. Does not remove outliers from\ndelay selection — it only reports them.\n\nDefault: 50ms"
+    },
+    {
+     "setting": "min_match_pct",
+     "group": "Step 2: Core Analysis Engine",
+     "heading": "",
+     "label": "Minimum Match Confidence (%):",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Minimum correlation confidence (%) for a window to be accepted.\n\nWindows below this threshold are rejected and excluded from delay selection.\nHigher values = stricter, fewer accepted windows.\nLower values = more permissive, may include noisy results.\n\nDefault: 10%"
+    },
+    {
+     "setting": "delay_selection_mode",
+     "group": "Step 2: Core Analysis Engine",
+     "heading": "",
+     "label": "Delay Selection Method:",
+     "kind": "choice",
+     "choices": [
+      "Mode (Most Common)",
+      "Mode (Clustered)",
+      "Mode (Early Cluster)",
+      "First Stable",
+      "Average"
+     ],
+     "tooltip": "How to choose the final delay from hundreds of window measurements:\n\n• Mode (Most Common) - Picks the delay that appears most frequently. (Default)\n  Best for: Files with stable sync throughout.\n\n• Mode (Clustered) - Most common delay, then averages all windows within ±1ms.\n  Best for: Source-separated audio where rounding splits votes across\n  adjacent millisecond values.\n\n• Mode (Early Cluster) - Finds the EARLIEST delay cluster with enough\n  presence in the early portion of the file.\n  Best for: Stepping files where the first segment's delay is the correct one,\n  even if later segments have a different (more common) delay.\n\n• First Stable - Picks the DOMINANT delay in the early portion of the file.\n  Best for: Files where sync changes mid-file. Picks whichever delay\n  has the most agreement early on (may not be the very first segment).\n\n• Average - Mean of all delay measurements.\n  Best for: Files with small jitter around a central value."
+    },
+    {
+     "setting": "first_stable_early_pct",
+     "group": "Step 2: Core Analysis Engine",
+     "heading": "",
+     "label": "  ↳ Early Region %:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "[First Stable mode]\n\nPercentage of accepted windows to examine as the 'early region'.\n\nThe dominant delay in this region becomes the selected delay,\nprovided it has >=60% agreement. Scales automatically with file length:\na 23-min file with 650 windows at 15% examines ~97 windows.\n\nLower values = focus on the very start of the file.\nHigher values = consider a larger early portion.\n\nDefault: 15%"
+    },
+    {
+     "setting": "early_cluster_early_pct",
+     "group": "Step 2: Core Analysis Engine",
+     "heading": "",
+     "label": "  ↳ Early Region %:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "[Early Cluster mode]\n\nPercentage of accepted windows to examine as the 'early region'.\n\nAll delay clusters present in this region are evaluated.\nThe cluster that appears FIRST in time (with enough presence)\nis selected — even if it's not the most common.\n\nDefault: 15%"
+    },
+    {
+     "setting": "early_cluster_min_presence_pct",
+     "group": "Step 2: Core Analysis Engine",
+     "heading": "",
+     "label": "  ↳ Min Presence %:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "[Early Cluster mode]\n\nMinimum presence a delay cluster must have in the early region\nto be considered a real segment (not noise).\n\nFor example, 10% of 100 early windows = at least 10 windows.\nPrevents noisy windows from being picked as the 'earliest cluster'.\n\nLower values = more sensitive to short first segments.\nHigher values = require stronger evidence.\n\nDefault: 10%"
+    },
+    {
+     "setting": "delay_selection_mode_source_separated",
+     "group": "Step 2: Core Analysis Engine",
+     "heading": "",
+     "label": "Delay Selection (Source-Separated):",
+     "kind": "choice",
+     "choices": [
+      "Mode (Most Common)",
+      "Mode (Clustered)",
+      "Mode (Early Cluster)",
+      "First Stable",
+      "Average"
+     ],
+     "tooltip": "Delay selection mode used ONLY for sources that undergo source separation.\n\nRecommended: Mode (Clustered)\n• Handles sporadic outliers from stem separation (Demucs, RoFormer)\n• Clusters delays within ±1ms tolerance\n• Excludes extreme outliers that poison averages\n\nNote: Sources without separation use the normal 'Delay Selection Method'."
+    },
+    {
+     "setting": "correlation_run_in_subprocess",
+     "group": "Step 2: Core Analysis Engine",
+     "heading": "",
+     "label": "Run in Subprocess:",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Run dense correlation in a separate subprocess:\n\nON (Default): The torch/GPU correlation work runs in an\n  isolated subprocess that exits when the analysis is done.\n  The ROCm runtime keeps a busy-polling thread alive from\n  the first GPU use until the process exits, so without\n  isolation the app pins one CPU core for as long as it\n  stays open after any job. Also reclaims the torch GPU\n  context (VRAM + host RAM) after each analysis. Adds a\n  few seconds of subprocess startup per source.\n\nOFF: Run in the main app process (debugging only). Expect\n  ~5% constant CPU usage and held GPU memory until the app\n  is closed."
+    },
+    {
+     "setting": "multi_correlation_enabled",
+     "group": "Multi-Correlation Comparison (Analyze Only)",
+     "heading": "",
+     "label": "Enable Multi-Correlation Comparison",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "When enabled in Analyze Only mode, runs multiple correlation methods on the same\naudio windows and outputs results for each. Useful for comparing method accuracy.\n\n• Only affects Analyze Only mode - real jobs use the Correlation Method dropdown\n• Audio is decoded once, windows extracted once, then each method runs on same data\n• Results are labeled by method for easy comparison"
+    },
+    {
+     "setting": "multi_corr_scc",
+     "group": "Multi-Correlation Comparison (Analyze Only)",
+     "heading": "",
+     "label": "Standard Correlation (SCC)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": ""
+    },
+    {
+     "setting": "multi_corr_gcc_phat",
+     "group": "Multi-Correlation Comparison (Analyze Only)",
+     "heading": "",
+     "label": "Phase Correlation (GCC-PHAT)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": ""
+    },
+    {
+     "setting": "multi_corr_onset",
+     "group": "Multi-Correlation Comparison (Analyze Only)",
+     "heading": "",
+     "label": "Onset Detection",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": ""
+    },
+    {
+     "setting": "multi_corr_gcc_scot",
+     "group": "Multi-Correlation Comparison (Analyze Only)",
+     "heading": "",
+     "label": "GCC-SCOT",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": ""
+    },
+    {
+     "setting": "multi_corr_gcc_whiten",
+     "group": "Multi-Correlation Comparison (Analyze Only)",
+     "heading": "",
+     "label": "Whitened Cross-Correlation",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": ""
+    },
+    {
+     "setting": "multi_corr_spectrogram",
+     "group": "Multi-Correlation Comparison (Analyze Only)",
+     "heading": "",
+     "label": "Spectrogram Correlation",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": ""
+    },
+    {
+     "setting": "scan_start_percentage",
+     "group": "Step 3: Advanced Filtering & Scan Controls",
+     "heading": "",
+     "label": "Scan Start Position:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Where to begin the analysis scan, as a percentage of the file's total duration."
+    },
+    {
+     "setting": "scan_end_percentage",
+     "group": "Step 3: Advanced Filtering & Scan Controls",
+     "heading": "",
+     "label": "Scan End Position:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Where to end the analysis scan, as a percentage of the file's total duration."
+    },
+    {
+     "setting": "filter_bandpass_lowcut_hz",
+     "group": "Step 3: Advanced Filtering & Scan Controls",
+     "heading": "",
+     "label": "Band-Pass Low Cutoff:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "The lower frequency for the Dialogue Band-Pass filter."
+    },
+    {
+     "setting": "filter_bandpass_highcut_hz",
+     "group": "Step 3: Advanced Filtering & Scan Controls",
+     "heading": "",
+     "label": "Band-Pass High Cutoff:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "The upper frequency for the Dialogue Band-Pass filter."
+    },
+    {
+     "setting": "filter_bandpass_order",
+     "group": "Step 3: Advanced Filtering & Scan Controls",
+     "heading": "",
+     "label": "Band-Pass Filter Order:",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "The steepness of the band-pass filter. Higher values have a sharper cutoff."
+    },
+    {
+     "setting": "filter_lowpass_taps",
+     "group": "Step 3: Advanced Filtering & Scan Controls",
+     "heading": "",
+     "label": "Low-Pass Filter Taps:",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "The number of taps (quality) for the Low-Pass filter. Must be an odd number."
+    },
+    {
+     "setting": "analysis_lang_source1",
+     "group": "Step 4: Audio Track Selection",
+     "heading": "",
+     "label": "Source 1 (Reference) Language:",
+     "kind": "text",
+     "choices": [],
+     "tooltip": "The 3-letter language code (e.g., eng, jpn) for the audio track to use from Source 1.\nLeave blank to use the first available audio track."
+    },
+    {
+     "setting": "analysis_lang_others",
+     "group": "Step 4: Audio Track Selection",
+     "heading": "",
+     "label": "Other Sources Language:",
+     "kind": "text",
+     "choices": [],
+     "tooltip": "The 3-letter language code for audio tracks in all other sources.\nLeave blank to use their first available audio track."
+    },
+    {
+     "setting": "sync_mode",
+     "group": "Step 5: Timing Sync Mode",
+     "heading": "",
+     "label": "Sync Mode:",
+     "kind": "choice",
+     "choices": [
+      "positive_only",
+      "allow_negative"
+     ],
+     "tooltip": "Controls how timing delays are applied:\n\n• positive_only (Default): Shifts all tracks to eliminate negative delays.\n  Source 1 remains the reference timeline. Best for standard merges.\n  Exception: When only subtitles (no audio) from other sources are merged,\n  negative delays are automatically allowed.\n\n• allow_negative: Allows negative delays for secondary sources.\n  Source 1 remains the reference (delay = 0). Useful when merging early\n  releases (e.g., JPN Blu-ray + web audio) that will be remuxed later\n  with a US Blu-ray in positive_only mode to add lossless audio."
+    },
+    {
+     "setting": "use_soxr",
+     "group": "Step 6: Advanced Tweaks & Diagnostics",
+     "heading": "",
+     "label": "Use High-Quality Resampling (SoXR)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Use the high-quality SoXR resampler library when decoding audio.\nSlower but more accurate than the default resampler."
+    },
+    {
+     "setting": "audio_peak_fit",
+     "group": "Step 6: Advanced Tweaks & Diagnostics",
+     "heading": "",
+     "label": "Enable Sub-Sample Peak Fitting (SCC only)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "For Standard Correlation (SCC), use parabolic interpolation to find a more precise, sub-sample peak.\nMay improve accuracy slightly."
+    },
+    {
+     "setting": "log_audio_drift",
+     "group": "Step 6: Advanced Tweaks & Diagnostics",
+     "heading": "",
+     "label": "Log Audio Drift Metric",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Calculate and log a metric that indicates potential audio drift or speed differences between sources."
+    }
+   ]
+  },
+  {
+   "tab": "Stepping Correction",
+   "class": "SteppingTab",
+   "rows": [
+    {
+     "setting": "stepping_enabled",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "",
+     "label": "Enable stepping correction",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Detects and corrects audio with stepped timing changes\n(e.g., reel changes, commercial breaks, scene edits).\n\nWhen enabled, the analysis step uses dense sliding-window\ncorrelation + DBSCAN clustering to detect delay transitions.\nThe correction step then finds silence zones at each transition\nand splices the audio to produce a continuous, uniform delay."
+    },
+    {
+     "setting": "drift_correction_enabled",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "",
+     "label": "Enable PAL / linear drift correction (disconnected for now)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Separate from stepping. PAL (25 vs 23.976 fps) and linear drift\nare still detected and reported in the log and the final report,\nbut are not corrected: the detection needs rework before the\ncorrection can be trusted. See docs/plans/drift-correction.md."
+    },
+    {
+     "setting": "detection_dbscan_epsilon_ms",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Detection Settings",
+     "label": "DBSCAN Epsilon:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "DBSCAN clustering tolerance - maximum delay difference\nfor correlation windows to be grouped into the same cluster.\nSmaller = stricter grouping (more distinct clusters)\nLarger = looser grouping (fewer, larger clusters)\nDefault: 20ms"
+    },
+    {
+     "setting": "detection_dbscan_min_samples_pct",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Detection Settings",
+     "label": "DBSCAN Min Samples:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "DBSCAN minimum samples — percentage of correlation windows\nneeded to form a core cluster.\nScales with file length (more windows = higher absolute threshold).\nHigher = requires more evidence before creating a cluster\nLower = more sensitive to brief timing changes\nExample: 1.5% of 600 windows = cluster needs at least 9 windows\nDefault: 1.5%"
+    },
+    {
+     "setting": "stepping_triage_std_dev_ms",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Detection Settings",
+     "label": "Triage Threshold:",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "Triage threshold - minimum delay variation (std dev) to\ntrigger stepping correction. Prevents unnecessary processing\non files with stable, uniform delays.\nDefault: 50ms"
+    },
+    {
+     "setting": "drift_detection_r2_threshold",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Detection Settings",
+     "label": "Lossy R-squared:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "R-squared threshold for lossy codecs - how linear the\ndelay pattern must be to classify as drift vs stepping.\nHigher = stricter (requires very linear drift pattern)\nDefault: 0.90"
+    },
+    {
+     "setting": "drift_detection_r2_threshold_lossless",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Detection Settings",
+     "label": "Lossless R-squared:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "R-squared threshold for lossless codecs.\nDefault: 0.95"
+    },
+    {
+     "setting": "drift_detection_slope_threshold_lossy",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Detection Settings",
+     "label": "Lossy Slope Threshold:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Minimum drift rate for lossy codecs to trigger\ndrift correction instead of stepping.\nDefault: 0.7 ms/s"
+    },
+    {
+     "setting": "drift_detection_slope_threshold_lossless",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Detection Settings",
+     "label": "Lossless Slope Threshold:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Minimum drift rate for lossless codecs.\nDefault: 0.2 ms/s"
+    },
+    {
+     "setting": "stepping_correction_mode",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Quality Validation",
+     "label": "Correction Mode:",
+     "kind": "choice",
+     "choices": [
+      "full",
+      "filtered",
+      "strict",
+      "disabled"
+     ],
+     "tooltip": "How to handle detected timing clusters:\n\nfull (Default): All-or-nothing - uses ALL clusters,\n  rejects entire correction if ANY fail validation.\n\nfiltered: Smart filtering - filters out unreliable clusters,\n  uses only stable ones. See 'Filtered Fallback' below.\n\nstrict: Extra strict all-or-nothing.\n\ndisabled: Skip stepping correction entirely."
+    },
+    {
+     "setting": "stepping_quality_mode",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Quality Validation",
+     "label": "Quality Mode:",
+     "kind": "choice",
+     "choices": [
+      "strict",
+      "normal",
+      "lenient",
+      "custom"
+     ],
+     "tooltip": "What makes a cluster 'valid' - clusters must pass ALL checks:\n  1. Minimum % of total correlation windows\n  2. Minimum duration in seconds\n  3. Minimum match quality\n\nstrict: 10%+, 30s+, 90%+ match (Blu-ray quality)\nnormal: 5%+, 20s+, 85%+ match (Default)\nlenient: 3%+, 10s+, 75%+ match (Edge cases)\ncustom: Configure thresholds manually below"
+    },
+    {
+     "setting": "stepping_filtered_fallback",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Quality Validation",
+     "label": "Filtered Fallback:",
+     "kind": "choice",
+     "choices": [
+      "nearest",
+      "interpolate",
+      "uniform",
+      "skip",
+      "reject"
+     ],
+     "tooltip": "How to handle invalid cluster regions\n(Only used when Correction Mode = 'filtered'):\n\nnearest: Use closest valid cluster's delay (Recommended)\ninterpolate: Smooth transition between valid clusters\nuniform: Use median delay of all accepted windows\nskip: Keep original timing (may cause jumps)\nreject: Reject entire correction if any cluster filtered"
+    },
+    {
+     "setting": "stepping_min_cluster_percentage",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Quality Validation",
+     "label": "  Min Cluster Size:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Minimum percentage of total correlation windows a cluster\nmust represent to be considered valid.\n\nExample: 5% of 500 windows = cluster needs at least 25 windows.\nScales automatically with file length and window settings.\nDefault: 5%"
+    },
+    {
+     "setting": "stepping_min_cluster_duration_s",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Quality Validation",
+     "label": "  Min Cluster Duration:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Minimum duration in seconds for a cluster to be valid."
+    },
+    {
+     "setting": "stepping_min_match_quality_pct",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Quality Validation",
+     "label": "  Min Match Quality:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Minimum average correlation match quality %."
+    },
+    {
+     "setting": "stepping_min_total_clusters",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Quality Validation",
+     "label": "  Min Total Clusters:",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "Minimum total number of valid clusters required."
+    },
+    {
+     "setting": "stepping_scene_detection_enabled",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Boundary Refinement",
+     "label": "Enable video scene detection",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Uses VapourSynth to detect video scene cuts and black frame\nzones in Source 2, providing frame-exact boundaries for edits.\nCombined with audio silence detection for precise placement.\nOnly works on progressive H.264/H.265 content (skipped for DVD).\nDefault: Enabled"
+    },
+    {
+     "setting": "stepping_silero_vad_enabled",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Boundary Refinement",
+     "label": "Enable speech protection (Silero VAD)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Uses Silero VAD v6 neural model for speech detection.\nValidates all language tracks at each edit point to ensure\nno speech is cut. More accurate than WebRTC VAD on anime.\nModel downloads automatically on first use (2.2 MB).\nDefault: Enabled"
+    },
+    {
+     "setting": "stepping_noise_recovery_enabled",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Boundary Refinement",
+     "label": "Enable noise cluster recovery",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Recovers small clusters that DBSCAN classified as noise\nby checking if they align with chapter markers. Catches\nshort segments (e.g. end credits) that would otherwise be\nmissed, leaving them uncorrected.\nDefault: Enabled"
+    },
+    {
+     "setting": "stepping_silence_search_window_s",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Boundary Refinement",
+     "label": "Search Window:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Search radius around each transition zone (in seconds).\nScans this far beyond the cluster gap for silence zones.\nDefault: 5.0s"
+    },
+    {
+     "setting": "stepping_silence_threshold_db",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Boundary Refinement",
+     "label": "Silence Threshold:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "RMS energy threshold to consider audio as 'silence'.\nMore negative = stricter (quieter required)\nLess negative = more lenient\nDefault: -70.0 dB"
+    },
+    {
+     "setting": "stepping_silence_min_duration_ms",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Boundary Refinement",
+     "label": "Min Silence Duration:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Minimum silence duration for a zone to be a splice candidate.\nDefault: 30ms"
+    },
+    {
+     "setting": "stepping_transient_detection_enabled",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Boundary Refinement",
+     "label": "Avoid transients when picking splice points",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Scans the search region for sudden amplitude jumps (drum hits,\nimpacts, consonant onsets) and penalises silence zones that\ncontain or border a transient. Splicing on a transient causes\naudible clicks even inside a 'quiet' zone.\nDefault: Enabled"
+    },
+    {
+     "setting": "stepping_transient_threshold",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Boundary Refinement",
+     "label": "  Transient Threshold:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Minimum frame-to-frame RMS jump (in dB) to flag as a transient.\nLower = more sensitive (catches more transients)\nHigher = less sensitive (only catches large impacts)\nDefault: 8.0 dB"
+    },
+    {
+     "setting": "stepping_snap_to_video_frames",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Boundary Refinement",
+     "label": "Snap boundaries to video keyframes",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "After finding the best silence zone, optionally snap\nthe splice point to the nearest video keyframe.\nUseful when stepping is caused by scene changes.\nDefault: Disabled"
+    },
+    {
+     "setting": "stepping_video_snap_max_offset_s",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Boundary Refinement",
+     "label": "  Max Snap Distance:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Maximum distance to snap to a keyframe.\nIf no keyframe is within this range, the audio-based\nsplice point is kept.\nDefault: 2.0s"
+    },
+    {
+     "setting": "stepping_frame_refinement_enabled",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Boundary Refinement",
+     "label": "Rewrite splice points to exact video frame edges",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "After silence-based boundary refinement, runs a pHash\nframe-match pass against Source 1 to find the EXACT\nfirst-AFTER frame of each transition and uses that as\nthe splice point. The audio silence zone is then used\nas a safety check (the video-derived splice must fall\ninside it). Reflects the underlying truth that stepping\nis fundamentally a video phenomenon — the duplicated /\ndropped frames in the source tell us exactly where the\nseam is.\n\nGated to progressive/progressive source pairs with\nmatching fps (within 0.1%) and non-MPEG-2 codecs.\nMPEG-2, interlaced, or fps-mismatched pairs skip the\nrefinement and keep the silence-derived splice points.\nDefault: Enabled"
+    },
+    {
+     "setting": "stepping_frame_refinement_run_in_subprocess",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Boundary Refinement",
+     "label": "Run frame refinement in a subprocess",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Run the torch/VapourSynth frame-match pass in an isolated\nsubprocess that exits when refinement is done.\n\nSame rationale as the correlation subprocess toggle: the\nROCm runtime keeps a busy-polling thread alive from the\nfirst GPU use until the process exits, so running this\nin-process pins one CPU core for the lifetime of the app.\nDisable only for debugging.\nDefault: Enabled"
+    },
+    {
+     "setting": "stepping_qa_threshold",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Quality Assurance",
+     "label": "QA Threshold:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Corrected audio must correlate above this % with reference.\nDense correlation runs on the full corrected file using\nthe same window/hop settings as the main analysis.\nDefault: 85%"
+    },
+    {
+     "setting": "stepping_qa_min_accepted_pct",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Quality Assurance",
+     "label": "QA Min Accepted:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Minimum percentage of dense correlation windows that must\npass for the correction to be accepted. QA runs the same\ndense sliding-window correlation as the main analysis.\n90% means 90% of all scanned windows must agree.\nDefault: 90%"
+    },
+    {
+     "setting": "segment_resample_engine",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Audio Processing",
+     "label": "Resample Engine:",
+     "kind": "choice",
+     "choices": [
+      "aresample",
+      "atempo",
+      "rubberband"
+     ],
+     "tooltip": "Audio resampling engine (shared with linear drift correction):\naresample: High quality, no pitch correction (Recommended)\natempo: Fast, standard quality\nrubberband: Slowest, highest quality, preserves pitch"
+    },
+    {
+     "setting": "segment_rb_pitch_correct",
+     "group": "Rubberband Settings",
+     "heading": "",
+     "label": "Enable Pitch Correction",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Preserves original audio pitch (slower).\nWhen disabled, pitch changes with speed."
+    },
+    {
+     "setting": "segment_rb_transients",
+     "group": "Rubberband Settings",
+     "heading": "",
+     "label": "Transient Handling:",
+     "kind": "choice",
+     "choices": [
+      "crisp",
+      "mixed",
+      "smooth"
+     ],
+     "tooltip": "How to handle transients (sharp sounds like consonants).\n'crisp' is usually best for dialogue."
+    },
+    {
+     "setting": "segment_rb_smoother",
+     "group": "Rubberband Settings",
+     "heading": "",
+     "label": "Enable Phase Smoothing (Higher Quality)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Smooths phase shifts between processing windows."
+    },
+    {
+     "setting": "segment_rb_pitchq",
+     "group": "Rubberband Settings",
+     "heading": "",
+     "label": "Enable High-Quality Pitch Algorithm",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Uses higher-quality, more CPU-intensive pitch processing."
+    },
+    {
+     "setting": "stepping_corrected_track_label",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Track Naming",
+     "label": "Corrected Track Label:",
+     "kind": "text",
+     "choices": [],
+     "tooltip": "Label appended to corrected audio track name in the output MKV.\ne.g. 'Surround 5.1' becomes 'Surround 5.1 (Stepping Corrected)'\nDefault: Empty (no label)"
+    },
+    {
+     "setting": "stepping_preserved_track_label",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Track Naming",
+     "label": "Preserved Track Label:",
+     "kind": "text",
+     "choices": [],
+     "tooltip": "Label appended to the preserved original track name.\ne.g. 'Surround 5.1' becomes 'Surround 5.1 (Original)'\nDefault: Empty (no label)"
+    },
+    {
+     "setting": "stepping_adjust_subtitles",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Subtitle Adjustment",
+     "label": "Adjust subtitle timestamps for stepped sources",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Adjusts subtitle timestamps to match audio corrections.\nKeeps subtitles in sync with the corrected audio."
+    },
+    {
+     "setting": "stepping_adjust_subtitles_no_audio",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Subtitle Adjustment",
+     "label": "Apply stepping to subtitles when no audio is merged",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Applies stepping correction to subtitles even when no\naudio from that source is in the merge layout.\nUses the EDL from correlation analysis."
+    },
+    {
+     "setting": "stepping_boundary_mode",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Subtitle Adjustment",
+     "label": "Boundary Mode:",
+     "kind": "choice",
+     "choices": [
+      "start",
+      "majority",
+      "midpoint"
+     ],
+     "tooltip": "How to handle subtitles spanning stepping boundaries:\n\nstart: Use subtitle's start time (Default, good for dialogue)\nmajority: Use region with most overlap (good for songs)\nmidpoint: Use (start + end) / 2"
+    },
+    {
+     "setting": "stepping_diagnostics_verbose",
+     "group": "Stepping Correction (Audio with Mid-File Timing Changes)",
+     "heading": "Diagnostics",
+     "label": "Enable detailed cluster diagnostics",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Logs cluster composition, transition patterns, and likely causes.\nUseful for understanding stepping origins."
+    }
+   ]
+  },
+  {
+   "tab": "Subtitles",
+   "class": "SubtitleSyncTab",
+   "rows": [
+    {
+     "setting": "subtitle_sync_mode",
+     "group": "Sync Mode",
+     "heading": "",
+     "label": "Mode:",
+     "kind": "choice",
+     "choices": [
+      "time-based",
+      "video-verified"
+     ],
+     "tooltip": "Subtitle synchronization method:\n\n• time-based: Simple delay via mkvmerge --sync (fastest)\n• video-verified: Audio correlation verified against video frames\n  (catches cases where audio is offset but subs should be 0ms)"
+    },
+    {
+     "setting": "subtitle_rounding",
+     "group": "Output Settings",
+     "heading": "",
+     "label": "Rounding:",
+     "kind": "choice",
+     "choices": [
+      "floor",
+      "round",
+      "ceil"
+     ],
+     "tooltip": "Final rounding mode for subtitle timestamps:\n\nControls how timestamps are rounded to ASS centisecond precision (10ms).\n\n• floor (Default): Round down - subtitles appear slightly earlier\n• round: Nearest - statistically balanced\n• ceil: Round up - subtitles appear slightly later"
+    },
+    {
+     "setting": "subtitle_clamp_to_video_end",
+     "group": "Output Settings",
+     "heading": "",
+     "label": "Clamp Subs to Video End:",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Fix subtitle lines that outlast the video (off by default):\n\nThe muxed file's duration is its longest track, so a single\nsubtitle line ending past the video (e.g. a 'Next episode'\nsign) stretches playback past the last real frame — players\nhold a dead frame until the line ends.\n\nWhen enabled, only the offending lines are touched:\n• A line that starts before the video's end but ends past it\n  has its end clamped to the last centisecond at-or-before\n  the video end (centisecond-aligned, so ASS storage cannot\n  round it back past).\n• A line that starts at/after the video end is dropped — it\n  could only ever render on a held dead frame.\n• Comment lines are never touched (not rendered; they do not\n  extend the container duration).\n\nEvery clamp/drop is logged per line and summarized in the\nfinal audit."
+    },
+    {
+     "setting": "time_based_use_raw_values",
+     "group": "Time-Based Settings",
+     "heading": "",
+     "label": "Apply delay directly to subtitle file",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "How to apply the delay:\n\n• Unchecked (Default): Use mkvmerge --sync (delay in container)\n• Checked: Modify subtitle timestamps directly in the file"
+    },
+    {
+     "setting": "video_verified_backend",
+     "group": "Video-Verified Settings (Sliding-Window Matcher)",
+     "heading": "",
+     "label": "Backend:",
+     "kind": "choice",
+     "choices": [
+      "ISC ft_v107 (Neural, 52M params, 512² input)",
+      "SSCD disc_mixup (Neural, 25M, faster)",
+      "SSCD disc_large (Neural, 44M)",
+      "pHash GPU (Classical, sharpest)",
+      "dHash GPU (Classical, fast)",
+      "SSIM GPU (Classical, pairwise)"
+     ],
+     "tooltip": "Primary feature-extraction backend for sliding-window matching.\n\nNeural backends (weights required, downloaded via setup_gui.py):\n  • ISC ft_v107       — original ISC competition winner, 52M params\n  • SSCD disc_mixup   — Meta's ISC successor, 25M params, faster\n  • SSCD disc_large   — larger SSCD variant, 44M params\n\nClassical GPU backends (no weights, torch-only):\n  • pHash  — perceptual hash via GPU DCT, sharpest peaks\n  • dHash  — difference hash, fastest\n  • SSIM   — Structural Similarity, pairwise scoring\n\nAll backends share the same sliding protocol — pick based on\nspeed/accuracy trade-off. ISC is the default and matches the\npre-refactor behavior."
+    },
+    {
+     "setting": "video_verified_cross_check_backend",
+     "group": "Video-Verified Settings (Sliding-Window Matcher)",
+     "heading": "",
+     "label": "Cross-check Backend:",
+     "kind": "choice",
+     "choices": [
+      "None (single pass)",
+      "ISC ft_v107 (Neural, 52M params, 512² input)",
+      "SSCD disc_mixup (Neural, 25M, faster)",
+      "SSCD disc_large (Neural, 44M)",
+      "pHash GPU (Classical, sharpest)",
+      "dHash GPU (Classical, fast)",
+      "SSIM GPU (Classical, pairwise)"
+     ],
+     "tooltip": "Optional cross-check backend — runs a second sliding pass with\na different backend after the primary finishes. The primary\nresult always wins; the cross-check only surfaces a warning in\nthe final audit when the two backends disagree by more than the\ntolerance below.\n\nUseful for paranoid runs on unusual content. Roughly doubles\nthe preprocessing time when enabled (less if one backend is a\nfast classical one). Default: None."
+    },
+    {
+     "setting": "video_verified_cross_check_tolerance_frames",
+     "group": "Video-Verified Settings (Sliding-Window Matcher)",
+     "heading": "",
+     "label": "Cross-check Tolerance:",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "Cross-check tolerance — how many frames of disagreement between\nprimary and secondary backends to accept before flagging as a\nwarning in the final audit.\n\n• 0 (Default): Strict — any disagreement flags a warning\n• 1: Allow ±1 frame (~42 ms at 24 fps — tolerates single-frame\n     noise when backends pick adjacent frames in static scenes)\n• 2+: More forgiving\n\nOnly active when Cross-check Backend is not 'None'."
+    },
+    {
+     "setting": "video_verified_hash_size",
+     "group": "Video-Verified Settings (Sliding-Window Matcher)",
+     "heading": "",
+     "label": "Hash Size (pHash/dHash):",
+     "kind": "choice",
+     "choices": [
+      "8 (64-bit)",
+      "16 (256-bit)",
+      "32 (1024-bit)",
+      "64 (4096-bit)"
+     ],
+     "tooltip": "Hash size for pHash and dHash backends — controls the size of\nthe binary descriptor per frame. Larger = more discriminating,\nslightly slower.\n\n• 8  (64-bit):   Tiny descriptor, classic pHash default\n• 16 (256-bit):  Good discrimination, fast\n• 32 (1024-bit): Default — sharpest peaks in our test runs\n• 64 (4096-bit): Diminishing returns, more GPU work\n\nOnly active when Backend (or Cross-check) is pHash or dHash."
+    },
+    {
+     "setting": "video_verified_ssim_input_size",
+     "group": "Video-Verified Settings (Sliding-Window Matcher)",
+     "heading": "",
+     "label": "SSIM Input Size:",
+     "kind": "choice",
+     "choices": [
+      "128x128",
+      "256x256",
+      "384x384",
+      "512x512"
+     ],
+     "tooltip": "Input resize size for the SSIM backend — frames are downsampled\nto sizexsize before pairwise SSIM scoring. Larger = sharper\npeaks but more VRAM and slower per position.\n\n• 128x128: Fastest, lowest VRAM (~16 MB per position)\n• 256x256: Default — good balance\n• 384x384: Sharper peaks (~140 MB per position)\n• 512x512: Sharpest (~250 MB per position, 8 GB VRAM minimum)\n\nOnly active when Backend (or Cross-check) is SSIM."
+    },
+    {
+     "setting": "video_verified_window_seconds",
+     "group": "Video-Verified Settings (Sliding-Window Matcher)",
+     "heading": "",
+     "label": "Window Duration (s):",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "Duration of the source frame sequence extracted at each position\n(in seconds). Longer windows capture more frames for matching\nbut take longer.\n\n• 5: Fast, fewer frames per position\n• 10 (Default): Good balance of accuracy and speed\n• 20+: Very thorough, slower extraction"
+    },
+    {
+     "setting": "video_verified_slide_range_seconds",
+     "group": "Video-Verified Settings (Sliding-Window Matcher)",
+     "heading": "",
+     "label": "Slide Range (s):",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "How far to slide the target window around the expected position\n(in seconds). The target window slides ±N seconds around the\naudio correlation offset to find the best visual match.\n\n• 2: Tight search (audio correlation is very close)\n• 5 (Default): Standard range\n• 10+: Wide search (audio correlation may be far off)"
+    },
+    {
+     "setting": "video_verified_num_positions",
+     "group": "Video-Verified Settings (Sliding-Window Matcher)",
+     "heading": "",
+     "label": "Num Positions:",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "Number of checkpoint positions across the video:\n\nPositions are spaced evenly from 10% to 90% of video duration.\nEach position runs an independent sliding search, then the\nmatcher votes for a consensus offset.\n\n• 5: Fast, fewer consensus votes\n• 9 (Default): Strong consensus\n• 13+: Very thorough, diminishing returns"
+    },
+    {
+     "setting": "video_verified_batch_size",
+     "group": "Video-Verified Settings (Sliding-Window Matcher)",
+     "heading": "",
+     "label": "GPU Batch Size:",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "GPU batch size for feature extraction:\n\nHigher values use more GPU memory but extract faster. Applies\nto every backend (neural and classical).\n\n• 8: Low VRAM GPUs (2-4 GB)\n• 32 (Default): Standard GPUs (6+ GB)\n• 64+: High VRAM GPUs (12+ GB)"
+    },
+    {
+     "setting": "video_verified_run_in_subprocess",
+     "group": "Video-Verified Settings (Sliding-Window Matcher)",
+     "heading": "",
+     "label": "Run in Subprocess:",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Run the matcher in a separate subprocess (applies to ALL backends):\n\nON (Default): Each backend invocation runs in an isolated\n  subprocess that exits when the source is done. Reclaims the\n  PyTorch CUDA/ROCm context (~1 GB VRAM + several GB host RAM)\n  between sources. Prevents memory leaks from accumulating\n  across long batch jobs. Adds ~3-4s subprocess startup per\n  source.\n\nOFF: Run in the main app process (faster startup, shared GPU\n  memory). The torch CUDA/ROCm context will persist for the\n  lifetime of the app — expect several GB of RAM and 1+ GB\n  of VRAM held until the app exits, even after matching\n  finishes. Recommended only for one-off jobs or debugging.\n\nApplies equally to neural (ISC, SSCD) and classical (pHash,\ndHash, SSIM) backends — both import torch and both leak\ncontext state if not isolated."
+    },
+    {
+     "setting": "video_verified_debug_report",
+     "group": "Video-Verified Settings (Sliding-Window Matcher)",
+     "heading": "",
+     "label": "Debug Report:",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Write detailed sliding-window matching debug report:\n\nWhen enabled, writes a per-source report with full score\nlandscapes, per-position results, and timing data to the\ndebug/sliding_verify/ directory. File name includes the\nbackend name so primary and cross-check don't collide.\n\nUseful for diagnosing matching issues or validating results."
+    },
+    {
+     "setting": "video_verified_frame_audit",
+     "group": "Video-Verified Settings (Sliding-Window Matcher)",
+     "heading": "",
+     "label": "Frame Alignment Audit:",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Enable frame alignment audit (diagnostic):\n\nWhen enabled, analyzes each subtitle line after sync to check if\ncentisecond rounding will cause frame drift.\n\nWrites a detailed report to:\n  .config/sync_checks/\n\nThe report includes:\n  How many lines land on correct frames\n  Which lines have start/end frame drift\n  Duration impact analysis\n  Suggested rounding mode for your content\n\nThis is diagnostic only - no timing is modified."
+    },
+    {
+     "setting": "video_verified_visual_verify",
+     "group": "Video-Verified Settings (Sliding-Window Matcher)",
+     "heading": "",
+     "label": "Visual Frame Verify:",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Enable visual frame verification (diagnostic):\n\nAfter calculating the offset, samples frames every 5 seconds\nacross the entire video and compares raw frames between source\nand target using SSIM to verify the offset is correct.\n\nWrites a detailed report to:\n  .config/sync_checks/\n\nThe report includes:\n  Overall accuracy (exact, within +/-1, +/-2 frames)\n  Per-region breakdown (early, main, late, credits)\n  Credits region auto-detection\n  Drift map showing where frames don't align\n  GOOD/FAIR/POOR verdict\n\nThis is diagnostic only - no timing is modified."
+    },
+    {
+     "setting": "bitmap_frame_alignment_audit",
+     "group": "Bitmap Subtitle Timing (PGS, VobSub)",
+     "heading": "",
+     "label": "Frame-Alignment Audit:",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Run a read-only frame-alignment audit on bitmap subtitles\n(PGS and VobSub):\n\nAfter applying the uniform shift (matching mkvmerge --sync\nbyte-for-byte), each event endpoint is checked against the\ntarget video's frame grid. The audit reports whether the\nevent lands on its expected frame (F_src + frame_shift) and,\nif not, by how many ms it drifted.\n\nNo bytes are ever rewritten based on this audit — the .sup\nor .idx output is identical to what mkvmerge --sync would\nproduce. The audit only adds visibility.\n\nFor 23.976 fps content with 24-frame-multiple shifts (the\ncommon Blu-ray case) drift is mathematically impossible.\nFor 29.97 fps DVDs or non-integer-frame correlation\nshifts, a handful of events near frame boundaries may show\nas drifted — that's the same drift mkvmerge has always\nproduced silently."
+    },
+    {
+     "setting": "bitmap_timing_debug_report",
+     "group": "Bitmap Subtitle Timing (PGS, VobSub)",
+     "heading": "",
+     "label": "Per-Event Debug Report:",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Write per-event bitmap-timing detail file (diagnostic):\n\nWhen enabled, the PGS shifter writes a detailed per-event\nreport to debug/bitmap_timing/ after each track is shifted.\nThe report lists each event's source PTS, shifted PTS, source\nframe, target frame, actual frame (before correction), final\nframe (after correction), and the ms correction applied.\n\nUseful for diagnosing drift sources and verifying that the\naudit numbers are what you expect. Parity with the\nvideo_verified_frame_audit detail report.\n\nDiagnostic only — does not change timing behaviour."
+    }
+   ]
+  },
+  {
+   "tab": "Chapters",
+   "class": "ChaptersTab",
+   "rows": [
+    {
+     "setting": "rename_chapters",
+     "group": "",
+     "heading": "",
+     "label": "Rename to \"Chapter NN\"",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Automatically rename all chapters to a standard format (e.g., 'Chapter 01', 'Chapter 02')."
+    },
+    {
+     "setting": "snap_chapters",
+     "group": "",
+     "heading": "",
+     "label": "Snap chapter timestamps to nearest keyframe",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Adjust chapter timestamps to align with the nearest video keyframe, which can improve seeking performance."
+    },
+    {
+     "setting": "snap_mode",
+     "group": "",
+     "heading": "",
+     "label": "Snap Mode:",
+     "kind": "choice",
+     "choices": [
+      "previous",
+      "nearest"
+     ],
+     "tooltip": "'previous': Always snaps to the last keyframe before the chapter time.\n'nearest': Snaps to the closest keyframe, either before or after."
+    },
+    {
+     "setting": "snap_threshold_ms",
+     "group": "",
+     "heading": "",
+     "label": "Snap Threshold (ms):",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "The maximum time (in milliseconds) a chapter can be from a keyframe to be snapped.\nChapters further away will be left untouched."
+    },
+    {
+     "setting": "snap_starts_only",
+     "group": "",
+     "heading": "",
+     "label": "Only snap chapter start times (not end times)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "If checked, only chapter start times are snapped. If unchecked, both start and end times are snapped."
+    }
+   ]
+  },
+  {
+   "tab": "OCR",
+   "class": "OCRTab",
+   "rows": [
+    {
+     "setting": "ocr_enabled",
+     "group": "OCR Settings",
+     "heading": "",
+     "label": "Enable OCR for image-based subtitles",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Automatically OCR VobSub and PGS subtitle tracks."
+    },
+    {
+     "setting": "ocr_engine_vobsub",
+     "group": "OCR Settings",
+     "heading": "",
+     "label": "VobSub (DVD) Engine:",
+     "kind": "choice",
+     "choices": [
+      "PaddleOCR-VL 1.5 — Native (recommended)",
+      "PaddleOCR-VL 1.5 — 2x Max Accuracy (slower)",
+      "PaddleOCR-VL 1.5 — Legacy (llama.cpp)"
+     ],
+     "tooltip": "Engine for VobSub (DVD) subtitle tracks.\n• Native: official runtime; fixes ellipsis/punctuation misreads of Legacy at similar speed (~360ms/sub).\n• 2x Max Accuracy: also reads the hardest small-glyph cases (stutters, multi-dot ellipses) at ~3x the time (~1.2s/sub).\n• Legacy: the previous llama.cpp engine, byte-identical to older versions."
+    },
+    {
+     "setting": "ocr_engine_pgs",
+     "group": "OCR Settings",
+     "heading": "",
+     "label": "PGS (Blu-ray) Engine:",
+     "kind": "choice",
+     "choices": [
+      "PaddleOCR-VL 1.5 — Native (recommended)",
+      "PaddleOCR-VL 1.5 — Legacy (llama.cpp)"
+     ],
+     "tooltip": "Engine for PGS (Blu-ray) subtitle tracks.\n• Native: official runtime; output verified identical to Legacy on real discs at equal speed.\n• Legacy: the previous llama.cpp engine.\n(No 2x option: HD frames are never upscaled, so it would behave identically to Native.)"
+    },
+    {
+     "setting": "ocr_language",
+     "group": "OCR Settings",
+     "heading": "",
+     "label": "Language:",
+     "kind": "choice",
+     "choices": [
+      "English",
+      "Japanese",
+      "Spanish",
+      "French",
+      "German",
+      "Chinese (Simplified)",
+      "Chinese (Traditional)",
+      "Korean"
+     ],
+     "tooltip": "OCR language to use for text recognition."
+    },
+    {
+     "setting": "ocr_cleanup_enabled",
+     "group": "Post-Processing",
+     "heading": "",
+     "label": "Enable OCR text cleanup",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Apply pattern-based fixes for common OCR errors (I/l confusion, rn→m, etc.)."
+    },
+    {
+     "setting": "ocr_low_confidence_threshold",
+     "group": "Post-Processing",
+     "heading": "",
+     "label": "Low Confidence Threshold:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Lines with confidence below this will be flagged in the report."
+    },
+    {
+     "setting": "ocr_output_format",
+     "group": "Output",
+     "heading": "",
+     "label": "Output Format:",
+     "kind": "choice",
+     "choices": [
+      "ASS (recommended)",
+      "SRT"
+     ],
+     "tooltip": "Output format. ASS supports position tags, SRT does not."
+    },
+    {
+     "setting": "ocr_font_size_ratio",
+     "group": "Output",
+     "heading": "",
+     "label": "Font Size Ratio:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Font size as percentage of video height (PlayResY).\nEnsures consistent visual size across resolutions.\n\nExamples at 5.80%:\n• 480p → 28pt\n• 720p → 42pt\n• 1080p → 63pt"
+    },
+    {
+     "setting": "ocr_generate_report",
+     "group": "Output",
+     "heading": "",
+     "label": "Generate detailed OCR report",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Save a JSON report with unknown words, confidence scores, and applied fixes."
+    },
+    {
+     "setting": "ocr_debug_output",
+     "group": "Output",
+     "heading": "",
+     "label": "Debug OCR output (analyze issues)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Save debug output organized by issue type:\n• all_subtitles/ - All images and OCR text for verification\n• annotated/ - Images with line bboxes drawn\n• verification/ - Pixel verification results (empty, missed, bleed)\n• unknown_words/ - Images with unknown words\n• fixes_applied/ - Images showing what fixes were made\n\nCreates a folder in logs with the same name as the report."
+    },
+    {
+     "setting": "ocr_font_name",
+     "group": "Output",
+     "heading": "",
+     "label": "Default Font:",
+     "kind": "choice",
+     "choices": [
+      "None"
+     ],
+     "tooltip": "Default font for OCR output. Applied to all OCR styles and attached\nto the muxed file. 'None' keeps the built-in default. You can still\noverride individual styles afterwards in the Style Editor."
+    },
+    {
+     "setting": "ocr_pgs_save_object_crops",
+     "group": "PGS (Blu-ray) Settings",
+     "heading": "",
+     "label": "Save raw PGS object crops in debug output",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Save individual PGS composition object bitmaps before compositing.\nUseful for analyzing how PGS objects map to regions.\nRequires debug output to be enabled."
+    },
+    {
+     "setting": "ocr_pgs_keep_bot_colors",
+     "group": "PGS (Blu-ray) Settings",
+     "heading": "",
+     "label": "Keep bottom dialogue colors",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Preserve original subtitle colors for bottom (dialogue) lines.\nExtracts the dominant color from each line's pixels and applies\nit as a color override in the ASS output."
+    },
+    {
+     "setting": "ocr_pgs_keep_top_colors",
+     "group": "PGS (Blu-ray) Settings",
+     "heading": "",
+     "label": "Keep top dialogue colors",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Preserve original subtitle colors for top (title card) lines."
+    },
+    {
+     "setting": "ocr_pgs_keep_pos_colors",
+     "group": "PGS (Blu-ray) Settings",
+     "heading": "",
+     "label": "Keep positioned (sign) colors",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Preserve original subtitle colors for positioned (sign) lines.\nSigns often use distinctive colors that should be kept."
+    }
+   ]
+  },
+  {
+   "tab": "Merge Behavior",
+   "class": "MergeBehaviorTab",
+   "rows": [
+    {
+     "setting": "apply_dialog_norm_gain",
+     "group": "General",
+     "heading": "",
+     "label": "Remove dialog normalization gain (AC3/E-AC3)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "For AC3/E-AC3 audio tracks, remove the DialNorm metadata.\nThis can sometimes prevent players from lowering the volume.\nThe app makes this edit itself on tracks it cuts (the same edit as mkvmerge's).\nTrueHD and E-AC-3 Atmos are never edited: receivers then lose Atmos\n(TrueHD's Atmos data breaks; DD+ Atmos plays as plain DD+)."
+    },
+    {
+     "setting": "disable_track_statistics_tags",
+     "group": "General",
+     "heading": "",
+     "label": "Disable track statistics tags (for purist remuxes)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Prevent mkvmerge from writing metadata tags about the track's statistics (e.g., BPS, DURATION)."
+    },
+    {
+     "setting": "disable_header_compression",
+     "group": "General",
+     "heading": "",
+     "label": "Disable header removal compression for all tracks",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Prevents mkvmerge from using header removal compression.\nThis is enabled by default as it can sometimes cause issues."
+    },
+    {
+     "setting": "trim_audio_to_video_duration",
+     "group": "General",
+     "heading": "",
+     "label": "Trim audio to the video end",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Audio that runs past the end of Source 1's video (e.g. a streaming\nOP/ED that is not on the disc) is cut there:\n- tracks converted to FLAC to the exact sample (recorded in the\n  VSG_SAMPLES_TRIMMED_END tag);\n- tracks kept in their codec after the last frame that starts before\n  the video end (they run past it by less than one frame; PCM and\n  Opus to the sample).\nSource 1's own audio, video and subtitles are never trimmed."
+    },
+    {
+     "setting": "post_mux_normalize_timestamps",
+     "group": "Post-Merge Finalization",
+     "heading": "",
+     "label": "Rebase timestamps to fix thumbnails (requires FFmpeg)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "If a file's video track doesn't start at timestamp zero (due to a global shift),\nthis option will perform a fast, lossless remux with FFmpeg to fix it.\nThis resolves issues with thumbnail generation in most file managers."
+    },
+    {
+     "setting": "post_mux_strip_tags",
+     "group": "Post-Merge Finalization",
+     "heading": "",
+     "label": "Strip ENCODER tag added by FFmpeg (requires mkvpropedit)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "If the timestamp normalization step is run, FFmpeg will add an 'ENCODER' tag to the file.\nThis option will run a quick update with mkvpropedit to remove that tag for a cleaner file."
+    },
+    {
+     "setting": "verify_passthrough_frames",
+     "group": "Post-Merge Finalization",
+     "heading": "",
+     "label": "Verify audio cut in its codec frame by frame (slower)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Every audio track the app cuts in its own codec is already checked\nagainst the source before the mux. With this on, the final audit also\nextracts those tracks from the finished file and compares every frame\nand its time with what the app wrote: one extra read of the whole file\n(about 45 s for a 47 GB UHD). Off, only each track's first frame time\nis checked."
+    }
+   ]
+  },
+  {
+   "tab": "Logging",
+   "class": "LoggingTab",
+   "rows": [
+    {
+     "setting": "log_compact",
+     "group": "Log Output",
+     "heading": "",
+     "label": "Use compact logging",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Reduce the verbosity of command-line tool output in the log."
+    },
+    {
+     "setting": "log_autoscroll",
+     "group": "Log Output",
+     "heading": "",
+     "label": "Auto-scroll log view during jobs",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Automatically scroll the log view to the bottom as new messages arrive."
+    },
+    {
+     "setting": "log_progress_step",
+     "group": "Log Output",
+     "heading": "",
+     "label": "Progress Step:",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "How often to show 'Progress: X%' messages from mkvmerge in the log.\nA value of 20 means it will log at 20%, 40%, 60%, etc."
+    },
+    {
+     "setting": "log_error_tail",
+     "group": "Log Output",
+     "heading": "",
+     "label": "Error Tail:",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "In compact mode, if a command fails, show this many of the last lines of output to help diagnose the error."
+    },
+    {
+     "setting": "log_show_options_pretty",
+     "group": "Log Output",
+     "heading": "",
+     "label": "Show mkvmerge options in log (pretty text)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Print the full mkvmerge command to the log in a human-readable format before execution."
+    },
+    {
+     "setting": "log_show_options_json",
+     "group": "Log Output",
+     "heading": "",
+     "label": "Show mkvmerge options in log (raw JSON)",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Print the full mkvmerge command to the log in the raw JSON format that is passed to the tool."
+    },
+    {
+     "setting": "sync_stability_enabled",
+     "group": "Sync Stability Detection",
+     "heading": "",
+     "label": "Enable sync stability detection",
+     "kind": "bool",
+     "choices": [],
+     "tooltip": "Detect variance in correlation results that may indicate sync issues.\nFlags jobs where chunk delays aren't perfectly consistent."
+    },
+    {
+     "setting": "sync_stability_variance_threshold",
+     "group": "Sync Stability Detection",
+     "heading": "",
+     "label": "Variance Threshold:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Maximum allowed variance in raw delay values.\n0 = flag any variance (strictest)\nHigher values allow more tolerance."
+    },
+    {
+     "setting": "sync_stability_min_windows",
+     "group": "Sync Stability Detection",
+     "heading": "",
+     "label": "Min Windows:",
+     "kind": "int",
+     "choices": [],
+     "tooltip": "Minimum number of correlation windows needed to calculate\nvariance. Below this count, stability check is skipped.\nDefault: 3"
+    },
+    {
+     "setting": "sync_stability_outlier_mode",
+     "group": "Sync Stability Detection",
+     "heading": "",
+     "label": "Outlier Mode:",
+     "kind": "choice",
+     "choices": [
+      "Any Variance",
+      "Custom Threshold"
+     ],
+     "tooltip": "How to detect outliers:\n- Any Variance: flag if ANY window differs from others\n- Custom Threshold: only flag if difference exceeds threshold"
+    },
+    {
+     "setting": "sync_stability_outlier_threshold",
+     "group": "Sync Stability Detection",
+     "heading": "",
+     "label": "Outlier Threshold:",
+     "kind": "number",
+     "choices": [],
+     "tooltip": "Custom outlier threshold (when mode = Custom Threshold).\nChunks differing by more than this from the mean are flagged as outliers."
+    }
+   ]
+  }
+ ]
+}

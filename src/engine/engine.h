@@ -49,6 +49,10 @@ class Engine {
 
     // Commands. Each ends with an EventResult.
     Status settings();                     // every setting in effect
+    // Changes settings and writes the settings file: pairs of name ("group.key")
+    // and value. One that is refused is an error line and the others are still
+    // changed; each one changed is reported as it now stands.
+    Status set_settings(const std::vector<std::pair<std::string, std::string>> &changes);
     Status tools();                        // the external programs: found, version
     // Where the app keeps things (base/folders.h), and which of the folders
     // are there; with make, the ones a window makes at its start are made.

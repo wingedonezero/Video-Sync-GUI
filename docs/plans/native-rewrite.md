@@ -69,6 +69,7 @@ Started 2026-11-13.
 | 6f (part 7). A whole track: `vsg ocr` (`src/ocr/track`, the engine's `ocr` call, `vsg-gpu ocr-session`) | `vsg ocr <track> [<out>]`: a `.idx` (or its `.sub`) or `.sup` read by the track's parser, every subtitle put to the model in the GPU worker (kept running for the track), the lines fixed up, recorded and made into a track; the subtitle file, the track's JSON form, the report and the debug folder written. `run_track` in `src/ocr`; the `ocr` settings (14) and `fonts.directory`; `EventOcr`. What the model said can be saved (`--save-answers`) and a run made from such a file without the model (`--answers`). **Same as the Python app's `run_ocr_unified` on 28 cases over real VobSub and PGS files (given the same answers: the track, the report, the debug folder), and on four real tracks: from the Python model's answers every one of 523 files is the Python app's; with the native model the words are the same on all 97 subtitles and all 91 lines of the tracks are identical.** Piece 6f is complete |
 | GUI, step 1. Which files make a job, and the main window with its queue (`src/jobs/discover`: a new module; `src/gui`) | `vsg jobs <source 1> [<source 2> ...]`, `Engine::jobs`, `EventJobs`: a file for Source 1 gives one job with every other source that is a file; a folder gives a batch, a job for every video in it with the files of the same name from the other folders; the jobs in the order the queue shows them (numbers in a name by value, letters without case). The main window (`vsg-gui`): the queue as a tree (a job added alone is a row; a batch is one row that opens into its jobs and stays together), the add pop-up (opened by the button, by a file or folder dropped on the window, or by paths on the command line), remove, clear, move up and down, a details panel (a source's tracks from `Engine::track_list`), the log; Qt's own messages into the log and the app log. Run queue, Analyze only, Stop, Settings, Configure and the layout actions are on the window, switched off. **Same as the Python app's `discover_jobs`, add-job dialog and queue order on 52 cases (507 jobs) over a made tree of 406 files, folders, links and pipes** |
 | GUI, step 2. The folders and the app log (`src/base/folders`, `src/base/log`) | `vsg folders [make]`, `Engine::folders`, `EventFolders`: every folder the app keeps things in, from one place (`resolve_folders`): `.config` next to the programs (the settings file `vsg.toml`, `logs`, `ocr`, `fonts`, `models`), `sync_output` and `temp_work` beside it; the settings `paths.output_folder` and `paths.temp_root`. The window makes its folders when it opens, as the Python app does. The app log is apart from what a command does: the command line adds to one `logs/vsg.log` (the run's first line, warnings and errors, how the command ended; put aside at 2 MB, three old files kept), the window starts a file of its own at every start (`logs/vsg-gui_<date>_<time>.log`, the newest ten kept). In it too: what Qt and libraries say, and what anything writes straight to the terminal (`log_capture_stderr`), also the last words before a crash. `--log <file>` keeps a command's whole run (its lines and its results) in a file. Not a port: the Python app has no app log |
+| GUI, step 3. The settings window (`src/gui/SettingsDialog`, `SettingsLayout`, `settings_layout.inc`) and `vsg set` | The window is the Python app's options window, tab by tab: its eight tabs, its groups, its headings, its rows and their labels, in its order (the layout table is made from the Python window itself). A row the engine has a setting for is a control that changes it (a tick box, a list, a number box, a text field with a Browse button for a folder or a program), with the engine's help as its tip; a row it has none for is greyed out and carries the Python window's tip, and every tab says how many of its rows are not built. The settings the Python window has no control for (the tools, the model folders, the GPU, VideoDiff, a few more) are in the tab each belongs to. Save stores through the engine (`Engine::set_settings`); what the engine refuses is said in the window, which stays open. `vsg set <group.key> <value> ...` does the same from the command line; a setting reports its range. **The window's rows are the Python window's on all 141 controls of its 8 tabs; every one of the engine's 99 settings is in it once.** 78 of the 141 are built, 63 are not (the list is in `tests/test_gui_settings.py`, `NOT_BUILT`) |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -107,8 +108,12 @@ next, not what is built.
   Blu-ray settings, the parked items) is come back to later.
 - **The order agreed on 2026-12-01**, each step an engine call with its
   command first, then the window on it: (1) the main window with the
-  queue and the add pop-up: done; (2) the settings window (today a
-  setting can only be changed in the file or with `--set`); (3) Analyze
+  queue and the add pop-up: done; (2) the settings window: done
+  2026-12-02 as the maintainer asked for it then ("get the tabs right,
+  then add what we already have settings for, so we can see what is
+  missing"): Python's tabs with every row, the ones not built greyed
+  out; the folders and the app log were done before it; the model
+  downloads are still to come; (3) Analyze
   only and Stop for the whole queue; (4) the job's set-up window (opened
   by a double click on a job) with the selection rules as engine calls;
   (5) job layouts: save, reapply, copy and paste, on the main window;
@@ -217,8 +222,8 @@ first, so the rewrite is nearly whole, then come back to these.
   it; its test runs only against a release build. `./build.sh` has no
   one-step "test the release build" yet.
 - **No orchestrator or step yet**: they arrive with the first real step.
-- **The main window after step 1**: Run queue, Analyze only, Stop,
-  Settings, Configure, Copy and Paste Layout are there and switched off.
+- **The main window**: Run queue, Analyze only, Stop, Configure, Copy
+  and Paste Layout are there and switched off.
   The queue is not kept between runs; rows are moved with the buttons,
   not by dragging; a job's status is always "Needs Configuration" (it is
   the layouts that say otherwise).
@@ -234,6 +239,25 @@ first, so the rewrite is nearly whole, then come back to these.
   Python app writes into the job's output folder (`<Source 1's name>.log`);
   the batch reports, which it writes to its `logs_folder` setting
   (`.config/logs`): that setting has no native one yet.
+- **63 of the Python options window's 141 settings have no native
+  setting yet**; the settings window shows each greyed out, and
+  `NOT_BUILT` in `tests/test_gui_settings.py` is the list, which the test
+  keeps true. By tab: Storage & Tools 4 (reports folder, VideoDiff path,
+  FFmpeg folder, OCR custom word list), Analysis 5 (run in a subprocess,
+  the two language choices, the sync mode, log audio drift), Stepping
+  Correction 27 (everything but detection and cluster quality: the
+  correction itself is piece 8), Subtitles 10 (sync mode, rounding, clamp
+  to the video's end, raw values, SSIM input size, run in a subprocess,
+  the three audits and reports), Chapters 5 (all), OCR 5 (enabled, the
+  two engines, language, output format), Merge Behavior 4 (trim audio to
+  the video, the three post-merge steps), Logging 3 (autoscroll, the two
+  ways of showing mkvmerge's options). Most belong to the job and come
+  with it; some are choices the commands take as options today (the OCR
+  language, a subtitle's rounding).
+- **The settings window's other parts** of the Python one are not there:
+  "Remove Invalid Config Entries" (the native settings file is brought up
+  to date at every start), the model manager (downloads), the custom
+  track names, the status line under the FFmpeg folder.
 - **Of the Python app's `.config` folder, not there yet**: the reports,
   the favourite colours and the track names (each comes with its piece).
 - **Downloads** (maintainer, 2026-12-01): whatever the app needs to
@@ -1153,6 +1177,13 @@ gives what the Python app gives).
 
 ### Differences from the Python app, on purpose
 
+- **The settings window has rows the Python one has not**: the paths of
+  the tools, the fonts and OCR folders, the model folders, the GPU, the
+  VideoDiff numbers and a few more are settings of the Python app (or of
+  its environment) without a control there; here each is in the tab it
+  belongs to, after that tab's own rows. A number is typed into a text
+  field and checked by the engine when saved; the Python window has
+  number boxes with arrows.
 - **The settings file is inside `.config`** (`.config/vsg.toml` next to
   the programs); the Python app's `settings.json` is beside the app. All
   models are under `.config/models`; the Python app has `models/` beside
@@ -1867,6 +1898,33 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
 - **zimg releases**: 3.0.5 (2023-06, the system's) and 3.0.6 (2025-08:
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
+
+#### GUI, step 3: the settings window, notes (2026-12-02)
+
+- **The layout is the Python window's own.** `tests/reference/gen_settings_window.py`
+  builds the tabs of `python/vsg_qt/options_dialog` without a display and
+  reads off every control that holds a setting: its tab, the box it is
+  in, the bold line it stands under, its label, its kind, its tip. It
+  writes the reference (`tests/data/settings_window.json`) and, from the
+  same, the table the native window is laid out by
+  (`src/gui/settings_layout.inc`).
+- **Which native setting stands behind a Python one is found by name**
+  when the window opens (`nativeFor`): the Python name is the native key
+  ("dense_window_s", "output_folder") or the native group and key
+  ("ocr_font_name", "log_compact"). So a setting added to the engine under its usual name turns
+  its row on without the window being touched; the test's list then has
+  to lose the name.
+- **A native setting nobody gave a place** would be shown in a tab
+  "Other", never out of reach; the test requires that there is none.
+- **A box that comes a second time** in the Python window's order (the
+  stepping tab's main box, around the Rubberband box nested in it) is a
+  second box here, titled "(continued)".
+- **Saving is one engine command** for everything that changed; a value
+  that is refused does not keep the others from being stored.
+- **10 rules broken on purpose; all fail a test.** An eleventh showed a
+  table of two renamed settings to be dead code (the name rule already
+  finds them); it was removed. Whole suite, debug build:
+  1,783 passed, 2 skipped.
 
 #### GUI, step 2: the folders and the app log, notes (2026-12-02)
 

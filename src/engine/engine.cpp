@@ -209,23 +209,53 @@ Status Engine::store_setting(const std::string &name, const std::string &value) 
     return Status::Ok;
 }
 
+namespace {
+
+EventSetting setting_event(const Settings &settings, size_t i) {
+    const SettingDef &d = Settings::defs()[i];
+    EventSetting e;
+    e.name = std::string(d.group) + "." + std::string(d.key);
+    e.kind = kind_text(d.kind);
+    e.value = settings.value(i);
+    e.default_value = std::string(d.def);
+    for (std::string_view c : d.choices) e.choices.emplace_back(c);
+    if (d.kind == SettingKind::Int && d.min != d.max) {
+        e.least = std::to_string(d.min);
+        e.most = std::to_string(d.max);
+    }
+    if (d.kind == SettingKind::Number && d.low != d.high) {
+        e.least = py::repr_float(d.low);
+        e.most = py::repr_float(d.high);
+    }
+    e.help = std::string(d.help);
+    e.changed = e.value != e.default_value;
+    return e;
+}
+
+} // namespace
+
 Status Engine::settings() {
     begin();
-    auto defs = Settings::defs();
-    for (size_t i = 0; i < defs.size(); i++) {
-        const SettingDef &d = defs[i];
-        if (d.kept) continue;
-        EventSetting e;
-        e.name = std::string(d.group) + "." + std::string(d.key);
-        e.kind = kind_text(d.kind);
-        e.value = settings_.value(i);
-        e.default_value = std::string(d.def);
-        for (std::string_view c : d.choices) e.choices.emplace_back(c);
-        e.help = std::string(d.help);
-        e.changed = e.value != e.default_value;
-        send(e);
-    }
+    const auto defs = Settings::defs();
+    for (size_t i = 0; i < defs.size(); i++)
+        if (!defs[i].kept) send(setting_event(settings_, i));
     return finish("settings", Status::Ok);
+}
+
+Status Engine::set_settings(const std::vector<std::pair<std::string, std::string>> &changes) {
+    begin();
+    const auto defs = Settings::defs();
+    bool all = true;
+    for (const auto &[name, value] : changes) {
+        if (auto r = settings_.store(name, value); !r) {
+            log_error(r.error());
+            all = false;
+            continue;
+        }
+        for (size_t i = 0; i < defs.size(); i++)
+            if (std::string(defs[i].group) + "." + std::string(defs[i].key) == name) send(setting_event(settings_, i));
+    }
+    return finish("set", all ? Status::Ok : Status::Failed);
 }
 
 Status Engine::tools() {

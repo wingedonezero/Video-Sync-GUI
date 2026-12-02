@@ -27,6 +27,9 @@ const char *const kUsage = R"(usage: vsg [options] <command> [arguments]
 commands:
   version                    the program's version
   settings                   every setting and its value in effect
+  set <group.key> <value> [<group.key> <value> ...]
+                             change settings and write them to the settings file
+                             (--set changes one for a single run and writes nothing)
   tools                      the external programs the app runs: where, which version
   probe <file>               a media file's container and streams (FFmpeg's libraries)
   tracks <file>              a file's tracks and attachments as mkvmerge reports them,
@@ -152,7 +155,8 @@ json to_json(const vsg::EventProgress &e) { return {{"event", "progress"}, {"tas
 
 json to_json(const vsg::EventSetting &e) {
     return {{"event", "setting"}, {"name", e.name},       {"kind", e.kind},       {"value", e.value},
-            {"default", e.default_value}, {"choices", e.choices}, {"help", e.help}, {"changed", e.changed}};
+            {"default", e.default_value}, {"choices", e.choices}, {"help", e.help}, {"changed", e.changed},
+            {"range", e.least.empty() && e.most.empty() ? json(nullptr) : json::array({e.least, e.most})}};
 }
 
 json to_json(const vsg::EventTool &e) {
@@ -705,6 +709,7 @@ struct Command {
 const Command kCommands[] = {
     {"version", 0, 0, "version takes no arguments"},
     {"settings", 0, 0, "settings takes no arguments"},
+    {"set", 2, 400, "set takes a setting's name and its value (and more such pairs)"},
     {"tools", 0, 0, "tools takes no arguments"},
     {"gpu-info", 0, 0, "gpu-info takes no arguments"},
     {"probe", 1, 1, "probe takes one file"},
@@ -907,6 +912,12 @@ int main(int argc, char **argv) {
 
     vsg::Status status = vsg::Status::Failed;
     if (command == "settings") status = engine.settings();
+    if (command == "set") {
+        if (args.size() % 2 != 0) return usage_error(known->usage);
+        std::vector<std::pair<std::string, std::string>> changes;
+        for (size_t i = 0; i < args.size(); i += 2) changes.emplace_back(args[i], args[i + 1]);
+        status = engine.set_settings(changes);
+    }
     if (command == "tools") status = engine.tools();
     if (command == "gpu-info") status = engine.gpu_info();
     if (command == "probe") status = engine.probe(args[0]);

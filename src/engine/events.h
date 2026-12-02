@@ -58,6 +58,8 @@ struct EventSetting {
     std::string value;
     std::string default_value;
     std::vector<std::string> choices;
+    // the least and the most a whole number or a number may be, as text; both empty when it has no range
+    std::string least, most;
     std::string help;
     bool changed = false; // differs from its default
 };

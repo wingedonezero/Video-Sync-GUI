@@ -33,6 +33,7 @@
 #include <QVBoxLayout>
 
 #include "AddJobDialog.h"
+#include "SettingsDialog.h"
 #include "engine/text.h"
 
 namespace {
@@ -82,7 +83,7 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
     QPushButton *analyzeButton = button(tr("Analyze Only"), "analyze");
     QPushButton *runButton = button(tr("Run Queue"), "run");
     QPushButton *stopButton = button(tr("Stop"), "stop");
-    for (QPushButton *later : {settingsButton, analyzeButton, runButton, stopButton}) {
+    for (QPushButton *later : {analyzeButton, runButton, stopButton}) {
         later->setEnabled(false);
         later->setToolTip(tr("Not built yet"));
     }
@@ -169,7 +170,8 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
 
     QMenu *tools = menuBar()->addMenu(tr("&Tools"));
     QAction *settings = tools->addAction(tr("&Settings…"));
-    settings->setEnabled(false);
+    connect(settings, &QAction::triggered, this, &MainWindow::openSettings);
+    connect(settingsButton, &QPushButton::clicked, this, &MainWindow::openSettings);
     tools->addSeparator();
     // what the engine can say about itself and a file, into the log
     connect(tools->addAction(tr("List the Settings")), &QAction::triggered, this, [this] { ask([host = host_] { host->runSettings(); }); });
@@ -304,6 +306,13 @@ void MainWindow::onEvent(const vsg::Event &event) {
                    vsg::LogLevel::Info);
         return;
     }
+    if (const auto *setting = std::get_if<vsg::EventSetting>(&event)) {
+        if (gatheringSettings_) {
+            gathered_.append(*setting); // for the settings window, not for the log
+            return;
+        }
+        if (settingsDialog_) settingsDialog_->stored(text(setting->name), text(setting->value));
+    }
     if (const auto *list = std::get_if<vsg::EventTrackList>(&event)) {
         tracksArrived(*list); // the details panel shows them
         return;
@@ -318,7 +327,7 @@ void MainWindow::onEvent(const vsg::Event &event) {
     vsg::LogLevel level = vsg::LogLevel::Info;
     if (const auto *log = std::get_if<vsg::EventLog>(&event)) {
         level = log->line.level;
-        if (level == vsg::LogLevel::Error) lastError_ = text(log->line.text);
+        if (level == vsg::LogLevel::Error) errors_.append(text(log->line.text));
     }
 
     if (const auto *result = std::get_if<vsg::EventResult>(&event)) {
@@ -326,7 +335,9 @@ void MainWindow::onEvent(const vsg::Event &event) {
         if (!line.empty()) appendLine(text(line), level);
         if (pending_ > 0) --pending_;
         if (result->command == "jobs") jobsDone(result->status);
-        lastError_.clear();
+        if (result->command == "settings" && gatheringSettings_) settingsListed(result->status);
+        if (result->command == "set") settingsStored(result->status);
+        errors_.clear();
         updateStatus();
         if (start_.smokeTest) QApplication::exit(result->status == vsg::Status::Ok ? 0 : 1);
         if (testing_) scheduleTest();
@@ -340,12 +351,43 @@ void MainWindow::jobsDone(vsg::Status status) {
     if (!addDialog_) return;
     addDialog_->setBusy(false);
     if (status != vsg::Status::Ok) {
-        addDialog_->showProblem(lastError_.isEmpty() ? tr("The jobs could not be looked for: see the log.") : lastError_);
+        addDialog_->showProblem(errors_.isEmpty() ? tr("The jobs could not be looked for: see the log.") : errors_.last());
     } else if (!found || found->jobs.empty()) {
         addDialog_->showProblem(tr("No matching jobs could be discovered from the provided paths."));
     } else {
         addToQueue(*found);
         addDialog_->accept();
+    }
+}
+
+void MainWindow::openSettings() {
+    if (settingsDialog_ || gatheringSettings_ || !ready_) return;
+    gatheringSettings_ = true;
+    gathered_.clear();
+    ask([host = host_] { host->runSettings(); });
+}
+
+void MainWindow::settingsListed(vsg::Status status) {
+    gatheringSettings_ = false;
+    const QList<vsg::EventSetting> settings = std::exchange(gathered_, {});
+    if (status != vsg::Status::Ok) return;
+    settingsDialog_ = new SettingsDialog(settings, this);
+    settingsDialog_->setAttribute(Qt::WA_DeleteOnClose);
+    connect(settingsDialog_, &SettingsDialog::saveRequested, this, [this](const SettingsDialog::Changes &changes) {
+        settingsDialog_->setBusy(true);
+        ask([host = host_, changes] { host->runSet(changes); });
+    });
+    settingsDialog_->open();
+}
+
+void MainWindow::settingsStored(vsg::Status status) {
+    if (!settingsDialog_) return;
+    settingsDialog_->setBusy(false);
+    if (status == vsg::Status::Ok) {
+        settingsDialog_->accept();
+    } else {
+        // what was refused stays as typed, to be put right; the rest is stored
+        settingsDialog_->showProblem(errors_.isEmpty() ? tr("The settings could not be stored: see the log.") : errors_.join(QLatin1Char('\n')));
     }
 }
 
@@ -699,6 +741,22 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         addDialog_->reject();
         return true;
     }
+    if (what == QLatin1String("set-value")) {
+        return settingsDialog_ && settingsDialog_->setValue(step.value(QStringLiteral("name")).toString(), step.value(QStringLiteral("value")).toString());
+    }
+    if (what == QLatin1String("settings-tab")) {
+        return settingsDialog_ && settingsDialog_->showTab(step.value(QStringLiteral("title")).toString());
+    }
+    if (what == QLatin1String("save-settings")) {
+        if (!settingsDialog_) return false;
+        settingsDialog_->save();
+        return true;
+    }
+    if (what == QLatin1String("close-settings")) {
+        if (!settingsDialog_) return false;
+        settingsDialog_->reject();
+        return true;
+    }
     if (what == QLatin1String("press")) {
         auto *pressed = findChild<QPushButton *>(step.value(QStringLiteral("button")).toString());
         if (!pressed) return false;
@@ -753,7 +811,10 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
     }
     if (what == QLatin1String("snapshot")) {
         QApplication::processEvents();
-        QWidget *shown = step.value(QStringLiteral("of")).toString() == QLatin1String("dialog") ? static_cast<QWidget *>(addDialog_.data()) : this;
+        const QString of = step.value(QStringLiteral("of")).toString();
+        QWidget *shown = of == QLatin1String("dialog") ? static_cast<QWidget *>(addDialog_.data())
+                         : of == QLatin1String("settings") ? static_cast<QWidget *>(settingsDialog_.data())
+                                                           : this;
         return shown && shown->grab().save(step.value(QStringLiteral("file")).toString());
     }
     if (what == QLatin1String("state")) {
@@ -794,6 +855,7 @@ QJsonObject MainWindow::state() const {
             {QStringLiteral("details"), details_->toPlainText()},
             {QStringLiteral("buttons"), buttons},
             {QStringLiteral("dialog"), dialog},
+            {QStringLiteral("settings"), settingsDialog_ ? QJsonValue(settingsDialog_->state()) : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("status"), statusBar()->currentMessage()},
             {QStringLiteral("log"), log_->toPlainText()}};
 }

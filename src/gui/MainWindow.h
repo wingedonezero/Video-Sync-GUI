@@ -28,6 +28,7 @@
 #include "EngineHost.h"
 
 class AddJobDialog;
+class SettingsDialog;
 class QAction;
 class QCloseEvent;
 class QLabel;
@@ -86,6 +87,9 @@ class MainWindow : public QMainWindow {
     // ---- the engine ----
     template <class Call> void ask(Call call); // one command, in the engine's thread
     void jobsDone(vsg::Status status);
+    void openSettings();                    // asks the engine for every setting, then shows them
+    void settingsListed(vsg::Status status);
+    void settingsStored(vsg::Status status);
     void tracksArrived(const vsg::EventTrackList &list);
 
     // ---- the queue ----
@@ -116,7 +120,10 @@ class MainWindow : public QMainWindow {
     EngineHost *host_ = nullptr; // lives in engineThread_
     bool ready_ = false;
     int pending_ = 0; // commands sent to the engine and not ended yet
-    QString lastError_; // the last error line of the command at work
+    QStringList errors_; // the error lines of the command at work
+    // the settings window: the engine's list being gathered for it
+    bool gatheringSettings_ = false;
+    QList<vsg::EventSetting> gathered_;
     std::optional<vsg::EventJobs> foundJobs_;
 
     QList<QueueEntry> queue_;
@@ -133,6 +140,7 @@ class MainWindow : public QMainWindow {
     QAction *remove_ = nullptr, *clear_ = nullptr, *up_ = nullptr, *down_ = nullptr;
     QAction *configure_ = nullptr, *copyLayout_ = nullptr, *pasteLayout_ = nullptr;
     QPointer<AddJobDialog> addDialog_;
+    QPointer<SettingsDialog> settingsDialog_;
 
     QJsonArray testSteps_;
     qsizetype testAt_ = 0;

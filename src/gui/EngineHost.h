@@ -9,7 +9,9 @@
 #include <memory>
 #include <string>
 
+#include <QList>
 #include <QObject>
+#include <QPair>
 #include <QString>
 #include <QStringList>
 
@@ -29,6 +31,7 @@ class EngineHost : public QObject {
     // Commands; to be called in this object's thread. Each ends with an EventResult.
     void runJobs(const QStringList &fields);
     void runTrackList(const std::string &path, const std::string &role);
+    void runSet(const QList<QPair<QString, QString>> &changes); // settings changed and written
 
   public Q_SLOTS:
     void start(); // reads the settings; ready() when the engine can take commands
