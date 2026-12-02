@@ -7,9 +7,10 @@ A four-second tone is stretched and squeezed: the samples that come out must
 be as many as the tempo says, to the sample.
 
 Not checked here, because it needs the FFmpeg the Python app is run with:
-that one (the same FFmpeg, on the machine's librubberband, which is this
-release built on FFTW and libsamplerate) gave the same samples to the bit
-for this tone at tempo 1.25 when the library was added (2026-12-02)."""
+that one (the same FFmpeg, on the machine's librubberband 3.3.0, built on
+FFTW and libsamplerate) gave the same samples to the bit for this tone at
+tempo 1.25, plainly and with smoothing on, when the library was added
+(4.0.0, 2026-12-02)."""
 
 import subprocess
 
@@ -34,7 +35,9 @@ def test_our_ffmpeg_has_the_filter_and_carries_the_library_itself():
     assert not any(name in linked for name in ("rubberband", "fftw", "samplerate"))  # inside the program, on its own FFT and resampler
 
 
-@pytest.mark.parametrize("tempo, samples", [("1.25", 153600), ("0.8", 240000), ("1.0", 192000)])
+@pytest.mark.parametrize("tempo, samples", [("1.25", 153600), ("0.8", 240000), ("1.0", 192000),
+                                            # with the options the Python app's settings can add to the filter
+                                            ("1.25:smoothing=on:pitchq=quality:transients=crisp", 153600)])
 def test_a_tone_comes_out_as_long_as_the_tempo_says(tempo, samples):
     out = stretched(FFMPEG, tempo)
     assert len(out) == samples * 2
