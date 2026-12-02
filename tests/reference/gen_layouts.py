@@ -128,6 +128,8 @@ def job_id_cases(manager: JobLayoutManager) -> list[dict]:
         {"Source 1": "/a/Show|01:x.mkv", "Source 2": "/b/we ird\tname.mkv"},
         {f"Source {n}": f"/s{n}/Ep {n}.mkv" for n in (1, 2, 10, 11, 3)},  # Source 10 sorts before Source 2
         {},
+        # the same file names as the second case, in another folder: one id in the Python app (the native app's is of the whole paths)
+        {"Source 1": "/x/b/Show - 01.mkv", "Source 2": "/c/Show - 01.mkv"},
     ]
     return [{"sources": pairs(sources), "id": manager.generate_job_id(sources)} for sources in cases]
 

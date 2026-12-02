@@ -5,7 +5,9 @@ the Python app's layout manager and its set-up window itself).
 
 `vsg-unit layouts` runs every case; for each the answer must be Python's:
 
-  * a job's id, the count of its tracks and the structure with its hash;
+  * the count of a job's tracks and the structure with its hash (the job's
+    id is not the Python app's: it is of the sources' whole paths, so that
+    two batches with the same file names do not share their layouts);
   * a set-up: what the window opens with (the rows of a saved layout put
     back, the boxes, the sources that can give the chapters), which steps
     cannot be done, the rows before OK, and the layout file that is saved;
@@ -60,7 +62,7 @@ def file_of(saved: dict) -> dict:
 
 
 def test_the_reference_is_whole():
-    assert len(REFERENCE["job_ids"]) == 13 and len(REFERENCE["signatures"]) == 36
+    assert len(REFERENCE["job_ids"]) == 14 and len(REFERENCE["signatures"]) == 36
     assert len(SETUPS) == 132 and sum(1 for c in SETUPS if c["file"] is not None) == 128
     assert sum(len(c["steps"]) for c in SETUPS) == 1137
     kinds = {}
@@ -75,9 +77,25 @@ def test_the_reference_is_whole():
     assert len(REFERENCE["chapters"]["probes"]) == 35 and len(REFERENCE["chapters"]["checks"]) == 256
 
 
-def test_a_jobs_id_is_the_python_apps(native):
-    assert native["job_ids"] == [c["id"] for c in REFERENCE["job_ids"]]
-    assert len(set(native["job_ids"])) >= 10 and all(len(i) == 16 for i in native["job_ids"])
+def test_a_jobs_id_is_of_its_sources_whole_paths(native):
+    """Not the Python app's id, which is of the files' names alone: there two batches whose files have the same names
+    (1.mkv, 2.mkv, ... in each) share their layouts. The rest is the Python app's: the sources by name whatever the
+    order given, a source without a path left out, 16 hex digits."""
+    ids = native["job_ids"]
+    sources = [dict(c["sources"]) for c in REFERENCE["job_ids"]]
+    assert all(len(i) == 16 and set(i) <= set("0123456789abcdef") for i in ids)
+    assert sources[1] == sources[2] and list(sources[1]) != list(sources[2]) and ids[1] == ids[2]  # the order given does not matter
+    assert sources[3] == {**sources[0], "Source 2": ""} and ids[3] == ids[0]  # a source without a path is left out
+    assert len(set(ids)) == len(ids) - 2
+    # the same file names in another folder: another job (the Python app gives the two one id)
+    python = [c["id"] for c in REFERENCE["job_ids"]]
+    assert sources[1] == {"Source 1": "/a/b/Show - 01.mkv", "Source 2": "/c/Show - 01.mkv"}
+    assert sources[13] == {"Source 1": "/x/b/Show - 01.mkv", "Source 2": "/c/Show - 01.mkv"}
+    assert python[13] == python[1] and ids[13] != ids[1]
+
+
+def file_without_id(held: dict) -> dict:
+    return {k: v for k, v in held.items() if k != "job_id"}
 
 
 @pytest.mark.parametrize("index", range(len(REFERENCE["signatures"])))
@@ -115,7 +133,8 @@ def test_a_set_up_is_the_python_windows(native, index):
     if want["file"] is None:
         assert got["file"] is None and got["not_saved"] == EMPTY
     else:
-        assert file_of(got["file"]) == want["file"]
+        # (the file's every part but the job's id, which is this app's own: see the test of the id)
+        assert file_without_id(file_of(got["file"])) == file_without_id(want["file"])
 
 
 def test_a_step_that_cannot_be_done_says_why(native):
@@ -154,7 +173,7 @@ def test_a_paste_is_the_python_queues(native, index):
     assert "error" not in got, got
     assert got["compatible"] == want["compatible"]
     if want["compatible"]:
-        assert file_of(got["file"]) == want["file"]
+        assert file_without_id(file_of(got["file"])) == file_without_id(want["file"])
     else:
         assert got["code"] == INCOMPATIBLE and got["file"] is None
         name = Path(want["target_sources"][0][1]).name

@@ -89,7 +89,8 @@ struct SourceSettings {
 
 // ---- the job's id and the prints of its tracks ----
 
-// From the sources' names and their files' names: 16 hex digits.
+// From the sources' names and their files' whole paths: 16 hex digits. (The
+// Python app takes only the files' names; see "Fixed here" in the plan.)
 std::string job_id(const Job &job);
 
 // How many tracks of each source and type a job has.

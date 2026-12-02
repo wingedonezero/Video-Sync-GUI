@@ -38,6 +38,11 @@ def files(tmp_path_factory) -> Path:
                                 ("Ep 3.mkv", "ref_two_tracks.mkv", "later.mkv")):
         os.link(root / "media" / first, root / "BD" / name)
         os.link(root / "media" / second, root / "DVD" / name)
+    # another show with the same file names: its own jobs
+    for folder in ("BD", "DVD"):
+        (root / "Again" / folder).mkdir(parents=True)
+        for file in (root / folder).iterdir():
+            os.link(file, root / "Again" / folder / file.name)
     for name in ("Film 1.mkv", "Film 2.mkv"):
         os.link(root / "media" / "ref.mkv", root / "Other BD" / name)
         os.link(root / "media" / "later.mkv", root / "Other DVD" / name)
@@ -165,6 +170,22 @@ def test_a_layout_is_not_copied_or_pasted_outside_its_batch(files, tmp_path):
     assert statuses(states[6], 3) == [CONFIGURED] and states[6]["actions"]["copy_layout"] is False
     assert statuses(states[7], 2) == [CONFIGURED, NEEDS, NEEDS] and statuses(states[7], 0) == [NEEDS, NEEDS]
     assert states[8]["actions"]["paste_layout"] is True
+
+
+def test_two_batches_with_the_same_file_names_do_not_share_their_layouts(files, tmp_path):
+    """The usual case: every batch's files are named alike (1.mkv, 2.mkv, ...; s1e1, s1e2, ...)."""
+    file = set_up(tmp_path, files / "BD", files / "DVD", job=1)
+    again = [files / "Again" / "BD", files / "Again" / "DVD"]
+    added, other, removed = window(tmp_path, [
+        *drop(files / "BD", files / "DVD"), *drop(*again), dict(STATE),
+        select([0, 0]), menu("Copy Layout"), select([1, 0]), dict(STATE),   # a layout copied in the first; the other's first episode selected
+        select([1]), {"do": "press", "button": "remove"}, dict(STATE),      # the other batch removed
+    ])
+    assert [c["cells"][0] for c in added["tree"][1]["children"]] == ["Ep 1.mkv", "Ep 2.mkv", "Ep 3.mkv"]
+    assert statuses(added, 0) == [CONFIGURED, NEEDS, NEEDS] and statuses(added, 1) == [NEEDS, NEEDS, NEEDS]
+    assert other["copied"] == "Ep 1.mkv" and other["actions"]["paste_layout"] is False
+    assert statuses(removed, 0) == [CONFIGURED, NEEDS, NEEDS] and len(removed["tree"]) == 1
+    assert [p.name for p in (tmp_path / "temp" / "job_layouts").iterdir()] == [file.name]
 
 
 def test_a_layout_goes_with_its_job_and_all_go_with_the_queue(files, tmp_path):

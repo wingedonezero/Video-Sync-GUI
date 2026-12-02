@@ -167,6 +167,19 @@
   {
    "sources": [],
    "id": "d41d8cd98f00b204"
+  },
+  {
+   "sources": [
+    [
+     "Source 1",
+     "/x/b/Show - 01.mkv"
+    ],
+    [
+     "Source 2",
+     "/c/Show - 01.mkv"
+    ]
+   ],
+   "id": "1f3a2b59e54e6eea"
   }
  ],
  "signatures": [

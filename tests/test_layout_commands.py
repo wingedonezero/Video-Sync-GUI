@@ -115,7 +115,11 @@ def test_a_set_up_on_real_files_is_the_python_apps(app, media, index):
     saved = done.one("layout")
     assert saved["what"] == "saved"
     file = Path(saved["file"])
-    assert file == app.layouts / f"{case['file']['job_id']}.json" and file.is_file()
+    # (the job's id is this app's own, of the sources' whole paths: everything else in the file is the Python app's)
+    job_id = saved["layout"]["job_id"]
+    assert job_id != case["file"]["job_id"] and len(job_id) == 16
+    case["file"]["job_id"] = job_id
+    assert file == app.layouts / f"{job_id}.json" and file.is_file()
     assert [p.name for p in app.layouts.iterdir()] == [file.name]  # the file written beside it first is gone
     held = json.loads(file.read_text(encoding="utf-8"))
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{6})?", held.pop("saved_timestamp"))
@@ -241,6 +245,28 @@ def test_a_layout_is_pasted_inside_a_batch(app, batch):
     assert app.run("--job", "2", "--steps", app.steps(STEPS), "setup", *folders).status == "ok"
     assert app.run("layout-clear").status == "ok" and not app.layouts.exists()
     assert app.run("layout-clear").status == "ok"  # nothing there: nothing to do
+
+
+def test_two_batches_with_the_same_file_names_are_jobs_of_their_own(app, batch, tmp_path):
+    """The usual case: every batch's files are named 1.mkv, 2.mkv, ... A layout belongs to the files in their folders."""
+    one, two = batch
+    again = tmp_path / "Again"
+    for folder in (one, two):
+        (again / folder.name).mkdir(parents=True)
+        for file in folder.iterdir():
+            os.link(file, again / folder.name / file.name)
+    first, second = [str(one), str(two)], [str(again / one.name), str(again / two.name)]
+    assert app.run("--job", "1", "--steps", app.steps(STEPS), "setup", *first).status == "ok"
+    states = lambda folders: app.run("layout-states", *folders).one("layout_states")["jobs"]  # noqa: E731
+    assert [j["configured"] for j in states(first)] == [True, False, False]
+    assert [j["configured"] for j in states(second)] == [False, False, False]
+    assert not {j["job_id"] for j in states(first)} & {j["job_id"] for j in states(second)}
+    # the other batch's first episode has no layout to show, and removing its layouts leaves the first batch's
+    assert app.run("--job", "1", "layout", *second).log(NONE)
+    assert app.run("layout-remove", *second).status == "ok"
+    assert [j["configured"] for j in states(first)] == [True, False, False]
+    # the same files named another way are the same job
+    assert [j["configured"] for j in states([str(one) + "/", str(two / ".." / two.name)])] == [True, False, False]
 
 
 def test_a_layout_is_not_pasted_between_jobs_added_one_by_one(app, batch):

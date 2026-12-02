@@ -349,7 +349,10 @@ std::string now_isoformat() {
 // ---- the job's id and the prints of its tracks ----
 
 std::string job_id(const Job &job) {
-    // Python sorts the sources by name (then by path), leaves out one without a path
+    // The sources by name (then by path), one without a path left out, as
+    // in the Python app; but each with its file's whole path where the
+    // Python app takes only the file's name. Two batches whose files have
+    // the same names (1.mkv, 2.mkv, ... in each) are then jobs of their own.
     std::vector<std::pair<std::string, std::string>> sorted;
     for (const Source &s : job.sources) sorted.emplace_back(s.name, s.path);
     std::sort(sorted.begin(), sorted.end());
@@ -359,7 +362,10 @@ std::string job_id(const Job &job) {
         if (path.empty()) continue;
         if (!first) text += '|';
         first = false;
-        text += name + ":" + py::path_name(path);
+        // the path from the root, as written: no "." parts, no doubled or closing slash, ".." taken out
+        std::error_code ec;
+        const fs::path whole = fs::absolute(py::path_str(path), ec);
+        text += name + ":" + (ec ? py::path_str(path) : whole.lexically_normal().string());
     }
     media::Md5 md5;
     md5.update(bytes_of(text));
