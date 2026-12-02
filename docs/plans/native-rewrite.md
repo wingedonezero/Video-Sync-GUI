@@ -68,6 +68,42 @@ Started 2026-11-13.
 | 6f (part 6). The OCR report and the debug folder (`src/ocr/report`, `debug`, `record`, `annotate`, `png`; `src/base/pyjson`; `libs/opencv`) | `OcrReport` (every event, the unknown words with the spell checker's suggestions, the totals; the JSON file and the short summary), `OcrDebugger` (the debug folder: its text and JSON files and its pictures), `record_subtitle` (what one read subtitle leaves in both), `annotate_lines` and `draw_regions` (the pictures with boxes and labels, drawn with OpenCV), `write_png`, `py::JsonWriter` (Python's JSON layout, shared with the track's JSON form). OpenCV 5.1.0 in `libs/`, its core and image-processing modules built by `mk/opencv.mk`. `vsg-unit ocr-debug`. **Same as the Python app on 12 runs over 9 made tracks: all 1,516 files, the text and JSON files byte for byte, the 1,400 pictures pixel for pixel (labels included)** |
 | 6f (part 7). A whole track: `vsg ocr` (`src/ocr/track`, the engine's `ocr` call, `vsg-gpu ocr-session`) | `vsg ocr <track> [<out>]`: a `.idx` (or its `.sub`) or `.sup` read by the track's parser, every subtitle put to the model in the GPU worker (kept running for the track), the lines fixed up, recorded and made into a track; the subtitle file, the track's JSON form, the report and the debug folder written. `run_track` in `src/ocr`; the `ocr` settings (14) and `fonts.directory`; `EventOcr`. What the model said can be saved (`--save-answers`) and a run made from such a file without the model (`--answers`). **Same as the Python app's `run_ocr_unified` on 28 cases over real VobSub and PGS files (given the same answers: the track, the report, the debug folder), and on four real tracks: from the Python model's answers every one of 523 files is the Python app's; with the native model the words are the same on all 97 subtitles and all 91 lines of the tracks are identical.** Piece 6f is complete |
 
+### Direction (maintainer, 2026-12-01)
+
+Said after the OCR piece was finished; it changes the order of what comes
+next, not what is built.
+
+- **No full job is run yet.** A job needs many things that are set up in
+  the GUI and are not there. Pieces go on being built and checked one at a
+  time until they are.
+- **Every piece runs from the command line on its own, at its place in the
+  app, on real files.** A fix to OCR is tried with `vsg ocr` on a VobSub or
+  PGS track; stepping must be the same: the audio analysed, the clusters
+  shown and the edit list that would be made, without running a job. No
+  harness outside the app is to be needed to try a fix or a feature (the
+  Python app needed one for nearly everything).
+- **The command line and the GUI are the same thing seen two ways**: what
+  one can do, the other can, through the same engine calls. The GUI is
+  wanted soon for that reason, so that both are connected and kept in step
+  while the rest is built.
+- **The main window, as thought of now** (modelled on Disc-Remuxer's): a
+  file or folder dragged in becomes Source 1; the pop-up window is the
+  Python app's (the other sources, the automatic matching). A single file
+  is added to the main window's list as a disc scan is there; a folder is
+  a batch. The main window does what the Python app's job queue window
+  does (remove, clear, reorder), with "run queue", "analyze only" and a
+  stop button (the Python app has none).
+- **A rotating app log, for the GUI above all.** Messages of the app and of
+  libraries that today only show in the terminal the Python app was
+  started from must end up in it; the job log only holds what happens
+  during a job. What is there: `logs/vsg.log` beside the settings file,
+  kept between runs, moved to `vsg.log.1` when it passes 5 MB, with a
+  crash's call stack. Not there yet: Qt's own messages, FFmpeg's own
+  messages from inside our programs, and whatever a library writes
+  straight to the terminal; more than one old file kept.
+- **What was found not connected or different in the Python app** (the
+  Blu-ray settings, the parked items) is come back to later.
+
 ### Set aside for later (maintainer, 2026-11-14)
 
 The maintainer's order: get everything else ported and working together

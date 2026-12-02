@@ -84,11 +84,12 @@ libs: $(BUILD)/ffmpeg/.installed
 
 include mk/zlib.mk
 include mk/uchardet.mk
+include mk/expat.mk
+include mk/fontlibs.mk
 include mk/ffmpeg.mk
 include mk/ffms2.mk
 include mk/zimg.mk
 include mk/pcre2.mk
-include mk/expat.mk
 include mk/opencv.mk
 include mk/torch.mk
 include mk/modules.mk

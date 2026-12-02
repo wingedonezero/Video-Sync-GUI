@@ -30,4 +30,13 @@ $(BUILD)/expat/%.o: $(EXPAT_SRC)/%.c $(EXPAT_GEN)/expat_config.h
 	@mkdir -p $(dir $@)
 	$(CC) $(LIB_CFLAGS) -std=c17 -D_DEFAULT_SOURCE -DXML_STATIC -I$(EXPAT_GEN) -I$(EXPAT_SRC) -MMD -MP -c $< -o $@
 
+# The same objects as a library with a pkg-config file, for a library's own
+# build that looks expat up that way (fontconfig).
+EXPAT_LIB := $(BUILD)/expat/libexpat.a
+$(EXPAT_LIB): $(EXPAT_OBJS)
+	rm -f $@ && $(AR) rcs $@ $^
+$(PC)/expat.pc: mk/expat.mk
+	@mkdir -p $(dir $@)
+	printf 'Name: expat\nDescription: expat (ours)\nVersion: 2.11.0\nLibs: -L$(BUILD)/expat -lexpat\nCflags: -I$(EXPAT_SRC) -DXML_STATIC\n' > $@
+
 -include $(EXPAT_OBJS:.o=.d)
