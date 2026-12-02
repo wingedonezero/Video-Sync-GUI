@@ -234,7 +234,9 @@ def test_every_start_of_the_window_has_a_log_of_its_own_and_ten_are_kept(config,
     assert log[1] == f"settings file: {config}"
     assert [line.split(":")[0] for line in log[2:12]] == [f"folder {name}" for name in ("programs", *MADE_AT_START, "ocr_model", "separation_models",
                                                                                            "frame_models")]
-    assert log[-4:] == ["jobs: ok", f"ERROR: Source 1 does not exist: {tmp_path / 'missing.mkv'} (#551)", "jobs: failed", "=== vsg-gui ended ==="]
+    # (a job that is added is asked whether it has a layout: a command of its own)
+    assert log[-5:] == ["jobs: ok", "layout-states: ok", f"ERROR: Source 1 does not exist: {tmp_path / 'missing.mkv'} (#551)", "jobs: failed",
+                        "=== vsg-gui ended ==="]
     # a second start: a second file
     assert gui(VSG_GUI, "--config", str(config), work=tmp_path).returncode == 0
     assert len([p for p in logs.iterdir() if p.name.startswith("vsg-gui_") and p.name not in old]) == 2

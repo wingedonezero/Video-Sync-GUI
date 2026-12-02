@@ -100,17 +100,17 @@ def test_the_queue_is_analysed_top_to_bottom_and_each_row_says_what_was_found(fi
                                                                            "ref/ref.log"]
     # the panel holds what a report would: the delays, what to look at, how steady the delays were, where the job wrote
     assert selected["details"].split("\n") == [
-        "Job: Show - 03.mkv", "Status: Analyzed · 1 note", "Delays: Source 2: -100 ms", "",
+        "Job: Show - 03.mkv", "Status: Analyzed · 1 note", "Set-up: Needs Configuration", "Delays: Source 2: -100 ms", "",
         "To look at:", "  Source 2: delays in steps, and stepping correction is off", "",
         "How steady the delays were:", "  Source 2: in 2 steps, steady inside each", "",
         f"Source 1: {files / 'Show BD' / 'Show - 03.mkv'}", f"Source 2: {files / 'Show DVD' / 'Show - 03.mkv'}", "", f"Folder: {out / 'Show BD'}",
         f"Log: {out / 'Show BD' / 'Show - 03.log'}"]
     wobbly, failed, batch = more
-    assert wobbly["details"].split("\n")[1:8] == [
-        "Status: Analyzed · 1 note", "Delays: Source 2: -250 ms", "", "To look at:",
+    assert wobbly["details"].split("\n")[1:9] == [
+        "Status: Analyzed · 1 note", "Set-up: Needs Configuration", "Delays: Source 2: -250 ms", "", "To look at:",
         "  Source 2: the delay varies between windows (by up to 2.500 ms, 6 window(s) stand out)", "", "How steady the delays were:"]
-    assert wobbly["details"].split("\n")[8] == "  Source 2: varies by up to 2.500 ms; 6 of 16 windows stand out"
-    assert failed["details"].split("\n")[:4] == ["Job: ref.mkv", "Status: Failed", "", "Analysis phase failed: Analysis failed for Source 2: Could not determine a reliable delay."]
+    assert wobbly["details"].split("\n")[9] == "  Source 2: varies by up to 2.500 ms; 6 of 16 windows stand out"
+    assert failed["details"].split("\n")[:5] == ["Job: ref.mkv", "Status: Failed", "Set-up: Needs Configuration", "", "Analysis phase failed: Analysis failed for Source 2: Could not determine a reliable delay."]
     assert batch["details"].split("\n")[3:6] == ["  Show - 01.mkv   (Source 1 + Source 2)   Analyzed", "  Show - 02.mkv   (Source 1 + Source 2)   Analyzed · 1 note",
                                                  "  Show - 03.mkv   (Source 1 + Source 2)   Analyzed · 1 note"]
     assert "  - Jobs with notes: 2" in after["log"]
