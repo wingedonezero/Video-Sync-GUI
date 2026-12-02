@@ -24,6 +24,7 @@
 #include "ocr/reading.h"
 #include "subtitles/files.h"
 #include "subtitles/json_form.h"
+#include "ocr_stand_ins.h"
 #include "values.h"
 
 namespace {
@@ -32,6 +33,10 @@ using nlohmann::json;
 using namespace vsg::ocr;
 using unit::float_bits;
 using vsg::subtitles::RgbaImage;
+
+} // namespace
+
+namespace unit {
 
 RgbaImage picture(int width, int height, const json &rects) {
     RgbaImage image{width, height, std::vector<uint8_t>(static_cast<size_t>(width) * static_cast<size_t>(height) * 4, 0)};
@@ -42,6 +47,7 @@ RgbaImage picture(int width, int height, const json &rects) {
     return image;
 }
 
+namespace {
 size_t count_of(const std::string &text, const std::string &piece) {
     size_t count = 0;
     for (size_t at = text.find(piece); at != std::string::npos; at = text.find(piece, at + piece.size())) count++;
@@ -52,15 +58,11 @@ std::string replaced(std::string text, const std::string &piece, const std::stri
     for (size_t at = text.find(piece); at != std::string::npos; at = text.find(piece, at + with.size())) text.replace(at, piece.size(), with);
     return text;
 }
+} // namespace
 
-json run(const json &track) {
-    const int width = track["width"], height = track["height"];
-    const bool pgs = track["pgs"];
-    const KeepColours keep{track["keep"][0], track["keep"][1], track["keep"][2]};
-    json calls = json::array();
-    // the reference script's stand-in for the fix-ups
-    const TextProcessor fixups = [&](const std::string &text, double confidence, const std::string &timestamp) -> vsg::Result<TextFix> {
-        calls.push_back({text, float_bits(confidence), timestamp});
+TextProcessor stand_in_fixups(json *calls) {
+    return [calls](const std::string &text, double confidence, const std::string &timestamp) -> vsg::Result<TextFix> {
+        if (calls) calls->push_back({text, float_bits(confidence), timestamp});
         if (text.find("BOOM") != std::string::npos) return vsg::fail(vsg::Msg::None, "the fix-ups failed");
         TextFix fix;
         if (const size_t n = count_of(text, "teh")) fix.fixes_applied.emplace_back("teh\xE2\x86\x92the", static_cast<int64_t>(n));
@@ -74,6 +76,25 @@ json run(const json &track) {
         fix.was_modified = fix.text != text;
         return fix;
     };
+}
+
+vsg::Result<std::string> canned_answer(const json &answer) {
+    if (answer.is_null() || answer.get<std::string>() == "!raise") return vsg::fail(vsg::Msg::None, "the model could not be asked");
+    return answer.get<std::string>();
+}
+
+} // namespace unit
+
+namespace {
+
+using unit::picture;
+
+json run(const json &track) {
+    const int width = track["width"], height = track["height"];
+    const bool pgs = track["pgs"];
+    const KeepColours keep{track["keep"][0], track["keep"][1], track["keep"][2]};
+    json calls = json::array();
+    const TextProcessor fixups = unit::stand_in_fixups(&calls); // the reference script's stand-in for the fix-ups
 
     std::map<std::string, int64_t> verification = {{"clean", 0}, {"empty", 0}, {"paddle_empty", 0}, {"outside", 0}, {"bleed", 0}};
     std::map<std::string, int64_t> grouping = {{"bot", 0}, {"top", 0}, {"pos", 0}};
@@ -83,11 +104,8 @@ json run(const json &track) {
         std::vector<vsg::subtitles::PgsObject> objects;
         if (!sub["objects"].is_null())
             for (const json &o : sub["objects"]) objects.push_back({o[0], o[1], o[2], o[3]});
-        const auto canned = [](const json &answer) -> vsg::Result<std::string> {
-            if (answer.is_null() || answer.get<std::string>() == "!raise") return vsg::fail(vsg::Msg::None, "the model could not be asked");
-            return answer.get<std::string>();
-        };
-        const Recogniser recogniser{[&](const RgbaImage &) { return canned(sub["spotting"]); }, [&](const RgbaImage &) { return canned(sub["text_only"]); }};
+        const Recogniser recogniser{[&](const RgbaImage &) { return unit::canned_answer(sub["spotting"]); },
+                                    [&](const RgbaImage &) { return unit::canned_answer(sub["text_only"]); }};
         const auto reading = read_picture(image, sub["objects"].is_null() ? nullptr : &objects, recogniser);
         if (!reading) return {{"failed", reading.error().text}};
 

@@ -6,78 +6,16 @@
 #include <format>
 #include <fstream>
 
+#include "base/pyjson.h"
 #include "base/pytext.h"
 
 namespace vsg::subtitles {
 
 namespace {
 
-// A JSON text built the way Python's json.dump(indent=2, ensure_ascii=False) lays it out.
-class Writer {
+// The track's own values on top of the layout Python's json.dump(indent=2, ensure_ascii=False) gives.
+class Writer : public py::JsonWriter {
   public:
-    std::string out;
-
-    void null() { out += "null"; }
-    void truth(bool b) { out += b ? "true" : "false"; }
-    void whole(int64_t n) { out += std::to_string(n); }
-    void number(double x) { out += std::isnan(x) ? "NaN" : std::isinf(x) ? (x > 0 ? "Infinity" : "-Infinity") : py::repr_float(x); }
-    void text(std::string_view s) {
-        out += '"';
-        for (const char c : s) {
-            switch (c) {
-            case '"': out += "\\\""; break;
-            case '\\': out += "\\\\"; break;
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
-            case '\t': out += "\\t"; break;
-            case '\b': out += "\\b"; break;
-            case '\f': out += "\\f"; break;
-            default:
-                if (static_cast<unsigned char>(c) < 0x20)
-                    out += std::format("\\u{:04x}", static_cast<unsigned>(c));
-                else
-                    out += c;
-            }
-        }
-        out += '"';
-    }
-
-    // { ... } and [ ... ]: an item to a line, two spaces deeper; nothing inside is "{}" or "[]"
-    void open(char bracket) {
-        out += bracket;
-        levels_.push_back(0);
-    }
-    void close(char bracket) {
-        const bool any = levels_.back() > 0;
-        levels_.pop_back();
-        if (any) {
-            out += '\n';
-            out.append(2 * levels_.size(), ' ');
-        }
-        out += bracket;
-    }
-    void item() {
-        out += levels_.back()++ ? ",\n" : "\n";
-        out.append(2 * levels_.size(), ' ');
-    }
-    void key(std::string_view name) {
-        item();
-        text(name);
-        out += ": ";
-    }
-
-    // a list of whole numbers, and names with a count each
-    void wholes(const std::vector<int64_t> &numbers) {
-        open('[');
-        for (const int64_t n : numbers) item(), whole(n);
-        close(']');
-    }
-    void counts(const std::vector<std::pair<std::string, int64_t>> &named) {
-        open('{');
-        for (const auto &[name, count] : named) key(name), whole(count);
-        close('}');
-    }
-
     void value(const Value &v) {
         if (std::holds_alternative<std::nullptr_t>(v)) return null();
         if (const bool *b = std::get_if<bool>(&v)) return truth(*b);
@@ -102,9 +40,6 @@ class Writer {
         }
         close('}');
     }
-
-  private:
-    std::vector<int> levels_; // how many items each open bracket holds so far
 };
 
 } // namespace

@@ -94,10 +94,12 @@ src/ocr/     an image subtitle track into text: the OCR model's answer
              lists) and which words are known, the fix-ups of a line (the
              user's rules, Subtitle Edit's fixes, the unknown words), a
              regular expression written for Python run with PCRE2
-             (pyregex), an XML file as a tree (expat), the spell checker
-             (the host's enchant):
-             the only module that includes PCRE2, expat and enchant (the
-             model runs in vsg-gpu; its answers come in as functions)
+             (pyregex), the OCR report and the debug folder (its pictures
+             drawn with OpenCV, saved as PNG with zlib), an XML file as a
+             tree (expat), the spell checker (the host's enchant):
+             the only module that includes PCRE2, expat, enchant, OpenCV
+             and zlib (the model runs in vsg-gpu; its answers come in as
+             functions)
 src/mux/     the merge plan, mkvmerge's options for it, extraction
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
@@ -106,7 +108,8 @@ src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              PaddleOCR-VL from its safetensors and tokenizer files)
 src/base/    log, errors, message numbers, settings, exact types, processes,
              file mapping, shared memory, Python's text rules (pytext: its
-             digits, spaces, rounding, lower case, ...),
+             digits, spaces, rounding, lower case, ...), Python's JSON
+             layout (pyjson),
              text encodings (encoding: the Encoding Standard's decoders,
              tables built from libs/encoding),
              numpy's sums (npmath) and random numbers (nprandom), Python's
@@ -128,8 +131,8 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   only decides which module calls to make and in what order. If code could be
   run by the command line without a job, it belongs in a module.
 - **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg, ffms2 and zimg
-  only in `src/media`, uchardet only in `src/subtitles`, PCRE2, expat and
-  enchant only in `src/ocr`.**
+  only in `src/media`, uchardet only in `src/subtitles`, PCRE2, expat,
+  enchant, OpenCV and zlib only in `src/ocr`.**
 - **Front ends never reach past the engine.** New behaviour is an engine call
   plus events; both front ends then get it.
 - **`src/gpu` uses only header-only files of `src/base`** (it is built apart,
@@ -188,6 +191,8 @@ numpy does not add an array up from left to right: a sum, mean, median or
 std the Python app takes with numpy goes through `src/base/npmath.h`.
 Python's `statistics.mean` and `stdev` are exact (they work in fractions):
 `src/base/pystats.h`.
+A file the Python app writes with `json.dump` is written through
+`src/base/pyjson.h` (its layout, its numbers, its escapes).
 A regular expression a user's file holds (the OCR rules) was written for
 Python: it goes through `src/ocr/pyregex.h`, which reads it by Python's
 rules (`re`, or the package `regex` for Subtitle Edit's lists) and has PCRE2

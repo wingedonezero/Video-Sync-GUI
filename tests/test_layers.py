@@ -48,6 +48,8 @@ LIBRARIES = {
     "expat": (re.compile(r"^expat\.h$"), {"ocr"}),
     "enchant": (re.compile(r"^enchant(\+\+)?\.h$"), {"ocr"}),
     "PCRE2": (re.compile(r"^pcre2\.h$"), {"ocr"}),
+    "OpenCV": (re.compile(r"^opencv2/"), {"ocr"}),
+    "zlib": (re.compile(r"^zlib\.h$"), {"ocr"}),
     # the Encoding Standard's tables, generated at build time from libs/encoding
     "encoding tables": (re.compile(r"^encoding_tables\.inc$"), {"base"}),
 }

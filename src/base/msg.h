@@ -112,6 +112,8 @@ enum class Msg : int {
     OcrPatternNotCarried = 854,      // a rule's pattern or replacement uses what is not carried over from Python: the rule is left out
     OcrReplacementInvalid = 855,     // a rule's replacement text is one Python refuses (a group that is not there, a bad escape)
     OcrPatternRunFailed = 856,       // a pattern could not be matched against a line (PCRE2 gave up)
+    OcrDebugNotWritten = 857,        // a file of the OCR debug folder could not be written
+    OcrReportNotWritten = 858,       // the OCR report could not be written
 
     // 900: command line
     UsageError = 900,

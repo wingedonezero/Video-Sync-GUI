@@ -65,6 +65,7 @@ Started 2026-11-13.
 | 6f (part 4a). The tools the dictionaries need (`src/base/pytext`, `src/ocr/xml`, `spell`; `libs/pcre2`, `libs/expat`) | `py::lower` (Python's `str.lower()` for any text), `parse_xml` / `read_xml_file` (an XML file as a tree, on expat, laid out as ElementTree lays it out), `SpellChecker` (the host's enchant: a language's dictionary, known or not, words added for a session, suggestions, which languages there are). PCRE2 10.49 and expat 2.11.0 built in `libs/`. `vsg-unit ocr-tools`. **Same as Python: `lower()` of every character and 632 texts; 40 XML documents, 18 of them faulty (the same words for each fault); this machine's enchant on 52 words, with pyenchant's suggestions** |
 | 6f (part 4b). The OCR folder's files and the word lists (`src/ocr/dictionaries`, `subtitle_edit`, `word_lists`, `text_files`) | `load_replacements`, `load_plain_wordlist`, `ensure_default_files`; `se_available_files`, the five parsers of Subtitle Edit's lists, `load_se_dictionaries`, `load_se_config`; `ValidationManager` (the lists set up from `ocr_config.json` or the defaults, `is_known_word`, `is_protected_word`, `is_valid_fix_result`, the other languages' dictionaries, the counts for the log). `vsg-unit ocr-dicts`. **Same as the Python app on six made folders (63 words asked of each, with and without the spell checker) and on a copy of the app's own OCR folder (4,318 Subtitle Edit rules, 203,828 romaji words, 92 words asked)** |
 | 6f (part 5). The fix-ups (`src/ocr/pyregex`, `postprocess`, `se_corrector`; `src/base/pytext`: letters and capitals) | `PyRegex`: a regular expression written for Python's `re` or for the package `regex`, read by Python's rules and run by PCRE2 (`search`, `match_end`, `find_all`, `sub` with a replacement template; `re_escape`). `PostProcessor`: garbage lines dropped, the user's rules of every kind, Subtitle Edit's fixes (`SeCorrector`), the confidence-gated rules, the unknown words listed. `py::is_alpha`, `py::is_upper`, `py::is_space_text`. `vsg-unit pyregex`, `vsg-unit ocr-fixups`. **Same as Python on 836 regular expression cases (496 patterns on 78 texts each; every character there is against 176 patterns one character wide; both modules' case pairs), on 18 runs of the fix-ups over four made folders, and on a copy of the app's own OCR folder (8,267 lines, with and without the spell checker; every one of its rules runs natively, Subtitle Edit's 32 regular expressions among them)** |
+| 6f (part 6). The OCR report and the debug folder (`src/ocr/report`, `debug`, `record`, `annotate`, `png`; `src/base/pyjson`; `libs/opencv`) | `OcrReport` (every event, the unknown words with the spell checker's suggestions, the totals; the JSON file and the short summary), `OcrDebugger` (the debug folder: its text and JSON files and its pictures), `record_subtitle` (what one read subtitle leaves in both), `annotate_lines` and `draw_regions` (the pictures with boxes and labels, drawn with OpenCV), `write_png`, `py::JsonWriter` (Python's JSON layout, shared with the track's JSON form). OpenCV 5.1.0 in `libs/`, its core and image-processing modules built by `mk/opencv.mk`. `vsg-unit ocr-debug`. **Same as the Python app on 12 runs over 9 made tracks: all 1,516 files, the text and JSON files byte for byte, the 1,400 pictures pixel for pixel (labels included)** |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
@@ -213,6 +214,7 @@ neither Python's app nor its environment; only regenerating a reference does.
 | Python's `str.lower()`; XML as ElementTree reads it; the spell checker as pyenchant drives it | `str.lower()`; `xml.etree.ElementTree` (`parse`, `find`, `findall`, `iter`, `get`, `text`) as the OCR code uses it; pyenchant (`Dict`, `check`, `add_to_session`, `suggest`, `dict_exists`) | `src/base/pytext.cpp` (tables from `gen_pytables.py`), `src/ocr/xml.cpp`, `spell.cpp` | `gen_pytext_lower.py`: every character on its own, and 632 texts around the capital sigma's two lower cases and the one character that becomes two. `gen_ocr_tools.py`: 40 documents (Subtitle Edit's kinds of list, entities, CDATA, comments, namespaces, four encodings, text before and after children, 18 faults) and this machine's enchant in English and German (known, not known, added for the session, suggestions, twelve language tags) | all identical; the spell-check part only on a machine with the dictionaries the reference was made with (it is skipped elsewhere) |
 | The OCR folder read; which words are known, protected, good fix results | `ocr/dictionaries.py` (the reading half), `ocr/subtitle_edit.py` (`SubtitleEditParser`, `SEDictionaries`, `load_se_config`), `ocr/word_lists.py` | `src/ocr/dictionaries.cpp`, `subtitle_edit.cpp`, `word_lists.cpp`, `text_files.cpp` | `tests/reference/gen_ocr_dicts.py` writes six folders (`tests/data/ocr_dicts/`, 39 KiB): a usual one (every kind of rule and list, sections under two element names, lines without a `from`, names with a blacklist, words nested and empty, byte order marks, mixed line ends), one with its own `ocr_config.json` (lists off, reordered, renamed, twice, without a file, with files of no known kind, settings written as numbers and texts), one whose every file is broken (cut JSON, XML that is not well-formed, lists that are not UTF-8 at the end and in the middle), two with odd JSON, an empty one. Outside the suite: a copy of the deployed app's `.config/ocr` | all identical: the rules, the words, the files made, Subtitle Edit's files by kind and all they hold, the lists with settings and words, 63 words' answers and the counts; the answers with the machine's spell checker only where its dictionaries are the reference's |
 | Regular expressions written for Python; the fix-ups | `re` and the package `regex` (`compile`, `search`, `match`, `finditer`, `sub`, `re.escape`); `ocr/postprocess.py`; `ocr/subtitle_edit.py` (`SubtitleEditCorrector`, `WordSplitter`); `str.isalpha()`, `isupper()`, `isspace()` | `src/ocr/pyregex.cpp` (its tables: `pyregex_tables.inc`), `postprocess.cpp`, `se_corrector.cpp`; `src/base/pytext.cpp` | `tests/reference/gen_pyregex_tables.py` makes the tables from the two modules themselves: the `regex` package's \w, \d and \s, and for both which characters a character matches with case ignored (every character that has to do with case tried against every other). `gen_pyregex.py` writes `tests/data/pyregex.json` (620 KiB): 657 patterns in `re` and in `regex`. 496 are run on 78 texts (every match's place, `search`, `match`, the text with a replacement put in: 38,688 comparisons, kept as digests); 103 are ones Python refuses; 58 are marked "not carried over". 176 patterns one character wide are compared on every character there is: \w, \d, \s and their opposites, lists holding them, ignored case over ranges, all 36 general categories by \p, \P and in a negated list. Both modules' case pairs (2,990 and 3,094). `gen_ocr_fixups.py` writes four folders (`tests/data/ocr_fixups/`) and `ocr_fixups.json` (169 KiB): 18 runs (each setting on and off; without a spell checker and with this machine's), 91 lines for the main folder: every kind of rule, rules that are never applied, rules that cannot be used, replacements Python refuses, garbage at each of its limits, a confidence exactly at the threshold. `tests/test_pyregex.py` (6) and `tests/test_ocr_fixups.py` (4). Real data (`fixups_real.py`): a copy of the app's own OCR folder, 8,267 lines (180 of real OCR text, the rest made from each of Subtitle Edit's 4,318 rules), without and with the spell checker: every line identical |
+| The OCR report and the debug folder | `ocr/report.py`, `ocr/debug.py`, `ocr/annotator.py` (`annotate_image`, `rgba_to_rgb_on_black`), and in `ocr/pipeline.py` `_draw_region_debug` and every call of the report and the debugger in `_process_subtitles_vlm` | `src/ocr/report.cpp`, `debug.cpp`, `record.cpp`, `annotate.cpp`, `png.cpp`; `src/base/pyjson.h` | `tests/reference/gen_ocr_debug.py` runs the Python pipeline as `gen_ocr_reading.py` does (the same stand-ins for the model and the fix-ups) on that file's eight tracks and one more (other alphabets, a long line, a word unknown in several subtitles, quotes and backslashes, a tab), then finalises and saves the report and writes the debugger's folder; `tests/data/ocr_debug.json` (833 KiB) keeps every text and JSON file as it is and every picture as kind, size and a digest of its pixels. 12 runs: the nine tracks with the folder on, two with it off (only the report; the pixel check's counts stay nothing), one with the machine's spell checker asked for suggestions. `tests/test_ocr_debug.py` (3): the same files, text byte for byte, pictures read back with zlib alone (every chunk's check sum too) and compared as pixels. Pillow opens the files as well (163 tried). OpenCV: our build of 5.1.0 and the Python package's 5.1.0 draw the same picture (0 of 345,600 pixels differ in a drawing of boxes and labels) |
 | Video properties | `frame_utils/video_properties.py` | `src/media/video_properties.cpp` | 2,376 cases (`tests/data/video_properties.json`): ffprobe and mediainfo replaced by stand-ins that print what the case says. 18 kinds of video with each of 24 answers of mediainfo (not installed, failed, interlaced, soft telecine, variable without pulldown, progressive, blank values, original rates of 25, 59.94, 0, below 0, infinite, not a number, odd spacing, another key only); 77 odd answers of ffprobe (every field missing, empty, "N/A", a word, spaces; rates of 0/0, three parts, infinite; the edges of the 1 % rule and of the soft-telecine rule; every DVD size; no streams, no JSON, a failure) with three of mediainfo; 81 through the frame-rate reader; 1,632 pairs compared. Outside the suite: 11 real files through `vsg video-props` and the Python app, both with our ffprobe and the installed mediainfo | every property, every log line, the three command lines identical; where a value cannot be read the log line is the same up to the reason |
 | Moving a track, saving with a frame grid, lines past the video's end | `sync_utils.py`, `sync_mode_plugins/time_based.py`, `operations/duration_audit.py`, the `clock` path of `writers/ass_writer.py` and `srt_writer.py`, the per-line and per-operation records of `data.py` | `src/subtitles/sync.cpp`, `duration_audit.cpp`, `ass.cpp`, `srt.cpp` | 255 cases (`tests/data/subtitle_sync.json`): 53 tracks moved (8 delays; 17 frame shifts between tables, a table and a clock, with an end, frame by frame; the formula's own shift), 92 decisions whether a frame shift is made (every condition before frame times are read, Source 1's or the source's times unreadable with and without a formula, 18 matches of two timelines), 48 time-based syncs (both ways, 0, 1 and 25 lines), 18 tracks each written as ASS and as SRT with each rounding and one of 8 grids or none (108 files), 44 tracks against a video's end (11 durations, lines around the end to the hundredth of a millisecond, texts of every length) | every time bit for bit, every record, log line and warning, every written file's bytes |
 | Style operations | `operations/style_ops.py`; `qt_color_to_ass` and `ass_color_to_qt` of `style_engine.py` | `src/subtitles/style_ops.cpp` | 655 cases (`tests/data/style_ops.json`): 456 geometries (12 PlayRes sizes, 8 targets, 7 display aspects, 7 pixel aspects, LayoutRes, the source's size, scaled borders or not); 945 texts' override tags scaled under 7 geometries (every tag kind, `\\t()` with times, nested, without its closing parenthesis; rectangle and vector clips; drawings after `\\p`; numbers in every form `float()` reads; braces that do not match); 23 drawings under 5 scales; 23 scroll and banner effects under 7 geometries; 125 whole files rescaled and written (20 forms of [Script Info]: no resolution, half of one, one that is no number, LayoutRes whole, half and bad, ScaledBorderAndShadow in each spelling; 10 targets with and without the source's aspect and size); 9 style patches, 9 font replacements, 16 size multipliers, 20 style filters, each written; 37 colours both ways | every float bit for bit, every text, log line, record and written file's bytes; the same files refused |
@@ -894,6 +896,25 @@ a mistake or a doubtful choice. None is changed without a decision.
     about as "caf"), words of one or two letters and words with an
     apostrophe are never reported. Subtitle Edit's corrector makes a
     list of unknown words too; its caller throws it away.
+105. **With the debug folder on, its "low confidence" list holds only the
+    pictures nothing was read from.** Every subtitle that was read is
+    given 90, an empty one 0, and the list is of those below 60.
+106. **Several fields of the report are never filled**: no line is ever
+    flagged as low confidence (the list is always empty), an event's
+    `was_modified`, `position_x`, `position_y` and `line_regions` stay
+    as they start, and every event counts as positioned, so
+    "positioned_subtitles" is the number of events.
+107. **The spell checker's suggestions for an unknown word come from a
+    dictionary opened for that word alone**: the words the fix-ups
+    taught theirs for the run (the user's, the names) are not known to
+    it.
+108. **In the debug folder a subtitle's unknown words are listed once for
+    every line they are in**; the report counts a word's occurrences
+    instead.
+109. **The debug folder's grouping and object files write characters
+    outside ASCII as \uXXXX; the report writes them as they are.**
+110. **Each line's box and text are gathered for the debug folder and
+    never written** (`region_data`).
 
 ### Fixed here: the Python app is wrong
 
@@ -1257,6 +1278,19 @@ subtitle tools use and with published tables; the Python app is unchanged).
 - **The fix-ups log nothing themselves.** What could not be read or used
   is handed back when they are set up; the per-line summary the Python
   code logs is left to the command that runs a track (part 7).
+- **The debug pictures are PNG files written by us** (with zlib), where
+  the Python app saves them with Pillow: the same kind of picture, the
+  same pixels, other bytes in the file.
+- **The labels on the debug pictures are OpenCV 5.1.0's.** The Python
+  app takes whichever OpenCV its setup installs (5.0.0 where it is
+  deployed now) and each release draws the small text its own way; the
+  boxes are the same in all of them. The reference is made with 5.1.0.
+- **`low_confidence.txt` lists equally sure subtitles by their numbers.**
+  The Python app's order among them is that of a set of numbers, which
+  is not rising for every set.
+- **A debug folder or a report that cannot be written is an error with
+  its number** (857, 858). The Python app passes over a picture it
+  cannot save without a word and stops the track on anything else.
 
 ### Next
 
@@ -1659,6 +1693,48 @@ nanoseconds per call on this CPU, best of three runs over 5,000,000 values):
   two fixes to AVX-512 code this conversion does not use). No VC-1, M2TS
   or TS file was found to try BestSource against ffms2 on.
 
+#### Piece 6f, part 6: the report and the debug folder, notes (2026-12-01)
+
+- **OpenCV is in `libs/`** (maintainer, 2026-12-01): the whole 5.1.0
+  release as published, the newest, rather than a trimmed copy or the
+  5.0.0 the Python app happens to have. `mk/opencv.mk` builds its core
+  and image-processing modules, the two those need (geometry, flann)
+  and the HarfBuzz in its own `3rdparty/` (5.1 draws text through it);
+  everything else is off by name, nothing of the host is looked for,
+  nothing is downloaded, no code path is picked by the CPU at run
+  time. About 100 s the first time a build folder is made.
+- **The size of the repository was looked at before taking the whole
+  release**: everything on all branches was 48 MB stored; GitHub's
+  figures for a repository's size are advice (1 GB "ideal" on one of
+  its pages, 10 GB on another), the enforced ones are 100 MB a file and
+  2 GB a push.
+- **Which OpenCV draws the labels matters to the reference, not to the
+  app.** 5.0.0 and 5.1.0 draw the same boxes and differently spaced
+  label text. The Tests venv's `opencv-python` was moved to 5.1.0.95 so
+  the reference is made with the release in `libs/`; the generator
+  refuses to run with another.
+- **Only the drawing is OpenCV's.** PNG files are written by
+  `src/ocr/png` with our zlib (OpenCV's own file module would bring
+  libpng); the picture laid on black is three lines of our own.
+- **Python's JSON layout has one writer now**, `src/base/pyjson.h`, used
+  by the track's JSON form (6c) and by these files.
+- **`record_subtitle` is the pipeline's bookkeeping**, between reading a
+  picture (part 2) and writing the track (part 3); part 7's command
+  calls it for every subtitle.
+- **Left for part 7**: where the report and the folder go and what they
+  are called (`_get_report_path`, the logs folder, the time stamp), the
+  settings `ocr_debug_output`, `ocr_generate_report` and
+  `ocr_pgs_save_object_crops` (the debugger takes a Blu-ray subtitle's
+  objects as pictures; making them from the track is the command's),
+  and the two summary lines the pipeline logs.
+- **libass is needed before the GUI**: the job's final audit draws
+  rescaled subtitles with `ffmpeg`'s `ass` filter (see "Not done").
+- **The first comparison had 8 of 1,516 files off**: 4 from the
+  reference script reading its own files with line ends translated, 4
+  the order within `low_confidence.txt`. Every picture matched at once.
+- **11 rules broken on purpose; all fail a test.** Whole suite, debug
+  build: 1,660 passed, 1 skipped.
+
 #### Piece 6f, part 5: the fix-ups, notes (2026-11-29)
 
 - **Two regular expression modules, not one.** The user's rules
@@ -1862,7 +1938,7 @@ positioned PGS lines):
 | 4a | The tools: Python's lower case, an XML file as a tree, the spell checker | `str.lower()`, ElementTree, pyenchant | PCRE2 and expat (in `libs/`), the host's enchant |
 | 4b | Dictionaries and word lists: replacements, user words, names, romaji list, Subtitle Edit's files, which words are known, protected, or good results of a fix | `dictionaries.py`, `word_lists.py`, `subtitle_edit.py` (the files) | |
 | 5 | The fix-ups | `postprocess.py`, `subtitle_edit.py` (the corrector, word splitting); `re` and the package `regex` | PCRE2's first use; Python's patterns read by Python's rules |
-| 6 | The report and the debug folder | `report.py`, `debug.py`, `annotator.py` | PNG writing |
+| 6 | The report and the debug folder | `report.py`, `debug.py`, `annotator.py`, the pipeline's calls of them | OpenCV 5.1.0 in `libs/` for the drawing; PNG files written with zlib |
 | 7 | `vsg ocr <track>`: the engine call, one worker for a track, settings, events; whole tracks against the Python app | `pipeline.py` (`process`), `__init__.py`, `unified_subprocess.py` | |
 
 Left for the job (piece 7): `wrapper.py` (the kept copy of the image
@@ -1894,7 +1970,8 @@ style editor's preview OCR.
 - **Unknown words come out of Python in no fixed order** (a `set` turned
   into a list; the order changes from run to run). Compared as sets.
 - **The debug pictures are drawn with OpenCV** (boxes, labels in its
-  built-in font) and saved by Pillow. To be proposed in part 6.
+  built-in font) and saved by Pillow. Part 6: drawn with OpenCV here
+  too, saved as PNG by us.
 - **`preprocessing.py`, `region_detector.py` and `preview_subprocess.py`**
   are reached only through the engines not in use or by nothing.
 
