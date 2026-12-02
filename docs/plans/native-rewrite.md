@@ -125,6 +125,103 @@ next, not what is built.
   and closes, sorted as the Python queue sorts them, and stay together
   and in order when the queue runs.
 
+### The job's set-up: what there is to build (2026-12-02)
+
+The maintainer's word: the set-up window (the Python app's "manual
+selection") is next, with **every button and feature it opens**, worked
+through one after another, and the layouts with it. Listed here from the
+Python code so that none of it is lost; a part is struck off as it is
+done.
+
+**The set-up window** (`vsg_qt/manual_selection_dialog`, 1,730 lines):
+
+- A list of tracks for every source (video, audio, subtitles), as
+  `track-list` describes them. A double click puts a track into the
+  final list. Video from any source but Source 1 cannot be taken.
+- On a source: "Configure Correlation Settings..." (the source settings
+  window) and "Clear Source Settings"; a mark on the source's audio rows
+  when it has settings.
+- On a subtitle track of a source: "Create Signs Track..." (a second
+  track made of the lines of chosen styles: a generated track).
+- "Add External Subtitle(s)...": subtitle files that are in no source.
+- The final list, reordered by dragging or by Move Up / Move Down
+  (Ctrl+Up, Ctrl+Down; Delete removes). A row for every track
+  (`vsg_qt/track_widget`): its description, its marks (Generated,
+  Needs Config, Correlation Settings, Default, Forced, Sync Exclusions,
+  Edited, Styled, Fonts: n, Paste Warnings, Lang: x, Name: x), and the
+  switches Default, Forced (subtitles), Set Name, Perform OCR, To ASS,
+  To FLAC, Rescale; "Sync to" (external subtitles only); "Style
+  Editor..." (subtitles); "Settings...".
+- On a row: Move Up, Move Down, Edit Generated Track..., Copy Style
+  Edits, Paste Style Edits, Make Default, Toggle Forced, Delete.
+- "Include attachments from:" a tick for every source.
+- "Chapters from:" a source, or none.
+- The rules (`logic.py`, the list widgets): one Default per type; at
+  most one Forced subtitle; the previous layout put back when the window
+  opens again; the layout built from the rows.
+
+**What a track's entry in a layout holds** (`ManualLayoutItem`): source,
+id, type, codec, language, name; default, forced, apply the name; OCR, to
+ASS, to FLAC, rescale, size multiplier; custom language, custom name;
+sync to, correction source; style patch, font replacements; generated
+(source track, filter, the styles it was made from); an external file's
+path, "needs configuration"; the sync exclusions (styles, mode).
+
+**The windows it opens**:
+
+- Track settings (`track_settings_dialog`, 340 lines): language code;
+  custom name with "Saved..." (the list of saved track names,
+  `track_names_dialog.py`); to FLAC; OCR, to ASS (SRT only), rescale,
+  size multiplier; "Configure Frame Sync Exclusions..."
+  (`sync_exclusion_dialog`, 290 lines).
+- Source settings (`source_settings_dialog`, 240 lines): which audio
+  track of the source is correlated; for a source other than Source 1,
+  "Use Source Separation for this source". These are the per-source
+  choices the analysis step waits for.
+- The style editor / subtitle editor (`subtitle_editor`, 4,350 lines):
+  with its preview, the fonts (`font_manager_dialog`), the favourite
+  colours (`favorites_dialog`), the resample window, and for an image
+  track the OCR run that gives it something to edit. Copy and paste of
+  style edits between rows, with warnings for styles that are missing.
+- The generated track's filter window (create, edit).
+
+**The layouts** (`vsg_core/job_layouts`, 410 lines; the queue's part of
+`job_queue_dialog/logic.py`, 1,050 lines):
+
+- A job's id: from its sources' file names. Its layout is a file in the
+  temp folder (`job_layouts/<id>.json`): the rows in order with their
+  place among the tracks of their source and type, the attachment
+  sources, the source settings, the chapter source, and two prints of
+  the job's tracks.
+- "Configured" is a layout file on disk; a layout is read from disk when
+  the queue runs. Removing a job removes its layout; all are removed
+  when the run is over or the app closes.
+- Copy Layout / Paste Layout: only onto a job whose tracks are the same
+  in every source, track for track (id, codec, language, in order): the
+  exact check, kept as it is. A pasted layout gets the target's paths
+  and loses what belongs to the file it was made on (the edited copy's
+  path, a generated track's lists of line numbers).
+- The queue's other marks: a configured job whose generated tracks,
+  sync exclusions or style edits no longer fit its files is marked, with
+  the reasons as a tip (three checks, 470 lines).
+- **New here (maintainer, 2026-12-02)**: copy and paste work inside one
+  batch (the jobs of a folder that were added together); a job added
+  alone is not a target for another job's layout.
+
+**In parts**, each with its engine call and command first, then the
+window:
+
+| | Part | What |
+|---|---|---|
+| 1 | The layout as data, its rules and its files | a track's entry, the source settings, the rules (video only from Source 1, one Default per type, one Forced), the job's id, the layout file as the Python app writes it, the two prints, the exact check, copy and paste (inside a batch), the three checks of a configured job; commands to show, check and copy a layout |
+| 2 | The set-up window | the source lists, the final list with its rows, switches and marks, attachments, chapters; opened by a double click on a job; saved as the job's layout; what opens other windows switched off |
+| 3 | The queue with layouts | "Configured" from the files, Copy / Paste Layout, the marks of a job that no longer fits, layouts removed with their jobs and when the app closes |
+| 4 | Track settings | language, custom name and the saved names, to FLAC, OCR, to ASS, rescale, size |
+| 5 | Source settings | the track to correlate, source separation for a source; the analysis step then follows them |
+| 6 | External subtitles and generated tracks | files from outside; a signs track by its styles, its filter window |
+| 7 | Sync exclusions | the styles left out of, or alone taken into, frame sync |
+| 8 | The style editor | the subtitle editor with its preview, fonts, favourite colours, resample, OCR for an image track, copy and paste of style edits |
+
 ### Set aside for later (maintainer, 2026-11-14)
 
 The maintainer's order: get everything else ported and working together
