@@ -144,6 +144,22 @@ class Engine {
         std::string report_folder;  // a report of each pass is written here; empty: none
     };
     Status video_verify(const VideoVerify &work);
+    // Turns an image subtitle track (.idx with its .sub, or .sup) into text:
+    // every picture read by the OCR model in the GPU worker (started once
+    // for the track), the lines fixed up, grouped and made into a track by
+    // the ocr settings; the report and the debug folder written when those
+    // are on.
+    struct Ocr {
+        std::string input;        // .idx, .sub (its .idx is beside it) or .sup
+        std::string output;       // the subtitle file to write (.ass, .srt); empty: none
+        std::string json_out;     // the track with everything OCR knows of each line, as JSON; empty: none
+        std::string language = "eng";
+        std::string logs_folder;  // the report goes here; empty: beside the input
+        std::string debug_folder; // the debug folder is made here; empty: the logs folder
+        std::string answers_out;  // what the model said for each subtitle is written here; empty: not kept
+        std::string answers_in;   // such a file to read from instead of asking the model
+    };
+    Status ocr(const Ocr &work);
     // Runs any program through the tool runner, with the log settings in effect.
     Status tool_run(const std::vector<std::string> &argv);
 

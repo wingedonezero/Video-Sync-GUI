@@ -95,7 +95,9 @@ src/ocr/     an image subtitle track into text: the OCR model's answer
              user's rules, Subtitle Edit's fixes, the unknown words), a
              regular expression written for Python run with PCRE2
              (pyregex), the OCR report and the debug folder (its pictures
-             drawn with OpenCV, saved as PNG with zlib), an XML file as a
+             drawn with OpenCV, saved as PNG with zlib), a whole track
+             turned into text (track: every subtitle read, fixed up,
+             recorded, made into a track), an XML file as a
              tree (expat), the spell checker (the host's enchant):
              the only module that includes PCRE2, expat, enchant, OpenCV
              and zlib (the model runs in vsg-gpu; its answers come in as

@@ -81,6 +81,13 @@ commands:
                              sync; the video_verified settings; --delay the audio delay,
                              --global-shift the shift in it, --role the source's name,
                              --report-folder for a report of every place's scores)
+  ocr <track> [<out>]        an image subtitle track (.idx with its .sub, or .sup) read into
+                             text by the OCR model (the ocr settings): <out> the subtitle
+                             file to write (.ass, .srt); --track-json the track with everything
+                             OCR knows of each line; --lang its language (eng); --logs-folder
+                             for the report, --debug-folder for the debug folder;
+                             --save-answers what the model said, --answers such a file to
+                             read from instead of asking the model
   tool-run <program> [arguments]
                              run a program through the tool runner, logged as the app logs tools
   gpu-info                   start the GPU worker and report what it finds
@@ -112,6 +119,12 @@ options:
   --index-folder <folder>    times (its index kept in the folder) keep every line on its
                              frame when the times are rounded
   --remove-dialnorm          audio-cut: also set AC-3 / E-AC-3 dialogue normalisation to none
+  --lang <code>              ocr: the track's language (eng, the default)
+  --track-json <file>        ocr: also write the track with everything OCR knows of each line
+  --logs-folder <folder>     ocr: where the report goes (default: beside the track)
+  --debug-folder <folder>    ocr: where the debug folder is made (default: the logs folder)
+  --save-answers <file>      ocr: write what the model said for every subtitle
+  --answers <file>           ocr: read from such a file; the model is not started
   -v, --verbose              detail lines too
   -h, --help                 this text
 
@@ -547,6 +560,13 @@ json to_json(const vsg::EventFrameMatch &e) {
     return out;
 }
 
+json to_json(const vsg::EventOcr &e) {
+    return {{"event", "ocr"}, {"input", e.input}, {"format", e.format}, {"output", e.output}, {"json", e.json_out}, {"report", e.report_path},
+            {"debug_dir", e.debug_dir}, {"subtitles", e.subtitles}, {"results", e.results}, {"events", e.events}, {"sized_lines", e.sized_lines},
+            {"verification", e.verification}, {"grouping", e.grouping}, {"average_confidence", e.average_confidence}, {"total_fixes", e.total_fixes},
+            {"unknown_words", e.unknown_words}, {"seconds", e.seconds}, {"model_load_seconds", e.model_load_seconds}, {"replayed", e.replayed}};
+}
+
 json to_json(const vsg::EventVideoDiff &e) {
     const vsg::analysis::VideoDiffResult &r = e.result;
     return {{"event", "videodiff"},
@@ -680,6 +700,7 @@ const Command kCommands[] = {
     {"video-props", 1, 2, "video-props takes a video and, if wanted, a second to compare it with"},
     {"frame-table", 2, 2, "frame-table takes a video and the folder its index is kept in"},
     {"video-verify", 3, 3, "video-verify takes the source video, the target video and the folder their indexes are kept in"},
+    {"ocr", 1, 2, "ocr takes an image subtitle track and, if wanted, the subtitle file to write"},
     {"tool-run", 1, SIZE_MAX, "tool-run takes a program and its arguments"},
 };
 
@@ -713,6 +734,7 @@ int main(int argc, char **argv) {
     std::optional<std::vector<int64_t>> track_ids;
     double global_shift_ms = 0;
     std::string report_folder;
+    vsg::Engine::Ocr ocr_work;
     std::vector<std::string> words;
 
     for (int i = 1; i < argc; i++) {
@@ -796,6 +818,12 @@ int main(int argc, char **argv) {
             const char *v = value("--report-folder");
             if (!v) return 2;
             report_folder = v;
+        } else if (arg == "--track-json" || arg == "--lang" || arg == "--logs-folder" || arg == "--debug-folder" || arg == "--save-answers" || arg == "--answers") {
+            const std::string name(arg);
+            const char *v = value(name.c_str());
+            if (!v) return 2;
+            (name == "--track-json" ? ocr_work.json_out : name == "--lang" ? ocr_work.language : name == "--logs-folder" ? ocr_work.logs_folder
+             : name == "--debug-folder" ? ocr_work.debug_folder : name == "--save-answers" ? ocr_work.answers_out : ocr_work.answers_in) = v;
         } else if (arg == "--frames-of" || arg == "--index-folder") {
             const char *v = value(arg == "--frames-of" ? "--frames-of" : "--index-folder");
             if (!v) return 2;
@@ -909,6 +937,11 @@ int main(int argc, char **argv) {
         work.source_key = role_given ? role : "";
         work.report_folder = report_folder;
         status = engine.video_verify(work);
+    }
+    if (command == "ocr") {
+        ocr_work.input = args[0];
+        if (args.size() > 1) ocr_work.output = args[1];
+        status = engine.ocr(ocr_work);
     }
     if (command == "tool-run") status = engine.tool_run(args);
     return status == vsg::Status::Ok ? 0 : 1;

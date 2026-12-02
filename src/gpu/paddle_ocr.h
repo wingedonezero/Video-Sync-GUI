@@ -72,6 +72,24 @@ namespace vsg::gpu {
 // not the model's, or a torch failure.
 int task_ocr(const char *request_path);
 
+//   vsg-gpu ocr-session <request>
+//
+// The same for a whole track: the model is made ready once, then every line
+// read from standard input is one picture to read, answered in turn (the
+// app decides the next question from the last answer: a picture nothing was
+// read from is asked again for its text alone). The request:
+//
+//   {"model": "...", "tokenizer": "...",
+//    "frames": "...",                a shared block the app writes each picture into (R, G, B, A)
+//    "frames_bytes": N,              its size: the largest picture's width * height * 4
+//    "max_new_tokens": 512, "memory_share": 0.75}     optional, as above
+//
+// First a reply {"ready":true,"device":"cuda","load_seconds":1.2}; then for
+// each line {"width":W,"height":H,"task":"spotting"} (or "ocr") a reply
+// {"text":"...","tokens":31,"seconds":0.4}; at the end of input the result
+// {"type":"result","device":"cuda","count":N,"seconds":S}.
+int task_ocr_session(const char *request_path);
+
 } // namespace vsg::gpu
 
 #endif

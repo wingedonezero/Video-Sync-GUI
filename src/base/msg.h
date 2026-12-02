@@ -114,6 +114,10 @@ enum class Msg : int {
     OcrPatternRunFailed = 856,       // a pattern could not be matched against a line (PCRE2 gave up)
     OcrDebugNotWritten = 857,        // a file of the OCR debug folder could not be written
     OcrReportNotWritten = 858,       // the OCR report could not be written
+    OcrTrackFailed = 859,            // an image subtitle track could not be turned into text (unreadable, empty, no answer for a subtitle)
+    OcrCancelled = 860,              // the OCR run was stopped
+    OcrFontNotFound = 861,           // the OCR font is not in the fonts folder: positioned lines keep their size
+    OcrModelMissing = 862,           // the OCR model's files are not where the settings say
 
     // 900: command line
     UsageError = 900,

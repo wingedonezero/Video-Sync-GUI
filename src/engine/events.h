@@ -213,6 +213,23 @@ struct EventFrameMatch {
     std::optional<analysis::CrossCheck> cross_check;
 };
 
+// An image subtitle track turned into text.                   (JSON "ocr")
+struct EventOcr {
+    std::string input;  // the track's file (.idx or .sup)
+    std::string format; // "vobsub" or "pgs"
+    std::string output, json_out;      // the files written; empty when not asked for
+    std::string report_path, debug_dir; // empty when not written
+    int64_t subtitles = 0;   // pictures in the track
+    int64_t results = 0;     // events read from them
+    int64_t events = 0;      // events in the track, repeats merged
+    int64_t sized_lines = 0; // positioned lines sized to their disc boxes
+    std::vector<std::pair<std::string, int64_t>> verification, grouping; // the pixel check's and the grouping's counts
+    double average_confidence = 0;
+    int64_t total_fixes = 0, unknown_words = 0;
+    double seconds = 0, model_load_seconds = 0;
+    bool replayed = false; // read from saved answers, not by the model
+};
+
 // A subtitle file as read, and the file written from it if one was.  (JSON "subtitles")
 struct EventSubtitles {
     std::string path;
@@ -285,7 +302,7 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
-                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventSubtitles, EventVideoProperties,
+                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
                  EventVideoComparison, EventFrameTable, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.

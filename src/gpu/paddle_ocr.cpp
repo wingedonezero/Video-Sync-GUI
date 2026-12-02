@@ -628,17 +628,83 @@ void write_bytes(const std::string &path, const Tensor &value) {
 
 } // namespace
 
-int task_ocr(const char *request_path) {
+namespace {
+
+json read_request_file(const char *request_path) {
     std::ifstream in(request_path, std::ios::binary);
     if (!in) throw std::runtime_error(std::string("cannot read the request ") + request_path);
-    const json request = json::parse(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
+    json request = json::parse(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
     // torch reads its memory limit once, when it first touches the card. An explicit setting in the environment wins.
     if (request.contains("memory_share")) {
         const double share = request.at("memory_share").get<double>();
         if (!(share > 0.0 && share <= 1.0)) throw std::runtime_error("memory_share must be above 0 and at most 1");
         ::setenv("PYTORCH_ALLOC_CONF", ("per_process_memory_fraction:" + std::to_string(share)).c_str(), /*overwrite=*/0);
     }
-    const int64_t max_new_tokens = request.value("max_new_tokens", int64_t{512});
+    return request;
+}
+
+// The model made ready, and one picture put to it.
+class Reader {
+  public:
+    Reader(const json &request, const torch::Device &device)
+        : device_(device), tokenizer_(request.at("tokenizer").get<std::string>()), weights_(request.at("model").get<std::string>(), device), model_(weights_, device),
+          max_new_tokens_(request.value("max_new_tokens", int64_t{512})), image_token_(tokenizer_.id_of("<|IMAGE_PLACEHOLDER|>")), end_token_(tokenizer_.id_of("</s>")) {
+        // "<|begin_of_sentence|>User: <|IMAGE_START|>" + the picture + "<|IMAGE_END|>" + the task + "\nAssistant:\n"
+        prefix_ = {tokenizer_.id_of("<|begin_of_sentence|>")};
+        const std::vector<int64_t> user = tokenizer_.encode("User: ");
+        prefix_.insert(prefix_.end(), user.begin(), user.end());
+        prefix_.push_back(tokenizer_.id_of("<|IMAGE_START|>"));
+    }
+
+    struct Answer {
+        std::vector<int64_t> suffix, ids;
+        int64_t image_tokens = 0;
+        std::vector<uint8_t> rgb;
+        Prepared prepared;
+        std::string text;
+    };
+
+    // `rgba`: width * height * 4 bytes. `task`: "spotting" or "ocr".
+    Answer read(const uint8_t *rgba, int64_t width, int64_t height, const std::string &task, Stages *stages) const {
+        if (width <= 0 || height <= 0) throw std::runtime_error("a picture's size is not valid");
+        if (task != "spotting" && task != "ocr") throw std::runtime_error("unknown task " + task);
+        Answer answer;
+        answer.rgb = on_black(rgba, width, height);
+        answer.prepared = prepare(answer.rgb, width, height);
+        answer.suffix = {tokenizer_.id_of("<|IMAGE_END|>")};
+        const std::vector<int64_t> text = tokenizer_.encode((task == "ocr" ? "OCR:" : "Spotting:") + std::string("\nAssistant:\n"));
+        answer.suffix.insert(answer.suffix.end(), text.begin(), text.end());
+        answer.image_tokens = (answer.prepared.grid_h / kMerge) * (answer.prepared.grid_w / kMerge);
+        std::vector<int64_t> prompt(prefix_);
+        prompt.insert(prompt.end(), static_cast<size_t>(answer.image_tokens), image_token_);
+        prompt.insert(prompt.end(), answer.suffix.begin(), answer.suffix.end());
+        answer.ids = model_.generate(answer.prepared.pixels.to(device_), answer.prepared.grid_h, answer.prepared.grid_w, prompt, image_token_, end_token_, max_new_tokens_, stages);
+        answer.text = tokenizer_.decode(answer.ids);
+        return answer;
+    }
+
+    const std::vector<int64_t> &prefix() const { return prefix_; }
+    const Tokenizer &tokenizer() const { return tokenizer_; }
+
+  private:
+    torch::Device device_;
+    Tokenizer tokenizer_;
+    Weights weights_;
+    PaddleOcrVl model_;
+    int64_t max_new_tokens_, image_token_, end_token_;
+    std::vector<int64_t> prefix_;
+};
+
+// The Python backend moves the model to the card and has no other way.
+torch::Device the_card() {
+    if (!torch::cuda::is_available()) throw std::runtime_error("torch reports no usable GPU: the OCR model needs one");
+    return torch::Device(torch::kCUDA, 0);
+}
+
+} // namespace
+
+int task_ocr(const char *request_path) {
+    const json request = read_request_file(request_path);
     const json items = request.contains("frames") ? request.at("frames").at("items") : json::array();
     size_t frame_bytes = 0;
     for (const json &item : items) {
@@ -647,29 +713,11 @@ int task_ocr(const char *request_path) {
         frame_bytes += static_cast<size_t>(width * height * 4);
     }
 
-    // The Python backend moves the model to the card and has no other way.
-    if (!torch::cuda::is_available()) throw std::runtime_error("torch reports no usable GPU: the OCR model needs one");
-    const torch::Device device(torch::kCUDA, 0);
+    const torch::Device device = the_card();
     const c10::InferenceMode inference;
-
     const auto load_began = std::chrono::steady_clock::now();
-    const Tokenizer tokenizer(request.at("tokenizer").get<std::string>());
-    const Weights weights(request.at("model").get<std::string>(), device);
-    const PaddleOcrVl model(weights, device);
+    const Reader reader(request, device);
     const double load_seconds = seconds_since(load_began);
-
-    // "<|begin_of_sentence|>User: <|IMAGE_START|>" + the picture + "<|IMAGE_END|>" + the task + "\nAssistant:\n"
-    const int64_t image_token = tokenizer.id_of("<|IMAGE_PLACEHOLDER|>"), end_token = tokenizer.id_of("</s>");
-    std::vector<int64_t> prefix = {tokenizer.id_of("<|begin_of_sentence|>")};
-    const std::vector<int64_t> user = tokenizer.encode("User: ");
-    prefix.insert(prefix.end(), user.begin(), user.end());
-    prefix.push_back(tokenizer.id_of("<|IMAGE_START|>"));
-    const auto suffix_of = [&](const std::string &task) {
-        std::vector<int64_t> suffix = {tokenizer.id_of("<|IMAGE_END|>")};
-        const std::vector<int64_t> text = tokenizer.encode((task == "ocr" ? "OCR:" : "Spotting:") + std::string("\nAssistant:\n"));
-        suffix.insert(suffix.end(), text.begin(), text.end());
-        return suffix;
-    };
 
     json results = json::array();
     if (!items.empty()) {
@@ -679,39 +727,30 @@ int task_ocr(const char *request_path) {
         size_t index = 0;
         for (const json &item : items) {
             const int64_t width = item.at("width").get<int64_t>(), height = item.at("height").get<int64_t>();
-            const std::string task = item.value("task", std::string("spotting"));
-            if (task != "spotting" && task != "ocr") throw std::runtime_error("unknown task " + task);
             const auto began = std::chrono::steady_clock::now();
-            std::vector<uint8_t> rgb = on_black(bytes, width, height);
-            bytes += static_cast<size_t>(width * height * 4);
-            const Prepared prepared = prepare(rgb, width, height);
-            const std::vector<int64_t> suffix = suffix_of(task);
-            const int64_t image_tokens = (prepared.grid_h / kMerge) * (prepared.grid_w / kMerge);
-            std::vector<int64_t> prompt(prefix);
-            prompt.insert(prompt.end(), static_cast<size_t>(image_tokens), image_token);
-            prompt.insert(prompt.end(), suffix.begin(), suffix.end());
             Stages stages;
             stages.every = request.value("taps", false);
-            const std::vector<int64_t> ids =
-                model.generate(prepared.pixels.to(device), prepared.grid_h, prepared.grid_w, prompt, image_token, end_token, max_new_tokens, stages_folder.empty() ? nullptr : &stages);
+            const Reader::Answer answer = reader.read(bytes, width, height, item.value("task", std::string("spotting")), stages_folder.empty() ? nullptr : &stages);
+            bytes += static_cast<size_t>(width * height * 4);
             if (!stages_folder.empty()) {
                 char stem[16];
                 std::snprintf(stem, sizeof stem, "%04zu", index);
                 const std::string to = stages_folder + "/" + stem;
+                std::vector<uint8_t> rgb = answer.rgb;
                 write_bytes(to + "_rgb.bin", torch::from_blob(rgb.data(), {static_cast<int64_t>(rgb.size())}, torch::kUInt8));
-                write_bytes(to + "_resized.bin", prepared.resized);
-                write_bytes(to + "_pixels.bin", prepared.pixels);
+                write_bytes(to + "_resized.bin", answer.prepared.resized);
+                write_bytes(to + "_pixels.bin", answer.prepared.pixels);
                 write_bytes(to + "_projector.bin", stages.projector);
                 write_bytes(to + "_logits0.bin", stages.logits0);
                 for (const auto &[name, value] : stages.taps) write_bytes(to + "_tap_" + name + ".bin", value);
             }
-            results.push_back({{"prefix", prefix},
-                               {"image_tokens", image_tokens},
-                               {"suffix", suffix},
-                               {"resized", {prepared.resized.size(2), prepared.resized.size(3)}},
-                               {"grid", {prepared.grid_h, prepared.grid_w}},
-                               {"ids", ids},
-                               {"text", tokenizer.decode(ids)},
+            results.push_back({{"prefix", reader.prefix()},
+                               {"image_tokens", answer.image_tokens},
+                               {"suffix", answer.suffix},
+                               {"resized", {answer.prepared.resized.size(2), answer.prepared.resized.size(3)}},
+                               {"grid", {answer.prepared.grid_h, answer.prepared.grid_w}},
+                               {"ids", answer.ids},
+                               {"text", answer.text},
                                {"seconds", seconds_since(began)}});
             index++;
             worker::send_progress(static_cast<double>(index) / static_cast<double>(items.size()));
@@ -719,8 +758,44 @@ int task_ocr(const char *request_path) {
     }
     json decoded = json::array();
     if (request.contains("decode"))
-        for (const json &list : request.at("decode")) decoded.push_back(tokenizer.decode(list.get<std::vector<int64_t>>()));
+        for (const json &list : request.at("decode")) decoded.push_back(reader.tokenizer().decode(list.get<std::vector<int64_t>>()));
     worker::send_result({{"device", "cuda"}, {"load_seconds", load_seconds}, {"items", results}, {"decoded", decoded}});
+    return 0;
+}
+
+int task_ocr_session(const char *request_path) {
+    const json request = read_request_file(request_path);
+    const std::string frames_path = request.at("frames").get<std::string>();
+    const size_t frames_size = request.at("frames_bytes").get<size_t>();
+    const Input frames(frames_path, frames_size);
+
+    const torch::Device device = the_card();
+    const c10::InferenceMode inference;
+    const auto load_began = std::chrono::steady_clock::now();
+    const Reader reader(request, device);
+    worker::send_reply({{"ready", true}, {"device", "cuda"}, {"load_seconds", seconds_since(load_began)}});
+
+    int64_t pictures = 0;
+    double seconds = 0;
+    std::string line;
+    for (int c; (c = std::getchar()) != EOF;) {
+        if (c != '\n') {
+            line += static_cast<char>(c);
+            continue;
+        }
+        const json one = json::parse(line);
+        line.clear();
+        const int64_t width = one.at("width").get<int64_t>(), height = one.at("height").get<int64_t>();
+        if (width <= 0 || height <= 0) throw std::runtime_error("a picture's size is not valid");
+        if (static_cast<size_t>(width * height * 4) > frames.size()) throw std::runtime_error("the picture is larger than the block of pictures");
+        const auto began = std::chrono::steady_clock::now();
+        const Reader::Answer answer = reader.read(static_cast<const uint8_t *>(frames.data()), width, height, one.value("task", std::string("spotting")), nullptr);
+        const double took = seconds_since(began);
+        pictures++;
+        seconds += took;
+        worker::send_reply({{"text", answer.text}, {"tokens", answer.ids.size()}, {"seconds", took}});
+    }
+    worker::send_result({{"device", "cuda"}, {"count", pictures}, {"seconds", seconds}});
     return 0;
 }
 

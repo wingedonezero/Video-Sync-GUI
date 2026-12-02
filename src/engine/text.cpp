@@ -321,6 +321,25 @@ std::string text_of(const EventFrameMatch &e) {
     return out;
 }
 
+std::string text_of(const EventOcr &e) {
+    std::string out = std::format("{} ({}): {} subtitles read{}, {} events in the track ({} before repeats were merged)", e.input, e.format, e.subtitles,
+                                  e.replayed ? " from saved answers" : "", e.events, e.results);
+    out += std::format("\n  average confidence {:.1f}%, {} fixes, {} unknown words", e.average_confidence, e.total_fixes, e.unknown_words);
+    const auto counts = [](const std::vector<std::pair<std::string, int64_t>> &all) {
+        std::string text;
+        for (const auto &[name, count] : all) text += std::format("{}{} {}", text.empty() ? "" : ", ", count, name);
+        return text;
+    };
+    out += "\n  pixel check: " + counts(e.verification) + "\n  groups: " + counts(e.grouping);
+    if (e.sized_lines) out += std::format("\n  {} positioned lines sized to their disc boxes", e.sized_lines);
+    if (!e.output.empty()) out += "\n  written: " + e.output;
+    if (!e.json_out.empty()) out += "\n  track as JSON: " + e.json_out;
+    if (!e.report_path.empty()) out += "\n  report: " + e.report_path;
+    if (!e.debug_dir.empty()) out += "\n  debug folder: " + e.debug_dir;
+    out += e.replayed ? std::format("\n  {:.1f} s", e.seconds) : std::format("\n  {:.1f} s (the model loaded in {:.1f} s)", e.seconds, e.model_load_seconds);
+    return out;
+}
+
 std::string text_of(const EventToolOutput &e) { return e.output; }
 
 std::string text_of(const EventResult &e) {

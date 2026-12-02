@@ -80,6 +80,7 @@ class OcrReport {
 
     int64_t total_subtitles() const { return total_subtitles_; }
     int64_t total_fixes_applied() const { return total_fixes_applied_; }
+    double average_confidence() const { return average_confidence_; }
     const std::vector<ReportUnknownWord> &unknown_words() const { return unknown_words_; }
     const std::vector<ReportSubtitle> &subtitles() const { return subtitles_; }
 

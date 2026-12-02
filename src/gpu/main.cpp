@@ -15,6 +15,9 @@
 //                                 standard input, the model made ready once
 //   vsg-gpu ocr <request>         the text of subtitle pictures, read by PaddleOCR-VL
 //                                 (paddle_ocr.h)
+//   vsg-gpu ocr-session <request>
+//                                 the same, picture after picture as they are asked
+//                                 for on standard input, the model made ready once
 //   vsg-gpu htdemucs-forward <request>
 //                                 one pass of the HTDemucs network over a block of
 //                                 audio, with the value after every stage (htdemucs.h):
@@ -219,6 +222,7 @@ int main(int argc, char **argv) {
         if (std::strcmp(argv[1], "describe") == 0 && argc == 3) return vsg::gpu::task_describe(argv[2]);
         if (std::strcmp(argv[1], "describe-session") == 0 && argc == 3) return vsg::gpu::task_describe_session(argv[2]);
         if (std::strcmp(argv[1], "ocr") == 0 && argc == 3) return vsg::gpu::task_ocr(argv[2]);
+        if (std::strcmp(argv[1], "ocr-session") == 0 && argc == 3) return vsg::gpu::task_ocr_session(argv[2]);
         if (std::strcmp(argv[1], "htdemucs-forward") == 0 && argc == 3) return task_htdemucs_forward(argv[2]);
         vsg::worker::send_error(std::string("unknown task ") + argv[1]);
         return 2;
