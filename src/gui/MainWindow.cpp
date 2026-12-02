@@ -394,6 +394,9 @@ void MainWindow::startAnalyze() {
             job.status = tr("Waiting");
             job.delays.clear();
             job.error.clear();
+            job.notes.clear();
+            job.stability.clear();
+            job.result.clear();
         }
         queue.push_back(std::move(one));
     }
@@ -418,10 +421,36 @@ void MainWindow::showJob(Place place) {
     QTreeWidgetItem *row = itemAt(place);
     if (!row) return;
     const QueueJob &job = queue_[place.entry].jobs[place.job];
-    row->setText(C_STATUS, job.status);
     row->setText(C_DELAYS, job.delays);
-    row->setToolTip(C_STATUS, job.error);
+    paintJob(row, job);
+    if (queue_[place.entry].batch && row->parent()) row->parent()->setText(C_STATUS, batchStatus(queue_[place.entry]));
     updateDetails();
+}
+
+void MainWindow::paintJob(QTreeWidgetItem *row, const QueueJob &job) const {
+    row->setText(C_STATUS, job.status);
+    // red: it failed; amber: it went through and something wants a look; green: it went through
+    const QColor colour = job.result == QLatin1String("Failed")     ? QColor(0xd0, 0x30, 0x30)
+                          : !job.notes.isEmpty()                    ? QColor(0xb0, 0x80, 0x00)
+                          : job.result == QLatin1String("Analyzed") ? QColor(0x20, 0x90, 0x40)
+                                                                    : QColor();
+    row->setData(C_STATUS, Qt::ForegroundRole, colour.isValid() ? QVariant(colour) : QVariant());
+    row->setToolTip(C_STATUS, job.result == QLatin1String("Failed") ? job.error : job.notes.join(QLatin1Char('\n')));
+}
+
+QString MainWindow::batchStatus(const QueueEntry &entry) const {
+    int analyzed = 0, failed = 0, noted = 0;
+    for (const QueueJob &job : entry.jobs) {
+        analyzed += job.result == QLatin1String("Analyzed") ? 1 : 0;
+        failed += job.result == QLatin1String("Failed") ? 1 : 0;
+        noted += job.notes.isEmpty() ? 0 : 1;
+    }
+    QString said = tr("%1 job(s)").arg(entry.jobs.size());
+    if (analyzed + failed == 0) return said;
+    said += tr(": %1 analyzed").arg(analyzed);
+    if (noted > 0) said += tr(", %1 with notes").arg(noted);
+    if (failed > 0) said += tr(", %1 failed").arg(failed);
+    return said;
 }
 
 void MainWindow::jobStarted(const vsg::EventJobStarted &started) {
@@ -440,8 +469,33 @@ void MainWindow::jobFinished(const vsg::EventJobFinished &finished) {
     const Place place{static_cast<int>(finished.entry), static_cast<int>(finished.job), -1};
     if (place.entry >= count(queue_) || place.job >= count(queue_[place.entry].jobs)) return;
     QueueJob &job = queue_[place.entry].jobs[place.job];
-    job.status = text(finished.status);
+    job.result = text(finished.status);
     job.error = text(finished.error);
+    job.notes.clear();
+    for (const std::string &note : finished.notes) job.notes.append(text(note));
+    // the status says when something wants a look; the panel says what
+    job.status = job.notes.isEmpty()     ? job.result
+                 : job.notes.size() == 1 ? tr("%1 · 1 note").arg(job.result)
+                                         : tr("%1 · %2 notes").arg(job.result).arg(job.notes.size());
+    job.stability.clear();
+    for (const vsg::analysis::SyncStability &s : finished.sync_stability) {
+        const QString source = text(s.source);
+        if (s.reason) {
+            job.stability.append(tr("%1: not checked (too few windows: %2)").arg(source).arg(s.chunk_count));
+        } else if (s.is_stepping) {
+            job.stability.append(s.variance_detected
+                                     ? tr("%1: in %2 steps; varies inside them by up to %3 ms").arg(source).arg(s.cluster_count).arg(s.max_variance_ms, 0, 'f', 3)
+                                     : tr("%1: in %2 steps, steady inside each").arg(source).arg(s.cluster_count));
+        } else if (s.variance_detected) {
+            job.stability.append(tr("%1: varies by up to %2 ms; %3 of %4 windows stand out")
+                                     .arg(source)
+                                     .arg(s.max_variance_ms, 0, 'f', 3)
+                                     .arg(s.outlier_count)
+                                     .arg(s.chunk_count));
+        } else {
+            job.stability.append(tr("%1: steady over %2 windows (spread %3 ms)").arg(source).arg(s.chunk_count).arg(s.std_dev_ms.value_or(0.0), 0, 'f', 3));
+        }
+    }
     QStringList delays;
     for (const vsg::EventJobFinished::SourceDelay &delay : finished.delays)
         if (delay.source != "Source 1") delays.append(QStringLiteral("%1: %2%3 ms").arg(text(delay.source), delay.delay.value >= 0 ? QStringLiteral("+") : QString()).arg(delay.delay.value));
@@ -621,7 +675,7 @@ void MainWindow::fillTree(const QList<Place> &select) {
         if (entry.batch) {
             batch = new QTreeWidgetItem(tree_);
             batch->setText(C_JOB, tr("%1  (batch)").arg(nameOf(entry.folder)));
-            batch->setText(C_STATUS, tr("%1 job(s)").arg(entry.jobs.size()));
+            batch->setText(C_STATUS, batchStatus(entry));
             batch->setText(C_SOURCES, entry.folder);
             batch->setToolTip(C_SOURCES, entry.folder);
             QFont bold = batch->font(C_JOB);
@@ -638,9 +692,8 @@ void MainWindow::fillTree(const QList<Place> &select) {
                 paths.append(QStringLiteral("%1: %2").arg(text(source.name), text(source.path)));
             }
             row->setText(C_JOB, job.job.sources.empty() ? QString() : nameOf(text(job.job.sources.front().path)));
-            row->setText(C_STATUS, job.status);
             row->setText(C_DELAYS, job.delays);
-            row->setToolTip(C_STATUS, job.error);
+            paintJob(row, job);
             row->setText(C_SOURCES, names.join(QStringLiteral(" + ")));
             row->setToolTip(C_JOB, paths.join(QLatin1Char('\n')));
             row->setToolTip(C_SOURCES, paths.join(QLatin1Char('\n')));
@@ -744,12 +797,22 @@ void MainWindow::updateDetails() {
         for (const QueueJob &job : entry.jobs) {
             QStringList names;
             for (const vsg::jobs::Source &source : job.job.sources) names.append(text(source.name));
-            lines << QStringLiteral("  %1   (%2)").arg(nameOf(text(job.job.sources.front().path)), names.join(QStringLiteral(" + ")));
+            lines << QStringLiteral("  %1   (%2)%3")
+                         .arg(nameOf(text(job.job.sources.front().path)), names.join(QStringLiteral(" + ")),
+                              job.result.isEmpty() ? QString() : QStringLiteral("   ") + job.status);
         }
     } else if (place.source < 0) {
         const QueueJob &job = entry.jobs[place.job];
         lines << tr("Job: %1").arg(nameOf(text(job.job.sources.front().path))) << tr("Status: %1").arg(job.status);
         if (!job.delays.isEmpty()) lines << tr("Delays: %1").arg(job.delays);
+        if (!job.notes.isEmpty()) {
+            lines << QString() << tr("To look at:");
+            for (const QString &note : job.notes) lines << QStringLiteral("  ") + note;
+        }
+        if (!job.stability.isEmpty()) {
+            lines << QString() << tr("How steady the delays were:");
+            for (const QString &line : job.stability) lines << QStringLiteral("  ") + line;
+        }
         if (!job.error.isEmpty()) lines << QString() << job.error;
         lines << QString();
         for (const vsg::jobs::Source &source : job.job.sources) lines << QStringLiteral("%1: %2").arg(text(source.name), text(source.path));

@@ -119,9 +119,7 @@ std::string text_of(const EventJobFinished &e) {
     if (!e.error.empty()) out += std::format("\n  {}", e.error.substr(0, e.error.find('\n')));
     for (const EventJobFinished::SourceDelay &d : e.delays) out += std::format("\n  {}: {:+d} ms (raw {:+.6f})", d.source, d.delay.value, d.raw_ms);
     if (!e.delays.empty()) out += std::format("\n  global shift: +{} ms", e.global_shift.value);
-    for (const std::string &source : e.stepping_sources) out += std::format("\n  {}: delays in steps", source);
-    for (const std::string &source : e.stepping_detected_disabled) out += std::format("\n  {}: delays in steps (correction is off)", source);
-    for (const std::string &source : e.stepping_detected_separated) out += std::format("\n  {}: delays in steps (separated: no correction)", source);
+    for (const std::string &note : e.notes) out += std::format("\n  note: {}", note);
     return out;
 }
 

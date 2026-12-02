@@ -61,11 +61,13 @@ def build(folder: Path, ffmpeg: Path, mkvmerge: str = "mkvmerge") -> None:
     two = gpu_signals.noise("analyze-two", N)
     stepped = gpu_signals.shifted(one, ms(100))
     stepped[20 * RATE:] = gpu_signals.shifted(one, ms(300))[20 * RATE:]  # 100 ms late for twenty seconds, then 300 ms late
+    wobbly = gpu_signals.shifted(one, ms(250))
+    wobbly[14 * RATE:26 * RATE] = gpu_signals.shifted(one, ms(252.5))[14 * RATE:26 * RATE]  # 250 ms late, but 252.5 ms for twelve seconds
     sounds = {
         "one": one, "two": two,
         "one_250_later": gpu_signals.shifted(one, ms(250)), "one_80_earlier": gpu_signals.shifted(one, -ms(80)),
         "one_100_later": gpu_signals.shifted(one, ms(100)), "two_300_later": gpu_signals.shifted(two, ms(300)),
-        "one_stepped": stepped,
+        "one_stepped": stepped, "one_wobbly": wobbly,
     }
     for name, samples in sounds.items():
         write_wav(parts / f"{name}.wav", samples)
@@ -89,6 +91,7 @@ def build(folder: Path, ffmpeg: Path, mkvmerge: str = "mkvmerge") -> None:
     mux("audio_only.mka", None, [("one_250_later", "und", 0)])
     mux("other.mkv", "video", [("two", "eng", 0)])                     # nothing in common with ref
     mux("stepped.mkv", "video", [("one_stepped", "eng", 0)])
+    mux("wobbly.mkv", "video", [("one_wobbly", "eng", 0)])
     mux("late_pictures.mkv", "video_late", [("one", "eng", 0)])
     (folder / "no_media.mkv").write_text("This is no media file, whatever its name says.\n" * 40, encoding="utf-8")
 
@@ -114,6 +117,10 @@ CASES: list[tuple[str, list[str], dict[str, str]]] = [
     ("another method and another way to choose", ["ref.mkv", "later.mkv"], {"analysis.correlation_method": "Standard Correlation (SCC)",
                                                                            "analysis.delay_selection_mode": "Average"}),
     ("by the pictures", ["ref.mkv", "late_pictures.mkv"], {"analysis.correlation_method": "VideoDiff"}),
+    ("a delay that varies", ["ref.mkv", "wobbly.mkv", "later.mkv"], {}),
+    ("any variance at all is reported", ["ref.mkv", "wobbly.mkv", "stepped.mkv"], {"analysis.sync_stability_variance_threshold": "0.0",
+                                                                               "analysis.sync_stability_outlier_mode": "any"}),
+    ("stability is not looked at", ["ref.mkv", "later.mkv"], {"analysis.sync_stability_enabled": "false"}),
     ("a source that is no media file", ["ref.mkv", "no_media.mkv", "later.mkv"], {}),
     ("Source 1 is no media file", ["no_media.mkv", "later.mkv"], {}),
 ]
@@ -123,4 +130,6 @@ PYTHON_NAMES = {
     "analysis.sync_mode": "sync_mode", "analysis.lang_source1": "analysis_lang_source1", "analysis.lang_others": "analysis_lang_others",
     "analysis.stepping_enabled": "stepping_enabled", "analysis.correlation_method": "correlation_method",
     "analysis.delay_selection_mode": "delay_selection_mode",
+    "analysis.sync_stability_variance_threshold": "sync_stability_variance_threshold",
+    "analysis.sync_stability_outlier_mode": "sync_stability_outlier_mode", "analysis.sync_stability_enabled": "sync_stability_enabled",
 }

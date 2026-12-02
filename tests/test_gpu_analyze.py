@@ -76,9 +76,16 @@ def lines_of(messages: list[str]) -> list[str]:
 
 def test_the_reference_is_whole():
     by_name = {c["name"]: c for c in CASES}
-    assert len(CASES) == 20 and [c["name"] for c in CASES] == [name for name, _, _ in analyze_media.CASES]
+    assert len(CASES) == 23 and [c["name"] for c in CASES] == [name for name, _, _ in analyze_media.CASES]
     statuses = [c["result"]["status"] for c in CASES]
-    assert statuses.count("Analyzed") == 16 and statuses.count("Failed") == 4
+    assert statuses.count("Analyzed") == 19 and statuses.count("Failed") == 4
+    # how steady the delays were: a steady source, one that wobbles by 2.5 ms, a stepped one, and the check switched off
+    steady = {c["name"]: [(s["source"], s["variance_detected"], s.get("is_stepping")) for s in c["result"]["sync_stability"]] for c in CASES}
+    assert steady["one source later"] == [("Source 2", False, False)]
+    assert steady["a delay that varies"] == [("Source 2", True, False), ("Source 3", False, False)]
+    assert steady["any variance at all is reported"] == [("Source 2", True, False), ("Source 3", False, True)]
+    assert steady["stability is not looked at"] == [] and steady["nothing in common"] == []
+    assert by_name["a delay that varies"]["result"]["sync_stability"][0]["max_variance_ms"] == 2.5
     assert by_name["one source later"]["result"]["delays"] == {"Source 2": -250, "Source 1": 0}
     assert by_name["three sources"]["result"]["delays"] == {"Source 2": -250, "Source 3": 80, "Source 1": 0}
     assert by_name["Source 1's audio has a container delay"]["result"]["delays"]["Source 2"] == -130   # -250 and the 120 of the track
@@ -108,8 +115,12 @@ def test_the_job_logs_and_finds_what_the_python_job_does(media, tmp_path, case):
     assert finished["status"] == want["status"] and finished["name"] == want["name"]
     assert {d["source"]: d["delay_ms"] for d in finished["delays"]} == (want["delays"] or {})
     assert finished["error"] == (want["error"] or "")
-    for field in ("stepping_sources", "stepping_detected_disabled", "stepping_detected_separated"):
-        assert finished[field] == want[field]
+    for field in ("stepping_sources", "stepping_detected_disabled", "stepping_detected_separated", "sync_stability"):
+        assert finished[field] == want[field], field
+    # what wants a look: every source with steps, every source whose delay varies; nothing else
+    noted = [(note.split(":")[0], "steps" if "delays in steps" in note else "varies") for note in finished["notes"]]
+    assert noted == ([(s, "steps") for field in ("stepping_sources", "stepping_detected_disabled", "stepping_detected_separated") for s in want[field]]
+                     + [(s["source"], "varies") for s in want["sync_stability"] if s["variance_detected"]])
     assert (code == 0) == (want["status"] == "Analyzed") and events[-1] == {"event": "result", "command": "analyze",
                                                                             "status": "ok" if want["status"] == "Analyzed" else "failed"}
 
@@ -124,7 +135,8 @@ def test_the_job_logs_and_finds_what_the_python_job_does(media, tmp_path, case):
     # after the job: its summary and the queue's
     assert texts[texts.index("=== Job Finished ===") + 1:] == [
         f"--- Job Summary for {want['name']}: {want['status'].upper()} ---", "", "--- Batch Summary ---",
-        f"  - Successful jobs: {int(want['status'] == 'Analyzed')}", f"  - Failed jobs: {int(want['status'] == 'Failed')}"]
+        f"  - Successful jobs: {int(want['status'] == 'Analyzed')}", f"  - Jobs with notes: {int(bool(finished['notes']))}",
+        f"  - Failed jobs: {int(want['status'] == 'Failed')}"]
     # a failure is an error line with a number; a source set aside is a warning
     errors = [e for e in events if e["event"] == "log" and e["level"] == "error"]
     # (the last two: the step's failure, then the job's; a measurement may have said its own before)
@@ -189,7 +201,7 @@ def test_a_folders_jobs_share_the_batchs_folder(media, tmp_path):
     assert sorted(p.name for p in folder.iterdir()) == ["Show - 02.log", "Show - 10.log", "Show - 11.log"]
     assert "later" not in (folder / "Show - 10.log").read_text() and "-250ms" in (folder / "Show - 02.log").read_text()
     texts = [e["text"] for e in events if e["event"] == "log"]
-    assert texts[-3:] == ["--- Batch Summary ---", "  - Successful jobs: 3", "  - Failed jobs: 0"]
+    assert texts[-4:] == ["--- Batch Summary ---", "  - Successful jobs: 3", "  - Jobs with notes: 0", "  - Failed jobs: 0"]
     assert [t for t in texts if t.startswith("--- Job Summary")] == [f"--- Job Summary for Show - {n}.mkv: ANALYZED ---" for n in ("02", "10", "11")]
 
 
@@ -205,7 +217,7 @@ def test_a_job_that_fails_does_not_stop_the_next(media, tmp_path):
     assert code != 0 and events[-1]["status"] == "failed"
     assert [e["status"] for e in events if e["event"] == "job_finished"] == ["Failed", "Analyzed"]
     texts = [e["text"] for e in events if e["event"] == "log"]
-    assert texts[-2:] == ["  - Successful jobs: 1", "  - Failed jobs: 1"]
+    assert texts[-3:] == ["  - Successful jobs: 1", "  - Jobs with notes: 0", "  - Failed jobs: 1"]
     # the failure is in the app log too, the job that went well is not
     app = (tmp_path / "logs" / "vsg.log").read_text()
     assert app.count("[FATAL ERROR] Job failed: Analysis phase failed: Analysis failed for Source 2") == 1 and "analyze: failed" in app

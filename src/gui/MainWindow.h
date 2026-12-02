@@ -67,8 +67,13 @@ class MainWindow : public QMainWindow {
         vsg::jobs::Job job;
         QString status;
         bool open = false; // its sources are shown
-        // what its last run left: the delays found, where it wrote, why it failed
+        // What its last run left: the delays found, where it wrote, why it
+        // failed, what wants a look (the engine's notes) and how steady each
+        // source's delays were. Kept with the queue, not on disk: the job's
+        // log is the record that stays.
         QString delays, folder, logFile, error;
+        QStringList notes, stability;
+        QString result; // "Analyzed", "Failed", "Stopped"; empty before a run
     };
     // One row at the top of the queue: a job added alone, or a batch.
     struct QueueEntry {
@@ -95,6 +100,8 @@ class MainWindow : public QMainWindow {
     void jobFinished(const vsg::EventJobFinished &finished);
     void queueDone(vsg::Status status);
     void showJob(Place place);              // a job's row brought up to date
+    void paintJob(QTreeWidgetItem *row, const QueueJob &job) const; // its status, in the colour of how it went
+    QString batchStatus(const QueueEntry &entry) const;
     void openSettings();                    // asks the engine for every setting, then shows them
     void settingsListed(vsg::Status status);
     void settingsStored(vsg::Status status);

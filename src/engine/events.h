@@ -144,6 +144,12 @@ struct EventJobFinished {
     // the sources whose delays come in steps: where correction would run, where it is switched
     // off, and where it cannot run because the pair was separated
     std::vector<std::string> stepping_sources, stepping_detected_disabled, stepping_detected_separated;
+    // how steady each measured source's delays were (the sources the check ran for)
+    std::vector<analysis::SyncStability> sync_stability;
+    // What about the job wants a look, a line each: a source whose delays come
+    // in steps, a source whose delay varies. Empty: nothing does. (What the
+    // Python app's batch report is read for.)
+    std::vector<std::string> notes;
     std::string folder, log_file;
 };
 

@@ -9,7 +9,8 @@ build/reference-work/analyze, and the Python app is given that same ffmpeg; for 
 with and_merge=False, as the main window's "Analyze Only" does, and kept are
 
   * every line the job logs, in order (a file's folder written as {MEDIA});
-  * the result: its status, the delays, the error, the sources with steps.
+  * the result: its status, the delays, the error, the sources with steps,
+    and the record of how steady each source's delays were.
 
 The correlation needs the GPU. It is run inside this process
 (correlation_run_in_subprocess off) so that the memory it may take can be
@@ -55,7 +56,9 @@ def main() -> None:
         settings.logs_folder = str(WORK / "logs")
         settings.correlation_run_in_subprocess = False
         for native, value in changed.items():
-            setattr(settings, analyze_media.PYTHON_NAMES[native], {"true": True, "false": False}.get(value, value))
+            setting = analyze_media.PYTHON_NAMES[native]
+            # (a number is given as the kind of number the Python setting is)
+            setattr(settings, setting, {"true": True, "false": False}.get(value, type(getattr(settings, setting))(value)))
         lines: list[str] = []
         job = JobPipeline(settings, lines.append, lambda value: None)
         sources = {f"Source {i + 1}": str(MEDIA / file) for i, file in enumerate(files)}
@@ -64,7 +67,9 @@ def main() -> None:
                       "log": [line.replace(str(MEDIA), "{MEDIA}").replace(str(WORK), "{WORK}") for line in lines],
                       "result": {"status": result.status, "name": result.name, "delays": result.delays, "error": result.error,
                                  "stepping_sources": result.stepping_sources, "stepping_detected_disabled": result.stepping_detected_disabled,
-                                 "stepping_detected_separated": result.stepping_detected_separated}})
+                                 "stepping_detected_separated": result.stepping_detected_separated,
+                                 # how steady each measured source's delays were, as the batch report gets it
+                                 "sync_stability": result.sync_stability_issues}})
         print(f"  {name:45s} {result.status:9s} {result.delays}  {(result.error or '').splitlines()[0] if result.error else ''}")
     target = ROOT / "tests" / "data" / "analyze.json"
     target.write_text(json.dumps({"made_with": {"torch": torch.__version__, "card": torch.cuda.get_device_name(0)}, "cases": cases}, indent=1,

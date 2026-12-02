@@ -309,6 +309,42 @@ json to_json(const vsg::EventDecoded &e) {
             {"sha256", e.sha256}};
 }
 
+// How steady a source's delays were: the record a job's result carries, under the Python app's names.
+json stability_json(const vsg::analysis::SyncStability &s) {
+    json out;
+    out = {{"source", s.source}, {"variance_detected", s.variance_detected}, {"chunk_count", s.chunk_count}};
+    if (s.reason) {
+        out["reason"] = *s.reason;
+    } else {
+        out["max_variance_ms"] = s.max_variance_ms;
+        if (s.std_dev_ms) {
+            out["std_dev_ms"] = *s.std_dev_ms;
+            out["mean_delay_ms"] = *s.mean_delay_ms;
+            out["min_delay_ms"] = *s.min_delay_ms;
+            out["max_delay_ms"] = *s.max_delay_ms;
+        }
+        out["outlier_count"] = s.outlier_count;
+        out["outliers"] = json::array();
+        for (const vsg::analysis::StabilityOutlier &o : s.outliers) {
+            json one = {{"chunk_index", o.chunk_index}, {"delay_ms", o.delay_ms}, {"deviation_ms", o.deviation_ms}};
+            if (o.cluster_id) one["cluster_id"] = *o.cluster_id;
+            if (o.time_s) one["time_s"] = *o.time_s;
+            out["outliers"].push_back(std::move(one));
+        }
+        out["cluster_count"] = s.cluster_count;
+        out["is_stepping"] = s.is_stepping;
+        if (s.is_stepping) {
+            out["cluster_issues"] = json::array();
+            for (const vsg::analysis::ClusterIssue &issue : s.cluster_issues)
+                out["cluster_issues"].push_back({{"cluster_id", issue.cluster_id},
+                                                       {"mean_delay", issue.mean_delay},
+                                                       {"variance", issue.variance},
+                                                       {"outlier_count", issue.outlier_count}});
+        }
+    }
+    return out;
+}
+
 json to_json(const vsg::EventCorrelation &e) {
     json methods = json::array();
     for (const vsg::EventCorrelation::MethodRun &run : e.methods) {
@@ -354,41 +390,7 @@ json to_json(const vsg::EventCorrelation &e) {
         diagnosis["correction_mode"] = d.correction_mode;
         diagnosis["fallback_mode"] = d.fallback_mode ? json(*d.fallback_mode) : json(nullptr);
     }
-    // how steady the delays are: the record the job's report gets, under the Python app's names
-    json stability = nullptr;
-    if (e.stability) {
-        const vsg::analysis::SyncStability &s = *e.stability;
-        stability = {{"source", s.source}, {"variance_detected", s.variance_detected}, {"chunk_count", s.chunk_count}};
-        if (s.reason) {
-            stability["reason"] = *s.reason;
-        } else {
-            stability["max_variance_ms"] = s.max_variance_ms;
-            if (s.std_dev_ms) {
-                stability["std_dev_ms"] = *s.std_dev_ms;
-                stability["mean_delay_ms"] = *s.mean_delay_ms;
-                stability["min_delay_ms"] = *s.min_delay_ms;
-                stability["max_delay_ms"] = *s.max_delay_ms;
-            }
-            stability["outlier_count"] = s.outlier_count;
-            stability["outliers"] = json::array();
-            for (const vsg::analysis::StabilityOutlier &o : s.outliers) {
-                json one = {{"chunk_index", o.chunk_index}, {"delay_ms", o.delay_ms}, {"deviation_ms", o.deviation_ms}};
-                if (o.cluster_id) one["cluster_id"] = *o.cluster_id;
-                if (o.time_s) one["time_s"] = *o.time_s;
-                stability["outliers"].push_back(std::move(one));
-            }
-            stability["cluster_count"] = s.cluster_count;
-            stability["is_stepping"] = s.is_stepping;
-            if (s.is_stepping) {
-                stability["cluster_issues"] = json::array();
-                for (const vsg::analysis::ClusterIssue &issue : s.cluster_issues)
-                    stability["cluster_issues"].push_back({{"cluster_id", issue.cluster_id},
-                                                           {"mean_delay", issue.mean_delay},
-                                                           {"variance", issue.variance},
-                                                           {"outlier_count", issue.outlier_count}});
-            }
-        }
-    }
+    const json stability = e.stability ? stability_json(*e.stability) : json(nullptr);
     json separation = nullptr;
     if (e.separation) separation = {{"mode", e.separation->mode}, {"model", e.separation->model}, {"applied", e.separation->applied}};
     return {{"event", "correlation"},
@@ -659,6 +661,12 @@ json to_json(const vsg::EventJobFinished &e) {
             {"stepping_sources", e.stepping_sources},
             {"stepping_detected_disabled", e.stepping_detected_disabled},
             {"stepping_detected_separated", e.stepping_detected_separated},
+            {"sync_stability", [&e] {
+                 json all = json::array();
+                 for (const vsg::analysis::SyncStability &s : e.sync_stability) all.push_back(stability_json(s));
+                 return all;
+             }()},
+            {"notes", e.notes},
             {"folder", e.folder},
             {"log_file", e.log_file}};
 }

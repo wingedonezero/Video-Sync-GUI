@@ -74,6 +74,7 @@ struct Engine::StepOutcome {
     Ms global_shift{0};
     double raw_global_shift_ms = 0;
     std::vector<std::string> stepping_sources, stepping_detected_disabled, stepping_detected_separated;
+    std::vector<analysis::SyncStability> stability; // of every source measured by its audio whose check ran
 };
 
 Status Engine::analyze(const std::vector<QueueEntry> &queue) {
@@ -100,7 +101,7 @@ Status Engine::analyze_sources(const std::vector<std::string> &paths) {
 Status Engine::run_queue(const std::vector<QueueEntry> &queue) {
     int64_t total = 0;
     for (const QueueEntry &entry : queue) total += static_cast<int64_t>(entry.jobs.size());
-    int64_t number = 0, analyzed = 0, failed = 0;
+    int64_t number = 0, analyzed = 0, failed = 0, noted = 0;
     bool stopped = false;
     for (size_t e = 0; e < queue.size() && !stopped; ++e) {
         for (size_t j = 0; j < queue[e].jobs.size(); ++j) {
@@ -120,6 +121,7 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue) {
             send(done);
             say(std::format("--- Job Summary for {}: {} ---", done.name, py::upper_ascii(done.status)));
             if (done.status == "Analyzed") ++analyzed;
+            if (!done.notes.empty()) ++noted;
             if (done.status == "Failed") ++failed;
             if (done.status == "Stopped") {
                 stopped = true;
@@ -129,6 +131,7 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue) {
     }
     say_after_gap("--- Batch Summary ---");
     say(std::format("  - Successful jobs: {}", analyzed));
+    say(std::format("  - Jobs with notes: {}", noted));
     say(std::format("  - Failed jobs: {}", failed));
     if (stopped) say(std::format("  - Not run (stopped): {}", total - analyzed - failed));
     return stopped ? Status::Cancelled : failed > 0 ? Status::Failed : Status::Ok;
@@ -251,6 +254,20 @@ EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, 
     done.stepping_sources = std::move(step.stepping_sources);
     done.stepping_detected_disabled = std::move(step.stepping_detected_disabled);
     done.stepping_detected_separated = std::move(step.stepping_detected_separated);
+    done.sync_stability = std::move(step.stability);
+    // what wants a look (the Python app gathers the same in its batch report: the jobs with steps, the jobs whose delay varies)
+    for (const std::string &source : done.stepping_sources) done.notes.push_back(std::format("{}: delays in steps (stepping correction is on)", source));
+    for (const std::string &source : done.stepping_detected_disabled)
+        done.notes.push_back(std::format("{}: delays in steps, and stepping correction is off", source));
+    for (const std::string &source : done.stepping_detected_separated)
+        done.notes.push_back(std::format("{}: delays in steps; a separated source is not corrected", source));
+    for (const analysis::SyncStability &stability : done.sync_stability) {
+        if (!stability.variance_detected) continue;
+        done.notes.push_back(stability.is_stepping
+                                 ? std::format("{}: the delay varies inside its steps (by up to {:.3f} ms)", stability.source, stability.max_variance_ms)
+                                 : std::format("{}: the delay varies between windows (by up to {:.3f} ms, {} window(s) stand out)", stability.source,
+                                               stability.max_variance_ms, stability.outlier_count));
+    }
     close();
     return done;
 }
@@ -468,6 +485,8 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
                                       key, accepted, required, min_accepted_pct, windows, windows,
                                       py::repr_float(settings_.get_number("analysis.min_match_pct"))));
         }
+
+        if (measured->stability) out.stability.push_back(*measured->stability);
 
         // the delay chain: the measured delay and the container delay of the Source 1 track it was measured against
         Ms container_delay = source1_audio_delay;

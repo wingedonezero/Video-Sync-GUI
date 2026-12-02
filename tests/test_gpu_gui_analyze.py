@@ -31,7 +31,7 @@ def files(tmp_path_factory) -> Path:
     analyze_media.build(root / "media", FFMPEG)
     for folder in ("Show BD", "Show DVD"):
         (root / folder).mkdir()
-    for name, other in (("Show - 01.mkv", "later.mkv"), ("Show - 02.mkv", "earlier.mkv"), ("Show - 03.mkv", "stepped.mkv")):
+    for name, other in (("Show - 01.mkv", "later.mkv"), ("Show - 02.mkv", "wobbly.mkv"), ("Show - 03.mkv", "stepped.mkv")):
         os.link(root / "media" / "ref.mkv", root / "Show BD" / name)
         os.link(root / "media" / other, root / "Show DVD" / name)
     return root
@@ -78,13 +78,18 @@ def test_analyze_needs_a_queue(tmp_path):
 @needs_gpu
 def test_the_queue_is_analysed_top_to_bottom_and_each_row_says_what_was_found(files, tmp_path):
     media = files / "media"
-    before, after, selected = window(tmp_path, [*drop(files / "Show BD", files / "Show DVD"), *drop(media / "ref.mkv", media / "other.mkv"),
-                                                *drop(media / "ref.mkv"), dict(STATE), dict(ANALYZE), dict(STATE),
-                                                {"do": "select", "rows": [[0, 2]]}, dict(STATE)])
+    before, after, selected, *more = window(tmp_path, [*drop(files / "Show BD", files / "Show DVD"), *drop(media / "ref.mkv", media / "other.mkv"),
+                                                       *drop(media / "ref.mkv"), dict(STATE), dict(ANALYZE), dict(STATE),
+                                                       {"do": "select", "rows": [[0, 2]]}, dict(STATE), {"do": "select", "rows": [[0, 1]]}, dict(STATE),
+                                                       {"do": "select", "rows": [[1]]}, dict(STATE), {"do": "select", "rows": [[0]]}, dict(STATE)])
     assert jobs(before) == [[f"Show - 0{n}.mkv", NEEDS, ""] for n in (1, 2, 3)] + [["ref.mkv", NEEDS, ""], ["ref.mkv", NEEDS, ""]]
     assert before["buttons"]["analyze"] is True and before["buttons"]["stop"] is False
-    assert jobs(after) == [["Show - 01.mkv", "Analyzed", "Source 2: -250 ms"], ["Show - 02.mkv", "Analyzed", "Source 2: +80 ms"],
-                           ["Show - 03.mkv", "Analyzed", "Source 2: -100 ms"], ["ref.mkv", "Failed", ""], ["ref.mkv", "Analyzed", "(only Source 1)"]]
+    # a job that went through says so; one whose result wants a look says that too (the wobbly source, the stepped one)
+    assert jobs(after) == [["Show - 01.mkv", "Analyzed", "Source 2: -250 ms"], ["Show - 02.mkv", "Analyzed · 1 note", "Source 2: -250 ms"],
+                           ["Show - 03.mkv", "Analyzed · 1 note", "Source 2: -100 ms"], ["ref.mkv", "Failed", ""],
+                           ["ref.mkv", "Analyzed", "(only Source 1)"]]
+    # the batch's own row sums its jobs up
+    assert before["tree"][0]["cells"][1] == "3 job(s)" and after["tree"][0]["cells"][1] == "3 job(s): 3 analyzed, 2 with notes"
     assert after["status"] == "Done: 4 analyzed, 1 failed"
     # the queue can be changed again once the run is over
     assert after["buttons"] == {"add": True, "remove": True, "clear": True, "up": True, "down": False, "settings": True, "analyze": True, "run": False,
@@ -93,9 +98,22 @@ def test_the_queue_is_analysed_top_to_bottom_and_each_row_says_what_was_found(fi
     out = tmp_path / "out"
     assert sorted(str(p.relative_to(out)) for p in out.rglob("*.log")) == ["Show BD/Show - 01.log", "Show BD/Show - 02.log", "Show BD/Show - 03.log",
                                                                            "ref/ref.log"]
+    # the panel holds what a report would: the delays, what to look at, how steady the delays were, where the job wrote
     assert selected["details"].split("\n") == [
-        "Job: Show - 03.mkv", "Status: Analyzed", "Delays: Source 2: -100 ms", "", f"Source 1: {files / 'Show BD' / 'Show - 03.mkv'}",
-        f"Source 2: {files / 'Show DVD' / 'Show - 03.mkv'}", "", f"Folder: {out / 'Show BD'}", f"Log: {out / 'Show BD' / 'Show - 03.log'}"]
+        "Job: Show - 03.mkv", "Status: Analyzed · 1 note", "Delays: Source 2: -100 ms", "",
+        "To look at:", "  Source 2: delays in steps, and stepping correction is off", "",
+        "How steady the delays were:", "  Source 2: in 2 steps, steady inside each", "",
+        f"Source 1: {files / 'Show BD' / 'Show - 03.mkv'}", f"Source 2: {files / 'Show DVD' / 'Show - 03.mkv'}", "", f"Folder: {out / 'Show BD'}",
+        f"Log: {out / 'Show BD' / 'Show - 03.log'}"]
+    wobbly, failed, batch = more
+    assert wobbly["details"].split("\n")[1:8] == [
+        "Status: Analyzed · 1 note", "Delays: Source 2: -250 ms", "", "To look at:",
+        "  Source 2: the delay varies between windows (by up to 2.500 ms, 6 window(s) stand out)", "", "How steady the delays were:"]
+    assert wobbly["details"].split("\n")[8] == "  Source 2: varies by up to 2.500 ms; 6 of 16 windows stand out"
+    assert failed["details"].split("\n")[:4] == ["Job: ref.mkv", "Status: Failed", "", "Analysis phase failed: Analysis failed for Source 2: Could not determine a reliable delay."]
+    assert batch["details"].split("\n")[3:6] == ["  Show - 01.mkv   (Source 1 + Source 2)   Analyzed", "  Show - 02.mkv   (Source 1 + Source 2)   Analyzed · 1 note",
+                                                 "  Show - 03.mkv   (Source 1 + Source 2)   Analyzed · 1 note"]
+    assert "  - Jobs with notes: 2" in after["log"]
     # the window's log holds the jobs' lines and the summary; the app log only how the run ended, the failure and the jobs' warnings
     assert after["log"].count("=== Job Finished ===") == 5 and "  - Successful jobs: 4" in after["log"] and "  - Failed jobs: 1" in after["log"]
     (app,) = (tmp_path / "logs").glob("vsg-gui_*.log")
@@ -112,9 +130,12 @@ def test_stop_ends_the_running_job_and_starts_no_other(files, tmp_path):
                                        {"do": "stop-at", "job": 0}, dict(ANALYZE), dict(STATE)])
     assert jobs(stopped) == [["Show - 01.mkv", "Analyzed", "Source 2: -250 ms"], ["Show - 02.mkv", "Stopped", ""], ["Show - 03.mkv", "Not run", ""],
                              ["ref.mkv", "Not run", ""]]
+    assert stopped["tree"][0]["cells"][1] == "3 job(s): 1 analyzed"
     assert stopped["status"] == "Stopped: 1 analyzed, 0 failed"
     assert stopped["buttons"]["analyze"] is True and stopped["buttons"]["stop"] is False and stopped["buttons"]["add"] is True
     assert "[STOPPED] The job was stopped." in stopped["log"] and "  - Not run (stopped): 3" in stopped["log"]
     assert stopped["log"].count("=== Starting Job: ") == 2  # the third and the fourth were never begun
     assert list((tmp_path / "temp").iterdir()) == []  # the stopped job's work folder is gone too
-    assert [row[1] for row in jobs(again)] == ["Analyzed"] * 4 and again["status"] == "Done: 4 analyzed, 0 failed"
+    # run again, every job is done afresh: nothing of the stopped run is left on a row
+    assert [row[1] for row in jobs(again)] == ["Analyzed", "Analyzed · 1 note", "Analyzed · 1 note", "Analyzed"]
+    assert again["status"] == "Done: 4 analyzed, 0 failed"
