@@ -79,7 +79,7 @@ ifeq ($(ENCHANT_LINK),)
 $(error enchant-2 was not found by pkg-config: install its development files (Debian: libenchant-2-dev))
 endif
 ocr_EXTRA := $(PCRE2_OBJS) $(EXPAT_OBJS)
-$(eval $(call our_module,ocr,$(JSON_INC) $(PCRE2_INC) $(EXPAT_INC) $(ENCHANT_INC),$(PCRE2_HEADERS)))
+$(eval $(call our_module,ocr,$(JSON_INC) $(PCRE2_INC) $(EXPAT_INC) $(ENCHANT_INC) $(OPENCV_INC),$(PCRE2_HEADERS) $(BUILD)/opencv/.installed))
 
 # ---- mux ----
 $(eval $(call our_module,mux,$(JSON_INC),))
@@ -97,7 +97,7 @@ FFMPEG_LINK = $$($(FFMPEG_PC) pkg-config --static --libs libavformat libavcodec 
 
 $(BUILD)/bin/vsg: $(cli_OBJS) $(OUR_LIBS) $(BUILD)/ffmpeg/.installed
 	@mkdir -p $(BUILD)/bin
-	$(CXX) $(SANITIZE) -rdynamic -o $@ $(cli_OBJS) $(OUR_LIBS) $(FFMPEG_LINK) $(ENCHANT_LINK) -lpthread
+	$(CXX) $(SANITIZE) -rdynamic -o $@ $(cli_OBJS) $(OUR_LIBS) $(OPENCV_LINK) $(FFMPEG_LINK) $(ENCHANT_LINK) -lpthread
 ifeq ($(MODE),release)
 	strip $@
 endif

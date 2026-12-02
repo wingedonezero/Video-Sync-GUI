@@ -31,4 +31,4 @@ separate_arguments(SANITIZE_FLAGS UNIX_COMMAND "${SANITIZE}")
 target_compile_options(vsg-gui PRIVATE -Wall -Wextra -Wconversion -Wshadow -Wnon-virtual-dtor -Werror ${SANITIZE_FLAGS})
 # -rdynamic: function names for the crash handler's call stack
 target_link_options(vsg-gui PRIVATE ${SANITIZE_FLAGS} -rdynamic)
-target_link_libraries(vsg-gui PRIVATE Qt6::Widgets ${OUR_LIBS} ${FF_STATIC_LDFLAGS} ${ENCHANT_LINK} pthread)
+target_link_libraries(vsg-gui PRIVATE Qt6::Widgets ${OUR_LIBS} ${OPENCV_LINK} ${FF_STATIC_LDFLAGS} ${ENCHANT_LINK} pthread)

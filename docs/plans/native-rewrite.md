@@ -141,7 +141,14 @@ first, so the rewrite is nearly whole, then come back to these.
 - **clang-format and clang-tidy are not installed here**, so
   `./build.sh format` and `./build.sh lint` and the two config files are
   untested. Debian: `sudo apt install clang-format clang-tidy`.
-- **FFmpeg is built without libass** (second library batch).
+- **FFmpeg is built without libass** (second library batch): the built
+  `ffmpeg` has no `ass` or `subtitles` filter. Two things need it: the
+  job's final audit (the check whether a rescaled subtitle lands in the
+  black bars draws the muxed track with `ffmpeg`'s `ass` filter:
+  `postprocess/auditors/subtitle_bars.py`), so it has to be in by piece 7,
+  and the subtitle editor's preview (piece 9). To add: libass with
+  FreeType, HarfBuzz, FriBidi and fontconfig, then FFmpeg configured with
+  libass (maintainer, 2026-12-01: not yet, jobs cannot run so far).
 - **No GPU memory cap** in `vsg-gpu` yet (needs the HIP headers; see the
   PaddleOCR-VL findings).
 - **The crash handler is only active in release builds** (the debug build
@@ -2543,7 +2550,7 @@ the C++ torch package carries the same GPU libraries.
 | torch | Not built by us. PyTorch's prebuilt C++ package (the libtorch ROCm zip), version **2.14.1+rocm7.2** (decided 2026-11-13), unpacked once into `/opt/libtorch/<version>/` so worktrees do not re-download 6 GB, found by the build script, built against. The Python app runs 2.12.1, whose zip is unusable: see "torch package" |
 | mkvmerge / mkvextract / mkvpropedit | The globally installed MKVToolNix-Mod, run as programs |
 | Settings | A TOML file written by the program, as in Disc-Remuxer: every setting with its help, new settings added at their default, dead ones removed (both logged), written as a new file then swapped in, previous file kept as `.bak`. One-time import of `settings.json` with a report of what did not carry over |
-| OpenCV | Built in `libs/` (core and image-processing modules only) |
+| OpenCV | Built in `libs/` (core and image-processing modules only). In since 2026-12-01: OpenCV 5.1.0, the whole release in the repo (maintainer: the whole release rather than a trimmed copy, and the newest rather than the 5.0.0 the Python app happens to have installed), of which `mk/opencv.mk` builds those two modules and what they need |
 | Frame source | ffms2 (its master of 2026-04-27, in `libs/`), called through its own C interface, not through VapourSynth. BestSource was measured beside it on five whole files: the same pictures and times, a first open of 4 to 81 s against under a second (maintainer, 2026-11-14: ffms2 for now, it can be swapped later) |
 | VapourSynth | Not needed by the app (found 2026-11-14, piece 6d): its two uses, `ffms2.Source` and `resize.Bicubic`, are ffms2's own interface and zimg, and those give the Python app's frames byte for byte. (Before: "kept, newer version, plugins built in". The Tests harness's `vivtc` and `bwdif` are not the app's.) |
 | Text encodings | The Encoding Standard (WHATWG): its published tables in `libs/encoding`, its decoders written out in `src/base/encoding`. Finding a subtitle file's encoding: byte order mark, UTF-16's zero bytes, UTF-8, else uchardet (in `libs/`), the order Subtitle Edit uses (maintainer, 2026-11-14: a real standard, not what Python happened to give; no word lists) |
@@ -2654,7 +2661,7 @@ sanitizers in the debug build.
 | torch | correlation, VAD, frame matching, OCR | torch C++, shared folder |
 | VapourSynth | `ffms2.Source`, `resize.Bicubic`; the Tests harness also uses `vivtc` (VFM, VDecimate), `bwdif`, `std.*` | ffms2 and zimg in `libs/`, called directly (`src/media/frames`); no VapourSynth |
 | PyAV | subtitle editor preview | the FFmpeg fork's libraries |
-| opencv-python | colour convert, threshold, median blur, contours, drawing, one resize | OpenCV in `libs/` |
+| opencv-python | colour convert, threshold, median blur, contours, drawing, one resize. On the path in use (the Paddle native engine) only the debug pictures: boxes, labels, a PNG | OpenCV 5.1.0 in `libs/`. The Python app does not pin a version (5.0.0 where it is deployed); 5.0 and 5.1 draw the same boxes and different label text (5.1 moved text drawing onto HarfBuzz), as did 4.x and 5.0 |
 | lxml | chapter XML | a small XML library |
 | pyenchant | OCR spell check | the host's enchant (`libenchant-2`), the library pyenchant loads (decided 2026-11-28) |
 | fontTools, `fc-query` | font names, glyph widths, font info | FreeType, fontconfig |
@@ -2686,7 +2693,9 @@ sanitizers in the debug build.
 ### Easy to miss
 
 - **libass**: the subtitle editor preview draws through FFmpeg's `subtitles`
-  filter. libass needs FreeType, HarfBuzz, FriBidi, fontconfig.
+  filter, and the final audit's check of rescaled subtitles against black
+  bars runs `ffmpeg` with the `ass` filter (`subtitle_bars.py`). libass
+  needs FreeType, HarfBuzz, FriBidi, fontconfig.
 - **Programs besides the main four**: `mkvpropedit`, `mediainfo` (looked up),
   `fc-query`, `videodiff`, `xdg-open`.
 - **Exact fractions**: seven files use Python's `Fraction` for frame maths.
