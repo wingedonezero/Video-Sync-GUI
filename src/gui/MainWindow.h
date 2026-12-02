@@ -15,6 +15,8 @@
 
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <QHash>
 #include <QJsonArray>
@@ -67,7 +69,8 @@ class MainWindow : public QMainWindow {
     struct QueueJob {
         vsg::jobs::Job job;
         QString status;
-        bool open = false; // its sources are shown
+        bool open = false;       // its sources are shown
+        bool configured = false; // it has a saved layout
         // What its last run left: the delays found, where it wrote, why it
         // failed, what wants a look (the engine's notes) and how steady each
         // source's delays were. Kept with the queue, not on disk: the job's
@@ -110,7 +113,15 @@ class MainWindow : public QMainWindow {
     void openSetup(Place place); // asks the engine what the job's set-up opens with, then shows its window
     void setupArrived(vsg::Status status);
     void setupSaved(vsg::Status status);
-    void layoutArrived(const vsg::EventLayout &layout); // a job has a layout now: its row says so
+    void layoutArrived(const vsg::EventLayout &layout);       // a job has a layout now: its row says so
+    void statesArrived(const vsg::EventLayoutStates &states); // which jobs have a layout: their rows say so
+    void setConfigured(const std::string &jobId, bool configured);
+    void copyLayout();  // the selected job's layout, kept to be pasted
+    void pasteLayout(); // the copied layout onto the selected jobs of its batch
+    void layoutCopied(vsg::Status status);
+    void layoutPasted(vsg::Status status, const QString &error);
+    // the batch a copied layout can be pasted in with the selection as it is, and onto which of its jobs
+    std::optional<std::pair<int, std::vector<size_t>>> pasteTargets() const;
 
     // ---- the queue ----
     void openAddDialog(const QStringList &paths);
@@ -147,6 +158,11 @@ class MainWindow : public QMainWindow {
     std::optional<vsg::EventJobs> foundJobs_;
     std::optional<vsg::EventSetup> openedSetup_; // the set-up asked for, until its window opens
     bool setupAsked_ = false;                    // a set-up was asked of the engine and has not come yet
+    // a job's layout, copied to be pasted onto others of its batch; and the copy or paste the engine is at
+    std::optional<vsg::jobs::LayoutData> copied_;
+    QString copiedFrom_;
+    bool copying_ = false;
+    int pasted_ = 0;
 
     QList<QueueEntry> queue_;
     bool filling_ = false;

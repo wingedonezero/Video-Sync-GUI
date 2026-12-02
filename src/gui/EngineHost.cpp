@@ -71,6 +71,27 @@ void EngineHost::runSetupSave(const vsg::jobs::Job &job, const vsg::jobs::Setup 
     engine_->setup_save(job, setup);
 }
 
+void EngineHost::runLayout(const vsg::jobs::Job &job) {
+    engine_->layout(job);
+}
+
+void EngineHost::runLayoutStates(const std::vector<vsg::jobs::Job> &jobs) {
+    engine_->layout_states(jobs);
+}
+
+void EngineHost::runLayoutRemove(const std::vector<vsg::jobs::Job> &jobs) {
+    engine_->layout_remove(jobs);
+}
+
+void EngineHost::runLayoutClear() {
+    engine_->layout_clear();
+}
+
+void EngineHost::runLayoutPaste(const vsg::jobs::LayoutData &copied, const vsg::Engine::QueueEntry &entry,
+                                const std::vector<size_t> &onto) {
+    engine_->layout_paste(copied, entry, onto);
+}
+
 void EngineHost::storeSetting(const QString &name, const QString &value) {
     engine_->store_setting(name.toStdString(), value.toStdString());
 }

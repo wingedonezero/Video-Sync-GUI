@@ -184,10 +184,9 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
         const QList<QTreeWidgetItem *> selected = tree_->selectedItems();
         if (selected.size() == 1) openSetup(placeOf(selected.first()));
     });
-    for (QAction *later : {copyLayout_, pasteLayout_}) {
-        later->setEnabled(false);
-        later->setToolTip(tr("Not built yet"));
-    }
+    connect(copyLayout_, &QAction::triggered, this, &MainWindow::copyLayout);
+    connect(pasteLayout_, &QAction::triggered, this, &MainWindow::pasteLayout);
+    queue->setToolTipsVisible(true);
 
     QMenu *tools = menuBar()->addMenu(tr("&Tools"));
     QAction *settings = tools->addAction(tr("&Settings…"));
@@ -271,6 +270,11 @@ void MainWindow::closeEvent(QCloseEvent *event) {
                 host->storeSetting(QStringLiteral("gui.window_height"), QString::number(size.height()));
             },
             Qt::BlockingQueuedConnection);
+    }
+    // The layouts are kept for the queue of the window that is open: gone when it closes, as in the Python app.
+    if (ready_ && !start_.smokeTest) {
+        if (running_) host_->cancel();
+        QMetaObject::invokeMethod(host_, [host = host_] { host->runLayoutClear(); }, Qt::BlockingQueuedConnection);
     }
     event->accept();
 }
@@ -366,8 +370,15 @@ void MainWindow::onEvent(const vsg::Event &event) {
                    vsg::LogLevel::Info);
         return;
     }
-    if (const auto *layout = std::get_if<vsg::EventLayout>(&event))
-        layoutArrived(*layout); // (and its line in the log, below)
+    if (const auto *layout = std::get_if<vsg::EventLayout>(&event)) {
+        layoutArrived(*layout);
+        if (layout->what == "shown") return; // a layout read to be copied: the log says so in a line of its own
+        // (a saved or pasted one: its line in the log, below)
+    }
+    if (const auto *states = std::get_if<vsg::EventLayoutStates>(&event)) {
+        statesArrived(*states); // the rows show them
+        return;
+    }
     if (const auto *list = std::get_if<vsg::EventTrackList>(&event)) {
         tracksArrived(*list); // the details panel shows them
         return;
@@ -394,8 +405,12 @@ void MainWindow::onEvent(const vsg::Event &event) {
         if (result->command == "set") settingsStored(result->status);
         if (result->command == "setup") setupArrived(result->status);
         if (result->command == "setup-save") setupSaved(result->status);
+        const QString lastError = errors_.isEmpty() ? QString() : errors_.last();
         errors_.clear();
         updateStatus();
+        // (after the status line was set to "Ready": these say how the copy or the paste went)
+        if (result->command == "layout") layoutCopied(result->status);
+        if (result->command == "layout-paste") layoutPasted(result->status, lastError);
         if (result->command == "analyze") queueDone(result->status);
         if (start_.smokeTest) QApplication::exit(result->status == vsg::Status::Ok ? 0 : 1);
         if (testing_) scheduleTest();
@@ -484,7 +499,14 @@ QString MainWindow::batchStatus(const QueueEntry &entry) const {
         noted += job.notes.isEmpty() ? 0 : 1;
     }
     QString said = tr("%1 job(s)").arg(entry.jobs.size());
-    if (analyzed + failed == 0) return said;
+    if (analyzed + failed == 0) {
+        // before a run: how many are set up
+        int configured = 0;
+        for (const QueueJob &job : entry.jobs) configured += job.configured ? 1 : 0;
+        if (configured == 0) return said;
+        return said +
+               (configured == entry.jobs.size() ? tr(", all configured") : tr(", %1 configured").arg(configured));
+    }
     said += tr(": %1 analyzed").arg(analyzed);
     if (noted > 0) said += tr(", %1 with notes").arg(noted);
     if (failed > 0) said += tr(", %1 failed").arg(failed);
@@ -631,15 +653,116 @@ void MainWindow::setupSaved(vsg::Status) {
     if (setupDialog_) setupDialog_->accept();
 }
 
+void MainWindow::setConfigured(const std::string &jobId, bool configured) {
+    for (QueueEntry &entry : queue_)
+        for (QueueJob &job : entry.jobs) {
+            if (vsg::setup::job_id(job.job) != jobId) continue;
+            job.configured = configured;
+            // a job that has run shows how that went; its details say whether it is set up
+            if (job.result.isEmpty() && !running_)
+                job.status = configured ? tr("Configured") : tr("Needs Configuration");
+        }
+}
+
 void MainWindow::layoutArrived(const vsg::EventLayout &layout) {
-    if (layout.what == "shown") return;
+    if (layout.what == "shown") {
+        if (!copying_) return;
+        copied_ = layout.layout;
+        copiedFrom_ = QFileInfo(text(layout.job.sources.front().path)).fileName();
+        appendLine(tr("[Queue] Copied layout from %1.").arg(copiedFrom_), vsg::LogLevel::Info);
+        return;
+    }
+    if (layout.what == "pasted") ++pasted_;
     QList<Place> selected;
     const QList<QTreeWidgetItem *> items = tree_->selectedItems();
     for (const QTreeWidgetItem *item : items) selected.append(placeOf(item));
-    for (QueueEntry &entry : queue_)
-        for (QueueJob &job : entry.jobs)
-            if (vsg::setup::job_id(job.job) == layout.layout.job_id) job.status = tr("Configured");
+    setConfigured(layout.layout.job_id, true);
     fillTree(selected);
+}
+
+void MainWindow::statesArrived(const vsg::EventLayoutStates &states) {
+    QList<Place> selected;
+    const QList<QTreeWidgetItem *> items = tree_->selectedItems();
+    for (const QTreeWidgetItem *item : items) selected.append(placeOf(item));
+    int configured = 0;
+    for (const vsg::EventLayoutStates::One &one : states.jobs) {
+        setConfigured(one.job_id, one.configured);
+        configured += one.configured ? 1 : 0;
+    }
+    if (configured > 0)
+        appendLine(tr("%1 of %2 job(s) have a saved layout").arg(configured).arg(states.jobs.size()),
+                   vsg::LogLevel::Info);
+    fillTree(selected);
+}
+
+std::optional<std::pair<int, std::vector<size_t>>> MainWindow::pasteTargets() const {
+    if (!copied_) return std::nullopt;
+    // the selected rows must be of one batch: the one the layout was copied in
+    int entry = -1;
+    bool whole = false;
+    std::set<int> jobs;
+    const QList<QTreeWidgetItem *> selected = tree_->selectedItems();
+    for (const QTreeWidgetItem *item : selected) {
+        const Place place = placeOf(item);
+        if (place.entry < 0 || (entry >= 0 && place.entry != entry)) return std::nullopt;
+        entry = place.entry;
+        if (place.job < 0)
+            whole = true; // the batch's own row: every job of it
+        else
+            jobs.insert(place.job);
+    }
+    if (entry < 0 || !queue_[entry].batch) return std::nullopt;
+    bool copiedHere = false;
+    for (const QueueJob &job : queue_[entry].jobs)
+        copiedHere = copiedHere || vsg::setup::job_id(job.job) == copied_->job_id;
+    if (!copiedHere) return std::nullopt;
+    std::vector<size_t> onto;
+    for (int j = 0; j < count(queue_[entry].jobs); ++j)
+        if (whole || jobs.contains(j)) onto.push_back(static_cast<size_t>(j));
+    return std::pair{entry, onto};
+}
+
+void MainWindow::copyLayout() {
+    const QList<QTreeWidgetItem *> selected = tree_->selectedItems();
+    if (selected.size() != 1 || running_ || !ready_ || copying_) return;
+    const Place place = placeOf(selected.first());
+    if (place.entry < 0 || place.job < 0 || !queue_[place.entry].batch ||
+        !queue_[place.entry].jobs[place.job].configured)
+        return;
+    copying_ = true;
+    copied_.reset();
+    ask([host = host_, job = queue_[place.entry].jobs[place.job].job] { host->runLayout(job); });
+}
+
+void MainWindow::layoutCopied(vsg::Status status) {
+    if (!std::exchange(copying_, false)) return;
+    if (status != vsg::Status::Ok || !copied_) {
+        copied_.reset();
+        statusBar()->showMessage(tr("Copy failed: the layout file could not be read (see the log)."), 8000);
+    } else {
+        statusBar()->showMessage(tr("Layout of %1 copied: select jobs of its batch and paste.").arg(copiedFrom_), 8000);
+    }
+    updateControls();
+}
+
+void MainWindow::pasteLayout() {
+    const auto targets = pasteTargets();
+    if (!targets || running_ || !ready_) return;
+    vsg::Engine::QueueEntry entry;
+    entry.batch = true;
+    for (const QueueJob &job : std::as_const(queue_[targets->first].jobs)) entry.jobs.push_back(job.job);
+    pasted_ = 0;
+    ask([host = host_, copied = *copied_, entry, onto = targets->second] {
+        host->runLayoutPaste(copied, entry, onto);
+    });
+}
+
+void MainWindow::layoutPasted(vsg::Status status, const QString &error) {
+    statusBar()->showMessage(status == vsg::Status::Ok
+                                 ? tr("Layout of %1 pasted onto %2 job(s).").arg(copiedFrom_).arg(pasted_)
+                             : error.isEmpty() ? tr("The layout was not pasted: see the log.")
+                                               : error,
+                             10000);
 }
 
 void MainWindow::tracksArrived(const vsg::EventTrackList &list) {
@@ -684,6 +807,8 @@ void MainWindow::addToQueue(const vsg::EventJobs &found) {
     queue_.append(std::move(entry));
     const int at = count(queue_) - 1;
     fillTree({found.batch ? Place{at, -1, -1} : Place{at, 0, -1}});
+    // a job that was set up before (in this queue, or from the command line) still has its layout
+    ask([host = host_, jobs = found.jobs] { host->runLayoutStates(jobs); });
 }
 
 void MainWindow::removeSelected() {
@@ -700,21 +825,31 @@ void MainWindow::removeSelected() {
             jobs.insert({place.entry, place.job});
         }
     }
+    std::vector<vsg::jobs::Job> removed; // their layouts go with them, as in the Python app's queue
     for (int e = count(queue_) - 1; e >= 0; --e) {
         if (whole.contains(e)) {
+            for (const QueueJob &job : std::as_const(queue_[e].jobs)) removed.push_back(job.job);
             queue_.removeAt(e);
             continue;
         }
         for (int j = count(queue_[e].jobs) - 1; j >= 0; --j)
-            if (jobs.contains({e, j})) queue_[e].jobs.removeAt(j);
+            if (jobs.contains({e, j})) {
+                removed.push_back(queue_[e].jobs[j].job);
+                queue_[e].jobs.removeAt(j);
+            }
         if (queue_[e].jobs.isEmpty()) queue_.removeAt(e);
     }
     fillTree({});
+    if (!removed.empty() && ready_) ask([host = host_, removed] { host->runLayoutRemove(removed); });
 }
 
 void MainWindow::clearQueue() {
+    const bool any = !queue_.isEmpty();
     queue_.clear();
+    copied_.reset();
     fillTree({});
+    // the layouts are the queue's: with no queue there is none
+    if (any && ready_) ask([host = host_] { host->runLayoutClear(); });
 }
 
 void MainWindow::moveSelected(int by) {
@@ -821,6 +956,7 @@ void MainWindow::contextMenu(const QPoint &pos) {
     menu.addSeparator();
     menu.addAction(copyLayout_);
     menu.addAction(pasteLayout_);
+    menu.setToolTipsVisible(true);
     menu.exec(tree_->viewport()->mapToGlobal(pos));
 }
 
@@ -853,6 +989,20 @@ void MainWindow::updateControls() {
     settingsButton_->setEnabled(free);
     settings_->setEnabled(free);
     configure_->setEnabled(free && ready_ && selected.size() == 1 && placeOf(selected.first()).job >= 0);
+    // a layout is copied from one configured job of a batch, and pasted onto jobs of that batch
+    const Place one = selected.size() == 1 ? placeOf(selected.first()) : Place{};
+    const bool aJob = one.entry >= 0 && one.job >= 0;
+    const bool inBatch = aJob && queue_[one.entry].batch;
+    copyLayout_->setEnabled(free && ready_ && inBatch && queue_[one.entry].jobs[one.job].configured);
+    copyLayout_->setToolTip(
+        aJob && !inBatch ? tr("A layout is copied between the jobs of a batch (jobs added together from folders).")
+        : inBatch && !queue_[one.entry].jobs[one.job].configured ? tr("This job has no layout yet: set it up first.")
+                                                                 : QString());
+    pasteLayout_->setEnabled(free && ready_ && pasteTargets().has_value());
+    pasteLayout_->setToolTip(
+        !copied_          ? tr("No layout was copied yet.")
+        : !pasteTargets() ? tr("The copied layout (of %1) is pasted onto jobs of its own batch.").arg(copiedFrom_)
+                          : tr("Paste the layout of %1 onto the selected job(s).").arg(copiedFrom_));
     analyzeButton_->setEnabled(free && ready_ && !queue_.isEmpty());
     stopButton_->setEnabled(running_ && !stopping_);
 }
@@ -897,6 +1047,8 @@ void MainWindow::updateDetails() {
     } else if (place.source < 0) {
         const QueueJob &job = entry.jobs[place.job];
         lines << tr("Job: %1").arg(nameOf(text(job.job.sources.front().path))) << tr("Status: %1").arg(job.status);
+        if (!job.result.isEmpty())
+            lines << tr("Set-up: %1").arg(job.configured ? tr("Configured") : tr("Needs Configuration"));
         if (!job.delays.isEmpty()) lines << tr("Delays: %1").arg(job.delays);
         if (!job.notes.isEmpty()) {
             lines << QString() << tr("To look at:");
@@ -1111,6 +1263,10 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         qWarning("%s", qPrintable(step.value(QStringLiteral("text")).toString()));
         return true;
     }
+    if (what == QLatin1String("close")) {
+        close(); // as the user closes the window: the program ends
+        return true;
+    }
     if (what == QLatin1String("resize")) {
         resize(step.value(QStringLiteral("width")).toInt(1300), step.value(QStringLiteral("height")).toInt(850));
         return true;
@@ -1165,6 +1321,10 @@ QJsonObject MainWindow::state() const {
             {QStringLiteral("settings"),
              settingsDialog_ ? QJsonValue(settingsDialog_->state()) : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("setup"), setupDialog_ ? QJsonValue(setupDialog_->state()) : QJsonValue(QJsonValue::Null)},
+            {QStringLiteral("actions"), QJsonObject{{QStringLiteral("configure"), configure_->isEnabled()},
+                                                    {QStringLiteral("copy_layout"), copyLayout_->isEnabled()},
+                                                    {QStringLiteral("paste_layout"), pasteLayout_->isEnabled()}}},
+            {QStringLiteral("copied"), copied_ ? QJsonValue(copiedFrom_) : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("status"), statusBar()->currentMessage()},
             {QStringLiteral("log"), log_->toPlainText()},
             {QStringLiteral("log_at_end"), log_->verticalScrollBar()->value() == log_->verticalScrollBar()->maximum()},

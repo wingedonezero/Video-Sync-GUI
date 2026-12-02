@@ -55,7 +55,8 @@ only program that links torch.
 src/gui/     Qt front end          -+ both use only the engine's calls
 src/cli/     command line          -+ and events
              (the GUI: the main window with the queue of jobs, the add
-             pop-up, a details panel and the log; the settings window,
+             pop-up, a details panel and the log, the jobs' layouts
+             (Configured, copy and paste inside a batch); the settings window,
              laid out as the Python app's options window; a job's set-up
              window, laid out as its "Manual Track Selection")
 src/engine/  commands, events, the GPU worker's launcher (for one task, or

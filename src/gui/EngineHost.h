@@ -35,6 +35,13 @@ class EngineHost : public QObject {
     void runAnalyze(const std::vector<vsg::Engine::QueueEntry> &queue);          // every job of the queue analysed
     void runSetup(const vsg::jobs::Job &job);                                    // what a job's set-up opens with
     void runSetupSave(const vsg::jobs::Job &job, const vsg::jobs::Setup &setup); // the set-up saved as the job's layout
+    // a job's saved layout (to copy it); which jobs have one; layouts removed; a copied layout onto jobs of its batch
+    void runLayout(const vsg::jobs::Job &job);
+    void runLayoutStates(const std::vector<vsg::jobs::Job> &jobs);
+    void runLayoutRemove(const std::vector<vsg::jobs::Job> &jobs);
+    void runLayoutClear();
+    void runLayoutPaste(const vsg::jobs::LayoutData &copied, const vsg::Engine::QueueEntry &entry,
+                        const std::vector<size_t> &onto);
 
   public Q_SLOTS:
     void start(); // reads the settings; ready() when the engine can take commands
