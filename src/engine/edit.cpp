@@ -23,8 +23,12 @@
 
 #include "base/pytext.h"
 #include "engine/engine.h"
+#include "media/frame_index.h"
+#include "media/frames.h"
 #include "media/hash.h"
+#include "media/subtitle_draw.h"
 #include "mux/extract.h"
+#include "ocr/png.h"
 #include "subtitles/editor.h"
 #include "subtitles/files.h"
 
@@ -139,6 +143,8 @@ Result<EventEditTrack> Engine::ready_track(const EditTrack &work) {
     out.font_replacements = subtitles::font_replacements_json(out.doc.fonts);
     out.filter_config = subtitles::filter_config_json(out.doc.filter);
     out.kept_lines = subtitles::kept_lines(out.doc);
+    out.flagged_lines = subtitles::flagged_lines(out.doc);
+    out.filter_said = subtitles::filter_said(out.doc);
     return out;
 }
 
@@ -262,6 +268,66 @@ jobs::TrackStyles Engine::track_styles(const std::string &file, std::optional<in
     }
     if (!folder.empty()) fs::remove_all(folder, ec);
     return out;
+}
+
+std::string Engine::index_folder() const {
+    return py::path_join(where().temp, "vs_indexes");
+}
+
+Status Engine::sub_frame(const SubFrame &work) {
+    begin();
+    const auto failed = [&](const Error &error) {
+        if (cancel_.load()) return finish("sub-frame", Status::Cancelled);
+        log_error(error);
+        return finish("sub-frame", Status::Failed);
+    };
+    // the subtitles, as the editor holds them (SubRip as ASS), as a script
+    auto data = subtitles::read_file(work.subtitles);
+    if (data) data = subtitles::editor_data(std::move(*data), work.subtitles);
+    if (!data) return failed(data.error());
+    const auto script = subtitles::ass_bytes(*data);
+    if (!script) return failed(script.error());
+
+    std::error_code ec;
+    fs::create_directories(index_folder(), ec);
+    const auto index_file = media::frame_index_path(work.video, index_folder());
+    if (!index_file) return failed(index_file.error());
+    auto reader = media::FrameReader::open(work.video, *index_file, &cancel_);
+    if (!reader) return failed(reader.error());
+    const std::vector<int64_t> times = media::frame_times_whole_ms(reader->index());
+    const int64_t frames = std::min<int64_t>(reader->frames(), static_cast<int64_t>(times.size()));
+    if (frames <= 0)
+        return failed({Msg::FrameReadFailed, std::format("{} has no frame to show", py::path_name(work.video))});
+    const std::span<const int64_t> shown(times.data(), static_cast<size_t>(frames));
+    const int64_t frame = work.frame      ? *work.frame
+                          : work.time_ms  ? media::frame_shown_at(shown, *work.time_ms)
+                          : work.start_ms ? media::first_frame_from(shown, *work.start_ms)
+                                          : 0;
+    if (frame >= frames)
+        return failed({Msg::FrameReadFailed, std::format("{} has {} frames: there is no frame {}",
+                                                         py::path_name(work.video), frames, frame)});
+
+    media::RgbFrame picture;
+    if (const auto read = reader->read_rgb(frame, picture); !read) return failed(read.error());
+    auto drawer = media::SubtitleDrawer::make(picture.width, picture.height, work.fonts_folder);
+    if (!drawer) return failed(drawer.error());
+    if (auto set = drawer->set_script(*script); !set) return failed(set.error());
+    if (work.play_from)
+        for (int64_t played = std::max<int64_t>(*work.play_from, 0); played < frame; ++played)
+            drawer->pass(times[static_cast<size_t>(played)]);
+    const auto pieces = drawer->draw(times[static_cast<size_t>(frame)], picture);
+    if (!pieces) return failed(pieces.error());
+
+    // the planes as rows of red, green, blue, and into a PNG
+    const size_t size = static_cast<size_t>(picture.width) * static_cast<size_t>(picture.height);
+    std::vector<uint8_t> rows(size * 3);
+    for (size_t i = 0; i < size; ++i)
+        for (size_t plane = 0; plane < 3; ++plane) rows[i * 3 + plane] = picture.planes[plane * size + i];
+    if (auto written = ocr::write_png(work.out, picture.width, picture.height, 3, rows); !written)
+        return failed(written.error());
+    send(EventSubtitleFrame{work.video, work.subtitles, work.out, *index_file, frame, frames,
+                            times[static_cast<size_t>(frame)], picture.width, picture.height, *pieces});
+    return finish("sub-frame", Status::Ok);
 }
 
 std::vector<std::string> Engine::layout_issues(jobs::LayoutData &layout, const jobs::Job &job) {

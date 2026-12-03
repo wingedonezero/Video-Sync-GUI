@@ -59,7 +59,8 @@ $(eval $(call our_module,base,-isystem $(LIBS)/tomlc17 $(JSON_INC) -I$(BUILD)/ge
 
 # ---- media ----
 media_EXTRA := $(FFMS2_OBJS) $(ZIMG_OBJS)
-$(eval $(call our_module,media,-isystem $(FFMPEG)/include $(FFMS2_INC) $(ZIMG_INC) $(JSON_INC),$(BUILD)/ffmpeg/.installed))
+# (libass: subtitles drawn on a picture, src/media/subtitle_draw.cpp)
+$(eval $(call our_module,media,-isystem $(FFMPEG)/include -isystem $(FONTLIBS)/include $(FFMS2_INC) $(ZIMG_INC) $(JSON_INC),$(BUILD)/ffmpeg/.installed))
 
 # ---- audio ----
 $(eval $(call our_module,audio,$(JSON_INC),))
@@ -100,9 +101,10 @@ OUR_LIBS   := $(engine_LIB) $(jobs_LIB) $(mux_LIB) $(ocr_LIB) $(subtitles_LIB) $
 # call stack (src/base/crash.cpp) names them even in a stripped release build.
 FFMPEG_LINK = $$($(FFMPEG_PC) pkg-config --static --libs libavformat libavcodec libswscale libswresample libavutil)
 
-$(BUILD)/bin/vsg: $(cli_OBJS) $(OUR_LIBS) $(BUILD)/ffmpeg/.installed
+# $(FONT_BUNDLE): libass with its font libraries, for the media module (mk/fontlibs.mk)
+$(BUILD)/bin/vsg: $(cli_OBJS) $(OUR_LIBS) $(FONT_BUNDLE) $(BUILD)/ffmpeg/.installed
 	@mkdir -p $(BUILD)/bin
-	$(CXX) $(SANITIZE) -rdynamic -o $@ $(cli_OBJS) $(OUR_LIBS) $(OPENCV_LINK) $(FFMPEG_LINK) $(ENCHANT_LINK) -lpthread
+	$(CXX) $(SANITIZE) -rdynamic -o $@ $(cli_OBJS) $(FONT_BUNDLE) $(OUR_LIBS) $(OPENCV_LINK) $(FFMPEG_LINK) $(ENCHANT_LINK) -lpthread
 ifeq ($(MODE),release)
 	strip $@
 endif

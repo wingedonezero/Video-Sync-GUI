@@ -45,6 +45,8 @@ LIBRARIES = {
     "FFmpeg": (re.compile(r"^(libav[a-z]*|libsw[a-z]*|libpostproc)/"), {"media"}),
     "ffms2": (re.compile(r"^ffms(compat)?\.h$"), {"media"}),
     "zimg": (re.compile(r"^zimg(\+\+)?\.h(pp)?$"), {"media"}),
+    # subtitles drawn on a picture (the font libraries under it are named by no source of ours)
+    "libass": (re.compile(r"^ass/"), {"media"}),
     "uchardet": (re.compile(r"^uchardet\.h$"), {"subtitles"}),
     "expat": (re.compile(r"^expat\.h$"), {"ocr"}),
     "enchant": (re.compile(r"^enchant(\+\+)?\.h$"), {"ocr"}),

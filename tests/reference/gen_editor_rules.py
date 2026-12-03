@@ -103,6 +103,11 @@ Dialogue: 0,0:00:06.00,0:00:07.00,Halves,,0,0,0,,six
 ODD_ASS = HEAD + ODD_STYLES + EVENTS + LINES
 
 
+def ass_time(cs: int) -> str:
+    cs = max(cs, 0)
+    return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
+
+
 def write(name: str, text: str) -> Path:
     path = WORK / "files" / name
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -536,17 +541,82 @@ def media_check_cases(manager: JobLayoutManager) -> list[dict]:
     return out
 
 
+# ---- tables: what the lines table works out with a filter ----
+
+EFFECT_TEXTS = [
+    "plain", "{\\pos(1,2)}a", "{\\POS (1,2)}a", "{\\pos\u3000(1,2)}a", "{\\pos}a", "\\pos(1,2) outside a block", "{\\move(1,2,3,4)}a", "{\\org(1,2)}a",
+    "{\\k20}a", "{\\K20}a", "{\\kf5}a", "{\\ko5}a", "{\\kx5}a", "{\\k}a", "{\\k\u0663}a", "{\\\u212a5}a", "{\\an8}a", "{\\an0}a", "{\\AN5}a", "{\\a6}a",
+    "{\\fad(1,2)}a", "{\\fade(1,2,3,4,5,6,7)}a", "{\\fad}a", "{\\t(\\fs20)}a", "{\\T (0,1,\\bord2)}a", "{\\t}a", "{\\clip(1,2,3,4)}a", "{\\iclip(1,2,3,4)}a",
+    "{\\\u0131clip(1,2,3,4)}a", "{\\ICLIP(1,2,3,4)}a", "{\\p1}m 0 0 l 1 1", "{\\p0}a", "{\\P2}m 0 0", "{\\po\u017f(1,2)}a", "{\\b1\\i1}a", "{\\fs20\\c&HFF&}a",
+    "pos(1,2) with no backslash", "{\\frz30}a", "{\\blur2\\be1}a", "",
+]
+
+
+def table_cases() -> list[dict]:
+    """The lines table with a filter: which lines overlap a line, which are flagged (dropped by the filter and with effect tags), the filter's count line."""
+    from vsg_qt.subtitle_editor.events_table import EventsTable
+    out = []
+    rng = random.Random(20261204)
+    for number in range(8):
+        lines = []
+        styles = ["Plain", "Small", "Huge"]
+        texts = list(EFFECT_TEXTS) if number == 0 else rng.sample(EFFECT_TEXTS, 14)
+        at = 0
+        for text in texts:
+            start = at + rng.choice([0, 0, 50, 100, 300])
+            end = start + rng.choice([0, 100, 100, 250, 600, -50])
+            kind = "Comment" if rng.random() < 0.15 else "Dialogue"
+            lines.append(f"{kind}: 0,{ass_time(start)},{ass_time(end)},{rng.choice(styles)},,0,0,0,,{text}")
+            at = start if rng.random() < 0.4 else max(end, start)
+        text = HEAD + ODD_STYLES + EVENTS + "\n".join(lines) + "\n"
+        path = write(f"table_{number}.ass", text)
+        filters = [{"filter_mode": "exclude", "filter_styles": []}, {"filter_mode": "include", "filter_styles": ["Plain"]},
+                   {"filter_mode": "exclude", "filter_styles": ["Plain", "Small"], "forced_include": [1, 3], "forced_exclude": [0, 2]},
+                   {"filter_mode": "include", "filter_styles": [], "forced_include": [5]}]
+        for filter_config in filters:
+            state = EditorState(existing_filter_config=copy.deepcopy(filter_config))
+            assert state.load_subtitle(path, None)
+            table = EventsTable()
+            table.set_state(state)
+            table.refresh()
+            tab = FilteringTab()
+            tab.set_state(state)
+            table.set_flag_effects_mode(True)
+            cells = table._table
+            # "Next": from every line, and from no line picked, the flagged line it goes to
+            jumps = []
+            for current in range(-1, cells.rowCount()):
+                if current >= 0:
+                    table.select_row(current)
+                else:
+                    cells.clearSelection()
+                    cells.setCurrentCell(-1, -1)
+                jumped = table.jump_to_next_flagged()
+                jumps.append(table.get_selected_row() if jumped else None)
+            tab.update_flagged_count(table.get_flagged_count())
+            out.append({"file": path.name, "text": text, "filter": filter_config,
+                        "overlaps": [state.get_overlapping_events(i) for i in range(len(state.events))],
+                        "effects": [bool(table._has_effect_tags(e.text)) for e in state.events],
+                        "flagged": list(table._flagged_effect_indices), "numbers": [cells.item(r, 0).text() for r in range(cells.rowCount())],
+                        "kept": sorted(state.get_filtered_event_indices()), "said": tab._stats_label.text(), "found": tab._flagged_count_label.text(),
+                        "jumps": jumps})
+            state.cleanup()
+            table.deleteLater()
+            tab.deleteLater()
+    return out
+
+
 def main() -> None:
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True)
     manager = JobLayoutManager(str(WORK), log_callback=lambda message: None)
     data = {"forms": form_cases(), "sessions": session_cases(), "reopened": reopened_cases(), "rows": row_cases(), "pastes": paste_cases(),
-            "checks": check_cases(manager), "media_checks": media_check_cases(manager)}
+            "checks": check_cases(manager), "media_checks": media_check_cases(manager), "tables": table_cases()}
     out = ROOT / "tests" / "data" / "editor_rules.json"
     out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     steps = sum(len(case["steps"]) for case in data["sessions"])
     print(f"{out}: {sum(len(c['forms']) for c in data['forms'])} forms, {len(data['sessions'])} sessions ({steps} steps), {len(data['reopened'])} reopened, "
-          f"{len(data['rows'])} rows, {len(data['pastes'])} pastes, {len(data['checks'])} + {len(data['media_checks'])} checks")
+          f"{len(data['rows'])} rows, {len(data['pastes'])} pastes, {len(data['checks'])} + {len(data['media_checks'])} checks, {len(data['tables'])} tables")
 
 
 if __name__ == "__main__":

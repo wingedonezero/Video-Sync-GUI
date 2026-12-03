@@ -426,6 +426,86 @@ std::vector<int64_t> kept_lines(const EditorDoc &doc) {
     return kept;
 }
 
+std::vector<int64_t> overlapping_lines(const Data &data, int64_t line) {
+    std::vector<int64_t> out;
+    if (line < 0 || line >= static_cast<int64_t>(data.events.size())) return out;
+    const Event &target = data.events[static_cast<size_t>(line)];
+    for (size_t i = 0; i < data.events.size(); ++i) {
+        const Event &event = data.events[i];
+        if (static_cast<int64_t>(i) == line || event.is_comment) continue;
+        if (target.start_ms < event.end_ms && event.start_ms < target.end_ms) out.push_back(static_cast<int64_t>(i));
+    }
+    return out;
+}
+
+bool has_effect_tags(const std::string &text) {
+    const std::u32string points = py::code_points(text);
+    // a letter as Python's re compares it when case is ignored
+    const auto folded = [](char32_t c) -> char32_t {
+        if (c >= U'A' && c <= U'Z') return c + 32;
+        if (c == 0x212A) return U'k'; // the Kelvin sign
+        if (c == 0x017F) return U's'; // the long s
+        if (c == 0x0131) return U'i'; // the dotless i
+        return c;
+    };
+    const size_t size = points.size();
+    const auto word_at = [&](size_t at, std::u32string_view word) {
+        if (at + word.size() > size) return false;
+        for (size_t i = 0; i < word.size(); ++i)
+            if (folded(points[at + i]) != word[i]) return false;
+        return true;
+    };
+    // the word, any spaces, an opening bracket
+    const auto call_at = [&](size_t at, std::u32string_view word) {
+        if (!word_at(at, word)) return false;
+        size_t after = at + word.size();
+        while (after < size && py::is_space(points[after])) ++after;
+        return after < size && points[after] == U'(';
+    };
+    const auto digit_at = [&](size_t at) { return at < size && py::decimal_digit(points[at]) >= 0; };
+    const auto one_to_nine_at = [&](size_t at) { return at < size && points[at] >= U'1' && points[at] <= U'9'; };
+    for (size_t i = 0; i + 1 < size; ++i) {
+        if (points[i] != U'\\') continue;
+        const size_t at = i + 1;
+        for (const std::u32string_view word : {U"pos", U"move", U"org", U"fad", U"fade", U"t", U"clip", U"iclip"})
+            if (call_at(at, word)) return true;
+        if (word_at(at, U"k")) {
+            const bool longer = at + 1 < size && (folded(points[at + 1]) == U'f' || folded(points[at + 1]) == U'o');
+            if (digit_at(at + 1) || (longer && digit_at(at + 2))) return true;
+        }
+        if (word_at(at, U"an") && one_to_nine_at(at + 2)) return true;
+        if (word_at(at, U"p") && one_to_nine_at(at + 1)) return true;
+    }
+    return false;
+}
+
+std::vector<int64_t> flagged_lines(const EditorDoc &doc) {
+    std::vector<int64_t> flagged;
+    const std::vector<int64_t> kept = kept_lines(doc);
+    for (size_t i = 0; i < doc.data.events.size(); ++i) {
+        const auto line = static_cast<int64_t>(i);
+        if (!std::binary_search(kept.begin(), kept.end(), line) && has_effect_tags(doc.data.events[i].text))
+            flagged.push_back(line);
+    }
+    return flagged;
+}
+
+int64_t next_flagged(const std::vector<int64_t> &flagged, int64_t picked) {
+    if (flagged.empty()) return -1;
+    for (const int64_t line : flagged)
+        if (line > picked) return line;
+    return flagged.front();
+}
+
+std::string filter_said(const EditorDoc &doc) {
+    int64_t comments = 0;
+    for (const Event &event : doc.data.events) comments += event.is_comment ? 1 : 0;
+    const int64_t total = static_cast<int64_t>(doc.data.events.size()) - comments;
+    const int64_t kept = static_cast<int64_t>(kept_lines(doc).size()) - comments;
+    return std::format("Result: {} events {}, {} events removed (total: {})", kept,
+                       doc.filter.mode == "include" ? "included" : "kept", total - kept, total);
+}
+
 std::vector<StylePatch> style_changes(const EditorDoc &doc) {
     std::vector<StylePatch> patch;
     for (const Style &style : doc.data.styles) {

@@ -25790,5 +25790,4102 @@
    "tip": "Layout validation warnings:\nGenerated: '': Filter styles not found in target file: Gone - Generated track may not filter any events\nGenerated: '': Style set mismatch (Extra: Missing Style, OP Romaji, Ünïcödé 字幕)",
    "saved": null
   }
+ ],
+ "tables": [
+  {
+   "file": "table_0.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:01.00,Plain,,0,0,0,,plain\nDialogue: 0,0:00:01.00,0:00:07.00,Plain,,0,0,0,,{\\pos(1,2)}a\nDialogue: 0,0:00:04.00,0:00:03.50,Plain,,0,0,0,,{\\POS (1,2)}a\nDialogue: 0,0:00:04.00,0:00:10.00,Plain,,0,0,0,,{\\pos　(1,2)}a\nComment: 0,0:00:11.00,0:00:17.00,Huge,,0,0,0,,{\\pos}a\nComment: 0,0:00:18.00,0:00:19.00,Small,,0,0,0,,\\pos(1,2) outside a block\nComment: 0,0:00:19.00,0:00:21.50,Huge,,0,0,0,,{\\move(1,2,3,4)}a\nDialogue: 0,0:00:19.00,0:00:20.00,Plain,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:22.00,0:00:28.00,Plain,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:22.00,0:00:22.00,Plain,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:22.50,0:00:28.50,Plain,,0,0,0,,{\\kf5}a\nDialogue: 0,0:00:28.50,0:00:29.50,Huge,,0,0,0,,{\\ko5}a\nDialogue: 0,0:00:28.50,0:00:29.50,Plain,,0,0,0,,{\\kx5}a\nDialogue: 0,0:00:31.50,0:00:31.50,Huge,,0,0,0,,{\\k}a\nComment: 0,0:00:34.50,0:00:34.00,Plain,,0,0,0,,{\\k٣}a\nDialogue: 0,0:00:37.50,0:00:37.00,Huge,,0,0,0,,{\\K5}a\nDialogue: 0,0:00:38.00,0:00:39.00,Small,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:41.00,0:00:42.00,Plain,,0,0,0,,{\\an0}a\nDialogue: 0,0:00:41.00,0:00:41.00,Huge,,0,0,0,,{\\AN5}a\nDialogue: 0,0:00:41.50,0:00:42.50,Huge,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:45.50,0:00:45.50,Plain,,0,0,0,,{\\fad(1,2)}a\nDialogue: 0,0:00:46.50,0:00:46.00,Small,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:47.50,0:00:47.00,Plain,,0,0,0,,{\\fad}a\nDialogue: 0,0:00:48.00,0:00:50.50,Plain,,0,0,0,,{\\t(\\fs20)}a\nDialogue: 0,0:00:48.00,0:00:47.50,Huge,,0,0,0,,{\\T (0,1,\\bord2)}a\nDialogue: 0,0:00:48.00,0:00:50.50,Plain,,0,0,0,,{\\t}a\nDialogue: 0,0:00:50.50,0:00:53.00,Plain,,0,0,0,,{\\clip(1,2,3,4)}a\nDialogue: 0,0:00:53.00,0:00:55.50,Plain,,0,0,0,,{\\iclip(1,2,3,4)}a\nDialogue: 0,0:00:53.00,0:00:59.00,Huge,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:53.00,0:00:54.00,Huge,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:54.00,0:00:53.50,Huge,,0,0,0,,{\\p1}m 0 0 l 1 1\nDialogue: 0,0:00:54.00,0:00:55.00,Plain,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:55.50,0:00:58.00,Huge,,0,0,0,,{\\P2}m 0 0\nDialogue: 0,0:00:59.00,0:01:00.00,Plain,,0,0,0,,{\\poſ(1,2)}a\nDialogue: 0,0:01:03.00,0:01:04.00,Plain,,0,0,0,,{\\b1\\i1}a\nDialogue: 0,0:01:03.50,0:01:03.00,Small,,0,0,0,,{\\fs20\\c&HFF&}a\nDialogue: 0,0:01:03.50,0:01:04.50,Huge,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:01:04.50,0:01:10.50,Huge,,0,0,0,,{\\frz30}a\nDialogue: 0,0:01:10.50,0:01:16.50,Plain,,0,0,0,,{\\blur2\\be1}a\nComment: 0,0:01:19.50,0:01:20.50,Plain,,0,0,0,,\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": []
+   },
+   "overlaps": [
+    [],
+    [
+     2,
+     3
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [],
+    [],
+    [
+     7
+    ],
+    [],
+    [
+     10
+    ],
+    [],
+    [
+     8
+    ],
+    [
+     12
+    ],
+    [
+     11
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     19
+    ],
+    [],
+    [
+     17
+    ],
+    [],
+    [],
+    [],
+    [
+     25
+    ],
+    [],
+    [
+     23
+    ],
+    [],
+    [
+     28,
+     29,
+     30,
+     31
+    ],
+    [
+     27,
+     29,
+     30,
+     31,
+     32
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     28
+    ],
+    [],
+    [
+     36
+    ],
+    [],
+    [
+     34
+    ],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "flagged": [],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21",
+    "22",
+    "23",
+    "24",
+    "25",
+    "26",
+    "27",
+    "28",
+    "29",
+    "30",
+    "31",
+    "32",
+    "33",
+    "34",
+    "35",
+    "36",
+    "37",
+    "38",
+    "39",
+    "40"
+   ],
+   "kept": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39
+   ],
+   "said": "Result: 35 events kept, 0 events removed (total: 35)",
+   "found": "",
+   "jumps": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "file": "table_0.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:01.00,Plain,,0,0,0,,plain\nDialogue: 0,0:00:01.00,0:00:07.00,Plain,,0,0,0,,{\\pos(1,2)}a\nDialogue: 0,0:00:04.00,0:00:03.50,Plain,,0,0,0,,{\\POS (1,2)}a\nDialogue: 0,0:00:04.00,0:00:10.00,Plain,,0,0,0,,{\\pos　(1,2)}a\nComment: 0,0:00:11.00,0:00:17.00,Huge,,0,0,0,,{\\pos}a\nComment: 0,0:00:18.00,0:00:19.00,Small,,0,0,0,,\\pos(1,2) outside a block\nComment: 0,0:00:19.00,0:00:21.50,Huge,,0,0,0,,{\\move(1,2,3,4)}a\nDialogue: 0,0:00:19.00,0:00:20.00,Plain,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:22.00,0:00:28.00,Plain,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:22.00,0:00:22.00,Plain,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:22.50,0:00:28.50,Plain,,0,0,0,,{\\kf5}a\nDialogue: 0,0:00:28.50,0:00:29.50,Huge,,0,0,0,,{\\ko5}a\nDialogue: 0,0:00:28.50,0:00:29.50,Plain,,0,0,0,,{\\kx5}a\nDialogue: 0,0:00:31.50,0:00:31.50,Huge,,0,0,0,,{\\k}a\nComment: 0,0:00:34.50,0:00:34.00,Plain,,0,0,0,,{\\k٣}a\nDialogue: 0,0:00:37.50,0:00:37.00,Huge,,0,0,0,,{\\K5}a\nDialogue: 0,0:00:38.00,0:00:39.00,Small,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:41.00,0:00:42.00,Plain,,0,0,0,,{\\an0}a\nDialogue: 0,0:00:41.00,0:00:41.00,Huge,,0,0,0,,{\\AN5}a\nDialogue: 0,0:00:41.50,0:00:42.50,Huge,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:45.50,0:00:45.50,Plain,,0,0,0,,{\\fad(1,2)}a\nDialogue: 0,0:00:46.50,0:00:46.00,Small,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:47.50,0:00:47.00,Plain,,0,0,0,,{\\fad}a\nDialogue: 0,0:00:48.00,0:00:50.50,Plain,,0,0,0,,{\\t(\\fs20)}a\nDialogue: 0,0:00:48.00,0:00:47.50,Huge,,0,0,0,,{\\T (0,1,\\bord2)}a\nDialogue: 0,0:00:48.00,0:00:50.50,Plain,,0,0,0,,{\\t}a\nDialogue: 0,0:00:50.50,0:00:53.00,Plain,,0,0,0,,{\\clip(1,2,3,4)}a\nDialogue: 0,0:00:53.00,0:00:55.50,Plain,,0,0,0,,{\\iclip(1,2,3,4)}a\nDialogue: 0,0:00:53.00,0:00:59.00,Huge,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:53.00,0:00:54.00,Huge,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:54.00,0:00:53.50,Huge,,0,0,0,,{\\p1}m 0 0 l 1 1\nDialogue: 0,0:00:54.00,0:00:55.00,Plain,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:55.50,0:00:58.00,Huge,,0,0,0,,{\\P2}m 0 0\nDialogue: 0,0:00:59.00,0:01:00.00,Plain,,0,0,0,,{\\poſ(1,2)}a\nDialogue: 0,0:01:03.00,0:01:04.00,Plain,,0,0,0,,{\\b1\\i1}a\nDialogue: 0,0:01:03.50,0:01:03.00,Small,,0,0,0,,{\\fs20\\c&HFF&}a\nDialogue: 0,0:01:03.50,0:01:04.50,Huge,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:01:04.50,0:01:10.50,Huge,,0,0,0,,{\\frz30}a\nDialogue: 0,0:01:10.50,0:01:16.50,Plain,,0,0,0,,{\\blur2\\be1}a\nComment: 0,0:01:19.50,0:01:20.50,Plain,,0,0,0,,\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [
+     "Plain"
+    ]
+   },
+   "overlaps": [
+    [],
+    [
+     2,
+     3
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [],
+    [],
+    [
+     7
+    ],
+    [],
+    [
+     10
+    ],
+    [],
+    [
+     8
+    ],
+    [
+     12
+    ],
+    [
+     11
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     19
+    ],
+    [],
+    [
+     17
+    ],
+    [],
+    [],
+    [],
+    [
+     25
+    ],
+    [],
+    [
+     23
+    ],
+    [],
+    [
+     28,
+     29,
+     30,
+     31
+    ],
+    [
+     27,
+     29,
+     30,
+     31,
+     32
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     28
+    ],
+    [],
+    [
+     36
+    ],
+    [],
+    [
+     34
+    ],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "flagged": [
+    11,
+    15,
+    16,
+    18,
+    21,
+    24,
+    28,
+    29,
+    30,
+    32
+   ],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "⚠️ 12",
+    "13",
+    "14",
+    "15",
+    "⚠️ 16",
+    "⚠️ 17",
+    "18",
+    "⚠️ 19",
+    "20",
+    "21",
+    "⚠️ 22",
+    "23",
+    "24",
+    "⚠️ 25",
+    "26",
+    "27",
+    "28",
+    "⚠️ 29",
+    "⚠️ 30",
+    "⚠️ 31",
+    "32",
+    "⚠️ 33",
+    "34",
+    "35",
+    "36",
+    "37",
+    "38",
+    "39",
+    "40"
+   ],
+   "kept": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    12,
+    14,
+    17,
+    20,
+    22,
+    23,
+    25,
+    26,
+    27,
+    31,
+    33,
+    34,
+    38,
+    39
+   ],
+   "said": "Result: 20 events included, 15 events removed (total: 35)",
+   "found": "(10 found)",
+   "jumps": [
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    15,
+    15,
+    15,
+    15,
+    16,
+    18,
+    18,
+    21,
+    21,
+    21,
+    24,
+    24,
+    24,
+    28,
+    28,
+    28,
+    28,
+    29,
+    30,
+    32,
+    32,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11,
+    11
+   ]
+  },
+  {
+   "file": "table_0.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:01.00,Plain,,0,0,0,,plain\nDialogue: 0,0:00:01.00,0:00:07.00,Plain,,0,0,0,,{\\pos(1,2)}a\nDialogue: 0,0:00:04.00,0:00:03.50,Plain,,0,0,0,,{\\POS (1,2)}a\nDialogue: 0,0:00:04.00,0:00:10.00,Plain,,0,0,0,,{\\pos　(1,2)}a\nComment: 0,0:00:11.00,0:00:17.00,Huge,,0,0,0,,{\\pos}a\nComment: 0,0:00:18.00,0:00:19.00,Small,,0,0,0,,\\pos(1,2) outside a block\nComment: 0,0:00:19.00,0:00:21.50,Huge,,0,0,0,,{\\move(1,2,3,4)}a\nDialogue: 0,0:00:19.00,0:00:20.00,Plain,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:22.00,0:00:28.00,Plain,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:22.00,0:00:22.00,Plain,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:22.50,0:00:28.50,Plain,,0,0,0,,{\\kf5}a\nDialogue: 0,0:00:28.50,0:00:29.50,Huge,,0,0,0,,{\\ko5}a\nDialogue: 0,0:00:28.50,0:00:29.50,Plain,,0,0,0,,{\\kx5}a\nDialogue: 0,0:00:31.50,0:00:31.50,Huge,,0,0,0,,{\\k}a\nComment: 0,0:00:34.50,0:00:34.00,Plain,,0,0,0,,{\\k٣}a\nDialogue: 0,0:00:37.50,0:00:37.00,Huge,,0,0,0,,{\\K5}a\nDialogue: 0,0:00:38.00,0:00:39.00,Small,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:41.00,0:00:42.00,Plain,,0,0,0,,{\\an0}a\nDialogue: 0,0:00:41.00,0:00:41.00,Huge,,0,0,0,,{\\AN5}a\nDialogue: 0,0:00:41.50,0:00:42.50,Huge,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:45.50,0:00:45.50,Plain,,0,0,0,,{\\fad(1,2)}a\nDialogue: 0,0:00:46.50,0:00:46.00,Small,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:47.50,0:00:47.00,Plain,,0,0,0,,{\\fad}a\nDialogue: 0,0:00:48.00,0:00:50.50,Plain,,0,0,0,,{\\t(\\fs20)}a\nDialogue: 0,0:00:48.00,0:00:47.50,Huge,,0,0,0,,{\\T (0,1,\\bord2)}a\nDialogue: 0,0:00:48.00,0:00:50.50,Plain,,0,0,0,,{\\t}a\nDialogue: 0,0:00:50.50,0:00:53.00,Plain,,0,0,0,,{\\clip(1,2,3,4)}a\nDialogue: 0,0:00:53.00,0:00:55.50,Plain,,0,0,0,,{\\iclip(1,2,3,4)}a\nDialogue: 0,0:00:53.00,0:00:59.00,Huge,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:53.00,0:00:54.00,Huge,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:54.00,0:00:53.50,Huge,,0,0,0,,{\\p1}m 0 0 l 1 1\nDialogue: 0,0:00:54.00,0:00:55.00,Plain,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:55.50,0:00:58.00,Huge,,0,0,0,,{\\P2}m 0 0\nDialogue: 0,0:00:59.00,0:01:00.00,Plain,,0,0,0,,{\\poſ(1,2)}a\nDialogue: 0,0:01:03.00,0:01:04.00,Plain,,0,0,0,,{\\b1\\i1}a\nDialogue: 0,0:01:03.50,0:01:03.00,Small,,0,0,0,,{\\fs20\\c&HFF&}a\nDialogue: 0,0:01:03.50,0:01:04.50,Huge,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:01:04.50,0:01:10.50,Huge,,0,0,0,,{\\frz30}a\nDialogue: 0,0:01:10.50,0:01:16.50,Plain,,0,0,0,,{\\blur2\\be1}a\nComment: 0,0:01:19.50,0:01:20.50,Plain,,0,0,0,,\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": [
+     "Plain",
+     "Small"
+    ],
+    "forced_include": [
+     1,
+     3
+    ],
+    "forced_exclude": [
+     0,
+     2
+    ]
+   },
+   "overlaps": [
+    [],
+    [
+     2,
+     3
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [],
+    [],
+    [
+     7
+    ],
+    [],
+    [
+     10
+    ],
+    [],
+    [
+     8
+    ],
+    [
+     12
+    ],
+    [
+     11
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     19
+    ],
+    [],
+    [
+     17
+    ],
+    [],
+    [],
+    [],
+    [
+     25
+    ],
+    [],
+    [
+     23
+    ],
+    [],
+    [
+     28,
+     29,
+     30,
+     31
+    ],
+    [
+     27,
+     29,
+     30,
+     31,
+     32
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     28
+    ],
+    [],
+    [
+     36
+    ],
+    [],
+    [
+     34
+    ],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "flagged": [
+    2,
+    7,
+    8,
+    9,
+    10,
+    16,
+    20,
+    21,
+    23,
+    26,
+    27,
+    33
+   ],
+   "numbers": [
+    "1",
+    "2",
+    "⚠️ 3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "⚠️ 8",
+    "⚠️ 9",
+    "⚠️ 10",
+    "⚠️ 11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "⚠️ 17",
+    "18",
+    "19",
+    "20",
+    "⚠️ 21",
+    "⚠️ 22",
+    "23",
+    "⚠️ 24",
+    "25",
+    "26",
+    "⚠️ 27",
+    "⚠️ 28",
+    "29",
+    "30",
+    "31",
+    "32",
+    "33",
+    "⚠️ 34",
+    "35",
+    "36",
+    "37",
+    "38",
+    "39",
+    "40"
+   ],
+   "kept": [
+    1,
+    3,
+    4,
+    5,
+    6,
+    11,
+    13,
+    14,
+    15,
+    18,
+    19,
+    24,
+    28,
+    29,
+    30,
+    32,
+    36,
+    37,
+    39
+   ],
+   "said": "Result: 14 events kept, 21 events removed (total: 35)",
+   "found": "(12 found)",
+   "jumps": [
+    2,
+    2,
+    2,
+    7,
+    7,
+    7,
+    7,
+    7,
+    8,
+    9,
+    10,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    20,
+    20,
+    20,
+    20,
+    21,
+    23,
+    23,
+    26,
+    26,
+    26,
+    27,
+    33,
+    33,
+    33,
+    33,
+    33,
+    33,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ]
+  },
+  {
+   "file": "table_0.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:01.00,Plain,,0,0,0,,plain\nDialogue: 0,0:00:01.00,0:00:07.00,Plain,,0,0,0,,{\\pos(1,2)}a\nDialogue: 0,0:00:04.00,0:00:03.50,Plain,,0,0,0,,{\\POS (1,2)}a\nDialogue: 0,0:00:04.00,0:00:10.00,Plain,,0,0,0,,{\\pos　(1,2)}a\nComment: 0,0:00:11.00,0:00:17.00,Huge,,0,0,0,,{\\pos}a\nComment: 0,0:00:18.00,0:00:19.00,Small,,0,0,0,,\\pos(1,2) outside a block\nComment: 0,0:00:19.00,0:00:21.50,Huge,,0,0,0,,{\\move(1,2,3,4)}a\nDialogue: 0,0:00:19.00,0:00:20.00,Plain,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:22.00,0:00:28.00,Plain,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:22.00,0:00:22.00,Plain,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:22.50,0:00:28.50,Plain,,0,0,0,,{\\kf5}a\nDialogue: 0,0:00:28.50,0:00:29.50,Huge,,0,0,0,,{\\ko5}a\nDialogue: 0,0:00:28.50,0:00:29.50,Plain,,0,0,0,,{\\kx5}a\nDialogue: 0,0:00:31.50,0:00:31.50,Huge,,0,0,0,,{\\k}a\nComment: 0,0:00:34.50,0:00:34.00,Plain,,0,0,0,,{\\k٣}a\nDialogue: 0,0:00:37.50,0:00:37.00,Huge,,0,0,0,,{\\K5}a\nDialogue: 0,0:00:38.00,0:00:39.00,Small,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:41.00,0:00:42.00,Plain,,0,0,0,,{\\an0}a\nDialogue: 0,0:00:41.00,0:00:41.00,Huge,,0,0,0,,{\\AN5}a\nDialogue: 0,0:00:41.50,0:00:42.50,Huge,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:45.50,0:00:45.50,Plain,,0,0,0,,{\\fad(1,2)}a\nDialogue: 0,0:00:46.50,0:00:46.00,Small,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:47.50,0:00:47.00,Plain,,0,0,0,,{\\fad}a\nDialogue: 0,0:00:48.00,0:00:50.50,Plain,,0,0,0,,{\\t(\\fs20)}a\nDialogue: 0,0:00:48.00,0:00:47.50,Huge,,0,0,0,,{\\T (0,1,\\bord2)}a\nDialogue: 0,0:00:48.00,0:00:50.50,Plain,,0,0,0,,{\\t}a\nDialogue: 0,0:00:50.50,0:00:53.00,Plain,,0,0,0,,{\\clip(1,2,3,4)}a\nDialogue: 0,0:00:53.00,0:00:55.50,Plain,,0,0,0,,{\\iclip(1,2,3,4)}a\nDialogue: 0,0:00:53.00,0:00:59.00,Huge,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:53.00,0:00:54.00,Huge,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:54.00,0:00:53.50,Huge,,0,0,0,,{\\p1}m 0 0 l 1 1\nDialogue: 0,0:00:54.00,0:00:55.00,Plain,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:55.50,0:00:58.00,Huge,,0,0,0,,{\\P2}m 0 0\nDialogue: 0,0:00:59.00,0:01:00.00,Plain,,0,0,0,,{\\poſ(1,2)}a\nDialogue: 0,0:01:03.00,0:01:04.00,Plain,,0,0,0,,{\\b1\\i1}a\nDialogue: 0,0:01:03.50,0:01:03.00,Small,,0,0,0,,{\\fs20\\c&HFF&}a\nDialogue: 0,0:01:03.50,0:01:04.50,Huge,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:01:04.50,0:01:10.50,Huge,,0,0,0,,{\\frz30}a\nDialogue: 0,0:01:10.50,0:01:16.50,Plain,,0,0,0,,{\\blur2\\be1}a\nComment: 0,0:01:19.50,0:01:20.50,Plain,,0,0,0,,\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [],
+    "forced_include": [
+     5
+    ]
+   },
+   "overlaps": [
+    [],
+    [
+     2,
+     3
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [],
+    [],
+    [
+     7
+    ],
+    [],
+    [
+     10
+    ],
+    [],
+    [
+     8
+    ],
+    [
+     12
+    ],
+    [
+     11
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     19
+    ],
+    [],
+    [
+     17
+    ],
+    [],
+    [],
+    [],
+    [
+     25
+    ],
+    [],
+    [
+     23
+    ],
+    [],
+    [
+     28,
+     29,
+     30,
+     31
+    ],
+    [
+     27,
+     29,
+     30,
+     31,
+     32
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     28
+    ],
+    [],
+    [
+     36
+    ],
+    [],
+    [
+     34
+    ],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "flagged": [
+    1,
+    2,
+    3,
+    7,
+    8,
+    9,
+    10,
+    11,
+    15,
+    16,
+    18,
+    20,
+    21,
+    23,
+    24,
+    26,
+    27,
+    28,
+    29,
+    30,
+    32,
+    33
+   ],
+   "numbers": [
+    "1",
+    "⚠️ 2",
+    "⚠️ 3",
+    "⚠️ 4",
+    "5",
+    "6",
+    "7",
+    "⚠️ 8",
+    "⚠️ 9",
+    "⚠️ 10",
+    "⚠️ 11",
+    "⚠️ 12",
+    "13",
+    "14",
+    "15",
+    "⚠️ 16",
+    "⚠️ 17",
+    "18",
+    "⚠️ 19",
+    "20",
+    "⚠️ 21",
+    "⚠️ 22",
+    "23",
+    "⚠️ 24",
+    "⚠️ 25",
+    "26",
+    "⚠️ 27",
+    "⚠️ 28",
+    "⚠️ 29",
+    "⚠️ 30",
+    "⚠️ 31",
+    "32",
+    "⚠️ 33",
+    "⚠️ 34",
+    "35",
+    "36",
+    "37",
+    "38",
+    "39",
+    "40"
+   ],
+   "kept": [
+    4,
+    5,
+    6,
+    14,
+    39
+   ],
+   "said": "Result: 0 events included, 35 events removed (total: 35)",
+   "found": "(22 found)",
+   "jumps": [
+    1,
+    1,
+    2,
+    3,
+    7,
+    7,
+    7,
+    7,
+    8,
+    9,
+    10,
+    11,
+    15,
+    15,
+    15,
+    15,
+    16,
+    18,
+    18,
+    20,
+    20,
+    21,
+    23,
+    23,
+    24,
+    26,
+    26,
+    27,
+    28,
+    29,
+    30,
+    32,
+    32,
+    33,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "file": "table_1.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.00,0:00:04.00,Small,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:03.00,0:00:05.50,Plain,,0,0,0,,{\\pos}a\nDialogue: 0,0:00:06.00,0:00:12.00,Huge,,0,0,0,,plain\nDialogue: 0,0:00:12.00,0:00:13.00,Small,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:13.00,0:00:14.00,Huge,,0,0,0,,{\\fad}a\nDialogue: 0,0:00:17.00,0:00:16.50,Plain,,0,0,0,,{\\b1\\i1}a\nDialogue: 0,0:00:17.00,0:00:18.00,Plain,,0,0,0,,{\\an0}a\nDialogue: 0,0:00:17.00,0:00:18.00,Plain,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:19.00,0:00:18.50,Plain,,0,0,0,,{\\P2}m 0 0\nDialogue: 0,0:00:19.00,0:00:20.00,Small,,0,0,0,,{\\kx5}a\nDialogue: 0,0:00:19.50,0:00:20.50,Huge,,0,0,0,,{\\t}a\nDialogue: 0,0:00:21.00,0:00:22.00,Plain,,0,0,0,,{\\t(\\fs20)}a\nDialogue: 0,0:00:21.50,0:00:27.50,Huge,,0,0,0,,{\\k}a\nComment: 0,0:00:22.00,0:00:22.00,Huge,,0,0,0,,{\\fs20\\c&HFF&}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": []
+   },
+   "overlaps": [
+    [
+     1
+    ],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     7
+    ],
+    [
+     6
+    ],
+    [],
+    [
+     10
+    ],
+    [
+     9
+    ],
+    [
+     12
+    ],
+    [
+     11
+    ],
+    [
+     12
+    ]
+   ],
+   "effects": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "flagged": [],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14"
+   ],
+   "kept": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "said": "Result: 13 events kept, 0 events removed (total: 13)",
+   "found": "",
+   "jumps": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "file": "table_1.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.00,0:00:04.00,Small,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:03.00,0:00:05.50,Plain,,0,0,0,,{\\pos}a\nDialogue: 0,0:00:06.00,0:00:12.00,Huge,,0,0,0,,plain\nDialogue: 0,0:00:12.00,0:00:13.00,Small,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:13.00,0:00:14.00,Huge,,0,0,0,,{\\fad}a\nDialogue: 0,0:00:17.00,0:00:16.50,Plain,,0,0,0,,{\\b1\\i1}a\nDialogue: 0,0:00:17.00,0:00:18.00,Plain,,0,0,0,,{\\an0}a\nDialogue: 0,0:00:17.00,0:00:18.00,Plain,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:19.00,0:00:18.50,Plain,,0,0,0,,{\\P2}m 0 0\nDialogue: 0,0:00:19.00,0:00:20.00,Small,,0,0,0,,{\\kx5}a\nDialogue: 0,0:00:19.50,0:00:20.50,Huge,,0,0,0,,{\\t}a\nDialogue: 0,0:00:21.00,0:00:22.00,Plain,,0,0,0,,{\\t(\\fs20)}a\nDialogue: 0,0:00:21.50,0:00:27.50,Huge,,0,0,0,,{\\k}a\nComment: 0,0:00:22.00,0:00:22.00,Huge,,0,0,0,,{\\fs20\\c&HFF&}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [
+     "Plain"
+    ]
+   },
+   "overlaps": [
+    [
+     1
+    ],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     7
+    ],
+    [
+     6
+    ],
+    [],
+    [
+     10
+    ],
+    [
+     9
+    ],
+    [
+     12
+    ],
+    [
+     11
+    ],
+    [
+     12
+    ]
+   ],
+   "effects": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "flagged": [
+    3
+   ],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "⚠️ 4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14"
+   ],
+   "kept": [
+    1,
+    5,
+    6,
+    7,
+    8,
+    11,
+    13
+   ],
+   "said": "Result: 6 events included, 7 events removed (total: 13)",
+   "found": "(1 found)",
+   "jumps": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "file": "table_1.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.00,0:00:04.00,Small,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:03.00,0:00:05.50,Plain,,0,0,0,,{\\pos}a\nDialogue: 0,0:00:06.00,0:00:12.00,Huge,,0,0,0,,plain\nDialogue: 0,0:00:12.00,0:00:13.00,Small,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:13.00,0:00:14.00,Huge,,0,0,0,,{\\fad}a\nDialogue: 0,0:00:17.00,0:00:16.50,Plain,,0,0,0,,{\\b1\\i1}a\nDialogue: 0,0:00:17.00,0:00:18.00,Plain,,0,0,0,,{\\an0}a\nDialogue: 0,0:00:17.00,0:00:18.00,Plain,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:19.00,0:00:18.50,Plain,,0,0,0,,{\\P2}m 0 0\nDialogue: 0,0:00:19.00,0:00:20.00,Small,,0,0,0,,{\\kx5}a\nDialogue: 0,0:00:19.50,0:00:20.50,Huge,,0,0,0,,{\\t}a\nDialogue: 0,0:00:21.00,0:00:22.00,Plain,,0,0,0,,{\\t(\\fs20)}a\nDialogue: 0,0:00:21.50,0:00:27.50,Huge,,0,0,0,,{\\k}a\nComment: 0,0:00:22.00,0:00:22.00,Huge,,0,0,0,,{\\fs20\\c&HFF&}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": [
+     "Plain",
+     "Small"
+    ],
+    "forced_include": [
+     1,
+     3
+    ],
+    "forced_exclude": [
+     0,
+     2
+    ]
+   },
+   "overlaps": [
+    [
+     1
+    ],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     7
+    ],
+    [
+     6
+    ],
+    [],
+    [
+     10
+    ],
+    [
+     9
+    ],
+    [
+     12
+    ],
+    [
+     11
+    ],
+    [
+     12
+    ]
+   ],
+   "effects": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "flagged": [
+    7,
+    8,
+    11
+   ],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "⚠️ 8",
+    "⚠️ 9",
+    "10",
+    "11",
+    "⚠️ 12",
+    "13",
+    "14"
+   ],
+   "kept": [
+    1,
+    3,
+    4,
+    10,
+    12,
+    13
+   ],
+   "said": "Result: 5 events kept, 8 events removed (total: 13)",
+   "found": "(3 found)",
+   "jumps": [
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    8,
+    11,
+    11,
+    11,
+    7,
+    7,
+    7
+   ]
+  },
+  {
+   "file": "table_1.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.00,0:00:04.00,Small,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:03.00,0:00:05.50,Plain,,0,0,0,,{\\pos}a\nDialogue: 0,0:00:06.00,0:00:12.00,Huge,,0,0,0,,plain\nDialogue: 0,0:00:12.00,0:00:13.00,Small,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:13.00,0:00:14.00,Huge,,0,0,0,,{\\fad}a\nDialogue: 0,0:00:17.00,0:00:16.50,Plain,,0,0,0,,{\\b1\\i1}a\nDialogue: 0,0:00:17.00,0:00:18.00,Plain,,0,0,0,,{\\an0}a\nDialogue: 0,0:00:17.00,0:00:18.00,Plain,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:19.00,0:00:18.50,Plain,,0,0,0,,{\\P2}m 0 0\nDialogue: 0,0:00:19.00,0:00:20.00,Small,,0,0,0,,{\\kx5}a\nDialogue: 0,0:00:19.50,0:00:20.50,Huge,,0,0,0,,{\\t}a\nDialogue: 0,0:00:21.00,0:00:22.00,Plain,,0,0,0,,{\\t(\\fs20)}a\nDialogue: 0,0:00:21.50,0:00:27.50,Huge,,0,0,0,,{\\k}a\nComment: 0,0:00:22.00,0:00:22.00,Huge,,0,0,0,,{\\fs20\\c&HFF&}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [],
+    "forced_include": [
+     5
+    ]
+   },
+   "overlaps": [
+    [
+     1
+    ],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     7
+    ],
+    [
+     6
+    ],
+    [],
+    [
+     10
+    ],
+    [
+     9
+    ],
+    [
+     12
+    ],
+    [
+     11
+    ],
+    [
+     12
+    ]
+   ],
+   "effects": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "flagged": [
+    3,
+    7,
+    8,
+    11
+   ],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "⚠️ 4",
+    "5",
+    "6",
+    "7",
+    "⚠️ 8",
+    "⚠️ 9",
+    "10",
+    "11",
+    "⚠️ 12",
+    "13",
+    "14"
+   ],
+   "kept": [
+    5,
+    13
+   ],
+   "said": "Result: 1 events included, 12 events removed (total: 13)",
+   "found": "(4 found)",
+   "jumps": [
+    3,
+    3,
+    3,
+    3,
+    7,
+    7,
+    7,
+    7,
+    8,
+    11,
+    11,
+    11,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "file": "table_2.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nComment: 0,0:00:00.00,0:00:00.00,Plain,,0,0,0,,\\pos(1,2) outside a block\nDialogue: 0,0:00:01.00,0:00:07.00,Small,,0,0,0,,{\\k٣}a\nDialogue: 0,0:00:04.00,0:00:04.00,Plain,,0,0,0,,{\\t}a\nDialogue: 0,0:00:05.00,0:00:04.50,Huge,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:00:05.00,0:00:07.50,Huge,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:07.50,0:00:08.50,Plain,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:08.00,0:00:09.00,Huge,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:08.50,0:00:11.00,Small,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:11.50,0:00:17.50,Plain,,0,0,0,,{\\ko5}a\nDialogue: 0,0:00:18.00,0:00:19.00,Small,,0,0,0,,{\\poſ(1,2)}a\nDialogue: 0,0:00:18.00,0:00:20.50,Small,,0,0,0,,{\\POS (1,2)}a\nDialogue: 0,0:00:20.50,0:00:20.50,Huge,,0,0,0,,{\\a6}a\nComment: 0,0:00:20.50,0:00:21.50,Small,,0,0,0,,{\\p1}m 0 0 l 1 1\nDialogue: 0,0:00:24.50,0:00:25.50,Small,,0,0,0,,{\\ıclip(1,2,3,4)}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": []
+   },
+   "overlaps": [
+    [],
+    [
+     2,
+     3,
+     4
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     6
+    ],
+    [
+     5,
+     7
+    ],
+    [
+     6
+    ],
+    [],
+    [
+     10
+    ],
+    [
+     9
+    ],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flagged": [],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14"
+   ],
+   "kept": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "said": "Result: 12 events kept, 0 events removed (total: 12)",
+   "found": "",
+   "jumps": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "file": "table_2.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nComment: 0,0:00:00.00,0:00:00.00,Plain,,0,0,0,,\\pos(1,2) outside a block\nDialogue: 0,0:00:01.00,0:00:07.00,Small,,0,0,0,,{\\k٣}a\nDialogue: 0,0:00:04.00,0:00:04.00,Plain,,0,0,0,,{\\t}a\nDialogue: 0,0:00:05.00,0:00:04.50,Huge,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:00:05.00,0:00:07.50,Huge,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:07.50,0:00:08.50,Plain,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:08.00,0:00:09.00,Huge,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:08.50,0:00:11.00,Small,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:11.50,0:00:17.50,Plain,,0,0,0,,{\\ko5}a\nDialogue: 0,0:00:18.00,0:00:19.00,Small,,0,0,0,,{\\poſ(1,2)}a\nDialogue: 0,0:00:18.00,0:00:20.50,Small,,0,0,0,,{\\POS (1,2)}a\nDialogue: 0,0:00:20.50,0:00:20.50,Huge,,0,0,0,,{\\a6}a\nComment: 0,0:00:20.50,0:00:21.50,Small,,0,0,0,,{\\p1}m 0 0 l 1 1\nDialogue: 0,0:00:24.50,0:00:25.50,Small,,0,0,0,,{\\ıclip(1,2,3,4)}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [
+     "Plain"
+    ]
+   },
+   "overlaps": [
+    [],
+    [
+     2,
+     3,
+     4
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     6
+    ],
+    [
+     5,
+     7
+    ],
+    [
+     6
+    ],
+    [],
+    [
+     10
+    ],
+    [
+     9
+    ],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flagged": [
+    1,
+    6,
+    7,
+    9,
+    10,
+    13
+   ],
+   "numbers": [
+    "1",
+    "⚠️ 2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "⚠️ 7",
+    "⚠️ 8",
+    "9",
+    "⚠️ 10",
+    "⚠️ 11",
+    "12",
+    "13",
+    "⚠️ 14"
+   ],
+   "kept": [
+    0,
+    2,
+    5,
+    8,
+    12
+   ],
+   "said": "Result: 3 events included, 9 events removed (total: 12)",
+   "found": "(6 found)",
+   "jumps": [
+    1,
+    1,
+    6,
+    6,
+    6,
+    6,
+    6,
+    7,
+    9,
+    9,
+    10,
+    13,
+    13,
+    13,
+    1
+   ]
+  },
+  {
+   "file": "table_2.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nComment: 0,0:00:00.00,0:00:00.00,Plain,,0,0,0,,\\pos(1,2) outside a block\nDialogue: 0,0:00:01.00,0:00:07.00,Small,,0,0,0,,{\\k٣}a\nDialogue: 0,0:00:04.00,0:00:04.00,Plain,,0,0,0,,{\\t}a\nDialogue: 0,0:00:05.00,0:00:04.50,Huge,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:00:05.00,0:00:07.50,Huge,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:07.50,0:00:08.50,Plain,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:08.00,0:00:09.00,Huge,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:08.50,0:00:11.00,Small,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:11.50,0:00:17.50,Plain,,0,0,0,,{\\ko5}a\nDialogue: 0,0:00:18.00,0:00:19.00,Small,,0,0,0,,{\\poſ(1,2)}a\nDialogue: 0,0:00:18.00,0:00:20.50,Small,,0,0,0,,{\\POS (1,2)}a\nDialogue: 0,0:00:20.50,0:00:20.50,Huge,,0,0,0,,{\\a6}a\nComment: 0,0:00:20.50,0:00:21.50,Small,,0,0,0,,{\\p1}m 0 0 l 1 1\nDialogue: 0,0:00:24.50,0:00:25.50,Small,,0,0,0,,{\\ıclip(1,2,3,4)}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": [
+     "Plain",
+     "Small"
+    ],
+    "forced_include": [
+     1,
+     3
+    ],
+    "forced_exclude": [
+     0,
+     2
+    ]
+   },
+   "overlaps": [
+    [],
+    [
+     2,
+     3,
+     4
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     6
+    ],
+    [
+     5,
+     7
+    ],
+    [
+     6
+    ],
+    [],
+    [
+     10
+    ],
+    [
+     9
+    ],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flagged": [
+    5,
+    7,
+    8,
+    9,
+    10,
+    13
+   ],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "⚠️ 6",
+    "7",
+    "⚠️ 8",
+    "⚠️ 9",
+    "⚠️ 10",
+    "⚠️ 11",
+    "12",
+    "13",
+    "⚠️ 14"
+   ],
+   "kept": [
+    0,
+    1,
+    3,
+    4,
+    6,
+    11,
+    12
+   ],
+   "said": "Result: 5 events kept, 7 events removed (total: 12)",
+   "found": "(6 found)",
+   "jumps": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    7,
+    7,
+    8,
+    9,
+    10,
+    13,
+    13,
+    13,
+    5
+   ]
+  },
+  {
+   "file": "table_2.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nComment: 0,0:00:00.00,0:00:00.00,Plain,,0,0,0,,\\pos(1,2) outside a block\nDialogue: 0,0:00:01.00,0:00:07.00,Small,,0,0,0,,{\\k٣}a\nDialogue: 0,0:00:04.00,0:00:04.00,Plain,,0,0,0,,{\\t}a\nDialogue: 0,0:00:05.00,0:00:04.50,Huge,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:00:05.00,0:00:07.50,Huge,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:07.50,0:00:08.50,Plain,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:08.00,0:00:09.00,Huge,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:08.50,0:00:11.00,Small,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:11.50,0:00:17.50,Plain,,0,0,0,,{\\ko5}a\nDialogue: 0,0:00:18.00,0:00:19.00,Small,,0,0,0,,{\\poſ(1,2)}a\nDialogue: 0,0:00:18.00,0:00:20.50,Small,,0,0,0,,{\\POS (1,2)}a\nDialogue: 0,0:00:20.50,0:00:20.50,Huge,,0,0,0,,{\\a6}a\nComment: 0,0:00:20.50,0:00:21.50,Small,,0,0,0,,{\\p1}m 0 0 l 1 1\nDialogue: 0,0:00:24.50,0:00:25.50,Small,,0,0,0,,{\\ıclip(1,2,3,4)}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [],
+    "forced_include": [
+     5
+    ]
+   },
+   "overlaps": [
+    [],
+    [
+     2,
+     3,
+     4
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     6
+    ],
+    [
+     5,
+     7
+    ],
+    [
+     6
+    ],
+    [],
+    [
+     10
+    ],
+    [
+     9
+    ],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flagged": [
+    1,
+    6,
+    7,
+    8,
+    9,
+    10,
+    13
+   ],
+   "numbers": [
+    "1",
+    "⚠️ 2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "⚠️ 7",
+    "⚠️ 8",
+    "⚠️ 9",
+    "⚠️ 10",
+    "⚠️ 11",
+    "12",
+    "13",
+    "⚠️ 14"
+   ],
+   "kept": [
+    0,
+    5,
+    12
+   ],
+   "said": "Result: 1 events included, 11 events removed (total: 12)",
+   "found": "(7 found)",
+   "jumps": [
+    1,
+    1,
+    6,
+    6,
+    6,
+    6,
+    6,
+    7,
+    8,
+    9,
+    10,
+    13,
+    13,
+    13,
+    1
+   ]
+  },
+  {
+   "file": "table_3.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:06.00,Small,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:06.00,0:00:06.00,Plain,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:06.00,0:00:07.00,Huge,,0,0,0,,{\\move(1,2,3,4)}a\nDialogue: 0,0:00:08.00,0:00:14.00,Plain,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:08.00,0:00:08.00,Plain,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:00:08.00,0:00:09.00,Plain,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:12.00,0:00:11.50,Plain,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:13.00,0:00:19.00,Plain,,0,0,0,,{\\iclip(1,2,3,4)}a\nDialogue: 0,0:00:19.00,0:00:18.50,Huge,,0,0,0,,{\\poſ(1,2)}a\nDialogue: 0,0:00:19.00,0:00:20.00,Plain,,0,0,0,,{\\kx5}a\nDialogue: 0,0:00:21.00,0:00:27.00,Plain,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:27.00,0:00:33.00,Huge,,0,0,0,,{\\b1\\i1}a\nDialogue: 0,0:00:36.00,0:00:37.00,Plain,,0,0,0,,{\\K5}a\nDialogue: 0,0:00:38.00,0:00:37.50,Plain,,0,0,0,,{\\T (0,1,\\bord2)}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": []
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [
+     5,
+     6,
+     7
+    ],
+    [],
+    [
+     3
+    ],
+    [
+     3
+    ],
+    [
+     3
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flagged": [],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14"
+   ],
+   "kept": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "said": "Result: 14 events kept, 0 events removed (total: 14)",
+   "found": "",
+   "jumps": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "file": "table_3.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:06.00,Small,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:06.00,0:00:06.00,Plain,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:06.00,0:00:07.00,Huge,,0,0,0,,{\\move(1,2,3,4)}a\nDialogue: 0,0:00:08.00,0:00:14.00,Plain,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:08.00,0:00:08.00,Plain,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:00:08.00,0:00:09.00,Plain,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:12.00,0:00:11.50,Plain,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:13.00,0:00:19.00,Plain,,0,0,0,,{\\iclip(1,2,3,4)}a\nDialogue: 0,0:00:19.00,0:00:18.50,Huge,,0,0,0,,{\\poſ(1,2)}a\nDialogue: 0,0:00:19.00,0:00:20.00,Plain,,0,0,0,,{\\kx5}a\nDialogue: 0,0:00:21.00,0:00:27.00,Plain,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:27.00,0:00:33.00,Huge,,0,0,0,,{\\b1\\i1}a\nDialogue: 0,0:00:36.00,0:00:37.00,Plain,,0,0,0,,{\\K5}a\nDialogue: 0,0:00:38.00,0:00:37.50,Plain,,0,0,0,,{\\T (0,1,\\bord2)}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [
+     "Plain"
+    ]
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [
+     5,
+     6,
+     7
+    ],
+    [],
+    [
+     3
+    ],
+    [
+     3
+    ],
+    [
+     3
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flagged": [
+    0,
+    2,
+    8
+   ],
+   "numbers": [
+    "⚠️ 1",
+    "2",
+    "⚠️ 3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "⚠️ 9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14"
+   ],
+   "kept": [
+    1,
+    3,
+    4,
+    5,
+    6,
+    7,
+    9,
+    10,
+    12,
+    13
+   ],
+   "said": "Result: 10 events included, 4 events removed (total: 14)",
+   "found": "(3 found)",
+   "jumps": [
+    0,
+    2,
+    2,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "file": "table_3.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:06.00,Small,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:06.00,0:00:06.00,Plain,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:06.00,0:00:07.00,Huge,,0,0,0,,{\\move(1,2,3,4)}a\nDialogue: 0,0:00:08.00,0:00:14.00,Plain,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:08.00,0:00:08.00,Plain,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:00:08.00,0:00:09.00,Plain,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:12.00,0:00:11.50,Plain,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:13.00,0:00:19.00,Plain,,0,0,0,,{\\iclip(1,2,3,4)}a\nDialogue: 0,0:00:19.00,0:00:18.50,Huge,,0,0,0,,{\\poſ(1,2)}a\nDialogue: 0,0:00:19.00,0:00:20.00,Plain,,0,0,0,,{\\kx5}a\nDialogue: 0,0:00:21.00,0:00:27.00,Plain,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:27.00,0:00:33.00,Huge,,0,0,0,,{\\b1\\i1}a\nDialogue: 0,0:00:36.00,0:00:37.00,Plain,,0,0,0,,{\\K5}a\nDialogue: 0,0:00:38.00,0:00:37.50,Plain,,0,0,0,,{\\T (0,1,\\bord2)}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": [
+     "Plain",
+     "Small"
+    ],
+    "forced_include": [
+     1,
+     3
+    ],
+    "forced_exclude": [
+     0,
+     2
+    ]
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [
+     5,
+     6,
+     7
+    ],
+    [],
+    [
+     3
+    ],
+    [
+     3
+    ],
+    [
+     3
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flagged": [
+    0,
+    2,
+    6,
+    7,
+    10,
+    12,
+    13
+   ],
+   "numbers": [
+    "⚠️ 1",
+    "2",
+    "⚠️ 3",
+    "4",
+    "5",
+    "6",
+    "⚠️ 7",
+    "⚠️ 8",
+    "9",
+    "10",
+    "⚠️ 11",
+    "12",
+    "⚠️ 13",
+    "⚠️ 14"
+   ],
+   "kept": [
+    1,
+    3,
+    8,
+    11
+   ],
+   "said": "Result: 4 events kept, 10 events removed (total: 14)",
+   "found": "(7 found)",
+   "jumps": [
+    0,
+    2,
+    2,
+    6,
+    6,
+    6,
+    6,
+    7,
+    10,
+    10,
+    10,
+    12,
+    12,
+    13,
+    0
+   ]
+  },
+  {
+   "file": "table_3.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:06.00,Small,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:06.00,0:00:06.00,Plain,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:06.00,0:00:07.00,Huge,,0,0,0,,{\\move(1,2,3,4)}a\nDialogue: 0,0:00:08.00,0:00:14.00,Plain,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:08.00,0:00:08.00,Plain,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:00:08.00,0:00:09.00,Plain,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:12.00,0:00:11.50,Plain,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:13.00,0:00:19.00,Plain,,0,0,0,,{\\iclip(1,2,3,4)}a\nDialogue: 0,0:00:19.00,0:00:18.50,Huge,,0,0,0,,{\\poſ(1,2)}a\nDialogue: 0,0:00:19.00,0:00:20.00,Plain,,0,0,0,,{\\kx5}a\nDialogue: 0,0:00:21.00,0:00:27.00,Plain,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:27.00,0:00:33.00,Huge,,0,0,0,,{\\b1\\i1}a\nDialogue: 0,0:00:36.00,0:00:37.00,Plain,,0,0,0,,{\\K5}a\nDialogue: 0,0:00:38.00,0:00:37.50,Plain,,0,0,0,,{\\T (0,1,\\bord2)}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [],
+    "forced_include": [
+     5
+    ]
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [
+     5,
+     6,
+     7
+    ],
+    [],
+    [
+     3
+    ],
+    [
+     3
+    ],
+    [
+     3
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flagged": [
+    0,
+    2,
+    3,
+    6,
+    7,
+    8,
+    10,
+    12,
+    13
+   ],
+   "numbers": [
+    "⚠️ 1",
+    "2",
+    "⚠️ 3",
+    "⚠️ 4",
+    "5",
+    "6",
+    "⚠️ 7",
+    "⚠️ 8",
+    "⚠️ 9",
+    "10",
+    "⚠️ 11",
+    "12",
+    "⚠️ 13",
+    "⚠️ 14"
+   ],
+   "kept": [
+    5
+   ],
+   "said": "Result: 1 events included, 13 events removed (total: 14)",
+   "found": "(9 found)",
+   "jumps": [
+    0,
+    2,
+    2,
+    3,
+    6,
+    6,
+    6,
+    7,
+    8,
+    10,
+    10,
+    12,
+    12,
+    13,
+    0
+   ]
+  },
+  {
+   "file": "table_4.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.00,0:00:09.00,Huge,,0,0,0,,{\\pos　(1,2)}a\nDialogue: 0,0:00:03.50,0:00:04.50,Plain,,0,0,0,,{\\fad}a\nComment: 0,0:00:05.50,0:00:11.50,Plain,,0,0,0,,{\\frz30}a\nDialogue: 0,0:00:06.50,0:00:09.00,Small,,0,0,0,,{\\pos(1,2)}a\nDialogue: 0,0:00:12.00,0:00:13.00,Plain,,0,0,0,,{\\clip(1,2,3,4)}a\nDialogue: 0,0:00:13.00,0:00:12.50,Plain,,0,0,0,,{\\T (0,1,\\bord2)}a\nComment: 0,0:00:13.00,0:00:14.00,Huge,,0,0,0,,{\\fad(1,2)}a\nDialogue: 0,0:00:14.00,0:00:15.00,Huge,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:15.00,0:00:21.00,Plain,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:15.50,0:00:16.50,Plain,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:16.50,0:00:17.50,Small,,0,0,0,,{\\t}a\nDialogue: 0,0:00:20.50,0:00:26.50,Plain,,0,0,0,,{\\k}a\nDialogue: 0,0:00:29.50,0:00:30.50,Plain,,0,0,0,,{\\p1}m 0 0 l 1 1\nComment: 0,0:00:31.00,0:00:30.50,Small,,0,0,0,,{\\AN5}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": []
+   },
+   "overlaps": [
+    [
+     1,
+     3
+    ],
+    [
+     0
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     9,
+     10,
+     11
+    ],
+    [
+     8
+    ],
+    [
+     8
+    ],
+    [
+     8
+    ],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "flagged": [],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14"
+   ],
+   "kept": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "said": "Result: 11 events kept, 0 events removed (total: 11)",
+   "found": "",
+   "jumps": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "file": "table_4.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.00,0:00:09.00,Huge,,0,0,0,,{\\pos　(1,2)}a\nDialogue: 0,0:00:03.50,0:00:04.50,Plain,,0,0,0,,{\\fad}a\nComment: 0,0:00:05.50,0:00:11.50,Plain,,0,0,0,,{\\frz30}a\nDialogue: 0,0:00:06.50,0:00:09.00,Small,,0,0,0,,{\\pos(1,2)}a\nDialogue: 0,0:00:12.00,0:00:13.00,Plain,,0,0,0,,{\\clip(1,2,3,4)}a\nDialogue: 0,0:00:13.00,0:00:12.50,Plain,,0,0,0,,{\\T (0,1,\\bord2)}a\nComment: 0,0:00:13.00,0:00:14.00,Huge,,0,0,0,,{\\fad(1,2)}a\nDialogue: 0,0:00:14.00,0:00:15.00,Huge,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:15.00,0:00:21.00,Plain,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:15.50,0:00:16.50,Plain,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:16.50,0:00:17.50,Small,,0,0,0,,{\\t}a\nDialogue: 0,0:00:20.50,0:00:26.50,Plain,,0,0,0,,{\\k}a\nDialogue: 0,0:00:29.50,0:00:30.50,Plain,,0,0,0,,{\\p1}m 0 0 l 1 1\nComment: 0,0:00:31.00,0:00:30.50,Small,,0,0,0,,{\\AN5}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [
+     "Plain"
+    ]
+   },
+   "overlaps": [
+    [
+     1,
+     3
+    ],
+    [
+     0
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     9,
+     10,
+     11
+    ],
+    [
+     8
+    ],
+    [
+     8
+    ],
+    [
+     8
+    ],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "flagged": [
+    0,
+    3,
+    7
+   ],
+   "numbers": [
+    "⚠️ 1",
+    "2",
+    "3",
+    "⚠️ 4",
+    "5",
+    "6",
+    "7",
+    "⚠️ 8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14"
+   ],
+   "kept": [
+    1,
+    2,
+    4,
+    5,
+    6,
+    8,
+    9,
+    11,
+    12,
+    13
+   ],
+   "said": "Result: 7 events included, 4 events removed (total: 11)",
+   "found": "(3 found)",
+   "jumps": [
+    0,
+    3,
+    3,
+    3,
+    7,
+    7,
+    7,
+    7,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "file": "table_4.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.00,0:00:09.00,Huge,,0,0,0,,{\\pos　(1,2)}a\nDialogue: 0,0:00:03.50,0:00:04.50,Plain,,0,0,0,,{\\fad}a\nComment: 0,0:00:05.50,0:00:11.50,Plain,,0,0,0,,{\\frz30}a\nDialogue: 0,0:00:06.50,0:00:09.00,Small,,0,0,0,,{\\pos(1,2)}a\nDialogue: 0,0:00:12.00,0:00:13.00,Plain,,0,0,0,,{\\clip(1,2,3,4)}a\nDialogue: 0,0:00:13.00,0:00:12.50,Plain,,0,0,0,,{\\T (0,1,\\bord2)}a\nComment: 0,0:00:13.00,0:00:14.00,Huge,,0,0,0,,{\\fad(1,2)}a\nDialogue: 0,0:00:14.00,0:00:15.00,Huge,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:15.00,0:00:21.00,Plain,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:15.50,0:00:16.50,Plain,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:16.50,0:00:17.50,Small,,0,0,0,,{\\t}a\nDialogue: 0,0:00:20.50,0:00:26.50,Plain,,0,0,0,,{\\k}a\nDialogue: 0,0:00:29.50,0:00:30.50,Plain,,0,0,0,,{\\p1}m 0 0 l 1 1\nComment: 0,0:00:31.00,0:00:30.50,Small,,0,0,0,,{\\AN5}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": [
+     "Plain",
+     "Small"
+    ],
+    "forced_include": [
+     1,
+     3
+    ],
+    "forced_exclude": [
+     0,
+     2
+    ]
+   },
+   "overlaps": [
+    [
+     1,
+     3
+    ],
+    [
+     0
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     9,
+     10,
+     11
+    ],
+    [
+     8
+    ],
+    [
+     8
+    ],
+    [
+     8
+    ],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "flagged": [
+    0,
+    4,
+    5,
+    8,
+    12
+   ],
+   "numbers": [
+    "⚠️ 1",
+    "2",
+    "3",
+    "4",
+    "⚠️ 5",
+    "⚠️ 6",
+    "7",
+    "8",
+    "⚠️ 9",
+    "10",
+    "11",
+    "12",
+    "⚠️ 13",
+    "14"
+   ],
+   "kept": [
+    1,
+    2,
+    3,
+    6,
+    7,
+    13
+   ],
+   "said": "Result: 3 events kept, 8 events removed (total: 11)",
+   "found": "(5 found)",
+   "jumps": [
+    0,
+    4,
+    4,
+    4,
+    4,
+    5,
+    8,
+    8,
+    8,
+    12,
+    12,
+    12,
+    12,
+    0,
+    0
+   ]
+  },
+  {
+   "file": "table_4.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.00,0:00:09.00,Huge,,0,0,0,,{\\pos　(1,2)}a\nDialogue: 0,0:00:03.50,0:00:04.50,Plain,,0,0,0,,{\\fad}a\nComment: 0,0:00:05.50,0:00:11.50,Plain,,0,0,0,,{\\frz30}a\nDialogue: 0,0:00:06.50,0:00:09.00,Small,,0,0,0,,{\\pos(1,2)}a\nDialogue: 0,0:00:12.00,0:00:13.00,Plain,,0,0,0,,{\\clip(1,2,3,4)}a\nDialogue: 0,0:00:13.00,0:00:12.50,Plain,,0,0,0,,{\\T (0,1,\\bord2)}a\nComment: 0,0:00:13.00,0:00:14.00,Huge,,0,0,0,,{\\fad(1,2)}a\nDialogue: 0,0:00:14.00,0:00:15.00,Huge,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:15.00,0:00:21.00,Plain,,0,0,0,,{\\K20}a\nDialogue: 0,0:00:15.50,0:00:16.50,Plain,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:16.50,0:00:17.50,Small,,0,0,0,,{\\t}a\nDialogue: 0,0:00:20.50,0:00:26.50,Plain,,0,0,0,,{\\k}a\nDialogue: 0,0:00:29.50,0:00:30.50,Plain,,0,0,0,,{\\p1}m 0 0 l 1 1\nComment: 0,0:00:31.00,0:00:30.50,Small,,0,0,0,,{\\AN5}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [],
+    "forced_include": [
+     5
+    ]
+   },
+   "overlaps": [
+    [
+     1,
+     3
+    ],
+    [
+     0
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     9,
+     10,
+     11
+    ],
+    [
+     8
+    ],
+    [
+     8
+    ],
+    [
+     8
+    ],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "flagged": [
+    0,
+    3,
+    4,
+    7,
+    8,
+    12
+   ],
+   "numbers": [
+    "⚠️ 1",
+    "2",
+    "3",
+    "⚠️ 4",
+    "⚠️ 5",
+    "6",
+    "7",
+    "⚠️ 8",
+    "⚠️ 9",
+    "10",
+    "11",
+    "12",
+    "⚠️ 13",
+    "14"
+   ],
+   "kept": [
+    2,
+    5,
+    6,
+    13
+   ],
+   "said": "Result: 1 events included, 10 events removed (total: 11)",
+   "found": "(6 found)",
+   "jumps": [
+    0,
+    3,
+    3,
+    3,
+    4,
+    7,
+    7,
+    7,
+    8,
+    12,
+    12,
+    12,
+    12,
+    0,
+    0
+   ]
+  },
+  {
+   "file": "table_5.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.00,0:00:03.00,Small,,0,0,0,,{\\a6}a\nComment: 0,0:00:03.00,0:00:04.00,Small,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:04.00,0:00:03.50,Plain,,0,0,0,,\nDialogue: 0,0:00:05.00,0:00:06.00,Huge,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:07.00,0:00:07.00,Plain,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:10.00,0:00:09.50,Plain,,0,0,0,,{\\kf5}a\nDialogue: 0,0:00:11.00,0:00:13.50,Huge,,0,0,0,,{\\fs20\\c&HFF&}a\nDialogue: 0,0:00:11.00,0:00:17.00,Huge,,0,0,0,,{\\blur2\\be1}a\nComment: 0,0:00:17.00,0:00:18.00,Huge,,0,0,0,,{\\AN5}a\nDialogue: 0,0:00:18.00,0:00:19.00,Plain,,0,0,0,,{\\frz30}a\nDialogue: 0,0:00:20.00,0:00:26.00,Plain,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:23.00,0:00:23.00,Huge,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:23.00,0:00:22.50,Small,,0,0,0,,\\pos(1,2) outside a block\nDialogue: 0,0:00:23.00,0:00:23.00,Huge,,0,0,0,,{\\k٣}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": []
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     7
+    ],
+    [
+     6
+    ],
+    [],
+    [],
+    [
+     11,
+     12,
+     13
+    ],
+    [
+     10
+    ],
+    [
+     10
+    ],
+    [
+     10
+    ]
+   ],
+   "effects": [
+    false,
+    true,
+    false,
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flagged": [],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14"
+   ],
+   "kept": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "said": "Result: 12 events kept, 0 events removed (total: 12)",
+   "found": "",
+   "jumps": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "file": "table_5.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.00,0:00:03.00,Small,,0,0,0,,{\\a6}a\nComment: 0,0:00:03.00,0:00:04.00,Small,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:04.00,0:00:03.50,Plain,,0,0,0,,\nDialogue: 0,0:00:05.00,0:00:06.00,Huge,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:07.00,0:00:07.00,Plain,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:10.00,0:00:09.50,Plain,,0,0,0,,{\\kf5}a\nDialogue: 0,0:00:11.00,0:00:13.50,Huge,,0,0,0,,{\\fs20\\c&HFF&}a\nDialogue: 0,0:00:11.00,0:00:17.00,Huge,,0,0,0,,{\\blur2\\be1}a\nComment: 0,0:00:17.00,0:00:18.00,Huge,,0,0,0,,{\\AN5}a\nDialogue: 0,0:00:18.00,0:00:19.00,Plain,,0,0,0,,{\\frz30}a\nDialogue: 0,0:00:20.00,0:00:26.00,Plain,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:23.00,0:00:23.00,Huge,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:23.00,0:00:22.50,Small,,0,0,0,,\\pos(1,2) outside a block\nDialogue: 0,0:00:23.00,0:00:23.00,Huge,,0,0,0,,{\\k٣}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [
+     "Plain"
+    ]
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     7
+    ],
+    [
+     6
+    ],
+    [],
+    [],
+    [
+     11,
+     12,
+     13
+    ],
+    [
+     10
+    ],
+    [
+     10
+    ],
+    [
+     10
+    ]
+   ],
+   "effects": [
+    false,
+    true,
+    false,
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flagged": [
+    3,
+    12,
+    13
+   ],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "⚠️ 4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "⚠️ 13",
+    "⚠️ 14"
+   ],
+   "kept": [
+    1,
+    2,
+    4,
+    5,
+    8,
+    9,
+    10
+   ],
+   "said": "Result: 5 events included, 7 events removed (total: 12)",
+   "found": "(3 found)",
+   "jumps": [
+    3,
+    3,
+    3,
+    3,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    12,
+    13,
+    3
+   ]
+  },
+  {
+   "file": "table_5.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.00,0:00:03.00,Small,,0,0,0,,{\\a6}a\nComment: 0,0:00:03.00,0:00:04.00,Small,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:04.00,0:00:03.50,Plain,,0,0,0,,\nDialogue: 0,0:00:05.00,0:00:06.00,Huge,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:07.00,0:00:07.00,Plain,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:10.00,0:00:09.50,Plain,,0,0,0,,{\\kf5}a\nDialogue: 0,0:00:11.00,0:00:13.50,Huge,,0,0,0,,{\\fs20\\c&HFF&}a\nDialogue: 0,0:00:11.00,0:00:17.00,Huge,,0,0,0,,{\\blur2\\be1}a\nComment: 0,0:00:17.00,0:00:18.00,Huge,,0,0,0,,{\\AN5}a\nDialogue: 0,0:00:18.00,0:00:19.00,Plain,,0,0,0,,{\\frz30}a\nDialogue: 0,0:00:20.00,0:00:26.00,Plain,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:23.00,0:00:23.00,Huge,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:23.00,0:00:22.50,Small,,0,0,0,,\\pos(1,2) outside a block\nDialogue: 0,0:00:23.00,0:00:23.00,Huge,,0,0,0,,{\\k٣}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": [
+     "Plain",
+     "Small"
+    ],
+    "forced_include": [
+     1,
+     3
+    ],
+    "forced_exclude": [
+     0,
+     2
+    ]
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     7
+    ],
+    [
+     6
+    ],
+    [],
+    [],
+    [
+     11,
+     12,
+     13
+    ],
+    [
+     10
+    ],
+    [
+     10
+    ],
+    [
+     10
+    ]
+   ],
+   "effects": [
+    false,
+    true,
+    false,
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flagged": [
+    4,
+    5,
+    10,
+    12
+   ],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "⚠️ 5",
+    "⚠️ 6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "⚠️ 11",
+    "12",
+    "⚠️ 13",
+    "14"
+   ],
+   "kept": [
+    1,
+    3,
+    6,
+    7,
+    8,
+    11,
+    13
+   ],
+   "said": "Result: 5 events kept, 7 events removed (total: 12)",
+   "found": "(4 found)",
+   "jumps": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    5,
+    10,
+    10,
+    10,
+    10,
+    10,
+    12,
+    12,
+    4,
+    4
+   ]
+  },
+  {
+   "file": "table_5.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:03.00,0:00:03.00,Small,,0,0,0,,{\\a6}a\nComment: 0,0:00:03.00,0:00:04.00,Small,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:04.00,0:00:03.50,Plain,,0,0,0,,\nDialogue: 0,0:00:05.00,0:00:06.00,Huge,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:07.00,0:00:07.00,Plain,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:10.00,0:00:09.50,Plain,,0,0,0,,{\\kf5}a\nDialogue: 0,0:00:11.00,0:00:13.50,Huge,,0,0,0,,{\\fs20\\c&HFF&}a\nDialogue: 0,0:00:11.00,0:00:17.00,Huge,,0,0,0,,{\\blur2\\be1}a\nComment: 0,0:00:17.00,0:00:18.00,Huge,,0,0,0,,{\\AN5}a\nDialogue: 0,0:00:18.00,0:00:19.00,Plain,,0,0,0,,{\\frz30}a\nDialogue: 0,0:00:20.00,0:00:26.00,Plain,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:23.00,0:00:23.00,Huge,,0,0,0,,{\\p0}a\nDialogue: 0,0:00:23.00,0:00:22.50,Small,,0,0,0,,\\pos(1,2) outside a block\nDialogue: 0,0:00:23.00,0:00:23.00,Huge,,0,0,0,,{\\k٣}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [],
+    "forced_include": [
+     5
+    ]
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     7
+    ],
+    [
+     6
+    ],
+    [],
+    [],
+    [
+     11,
+     12,
+     13
+    ],
+    [
+     10
+    ],
+    [
+     10
+    ],
+    [
+     10
+    ]
+   ],
+   "effects": [
+    false,
+    true,
+    false,
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flagged": [
+    3,
+    4,
+    10,
+    12,
+    13
+   ],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "⚠️ 4",
+    "⚠️ 5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "⚠️ 11",
+    "12",
+    "⚠️ 13",
+    "⚠️ 14"
+   ],
+   "kept": [
+    1,
+    5,
+    8
+   ],
+   "said": "Result: 1 events included, 11 events removed (total: 12)",
+   "found": "(5 found)",
+   "jumps": [
+    3,
+    3,
+    3,
+    3,
+    4,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    12,
+    12,
+    13,
+    3
+   ]
+  },
+  {
+   "file": "table_6.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:00.50,Huge,,0,0,0,,{\\T (0,1,\\bord2)}a\nComment: 0,0:00:01.50,0:00:07.50,Plain,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:08.50,0:00:09.50,Huge,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:12.50,0:00:12.00,Huge,,0,0,0,,{\\pos}a\nComment: 0,0:00:12.50,0:00:13.50,Plain,,0,0,0,,{\\pos　(1,2)}a\nDialogue: 0,0:00:12.50,0:00:13.50,Small,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:12.50,0:00:15.00,Plain,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:00:15.50,0:00:16.50,Small,,0,0,0,,{\\kf5}a\nDialogue: 0,0:00:19.50,0:00:20.50,Small,,0,0,0,,{\\blur2\\be1}a\nComment: 0,0:00:20.50,0:00:26.50,Huge,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:26.50,0:00:26.00,Plain,,0,0,0,,{\\k}a\nDialogue: 0,0:00:27.50,0:00:27.50,Plain,,0,0,0,,\\pos(1,2) outside a block\nDialogue: 0,0:00:28.50,0:00:29.50,Plain,,0,0,0,,{\\P2}m 0 0\nDialogue: 0,0:00:31.50,0:00:31.50,Huge,,0,0,0,,{\\b1\\i1}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": []
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [],
+    [
+     5,
+     6
+    ],
+    [
+     6
+    ],
+    [
+     5
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    false
+   ],
+   "flagged": [],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14"
+   ],
+   "kept": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "said": "Result: 11 events kept, 0 events removed (total: 11)",
+   "found": "",
+   "jumps": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "file": "table_6.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:00.50,Huge,,0,0,0,,{\\T (0,1,\\bord2)}a\nComment: 0,0:00:01.50,0:00:07.50,Plain,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:08.50,0:00:09.50,Huge,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:12.50,0:00:12.00,Huge,,0,0,0,,{\\pos}a\nComment: 0,0:00:12.50,0:00:13.50,Plain,,0,0,0,,{\\pos　(1,2)}a\nDialogue: 0,0:00:12.50,0:00:13.50,Small,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:12.50,0:00:15.00,Plain,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:00:15.50,0:00:16.50,Small,,0,0,0,,{\\kf5}a\nDialogue: 0,0:00:19.50,0:00:20.50,Small,,0,0,0,,{\\blur2\\be1}a\nComment: 0,0:00:20.50,0:00:26.50,Huge,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:26.50,0:00:26.00,Plain,,0,0,0,,{\\k}a\nDialogue: 0,0:00:27.50,0:00:27.50,Plain,,0,0,0,,\\pos(1,2) outside a block\nDialogue: 0,0:00:28.50,0:00:29.50,Plain,,0,0,0,,{\\P2}m 0 0\nDialogue: 0,0:00:31.50,0:00:31.50,Huge,,0,0,0,,{\\b1\\i1}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [
+     "Plain"
+    ]
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [],
+    [
+     5,
+     6
+    ],
+    [
+     6
+    ],
+    [
+     5
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    false
+   ],
+   "flagged": [
+    0,
+    2,
+    5,
+    7
+   ],
+   "numbers": [
+    "⚠️ 1",
+    "2",
+    "⚠️ 3",
+    "4",
+    "5",
+    "⚠️ 6",
+    "7",
+    "⚠️ 8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14"
+   ],
+   "kept": [
+    1,
+    4,
+    6,
+    9,
+    10,
+    11,
+    12
+   ],
+   "said": "Result: 4 events included, 7 events removed (total: 11)",
+   "found": "(4 found)",
+   "jumps": [
+    0,
+    2,
+    2,
+    5,
+    5,
+    5,
+    7,
+    7,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "file": "table_6.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:00.50,Huge,,0,0,0,,{\\T (0,1,\\bord2)}a\nComment: 0,0:00:01.50,0:00:07.50,Plain,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:08.50,0:00:09.50,Huge,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:12.50,0:00:12.00,Huge,,0,0,0,,{\\pos}a\nComment: 0,0:00:12.50,0:00:13.50,Plain,,0,0,0,,{\\pos　(1,2)}a\nDialogue: 0,0:00:12.50,0:00:13.50,Small,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:12.50,0:00:15.00,Plain,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:00:15.50,0:00:16.50,Small,,0,0,0,,{\\kf5}a\nDialogue: 0,0:00:19.50,0:00:20.50,Small,,0,0,0,,{\\blur2\\be1}a\nComment: 0,0:00:20.50,0:00:26.50,Huge,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:26.50,0:00:26.00,Plain,,0,0,0,,{\\k}a\nDialogue: 0,0:00:27.50,0:00:27.50,Plain,,0,0,0,,\\pos(1,2) outside a block\nDialogue: 0,0:00:28.50,0:00:29.50,Plain,,0,0,0,,{\\P2}m 0 0\nDialogue: 0,0:00:31.50,0:00:31.50,Huge,,0,0,0,,{\\b1\\i1}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": [
+     "Plain",
+     "Small"
+    ],
+    "forced_include": [
+     1,
+     3
+    ],
+    "forced_exclude": [
+     0,
+     2
+    ]
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [],
+    [
+     5,
+     6
+    ],
+    [
+     6
+    ],
+    [
+     5
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    false
+   ],
+   "flagged": [
+    0,
+    2,
+    5,
+    7,
+    11,
+    12
+   ],
+   "numbers": [
+    "⚠️ 1",
+    "2",
+    "⚠️ 3",
+    "4",
+    "5",
+    "⚠️ 6",
+    "7",
+    "⚠️ 8",
+    "9",
+    "10",
+    "11",
+    "⚠️ 12",
+    "⚠️ 13",
+    "14"
+   ],
+   "kept": [
+    1,
+    3,
+    4,
+    9,
+    13
+   ],
+   "said": "Result: 2 events kept, 9 events removed (total: 11)",
+   "found": "(6 found)",
+   "jumps": [
+    0,
+    2,
+    2,
+    5,
+    5,
+    5,
+    7,
+    7,
+    11,
+    11,
+    11,
+    11,
+    12,
+    0,
+    0
+   ]
+  },
+  {
+   "file": "table_6.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:00.50,Huge,,0,0,0,,{\\T (0,1,\\bord2)}a\nComment: 0,0:00:01.50,0:00:07.50,Plain,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:08.50,0:00:09.50,Huge,,0,0,0,,{\\an8}a\nDialogue: 0,0:00:12.50,0:00:12.00,Huge,,0,0,0,,{\\pos}a\nComment: 0,0:00:12.50,0:00:13.50,Plain,,0,0,0,,{\\pos　(1,2)}a\nDialogue: 0,0:00:12.50,0:00:13.50,Small,,0,0,0,,{\\ıclip(1,2,3,4)}a\nDialogue: 0,0:00:12.50,0:00:15.00,Plain,,0,0,0,,pos(1,2) with no backslash\nDialogue: 0,0:00:15.50,0:00:16.50,Small,,0,0,0,,{\\kf5}a\nDialogue: 0,0:00:19.50,0:00:20.50,Small,,0,0,0,,{\\blur2\\be1}a\nComment: 0,0:00:20.50,0:00:26.50,Huge,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:26.50,0:00:26.00,Plain,,0,0,0,,{\\k}a\nDialogue: 0,0:00:27.50,0:00:27.50,Plain,,0,0,0,,\\pos(1,2) outside a block\nDialogue: 0,0:00:28.50,0:00:29.50,Plain,,0,0,0,,{\\P2}m 0 0\nDialogue: 0,0:00:31.50,0:00:31.50,Huge,,0,0,0,,{\\b1\\i1}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [],
+    "forced_include": [
+     5
+    ]
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [],
+    [
+     5,
+     6
+    ],
+    [
+     6
+    ],
+    [
+     5
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    false
+   ],
+   "flagged": [
+    0,
+    2,
+    7,
+    11,
+    12
+   ],
+   "numbers": [
+    "⚠️ 1",
+    "2",
+    "⚠️ 3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "⚠️ 8",
+    "9",
+    "10",
+    "11",
+    "⚠️ 12",
+    "⚠️ 13",
+    "14"
+   ],
+   "kept": [
+    1,
+    4,
+    5,
+    9
+   ],
+   "said": "Result: 1 events included, 10 events removed (total: 11)",
+   "found": "(5 found)",
+   "jumps": [
+    0,
+    2,
+    2,
+    7,
+    7,
+    7,
+    7,
+    7,
+    11,
+    11,
+    11,
+    11,
+    12,
+    0,
+    0
+   ]
+  },
+  {
+   "file": "table_7.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:00.50,Plain,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:01.50,0:00:04.00,Small,,0,0,0,,{\\fad}a\nDialogue: 0,0:00:04.00,0:00:10.00,Huge,,0,0,0,,{\\blur2\\be1}a\nDialogue: 0,0:00:11.00,0:00:12.00,Plain,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:12.00,0:00:13.00,Huge,,0,0,0,,{\\poſ(1,2)}a\nComment: 0,0:00:15.00,0:00:21.00,Huge,,0,0,0,,{\\p1}m 0 0 l 1 1\nDialogue: 0,0:00:21.00,0:00:27.00,Small,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:27.00,0:00:33.00,Plain,,0,0,0,,{\\T (0,1,\\bord2)}a\nComment: 0,0:00:33.00,0:00:35.50,Plain,,0,0,0,,{\\ko5}a\nDialogue: 0,0:00:36.00,0:00:37.00,Huge,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:36.00,0:00:42.00,Small,,0,0,0,,{\\iclip(1,2,3,4)}a\nDialogue: 0,0:00:42.00,0:00:44.50,Huge,,0,0,0,,{\\move(1,2,3,4)}a\nComment: 0,0:00:47.50,0:00:48.50,Huge,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:48.50,0:00:51.00,Small,,0,0,0,,{\\t(\\fs20)}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": []
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     10
+    ],
+    [
+     9
+    ],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "flagged": [],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14"
+   ],
+   "kept": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "said": "Result: 11 events kept, 0 events removed (total: 11)",
+   "found": "",
+   "jumps": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "file": "table_7.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:00.50,Plain,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:01.50,0:00:04.00,Small,,0,0,0,,{\\fad}a\nDialogue: 0,0:00:04.00,0:00:10.00,Huge,,0,0,0,,{\\blur2\\be1}a\nDialogue: 0,0:00:11.00,0:00:12.00,Plain,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:12.00,0:00:13.00,Huge,,0,0,0,,{\\poſ(1,2)}a\nComment: 0,0:00:15.00,0:00:21.00,Huge,,0,0,0,,{\\p1}m 0 0 l 1 1\nDialogue: 0,0:00:21.00,0:00:27.00,Small,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:27.00,0:00:33.00,Plain,,0,0,0,,{\\T (0,1,\\bord2)}a\nComment: 0,0:00:33.00,0:00:35.50,Plain,,0,0,0,,{\\ko5}a\nDialogue: 0,0:00:36.00,0:00:37.00,Huge,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:36.00,0:00:42.00,Small,,0,0,0,,{\\iclip(1,2,3,4)}a\nDialogue: 0,0:00:42.00,0:00:44.50,Huge,,0,0,0,,{\\move(1,2,3,4)}a\nComment: 0,0:00:47.50,0:00:48.50,Huge,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:48.50,0:00:51.00,Small,,0,0,0,,{\\t(\\fs20)}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [
+     "Plain"
+    ]
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     10
+    ],
+    [
+     9
+    ],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "flagged": [
+    4,
+    6,
+    9,
+    10,
+    11,
+    13
+   ],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "⚠️ 5",
+    "6",
+    "⚠️ 7",
+    "8",
+    "9",
+    "⚠️ 10",
+    "⚠️ 11",
+    "⚠️ 12",
+    "13",
+    "⚠️ 14"
+   ],
+   "kept": [
+    0,
+    3,
+    5,
+    7,
+    8,
+    12
+   ],
+   "said": "Result: 3 events included, 8 events removed (total: 11)",
+   "found": "(6 found)",
+   "jumps": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    6,
+    6,
+    9,
+    9,
+    9,
+    10,
+    11,
+    13,
+    13,
+    4
+   ]
+  },
+  {
+   "file": "table_7.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:00.50,Plain,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:01.50,0:00:04.00,Small,,0,0,0,,{\\fad}a\nDialogue: 0,0:00:04.00,0:00:10.00,Huge,,0,0,0,,{\\blur2\\be1}a\nDialogue: 0,0:00:11.00,0:00:12.00,Plain,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:12.00,0:00:13.00,Huge,,0,0,0,,{\\poſ(1,2)}a\nComment: 0,0:00:15.00,0:00:21.00,Huge,,0,0,0,,{\\p1}m 0 0 l 1 1\nDialogue: 0,0:00:21.00,0:00:27.00,Small,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:27.00,0:00:33.00,Plain,,0,0,0,,{\\T (0,1,\\bord2)}a\nComment: 0,0:00:33.00,0:00:35.50,Plain,,0,0,0,,{\\ko5}a\nDialogue: 0,0:00:36.00,0:00:37.00,Huge,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:36.00,0:00:42.00,Small,,0,0,0,,{\\iclip(1,2,3,4)}a\nDialogue: 0,0:00:42.00,0:00:44.50,Huge,,0,0,0,,{\\move(1,2,3,4)}a\nComment: 0,0:00:47.50,0:00:48.50,Huge,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:48.50,0:00:51.00,Small,,0,0,0,,{\\t(\\fs20)}a\n",
+   "filter": {
+    "filter_mode": "exclude",
+    "filter_styles": [
+     "Plain",
+     "Small"
+    ],
+    "forced_include": [
+     1,
+     3
+    ],
+    "forced_exclude": [
+     0,
+     2
+    ]
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     10
+    ],
+    [
+     9
+    ],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "flagged": [
+    6,
+    7,
+    10,
+    13
+   ],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "⚠️ 7",
+    "⚠️ 8",
+    "9",
+    "10",
+    "⚠️ 11",
+    "12",
+    "13",
+    "⚠️ 14"
+   ],
+   "kept": [
+    1,
+    3,
+    4,
+    5,
+    8,
+    9,
+    11,
+    12
+   ],
+   "said": "Result: 5 events kept, 6 events removed (total: 11)",
+   "found": "(4 found)",
+   "jumps": [
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    7,
+    10,
+    10,
+    10,
+    13,
+    13,
+    13,
+    6
+   ]
+  },
+  {
+   "file": "table_7.ass",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Small,Arial,0,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,1,1,1,100,100,0,0,1,0,0,2,0,0,0,1\nStyle: Huge,Arial,600,&HFFFFFF,&HFF,&H0,&H123456,-1,-1,-1,-1,100,100,0,0,1,25,20.5,2,12000,9999,10000,1\nStyle: Halves,Open Sans,52.125,&h00ffffff,&h000000ff,&h00000000,&h00000000,2,-2,0,0,100,100,0,0,1,2.375,0.625,2,-5,-1,10,1\nStyle: Fine,Open Sans,52.134999,&H00FFFFFF&,&H000000FF&,&H00000000&,&H00000000&,0,0,0,0,100,100,0,0,1,1.005,19.999,2,10,10,10,1\nStyle: Third,A Font,33.335,16777215,255,0,0,0,0,0,0,100,100,0,0,1,2.675,0.125,2,10,10,10,1\nStyle: Half,A Font,0.5,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0.005,0.015,2,10,10,10,1\nStyle: Odd Colour,Arial,48,&HGG000000,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:00.50,Plain,,0,0,0,,{\\a6}a\nDialogue: 0,0:00:01.50,0:00:04.00,Small,,0,0,0,,{\\fad}a\nDialogue: 0,0:00:04.00,0:00:10.00,Huge,,0,0,0,,{\\blur2\\be1}a\nDialogue: 0,0:00:11.00,0:00:12.00,Plain,,0,0,0,,{\\org(1,2)}a\nDialogue: 0,0:00:12.00,0:00:13.00,Huge,,0,0,0,,{\\poſ(1,2)}a\nComment: 0,0:00:15.00,0:00:21.00,Huge,,0,0,0,,{\\p1}m 0 0 l 1 1\nDialogue: 0,0:00:21.00,0:00:27.00,Small,,0,0,0,,{\\fade(1,2,3,4,5,6,7)}a\nDialogue: 0,0:00:27.00,0:00:33.00,Plain,,0,0,0,,{\\T (0,1,\\bord2)}a\nComment: 0,0:00:33.00,0:00:35.50,Plain,,0,0,0,,{\\ko5}a\nDialogue: 0,0:00:36.00,0:00:37.00,Huge,,0,0,0,,{\\k20}a\nDialogue: 0,0:00:36.00,0:00:42.00,Small,,0,0,0,,{\\iclip(1,2,3,4)}a\nDialogue: 0,0:00:42.00,0:00:44.50,Huge,,0,0,0,,{\\move(1,2,3,4)}a\nComment: 0,0:00:47.50,0:00:48.50,Huge,,0,0,0,,{\\ICLIP(1,2,3,4)}a\nDialogue: 0,0:00:48.50,0:00:51.00,Small,,0,0,0,,{\\t(\\fs20)}a\n",
+   "filter": {
+    "filter_mode": "include",
+    "filter_styles": [],
+    "forced_include": [
+     5
+    ]
+   },
+   "overlaps": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     10
+    ],
+    [
+     9
+    ],
+    [],
+    [],
+    []
+   ],
+   "effects": [
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "flagged": [
+    3,
+    4,
+    6,
+    7,
+    9,
+    10,
+    11,
+    13
+   ],
+   "numbers": [
+    "1",
+    "2",
+    "3",
+    "⚠️ 4",
+    "⚠️ 5",
+    "6",
+    "⚠️ 7",
+    "⚠️ 8",
+    "9",
+    "⚠️ 10",
+    "⚠️ 11",
+    "⚠️ 12",
+    "13",
+    "⚠️ 14"
+   ],
+   "kept": [
+    5,
+    8,
+    12
+   ],
+   "said": "Result: 0 events included, 11 events removed (total: 11)",
+   "found": "(8 found)",
+   "jumps": [
+    3,
+    3,
+    3,
+    3,
+    4,
+    6,
+    6,
+    7,
+    9,
+    9,
+    10,
+    11,
+    13,
+    13,
+    3
+   ]
+  }
  ]
 }

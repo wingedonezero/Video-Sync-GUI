@@ -234,6 +234,33 @@ int run_editor_rules_cases(const char *path) {
         out["checks"].push_back(
             {{"issues", check.issues}, {"tip", jobs::issues_tip(check.issues)}, {"saved_lists", std::move(lists)}});
     }
+    // the lines table with a filter
+    out["tables"] = json::array();
+    for (const json &c : data["tables"]) {
+        auto doc = opened(c["file"], c["text"], {{"filter_config", c["filter"]}});
+        json one = json::object();
+        if (doc) {
+            const auto lines = static_cast<int64_t>(doc->data.events.size());
+            one["overlaps"] = json::array();
+            one["effects"] = json::array();
+            for (int64_t i = 0; i < lines; ++i) {
+                one["overlaps"].push_back(subtitles::overlapping_lines(doc->data, i));
+                one["effects"].push_back(subtitles::has_effect_tags(doc->data.events[static_cast<size_t>(i)].text));
+            }
+            const std::vector<int64_t> flagged = subtitles::flagged_lines(*doc);
+            one["flagged"] = flagged;
+            one["kept"] = subtitles::kept_lines(*doc);
+            one["said"] = subtitles::filter_said(*doc);
+            one["jumps"] = json::array();
+            for (int64_t picked = -1; picked < lines; ++picked) {
+                const int64_t next = subtitles::next_flagged(flagged, picked);
+                one["jumps"].push_back(next < 0 ? json(nullptr) : json(next));
+            }
+            one["outside"] = {subtitles::overlapping_lines(doc->data, -1),
+                              subtitles::overlapping_lines(doc->data, lines)};
+        }
+        out["tables"].push_back(std::move(one));
+    }
     std::cout << out.dump() << "\n";
     return 0;
 }

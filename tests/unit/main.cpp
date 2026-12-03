@@ -137,6 +137,7 @@ int run_font_cases(const char *path);                                           
 int run_ocr_tools_cases(const char *path);                                                  // ocr_tools_cases.cpp
 int run_layout_cases(const char *path, const char *folder);                                 // layout_cases.cpp
 int run_editor_rules_cases(const char *path);
+int run_blend_cases();                      // blend_cases.cpp
 int run_edit_cases(const char *path);       // edit_cases.cpp
 int run_ocr_dicts_cases(const char *path);  // ocr_dicts_cases.cpp
 int run_log_cases(const char *folder);      // log_cases.cpp
@@ -175,6 +176,7 @@ int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "font-files") == 0) return run_font_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "ocr-tools") == 0) return run_ocr_tools_cases(argv[2]);
     if (argc == 4 && std::strcmp(argv[1], "layouts") == 0) return run_layout_cases(argv[2], argv[3]);
+    if (argc == 2 && std::strcmp(argv[1], "blend") == 0) return run_blend_cases();
     if (argc == 3 && std::strcmp(argv[1], "edit") == 0) return run_edit_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "editor-rules") == 0) return run_editor_rules_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "ocr-dicts") == 0) return run_ocr_dicts_cases(argv[2]);

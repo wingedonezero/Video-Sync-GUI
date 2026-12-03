@@ -240,6 +240,26 @@ class Engine {
     // shows: a first frame not at 0, holes, and whether the constant-rate
     // formula gives the same times.
     Status frame_table(const std::string &path, const std::string &index_folder);
+    // One frame of a video with a subtitle file drawn on it (media/
+    // subtitle_draw.h), written as a PNG: what the style editor's preview
+    // shows. The frame is named by its number, by a time (the frame on
+    // screen then) or by a line's start (the first frame from that time
+    // on: where the line is first seen); with none of them, the first
+    // frame. The video's index is kept in index_folder(). An
+    // EventSubtitleFrame.
+    struct SubFrame {
+        std::string video, subtitles, out;
+        std::optional<int64_t> frame, time_ms, start_ms;
+        // The frame is played to from this one (every frame from it on is
+        // laid out in turn, as a player does it), not gone to directly: a
+        // line keeps the place it was given while it stays on screen.
+        std::optional<int64_t> play_from;
+        std::string fonts_folder; // fonts beside the machine's own; empty for none
+    };
+    Status sub_frame(const SubFrame &work);
+    // Where the videos' frame indexes are kept: "vs_indexes" under the work
+    // folder, as in the Python app.
+    std::string index_folder() const;
     // Video-verified sync's measurement: how far the source video's pictures
     // are from the target's, in whole frames, as a delay for the source's
     // subtitles. Frames of both are read (their indexes kept in

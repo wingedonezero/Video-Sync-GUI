@@ -132,6 +132,15 @@ commands:
                              what a video is: frame rate, interlaced or soft-telecined,
                              a DVD or not (ffprobe, and mediainfo when installed); with a
                              second video, how the two compare
+  sub-frame <video> <subtitle file> <out.png>
+                             one frame of the video with the subtitles drawn on it, as the style
+                             editor's preview shows it: --frame <n>, or --time <ms> (the frame on
+                             screen then), or --start <ms> (the first frame from that time on: where
+                             a line that starts then is first seen); --play-from <n> to reach it
+                             by playing from that frame (a line keeps the place it was given
+                             while it stays on screen); --fonts <folder> for fonts beside the
+                             machine's own. The video's frame index is kept in the
+                             work folder
   frame-table <video> <index folder>
                              the real time of every frame, from the video's ffms2 index
                              (kept in the folder): a first frame not at 0, holes, and
@@ -158,6 +167,8 @@ options:
   --config <file>            the settings file (default: .config/vsg.toml next to the programs)
   --log <file>               this run's log lines and results into this file too (added to its end)
   --set group.key=value      a setting for this run only; may be given more than once
+  --frame <n>, --time <ms>, --start <ms>, --play-from <n>, --fonts <folder>
+                             sub-frame: which frame, played to from which, and a folder of fonts
   --row <n>                  edit-row: the row of the set-up, 0 for the first
   --folder <folder>          edit-track, edit-row: where the track and the fonts are taken out to
                              and kept (default: a folder under the work folder, removed again)
@@ -566,6 +577,12 @@ json to_json(const vsg::EventVideoComparison &e) {
             {"warnings", r.warnings},           {"detection_confidence", r.detection_confidence}};
 }
 
+json to_json(const vsg::EventSubtitleFrame &e) {
+    return {{"event", "subtitle_frame"},  {"video", e.video},   {"subtitles", e.subtitles}, {"out", e.out},
+            {"index_file", e.index_file}, {"frame", e.frame},   {"frames", e.frames},       {"time_ms", e.time_ms},
+            {"width", e.width},           {"height", e.height}, {"pieces", e.pieces}};
+}
+
 json to_json(const vsg::EventFrameTable &e) {
     json gaps = json::array(), notes = json::array();
     for (const auto &gap : e.gaps)
@@ -919,6 +936,8 @@ json to_json(const vsg::EventEditTrack &e) {
             {"font_replacements", e.font_replacements.empty() ? json(nullptr) : json::parse(e.font_replacements)},
             {"filter_config", json::parse(e.filter_config)},
             {"kept_lines", e.kept_lines},
+            {"flagged_lines", e.flagged_lines},
+            {"filter_said", e.filter_said},
             {"saved", e.saved}};
 }
 
@@ -1048,6 +1067,7 @@ const Command kCommands[] = {
     {"sub-convert", 2, 2, "sub-convert takes a subtitle file and the file to write"},
     {"video-props", 1, 2, "video-props takes a video and, if wanted, a second to compare it with"},
     {"frame-table", 2, 2, "frame-table takes a video and the folder its index is kept in"},
+    {"sub-frame", 3, 3, "sub-frame takes a video, a subtitle file and the picture to write"},
     {"video-verify", 3, 3,
      "video-verify takes the source video, the target video and the folder their indexes are kept in"},
     {"ocr", 1, 2, "ocr takes an image subtitle track and, if wanted, the subtitle file to write"},
@@ -1091,6 +1111,7 @@ int main(int argc, char **argv) {
     std::string steps_path;
     int64_t job_number = 0, paste_from = 0;
     std::optional<int64_t> edit_row;
+    vsg::Engine::SubFrame sub_frame;
     std::string edit_folder;
     std::vector<int64_t> paste_onto;
 
@@ -1178,6 +1199,23 @@ int main(int argc, char **argv) {
             const auto read = std::from_chars(v, end, global_shift_ms);
             if (read.ec != std::errc() || read.ptr != end)
                 return usage_error("--global-shift takes a number of milliseconds");
+        } else if (arg == "--frame" || arg == "--time" || arg == "--start" || arg == "--play-from") {
+            const std::string name(arg);
+            const char *v = value(name.c_str());
+            if (!v) return 2;
+            const auto number = vsg::py::to_int(v);
+            if (!number || *number < 0)
+                return usage_error(name + (name == "--frame" || name == "--play-from"
+                                               ? " takes a frame's number, 0 for the first"
+                                               : " takes a time in milliseconds"));
+            (name == "--frame"       ? sub_frame.frame
+             : name == "--play-from" ? sub_frame.play_from
+             : name == "--time"      ? sub_frame.time_ms
+                                     : sub_frame.start_ms) = *number;
+        } else if (arg == "--fonts") {
+            const char *v = value("--fonts");
+            if (!v) return 2;
+            sub_frame.fonts_folder = v;
         } else if (arg == "--report-folder") {
             const char *v = value("--report-folder");
             if (!v) return 2;
@@ -1374,6 +1412,10 @@ int main(int argc, char **argv) {
     }
     if (command == "video-props") status = engine.video_properties(args[0], args.size() > 1 ? args[1] : "");
     if (command == "frame-table") status = engine.frame_table(args[0], args[1]);
+    if (command == "sub-frame") {
+        sub_frame.video = args[0], sub_frame.subtitles = args[1], sub_frame.out = args[2];
+        status = engine.sub_frame(sub_frame);
+    }
     if (command == "video-verify") {
         vsg::Engine::VideoVerify work;
         work.source = args[0];

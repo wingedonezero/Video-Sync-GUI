@@ -42,6 +42,7 @@ import edit_media  # noqa: E402
 DATA = Path(__file__).parent / "data" / "editor_rules.json"
 REFERENCE = json.loads(DATA.read_text(encoding="utf-8"))
 FORMS, SESSIONS, REOPENED, ROWS, PASTES, CHECKS, MEDIA_CHECKS = (REFERENCE[k] for k in ("forms", "sessions", "reopened", "rows", "pastes", "checks", "media_checks"))
+TABLES = REFERENCE["tables"]
 
 NO_SUCH_ROW, NOT_FOR_TYPE, STEP_REFUSED, EDITS_REFUSED = 578, 579, 595, 596
 # the styles the lines of edit_media's full.ass use, once it is a track of a Matroska file (sorted as Python sorts)
@@ -67,7 +68,7 @@ def media(tmp_path_factory) -> Path:
 
 def test_the_reference_is_whole():
     assert sum(len(c["forms"]) for c in FORMS) == 15 and len(SESSIONS) == 56 and sum(len(s["steps"]) for s in SESSIONS) == 334
-    assert len(ROWS) == 96 and len(PASTES) == 16 and len(CHECKS) == 26 and len(MEDIA_CHECKS) == 5
+    assert len(ROWS) == 96 and len(PASTES) == 16 and len(CHECKS) == 26 and len(MEDIA_CHECKS) == 5 and len(TABLES) == 32
 
 
 @pytest.mark.parametrize("index", range(len(FORMS)), ids=lambda i: FORMS[i]["name"])
@@ -173,6 +174,32 @@ def test_a_signs_track_as_the_python_window_makes_it_is_not_checked():
     """What Python does (fixed here): the styles a signs track's source had are never written down, so its check has nothing to compare with."""
     made = next(case for case in CHECKS if case["name"] == "a signs track as the set-up window makes it")
     assert made["layout"]["enhanced_layout"][0]["filter_config"]["filter_styles"] == ["Signs", "Gone"] and made["issues"] == []
+
+
+# ---- what the lines table works out ----
+
+@pytest.mark.parametrize("index", range(len(TABLES)), ids=lambda i: f"{TABLES[i]['file']}-{i % 4}")
+def test_the_lines_table_marks_what_the_python_table_marks(native, index):
+    want, got = TABLES[index], native["tables"][index]
+    assert got["overlaps"] == want["overlaps"]
+    assert got["effects"] == want["effects"]
+    assert got["kept"] == want["kept"] and got["flagged"] == want["flagged"]
+    assert [f"⚠️ {i + 1}" if i in got["flagged"] else str(i + 1) for i in range(len(want["numbers"]))] == want["numbers"]
+    assert got["said"] == want["said"]
+    assert (f"({len(got['flagged'])} found)" if got["flagged"] else "") == want["found"]
+    assert got["jumps"] == want["jumps"]
+    assert got["outside"] == [[], []]
+
+
+def test_the_tables_cover_the_effect_tags():
+    first = TABLES[0]
+    texts = [line.split(",,0,0,0,,", 1)[1] for line in first["text"].split("[Events]")[1].strip().split("\n")[1:]]
+    marked = dict(zip(texts, first["effects"]))
+    assert len(texts) == 40 and sum(first["effects"]) == 25
+    # as Python's re compares letters and digits: the Kelvin sign, the long s, the dotless i, an Arabic-Indic digit
+    assert marked["{\\\u212a5}a"] and marked["{\\po\u017f(1,2)}a"] and marked["{\\\u0131clip(1,2,3,4)}a"] and marked["{\\k\u0663}a"]
+    assert not marked["{\\an0}a"] and not marked["{\\p0}a"] and not marked["{\\pos}a"] and not marked["pos(1,2) with no backslash"]
+    assert any(t["flagged"] for t in TABLES) and any(not t["flagged"] for t in TABLES) and any(o for t in TABLES for o in t["overlaps"])
 
 
 # ---- through the commands, on made files ----

@@ -78,6 +78,7 @@ Started 2026-11-13.
 | GUI, step 9 (the job's set-up, part 6). Subtitle files that are in no source, and signs tracks (`src/jobs/setup`; `src/engine/setup.cpp`; `src/gui/SetupDialog`) | "Add External Subtitle(s)...": the files picked are looked at with ffprobe (`vsg external-subtitles <file> ...`, `Engine::external_subtitles`, `EventExternalSubtitles`; `external_track`, `probe_external_subtitle`) and those with a subtitle stream are listed under "External Subtitles" (each is track 0 of its own file: its codec, its language tag, its file's name without the ending as its name); taken into the output like a source's track, with a "Sync to Source" list on its row (`sync_to_choices`, `set_sync_to`). "Create Signs Track..." in a text subtitle track's menu (SRT, ASS, SSA; a source's or an external file's) adds a second row made of that track, marked "Generated ⚠️ Needs Config" (`add_generated_track`, `can_make_signs`). The steps `external`, `sync-to` and `signs` of a steps file. Which styles a signs track keeps is chosen in the style editor (part 8); until then the row stays as it is made. **Same as the Python app's own set-up window (its "Add External Subtitle(s)..." on 8 made files, with ffprobe's own answers; its "Sync to" list; its "Create Signs Track...") on the 89 such steps of the reference's 158 set-ups, opened again and pasted** |
 | GUI, step 10 (the job's set-up, part 8a). A subtitle track made ready for the style editor (`src/jobs/setup`: `edit_request`; `src/subtitles/editor`; `src/engine/edit.cpp`) | What the set-up window's "Style Editor..." does before the editor opens, and what the editor then shows, with no window yet. `edit_request`: which file and track a subtitle row is (a subtitle file that is in no source: the file), which video the preview plays (the row's own source; Source 1 for such a file), an image track with OCR ticked marked "OCR first", one without refused with the Python window's words. `Engine::edit_track` / `edit_row` (`vsg edit-track <file> [<track id>]`, `vsg edit-row --row <n> <sources>`, `EventEditTrack`): the track taken out with mkvextract into a folder of its source, the source's fonts once, SubRip made into ASS in memory (`editor_data`), and `editor_view`: every row of the lines table (number, layer, times cut to centiseconds, characters per second with its colour and tip, style, actor, the text with its star) and every style with its line count, its values and its four colours as the Styles tab holds them; the script the preview will draw. An image track with OCR ticked is refused until part 8h. **Same as the Python app's own code**: its "Style Editor..." run on 100 rows; its editor's state, lines table and Filtering tab on 81 files (445 lines: made-up styles and lines, every border of the characters per second, SubRip made into ASS); 14 tracks made ready on made files (mkvextract's file byte for byte, the fonts by name and content, the table, the styles, the preview's script) |
 | GUI, step 11 (the job's set-up, part 8b). The style editor's rules without its window, and the queue's checks (`src/subtitles/editor`; `src/jobs/setup`; `src/engine/edit.cpp`, `setup.cpp`; `src/gui/MainWindow`) | The editor's document (`EditorDoc`, `open_editor`): a track with the row's records of an earlier visit put on it. What the Styles tab's controls hold for a style and what a changed control writes (`style_form`, `apply_style_form`; `base/numbox.h`: the two-decimal number box, now also behind the size multiplier), Reset, the font replacements put on the styles (`set_font_replacements`), the filter (mode, styles, lines forced in and out, `kept_lines`), and the three records it hands back (`style_changes`, and the records as the layout's JSON and back). The steps of an editor steps file (`apply_editor_step`): `vsg --steps <file> edit-track <file> [<id>]` does them and shows the records; `vsg --row <n> --steps <file> edit-row <sources>` does them on a row of a saved set-up, puts the result on the row as OK does and saves the layout: a signs track can be set up from the command line. In the set-up: `set_style_edits` (OK), `copy_style_edits`, `paste_style_edits`, and the steps `style-edits`, `copy-style-edits`, `paste-style-edits`. The queue's checks (`check_layout`, `Engine::layout_issues`): run when a layout is saved or pasted and when the configured jobs are listed (`vsg layout-states`: each job's issues and tip); the main window shows "Configured ⚠️" with the reasons in the details and as the status's tip. **Same as the Python app's own code**: its Styles tab's controls on 15 styles; 56 editor sessions (334 steps, after each: the style changes, the font replacements, the filter, the lines kept) driven through its editor state and real tabs; what its set-up window puts on a row at OK in 96 cases; its copy and paste of style edits in 16; its queue's two checks on 26 layouts with given styles and on made files |
+| GUI, step 12 (the job's set-up, part 8c). A frame with subtitles drawn on it, and what the lines table works out (`src/media/subtitle_draw`; `src/subtitles/editor`; `src/engine/edit.cpp`; `mk/fontlibs.mk`) | `SubtitleDrawer`: a script (an ASS file's text, from memory) laid out by libass, called directly, and its pieces put on an RGB picture as FFmpeg's filter puts them (`blend_mask`: `ff_blend_mask` for 8-bit pictures); `pass` for a frame that is played past (libass keeps a line where it put it while the line stays on screen). Which frame a time means: `frame_shown_at`, `first_frame_from` (where a line that starts then is first seen), on the frame index's times in whole milliseconds. `vsg sub-frame <video> <subtitle file> <out.png>` (`--frame`, `--time`, `--start`, `--play-from`, `--fonts`; `Engine::sub_frame`, `EventSubtitleFrame`); the video's frame index is kept in `vs_indexes` under the work folder, as in the Python app. libass and the font libraries under it are now in our programs too, joined into one object whose inner names are private (`FONT_BUNDLE`), so that they meet neither OpenCV's own FreeType and HarfBuzz nor the machine's, which Qt loads. For the lines table: `overlapping_lines`, `has_effect_tags`, `flagged_lines`, `next_flagged`, `filter_said`. **The picture: the same bytes as our `ffmpeg` gives with its `ass` filter**, on a video whose pictures are RGB as stored, for 10 frames gone to directly (ffmpeg seeking to the frame) and 5 played to (ffmpeg run from the start): plain and stacked lines, a fading sign, a half see-through drawing, a turned line running off the picture, a boxed line, karaoke, a line left of the picture, and a line in a font that only the fonts folder gives (the machine's own FFmpeg 7.1 gave the same bytes on the frame it was tried on). The cutting of a piece at the picture's edge, which libass never asks for, on 8 made pieces. **The table: same as the Python app's own table and state** on 32 tables (overlaps of every line, 40 texts for the effect tags, the flagged lines, "Next" from every line, the count line) |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -390,7 +391,7 @@ drawing on a made file, and where and in what colour the text is.
 |---|---|---|
 | 8a | ~~A track made ready, and its styles~~ **done 2026-12-02** | one engine call: a subtitle row's track taken out of its source into the work folder (an external file copied), SRT made into ASS, the source's fonts taken out; the answer is the file, the fonts folder, the styles with their line counts and the lines. A command for it. (This is also the `track-styles` call the set-aside exclusions window needs) |
 | 8b | ~~The editor's rules, without a window~~ **done 2026-12-02** | the three records as rules in `src/jobs/setup`: a style's values changed and reset, the style changes made by comparing with the file, font replacements set and cleared, the filter (mode, styles, lines forced in and out) and which lines it keeps; copy and paste of style edits between rows with the missing styles named; all as steps of the steps file. The two queue checks, with the "Configured ⚠️" mark and its reasons on the main window. After this a signs track can be set up from the command line |
-| 8c | The picture with subtitles | the `src/media` call above and a command that writes one frame as a picture; what the lines table shows that is worked out (overlaps, characters per second, lines with effects) |
+| 8c | ~~The picture with subtitles~~ **done 2026-12-03** | the `src/media` call above and a command that writes one frame as a picture; what the lines table shows that is worked out (overlaps, characters per second, lines with effects) |
 | 8d | The editor window: preview, lines, Styles tab | opened by "Style Editor..."; play, slider, the time, one frame back and one frame on (new: the maintainer's wish), a click on a line shows its frame; the Styles tab with the colour picker and Reset; OK puts the style changes on the row. "Copy / Paste Style Edits" in the row's menu |
 | 8e | The Filtering tab | the tab, the greyed lines, the flagged lines and "Next", the table's menu; "Edit Generated Track..."; a signs track's "still to be configured" mark goes when its filter is set |
 | 8f | The Fonts tab | the styles' fonts, the user's fonts folder as the list (each in its typeface), Apply, Refresh, Clear All; the preview draws with the replacement |
@@ -405,6 +406,32 @@ window is 8d.
 The maintainer's order: get everything else ported and working together
 first, so the rewrite is nearly whole, then come back to these.
 
+- **A script's "YCbCr Matrix" in the preview** (found in the set-up's
+  part 8c, 2026-12-03). A player converts a script's colours when the
+  script says they were chosen on video of another matrix than the one
+  it is shown on (a script marked TV.601 on HD video); the preview draws
+  them as they are. Our FFmpeg's filter (9.x) does take the header into
+  account for YUV pictures; on RGB pictures it then draws the colours
+  squeezed into the TV range (16 to 235), which is why the test scripts
+  say "None". To do it right: the colour through the script's matrix and
+  back through the video's, before it is drawn.
+- **Our FFmpeg's `subtitles` filter leaves a line out when the file has a
+  line of no length** (found 2026-12-03 while the preview was checked
+  against it; the maintainer's fork, 9.0.2 plus patches, as built from
+  `libs/ffmpeg`). With a Dialogue line that ends when it starts (or
+  before) anywhere in the file, `-vf subtitles=file.ass` does not draw
+  another line that should be on screen (tried: the file's first line,
+  two seconds long, with a line of no length at 3 s after it). Without
+  such a line it draws exactly what `-vf ass=file.ass` draws. The `ass`
+  filter is right in both our build and the machine's FFmpeg 7.1, and
+  gives the same bytes in both. (The machine's 7.1 `subtitles` filter
+  differs from its `ass` filter on any file, slightly, in the text's
+  edges.)
+  Nothing of ours uses the `subtitles` filter (the Python preview goes
+  through PyAV and the machine's FFmpeg). What is planned to draw with
+  it (the final audit's check of rescaled subtitles) should use the
+  `ass` filter, or `media::SubtitleDrawer`. To be looked at in the
+  fork: whether upstream 9.x has it too.
 - **The frame sync exclusions window** (the set-up's part 7; maintainer,
   2026-12-03). What it is: behind the track settings of an ASS or SSA
   subtitle track, a window that lists the track's styles with their line
@@ -1549,6 +1576,17 @@ a mistake or a doubtful choice. None is changed without a decision.
     (the copied values replace the row's for that style, they are not
     joined), and the warnings of a paste stay on the row until the
     set-up is closed, also after a later paste that had none.
+154. **A line "overlaps" the picked line when it starts before that one
+    ends and ends after it starts**; lines that only touch do not, and a
+    comment is never one that overlaps (the picked line may be one).
+155. **A line has "effect tags" by a short list**: `\pos(`, `\move(`,
+    `\org(`, `\fad(`, `\fade(`, `\t(`, `\clip(`, `\iclip(` (spaces
+    may stand before the bracket), `\k`, `\kf`, `\ko` with a digit,
+    `\an1` to `\an9`, `\p1` to `\p9`, anywhere in the text (inside
+    an override block or not), in any case of letters as Python's `re`
+    compares them (the Kelvin sign is a k, the long s an s, the dotless
+    i an i; a digit is any decimal digit). `\frz`, `\blur`, `\K` with
+    no digit and `\an0` are none.
 
 ### Fixed here: the Python app is wrong
 
@@ -1892,6 +1930,29 @@ that's fine").
   (`sync_output`, `temp_work`).
 - **There is an app log.** The Python app has none: what is not a job's
   goes to the terminal it was started from, and is lost without one.
+- **The preview picture is libass's own drawing of the script, on our own
+  RGB picture of the frame.** The Python preview decodes with PyAV and
+  has FFmpeg's `subtitles` filter draw. Here the frame is the frame
+  reader's (ffms2, then zimg: the video's own matrix and range), the
+  script goes to libass from memory, and the pieces are blended as
+  FFmpeg blends them. What differs from the Python picture:
+  - The video's colours: PyAV turns the frame into RGB with swscale's
+    defaults; here the conversion is the one the rest of the app uses.
+  - The frame: a click on a line shows the first frame the line is on
+    (`first_frame_from`). The Python player shows the frame that
+    "contains" the line's start by the nominal frame length, which for a
+    line starting between two frames is the frame before the line
+    appears.
+  - The text's edges, slightly: on the machine's FFmpeg 7.1 the
+    `subtitles` filter (the file read by FFmpeg and handed to libass
+    line by line) and the `ass` filter (libass reading the file) differ
+    in about a thousand pixels of a 320 by 240 test frame, by up to 61
+    of 255. Ours is the `ass` filter's picture, byte for byte.
+  - A script's colours are drawn as they are (see the later list: "YCbCr
+    Matrix").
+  - The first time a video is shown its frames are indexed (seconds for
+    an episode); the index is kept (`vs_indexes`) and is the one
+    video-verified sync will use.
 - **The style editor writes nothing but what it takes out of a file**
   (maintainer, 2026-12-02: one extraction, the rest in memory). A track
   is taken out with mkvextract into the work folder and read; that file

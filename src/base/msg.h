@@ -45,6 +45,8 @@ enum class Msg : int {
     FrameReadFailed = 306, // one picture of a video could not be given (not decoded, a pixel format or colour marking
                            // that cannot be turned into RGB)
 
+    SubtitleDrawFailed = 307, // subtitles could not be drawn on a picture (libass not started, a script it cannot read)
+
     // 400: GPU worker
     GpuWorkerMissing = 400,
     GpuWorkerCrashed = 401,

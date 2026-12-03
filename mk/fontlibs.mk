@@ -7,8 +7,9 @@
 # pkg-config folders are searched: nothing of the host is picked up, though
 # the host has all of these too.
 #
-# They go into the `ffmpeg` program alone (the app runs it to draw a track),
-# not into our own programs.
+# They go into the `ffmpeg` program (the app runs it to draw a track) and,
+# since the style editor's preview, into our own programs: the media module
+# calls libass itself to draw subtitles on a picture (mk/modules.mk).
 #
 # Tools of the host these builds need, beyond the compilers: cmake (FreeType),
 # meson and ninja (the others), nasm (libass's assembly), pkg-config.
@@ -106,3 +107,23 @@ $(BUILD)/libass/.installed: $(BUILD)/libass/args $(BUILD)/freetype/.installed $(
 	ninja -C $(BUILD)/libass/build -j$(JOBS) install > $(BUILD)/libass/build.log 2>&1 \
 	    || { grep -B2 -A12 "error" $(BUILD)/libass/build.log | head -60; exit 1; }
 	touch $@
+
+# ---- libass for our own programs: one object, its inner names private ----
+# The media module calls libass to draw subtitles on a picture
+# (src/media/subtitle_draw.cpp). The five libraries cannot simply be added
+# to our programs' link: OpenCV brings FreeType and HarfBuzz of its own (for
+# the text it draws), under the same names, and the window loads the
+# machine's FreeType, HarfBuzz and fontconfig with Qt. So they are joined
+# into one object here and every name in it but libass's own calls (ass_*)
+# is made private to it: our libass uses our font libraries, and nothing
+# else in the program can meet them. What the object still asks of the rest
+# of the link: zlib (FreeType), expat (fontconfig), the C and C++ libraries.
+# (--force-group-allocation: HarfBuzz is C++, and a C++ function many files
+# may hold a copy of comes in a group the linker keeps one of, by name. With
+# the groups left in, the linker would keep ours for OpenCV's HarfBuzz too,
+# which cannot see into it.)
+FONT_BUNDLE := $(FONTLIBS)/libass_bundle.o
+$(FONT_BUNDLE): $(BUILD)/libass/.installed $(ROOT)/mk/fontlibs.mk
+	ld -r --force-group-allocation -o $@ --whole-archive $(FONTLIBS)/lib/libass.a $(FONTLIBS)/lib/libharfbuzz.a $(FONTLIBS)/lib/libfontconfig.a \
+	    $(FONTLIBS)/lib/libfreetype.a $(FONTLIBS)/lib/libfribidi.a --no-whole-archive
+	objcopy --wildcard --keep-global-symbol='ass_*' $@

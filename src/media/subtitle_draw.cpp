@@ -1,0 +1,152 @@
+#include "media/subtitle_draw.h"
+
+#include <algorithm>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <format>
+
+extern "C" {
+#include <ass/ass.h>
+}
+
+#include "base/log.h"
+
+namespace vsg::media {
+
+namespace {
+
+// What libass says: its errors and warnings go to the app log, the rest is dropped.
+void said(int level, const char *format, va_list args, void *) {
+    if (level > 2) return; // 0 fatal, 1 error, 2 warning; 4 and up: what it is doing
+    char text[1024];
+    std::vsnprintf(text, sizeof text, format, args);
+    // (a line of the renderer starts with where in memory it is: "[0x55...]: ")
+    const char *words = text;
+    if (words[0] == '[' && words[1] == '0' && words[2] == 'x')
+        if (const char *close = std::strstr(words, "]: ")) words = close + 3;
+    log_line({level < 2 ? LogLevel::Error : LogLevel::Warning, Msg::None, "libass", words, false});
+}
+
+} // namespace
+
+struct SubtitleDrawer::Impl {
+    ASS_Library *library = nullptr;
+    ASS_Renderer *renderer = nullptr;
+    ASS_Track *track = nullptr;
+    int width = 0, height = 0;
+
+    ~Impl() {
+        if (track) ass_free_track(track);
+        if (renderer) ass_renderer_done(renderer);
+        if (library) ass_library_done(library);
+    }
+};
+
+SubtitleDrawer::SubtitleDrawer(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+SubtitleDrawer::SubtitleDrawer(SubtitleDrawer &&) noexcept = default;
+SubtitleDrawer &SubtitleDrawer::operator=(SubtitleDrawer &&) noexcept = default;
+SubtitleDrawer::~SubtitleDrawer() = default;
+
+Result<SubtitleDrawer> SubtitleDrawer::make(int width, int height, const std::string &fonts_folder) {
+    if (width <= 0 || height <= 0)
+        return fail(Msg::SubtitleDrawFailed, std::format("a picture of {} by {} cannot be drawn on", width, height));
+    auto impl = std::make_unique<Impl>();
+    impl->width = width, impl->height = height;
+    // set up as the filter sets it up (vf_subtitles.c: init, config_input, init_ass)
+    impl->library = ass_library_init();
+    if (!impl->library) return fail(Msg::SubtitleDrawFailed, "libass could not be started");
+    ass_set_message_cb(impl->library, said, nullptr);
+    if (!fonts_folder.empty()) ass_set_fonts_dir(impl->library, fonts_folder.c_str());
+    ass_set_extract_fonts(impl->library, 1); // fonts a script carries in itself are used
+    impl->renderer = ass_renderer_init(impl->library);
+    if (!impl->renderer) return fail(Msg::SubtitleDrawFailed, "libass could not start its renderer");
+    ass_set_frame_size(impl->renderer, width, height);
+    ass_set_storage_size(impl->renderer, width, height);
+    // the machine's fonts (fontconfig), no font of last resort named, the lists made now
+    ass_set_fonts(impl->renderer, nullptr, nullptr, 1, nullptr, 1);
+    return SubtitleDrawer(std::move(impl));
+}
+
+Result<void> SubtitleDrawer::set_script(std::string_view ass_text) {
+    // (libass reads from a buffer it may write to)
+    std::string text(ass_text);
+    ASS_Track *track = ass_read_memory(impl_->library, text.data(), text.size(), nullptr);
+    if (!track) return fail(Msg::SubtitleDrawFailed, "libass could not read the script");
+    if (impl_->track) ass_free_track(impl_->track);
+    impl_->track = track;
+    return {};
+}
+
+Result<int> SubtitleDrawer::draw(int64_t time_ms, RgbFrame &picture) {
+    if (!impl_->track) return fail(Msg::SubtitleDrawFailed, "no script was given to draw");
+    if (picture.width != impl_->width || picture.height != impl_->height)
+        return fail(Msg::SubtitleDrawFailed, std::format("the picture is {} by {}, not {} by {}", picture.width,
+                                                         picture.height, impl_->width, impl_->height));
+    const size_t size = static_cast<size_t>(picture.width) * static_cast<size_t>(picture.height);
+    int pieces = 0;
+    for (const ASS_Image *image = ass_render_frame(impl_->renderer, impl_->track, time_ms, nullptr); image;
+         image = image->next) {
+        // the colour is 0xRRGGBBAA, AA being how see-through it is
+        const uint32_t colour = image->color;
+        const uint8_t parts[3] = {static_cast<uint8_t>(colour >> 24), static_cast<uint8_t>((colour >> 16) & 0xFF),
+                                  static_cast<uint8_t>((colour >> 8) & 0xFF)};
+        const auto opacity = static_cast<uint8_t>((0xFF - colour) & 0xFF);
+        for (size_t plane = 0; plane < 3; ++plane)
+            blend_mask(std::span<uint8_t>(picture.planes).subspan(plane * size, size), picture.width, picture.height,
+                       parts[plane], opacity, image->bitmap, image->stride, image->w, image->h, image->dst_x,
+                       image->dst_y);
+        ++pieces;
+    }
+    return pieces;
+}
+
+void SubtitleDrawer::pass(int64_t time_ms) {
+    if (impl_->track) ass_render_frame(impl_->renderer, impl_->track, time_ms, nullptr);
+}
+
+void blend_mask(std::span<uint8_t> plane, int width, int height, uint8_t value, uint8_t opacity, const uint8_t *mask,
+                int stride, int w, int h, int x, int y) {
+    if (!opacity) return;
+    // the piece cut to the plane (clip_interval)
+    int mask_x = 0, mask_y = 0;
+    if (x < 0) mask_x = -x, w += x, x = 0;
+    if (y < 0) mask_y = -y, h += y, y = 0;
+    w = std::min(w, width - x);
+    h = std::min(h, height - y);
+    if (w <= 0 || h <= 0) return;
+    // alpha is in 0 .. 0x10203, alpha * mask in 0 .. 0x1010101 - 4
+    const uint32_t alpha = (0x10307u * opacity + 0x3u) >> 8;
+    for (int row = 0; row < h; ++row) {
+        const uint8_t *m = mask + static_cast<ptrdiff_t>(mask_y + row) * stride + mask_x;
+        uint8_t *p = plane.data() + static_cast<size_t>(y + row) * static_cast<size_t>(width) + static_cast<size_t>(x);
+        for (int col = 0; col < w; ++col) {
+            const uint32_t a = m[col] * alpha;
+            p[col] = static_cast<uint8_t>(((0x1010101u - a) * p[col] + a * value) >> 24);
+        }
+    }
+}
+
+int64_t frame_shown_at(std::span<const int64_t> times_ms, int64_t time_ms) {
+    const auto after = std::upper_bound(times_ms.begin(), times_ms.end(), time_ms);
+    return after == times_ms.begin() ? 0 : (after - times_ms.begin()) - 1;
+}
+
+int64_t first_frame_from(std::span<const int64_t> times_ms, int64_t time_ms) {
+    if (times_ms.empty()) return 0;
+    const auto at = std::lower_bound(times_ms.begin(), times_ms.end(), time_ms);
+    return at == times_ms.end() ? static_cast<int64_t>(times_ms.size()) - 1 : at - times_ms.begin();
+}
+
+std::vector<int64_t> frame_times_whole_ms(const FrameIndex &index) {
+    std::vector<int64_t> times;
+    times.reserve(index.pts.size());
+    for (const int64_t pts : index.pts) {
+        // pts * num / den milliseconds, cut to a whole one (a time before 0 towards 0, as a cast does it)
+        const __int128 scaled = static_cast<__int128>(pts) * index.time_base_num;
+        times.push_back(index.time_base_den ? static_cast<int64_t>(scaled / index.time_base_den) : 0);
+    }
+    return times;
+}
+
+} // namespace vsg::media

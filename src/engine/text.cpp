@@ -487,6 +487,11 @@ std::string text_of(const EventVideoComparison &e) {
     return out;
 }
 
+std::string text_of(const EventSubtitleFrame &e) {
+    return std::format("frame {} of {} ({} by {}, at {} ms) with {} drawn on it: {} piece(s)\n  written to {}", e.frame,
+                       e.frames, e.width, e.height, e.time_ms, e.subtitles, e.pieces, e.out);
+}
+
 std::string text_of(const EventFrameTable &e) {
     std::string out = std::format("{}\n  {}\n  first frame at {}, last at {}; index {}: {}", e.path, e.label,
                                   subtitle_time(e.first_ms), subtitle_time(e.last_ms),

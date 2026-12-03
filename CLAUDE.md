@@ -72,8 +72,10 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing, a video's frame index (ffms2), its
              pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
-             it) and its properties (ffprobe, mediainfo): the only module
-             that includes FFmpeg, ffms2 and zimg
+             it) and its properties (ffprobe, mediainfo), subtitles drawn
+             on a picture (libass called directly; which frame a time
+             means): the only module that includes FFmpeg, ffms2, zimg and
+             libass
 src/analysis/  the audio decode and the filters before correlation, which
              audio track is correlated, container delays, the correlation
              run over a file (windows, silence, results, summary), groups
@@ -163,8 +165,8 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   JSON header excepted, for worker messages). A step
   only decides which module calls to make and in what order. If code could be
   run by the command line without a job, it belongs in a module.
-- **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg, ffms2 and zimg
-  only in `src/media`, uchardet only in `src/subtitles`, PCRE2, expat,
+- **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg, ffms2, zimg and
+  libass only in `src/media`, uchardet only in `src/subtitles`, PCRE2, expat,
   enchant, OpenCV and zlib only in `src/ocr`.**
 - **Front ends never reach past the engine.** New behaviour is an engine call
   plus events; both front ends then get it.
@@ -280,7 +282,10 @@ host's, and so is enchant (the spell checker; `libenchant-2-dev`). torch is a
 pinned prebuilt package outside the repo. MKVToolNix is the installed
 MKVToolNix-Mod. Our `ffmpeg` is built with libass (and FreeType, FriBidi,
 HarfBuzz, fontconfig from `libs/`): it has the `ass` and `subtitles`
-filters; with SoXR (`libs/soxr`): `-resampler soxr`, for
+filters (use `ass`: this build's `subtitles` leaves a line out when a file
+has a line of no length, see the plan's later list); our own programs carry the same libass,
+as one object with private names (`FONT_BUNDLE`, `mk/fontlibs.mk`), for the
+style editor's preview; with SoXR (`libs/soxr`): `-resampler soxr`, for
 `analysis.use_soxr`; and with Rubberband (`libs/rubberband`): the
 `rubberband` filter, for the corrections to come. Tools of the host the build needs: nasm, pkg-config, cmake, meson,
 ninja, gperf, python3.

@@ -168,6 +168,30 @@ void clear_forced(EditorDoc &doc, int64_t line);
 // The lines the filter keeps, counted from 0: comments always.
 std::vector<int64_t> kept_lines(const EditorDoc &doc);
 
+// ---- what the lines table works out (events_table.py; the count line of
+// tabs/filtering_tab.py) ----
+
+// The lines that are on screen together with a line (its row is picked):
+// every other line that is no comment and starts before the line ends and
+// ends after it starts. None for a line that is not there.
+std::vector<int64_t> overlapping_lines(const Data &data, int64_t line);
+// Does a text hold a tag that makes a sign, a karaoke or an effect of it:
+// \pos( \move( \org( \fad( \fade( \t( \clip( \iclip( (spaces may
+// stand before the bracket), \k \kf \ko with a digit, \an1 to \an9,
+// \p1 to \p9; in any case of letters, as Python's re matches them (the
+// Kelvin sign is a k, the long s an s, the dotless i an i; a digit is any
+// decimal digit).
+bool has_effect_tags(const std::string &text);
+// "Flag excluded lines with effects": the lines the filter drops that hold
+// such a tag (a sign or a song that may be styled as dialogue), in order.
+std::vector<int64_t> flagged_lines(const EditorDoc &doc);
+// "Next": the first flagged line after the line picked (-1: none is
+// picked), from the top again after the last. -1 when none is flagged.
+int64_t next_flagged(const std::vector<int64_t> &flagged, int64_t picked);
+// The filter's count line: "Result: N events kept, M events removed
+// (total: T)" ("included" in include mode), comments left out of all three.
+std::string filter_said(const EditorDoc &doc);
+
 // The style changes: for every style, the values that are not the file's.
 std::vector<StylePatch> style_changes(const EditorDoc &doc);
 
