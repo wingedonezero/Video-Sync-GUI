@@ -61,7 +61,8 @@ src/cli/     command line          -+ and events
              window, laid out as its "Manual Track Selection", with a
              track's settings, a source's settings and the saved track
              names; the style editor: a preview that plays and steps by
-             frames, the track's lines, the Styles tab)
+             frames, the track's lines, the Styles, Filtering and Fonts
+             panels)
 src/engine/  commands, events, the GPU worker's launcher (for one task, or
              kept running for a task that takes many requests), a queue of
              jobs worked through, a job's shell (its folder, its log, its
@@ -70,13 +71,14 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              steps), a job's set-up and its layout as commands, a subtitle
              row's track made ready for the style editor (taken out once,
              then held in memory), the editor's preview kept open for one
-             picture after another
+             picture after another, the fonts of the user's fonts folder
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing, a video's frame index (ffms2), its
              pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
              it) and its properties (ffprobe, mediainfo), subtitles drawn
-             on a picture (libass called directly; which frame a time
-             means): the only module that includes FFmpeg, ffms2, zimg and
+             on a picture (libass called directly, with fonts of a folder
+             and single font files handed over from memory; which frame a
+             time means): the only module that includes FFmpeg, ffms2, zimg and
              libass
 src/analysis/  the audio decode and the filters before correlation, which
              audio track is correlated, container delays, the correlation
@@ -104,7 +106,8 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              widths and names, the file of a font by its name), what the
              style editor shows of a track (the rows of its lines table,
              its styles with their line counts) and the editor's document
-             (a style's controls, Reset, font replacements, the filter, the
+             (a style's controls, Reset, font replacements, the Fonts
+             panel's lists and what Apply makes of them, the filter, the
              three records it hands back; its steps as a file)
 src/ocr/     an image subtitle track into text: the OCR model's answer
              into lines and boxes, the lines checked against the picture's

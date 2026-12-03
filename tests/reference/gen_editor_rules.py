@@ -45,6 +45,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication, QDialog  # noqa: E402
 
 import edit_media  # noqa: E402
@@ -606,17 +607,117 @@ def table_cases() -> list[dict]:
     return out
 
 
+# ---- fonts: the Fonts tab ----
+
+USER_FONTS = ROOT / "tests" / "data" / "fonts" / "find"  # a fonts folder of the user's: made fonts, in subfolders too, one broken, two of one name
+FONT_STYLES = """Style: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1
+Style: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1
+Style: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1
+Style: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1
+"""
+FONT_ASS = HEAD + FONT_STYLES + EVENTS + "Dialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n"
+
+
+PANEL_FONTS = ROOT / "tests" / "data" / "editor_fonts"  # two fonts named with a bracket, made here
+
+
+def make_panel_fonts() -> None:
+    """Two fonts whose names hold " (": the made font "Test Sans" under other names (nothing else of it is changed, so the files come out the same every time)."""
+    from fontTools.ttLib import TTFont
+    PANEL_FONTS.mkdir(exist_ok=True)
+    for file, family, style, full in (("bracket.ttf", "Panel (Wide)", "Regular", "Panel (Wide)"), ("bracket_full.ttf", "Panel", "Bold", "Panel Bold (Display)")):
+        font = TTFont(str(ROOT / "tests" / "data" / "fonts" / "basic.ttf"), recalcTimestamp=False)
+        for record in font["name"].names:
+            text = {1: family, 2: style, 4: full}.get(record.nameID)
+            if text is not None:
+                record.string = text
+        font.save(str(PANEL_FONTS / file))
+
+
+def font_cases() -> list[dict]:
+    """The Fonts tab (the real widget): its rows, the fonts it offers, what is picked when the row has a replacement already, and what "Apply Replacements" makes
+    of the picks."""
+    from vsg_qt.subtitle_editor.tabs.fonts_tab import FontPreviewComboBox, FontsTab
+    alpha = str(USER_FONTS / "alpha.ttf")
+    make_panel_fonts()
+    cases = [
+        ("nothing picked", None, None, {}),
+        ("one font picked", None, None, {"Plain": "Find Alpha"}),
+        ("fonts of subfolders", None, None, {"Plain": "Find Beta Medium", "Signs": "Find Gamma"}),
+        ("a file that is no font, named by its file", None, None, {"Third": "broken"}),
+        ("opened with a replacement that is in the folder", {"Plain": {"original_font": "Arial", "new_font_name": "Find Alpha", "font_file_path": alpha}}, None, None),
+        ("... and one picked beside it", {"Plain": {"original_font": "Arial", "new_font_name": "Find Alpha", "font_file_path": alpha}}, None, {"Signs": "Find Gamma"}),
+        ("... and it is taken away again", {"Plain": {"original_font": "Arial", "new_font_name": "Find Alpha", "font_file_path": alpha}}, None, {"Plain": "(none)"}),
+        ("opened with a replacement that is in no file", {"Signs": {"original_font": "Open Sans", "new_font_name": "Somewhere Else", "font_file_path": "/gone/else.ttf"}},
+         None, None),
+        ("... and Apply keeps its name, without its file", {"Signs": {"original_font": "Open Sans", "new_font_name": "Somewhere Else", "font_file_path": "/gone/else.ttf"}},
+         None, {}),
+        ("opened with a replacement for a style the track has not", {"Ghost": {"original_font": "Arial", "new_font_name": "Find Alpha", "font_file_path": alpha}},
+         None, {"Plain": "Find Gamma"}),
+        ("opened with style changes: the row shows the file's font", None, {"Plain": {"fontname": "Typed Font"}}, {"Plain": "Find Alpha"}),
+        # a bracket in a name: a font of the folder keeps its whole name, a name that is in no file is cut at it
+        ("a family named with a bracket", None, None, {"Plain": "Panel (Wide)"}, PANEL_FONTS),
+        ("a full name with a bracket", None, None, {"Signs": "Panel Bold (Display)"}, PANEL_FONTS),
+        ("a replacement in no file, named with a bracket", {"Signs": {"original_font": "Open Sans", "new_font_name": "Elsewhere (Bold)", "font_file_path": None}},
+         None, {}),
+    ]
+    out = []
+    for number, (name, replacements, style_patch, picks, *other) in enumerate(cases):
+        folder = other[0] if other else USER_FONTS
+        path = write(f"fonts_{number}.ass", FONT_ASS)
+        state = EditorState(existing_style_patch=copy.deepcopy(style_patch) if style_patch else None)
+        assert state.load_subtitle(path, None)
+        tab = FontsTab()
+        tab.set_state(state)
+        tab.set_fonts_dir(None, user_fonts_dir=folder, temp_root=str(WORK))
+        tab.set_replacements(copy.deepcopy(replacements) if replacements else {})
+        table = tab._fonts_table
+        rows = [[table.item(r, c).text() for c in range(3)] for r in range(table.rowCount())]
+        combos = tab._font_combos
+        offered = {}
+        for style, combo in combos.items():
+            offered[style] = {"current": combo.currentText(),
+                              "choices": [{"shown": combo.itemText(i), "path": combo.itemData(i, Qt.ItemDataRole.UserRole),
+                                           "libass_name": (combo.itemData(i, FontPreviewComboBox.FontDataRole) or {}).get("family_name")}
+                                          for i in range(combo.count())]}
+        applied = None
+        if picks is not None:
+            for style, shown in picks.items():
+                index = combos[style].findText(shown)
+                assert index >= 0, (name, shown)
+                combos[style].setCurrentIndex(index)
+            tab._apply_replacements()
+            applied = copy.deepcopy(tab.get_replacements())
+        out.append(json.loads(json.dumps({"name": name, "text": FONT_ASS, "replacements": replacements or {}, "style_patch": style_patch or {}, "label": tab._folder_label.text(),
+                                          "rows": rows, "offered": offered, "picks": picks, "applied": applied,
+                                          **({"folder": folder.name} if other else {})}).replace(str(folder), "{FONTS}")))
+        state.cleanup()
+        tab.deleteLater()
+    # a folder that is not there
+    state = EditorState()
+    assert state.load_subtitle(write("fonts_none.ass", FONT_ASS), None)
+    tab = FontsTab()
+    tab.set_state(state)
+    tab.set_fonts_dir(None, user_fonts_dir=WORK / "no such folder", temp_root=str(WORK))
+    tab.set_replacements({})
+    out.append({"name": "no fonts folder", "text": FONT_ASS, "replacements": {}, "style_patch": {}, "label": tab._folder_label.text(),
+                "rows": [[tab._fonts_table.item(r, c).text() for c in range(3)] for r in range(tab._fonts_table.rowCount())],
+                "offered": {style: {"current": combo.currentText(), "choices": [{"shown": combo.itemText(i), "path": None, "libass_name": None} for i in range(combo.count())]}
+                            for style, combo in tab._font_combos.items()}, "picks": None, "applied": None, "missing_folder": True})
+    return out
+
+
 def main() -> None:
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True)
     manager = JobLayoutManager(str(WORK), log_callback=lambda message: None)
     data = {"forms": form_cases(), "sessions": session_cases(), "reopened": reopened_cases(), "rows": row_cases(), "pastes": paste_cases(),
-            "checks": check_cases(manager), "media_checks": media_check_cases(manager), "tables": table_cases()}
+            "checks": check_cases(manager), "media_checks": media_check_cases(manager), "tables": table_cases(), "fonts": font_cases()}
     out = ROOT / "tests" / "data" / "editor_rules.json"
     out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     steps = sum(len(case["steps"]) for case in data["sessions"])
     print(f"{out}: {sum(len(c['forms']) for c in data['forms'])} forms, {len(data['sessions'])} sessions ({steps} steps), {len(data['reopened'])} reopened, "
-          f"{len(data['rows'])} rows, {len(data['pastes'])} pastes, {len(data['checks'])} + {len(data['media_checks'])} checks, {len(data['tables'])} tables")
+          f"{len(data['rows'])} rows, {len(data['pastes'])} pastes, {len(data['checks'])} + {len(data['media_checks'])} checks, {len(data['tables'])} tables, {len(data['fonts'])} font panels")
 
 
 if __name__ == "__main__":

@@ -43,6 +43,8 @@ DATA = Path(__file__).parent / "data" / "editor_rules.json"
 REFERENCE = json.loads(DATA.read_text(encoding="utf-8"))
 FORMS, SESSIONS, REOPENED, ROWS, PASTES, CHECKS, MEDIA_CHECKS = (REFERENCE[k] for k in ("forms", "sessions", "reopened", "rows", "pastes", "checks", "media_checks"))
 TABLES = REFERENCE["tables"]
+FONTS = REFERENCE["fonts"]
+USER_FONTS = ROOT / "tests" / "data" / "fonts" / "find"  # a fonts folder of the user's: made fonts, in subfolders too
 
 NO_SUCH_ROW, NOT_FOR_TYPE, STEP_REFUSED, EDITS_REFUSED = 578, 579, 595, 596
 # the styles the lines of edit_media's full.ass use, once it is a track of a Matroska file (sorted as Python sorts)
@@ -51,7 +53,7 @@ USED_IN_FULL = sorted(["Default", "Signs", "OP Romaji", "Ünïcödé 字幕", "M
 
 @pytest.fixture(scope="module")
 def native():
-    out = subprocess.run([str(VSG_UNIT), "editor-rules", str(DATA)], capture_output=True, text=True, timeout=600)
+    out = subprocess.run([str(VSG_UNIT), "editor-rules", str(DATA), str(USER_FONTS)], capture_output=True, text=True, timeout=600)
     assert out.returncode == 0, out.stderr[-3000:]
     assert out.stderr == ""
     return json.loads(out.stdout)
@@ -68,7 +70,7 @@ def media(tmp_path_factory) -> Path:
 
 def test_the_reference_is_whole():
     assert sum(len(c["forms"]) for c in FORMS) == 15 and len(SESSIONS) == 56 and sum(len(s["steps"]) for s in SESSIONS) == 334
-    assert len(ROWS) == 96 and len(PASTES) == 16 and len(CHECKS) == 26 and len(MEDIA_CHECKS) == 5 and len(TABLES) == 32
+    assert len(ROWS) == 96 and len(PASTES) == 16 and len(CHECKS) == 26 and len(MEDIA_CHECKS) == 5 and len(TABLES) == 32 and len(FONTS) == 15
 
 
 @pytest.mark.parametrize("index", range(len(FORMS)), ids=lambda i: FORMS[i]["name"])
@@ -200,6 +202,70 @@ def test_the_tables_cover_the_effect_tags():
     assert marked["{\\\u212a5}a"] and marked["{\\po\u017f(1,2)}a"] and marked["{\\\u0131clip(1,2,3,4)}a"] and marked["{\\k\u0663}a"]
     assert not marked["{\\an0}a"] and not marked["{\\p0}a"] and not marked["{\\pos}a"] and not marked["pos(1,2) with no backslash"]
     assert any(t["flagged"] for t in TABLES) and any(not t["flagged"] for t in TABLES) and any(o for t in TABLES for o in t["overlaps"])
+
+
+# ---- the Fonts panel ----
+
+def in_ties(choices: list[dict]) -> list:
+    """A list's entries in an order that is the same for both apps: fonts of one name are in the order the folder is read in, which is each app's own."""
+    return sorted((c["shown"].lower() if c["shown"] != "(none)" else "", c["path"] or "", c["libass_name"] or "") for c in choices)
+
+
+@pytest.mark.parametrize("index", range(len(FONTS)), ids=lambda i: FONTS[i]["name"].replace(" ", "_"))
+def test_the_fonts_panel_offers_and_applies_what_the_python_tab_does(native, index):
+    want, got = FONTS[index], native["fonts"][index]
+    assert got["rows"] == want["rows"]
+    assert list(got["offered"]) == list(want["offered"])
+    for style, offered in want["offered"].items():
+        mine = got["offered"][style]
+        assert mine["current"] == offered["current"], style
+        assert [c["shown"] for c in mine["choices"]][0] == "(none)"
+        if want.get("missing_folder"):
+            assert [c["shown"] for c in mine["choices"]] == [c["shown"] for c in offered["choices"]] == ["(none)"]
+            continue
+        assert in_ties(mine["choices"]) == in_ties(offered["choices"]), style
+        if "folder" in want:
+            # (no two fonts of one family's name there: the order is Python's, by the family's name and not by what is shown)
+            assert [c["shown"] for c in mine["choices"]] == [c["shown"] for c in offered["choices"]]
+            continue
+        # by the family's name in small letters, "(none)" first
+        names = [c["shown"].lower() for c in mine["choices"][1:len(in_ties(FONTS[0]["offered"]["Plain"]["choices"]))]]
+        assert names == sorted(names)
+    assert got.get("applied") == want["applied"]
+
+
+def test_the_fonts_command_lists_a_folder_as_the_python_tab_does(config, tmp_path):
+    """vsg fonts: the folder's fonts and the list the panel offers of them (the reference: the Python tab's own lists)."""
+    offered = FONTS[0]["offered"]["Plain"]["choices"]
+    run = vsg(config, "fonts", str(USER_FONTS))
+    assert run.status == "ok"
+    event = run.one("fonts")
+    assert event["there"] is True and event["folder"] == str(USER_FONTS)
+    assert [c["shown"] for c in event["choices"]] == [c["shown"] for c in offered]
+    assert [c["libass_name"] for c in event["choices"]] == [c["libass_name"] or "" for c in offered]
+    # (fonts of one name: Python lists them in the file system's order, we by their paths)
+    assert sorted(c["path"] for c in event["choices"]) == sorted((c["path"] or "").replace("{FONTS}", str(USER_FONTS)) for c in offered)
+    assert sorted(f["path"] for f in event["fonts"]) == sorted(c["path"] for c in event["choices"][1:])
+    # the folder of the settings when none is named; a folder that is not there has no font
+    assert vsg(config, "--set", f"fonts.directory={USER_FONTS}", "fonts").one("fonts")["choices"] == event["choices"]
+    missing = vsg(config, "fonts", str(tmp_path / "none")).one("fonts")
+    assert missing["there"] is False and missing["fonts"] == [] and [c["shown"] for c in missing["choices"]] == ["(none)"]
+
+
+def test_the_fonts_cases_cover_the_panel():
+    first = FONTS[0]
+    assert first["rows"] == [["1", "Plain", "Arial"], ["2", "Signs", "Open Sans"], ["3", "Third", "Find Alpha"]]  # a style that names no font has no row
+    shown = [c["shown"] for c in first["offered"]["Plain"]["choices"]]
+    assert shown == ["(none)", "broken", "Find Alpha", "Find Beta Medium", "Find Gamma", "Find Twin", "Find Twin"]
+    kept = next(c for c in FONTS if c["name"].startswith("... and Apply keeps its name"))
+    assert kept["applied"] == {"Signs": {"original_font": "Open Sans", "new_font_name": "Somewhere Else", "font_file_path": None}}
+    assert sum(1 for c in FONTS if c["applied"] is not None) >= 7 and FONTS[-1]["missing_folder"] is True
+    # a bracket in a name: a font of the folder keeps its whole name (the family's, or the full one), a name that is in no file is cut at it
+    by_name = {c["name"]: c for c in FONTS}
+    assert by_name["a family named with a bracket"]["applied"]["Plain"]["new_font_name"] == "Panel (Wide)"
+    assert by_name["a full name with a bracket"]["applied"]["Signs"]["new_font_name"] == "Panel Bold (Display)"
+    assert by_name["a replacement in no file, named with a bracket"]["applied"]["Signs"] == {
+        "original_font": "Open Sans", "new_font_name": "Elsewhere", "font_file_path": None}
 
 
 # ---- through the commands, on made files ----

@@ -13,6 +13,7 @@
 #include "media/subtitle_draw.h"
 #include "subtitles/editor.h"
 #include "subtitles/files.h"
+#include "subtitles/font_file.h"
 
 namespace vsg::editor {
 
@@ -20,6 +21,9 @@ using subtitles::EditorDoc;   // a track with what is changed in it
 using subtitles::EditorLine;  // one row of the lines table
 using subtitles::EditorStyle; // a style with its line count and colours
 using subtitles::EditorView;  // what the table and the lists show of a track
+using subtitles::FontChoice;  // one entry of a style's list of fonts
+using subtitles::FontFile;    // a font file of the user's fonts folder, with its names
+using subtitles::FontRow;     // one row of the Fonts panel: a style, its font, its list
 using subtitles::StyleForm;   // what the Styles tab's controls hold for a style
 
 using subtitles::apply_editor_step;      // one thing done in the editor (a JSON object: a control set, Reset, ...)
@@ -29,9 +33,12 @@ using subtitles::filter_config_json;     // the three records the editor hands b
 using subtitles::filter_said;            // the filter's count line
 using subtitles::flagged_lines;          // the lines the filter drops that hold an effect tag
 using subtitles::font_replacements_json; // ...
+using subtitles::font_rows;              // the Fonts panel's rows
 using subtitles::kept_lines;             // the lines the filter keeps
 using subtitles::next_flagged;           // "Next": the flagged line after the one picked
 using subtitles::overlapping_lines;      // the lines on screen together with a line
+using subtitles::picked_fonts;           // "Apply Replacements": the rows' picks as replacements
+using subtitles::replacement_font_files; // the font files the preview draws the replacements with
 using subtitles::style_changes;          // the values that are not the file's
 using subtitles::style_form;             // a style in the controls
 using subtitles::style_patch_json;       // ...

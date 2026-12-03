@@ -254,7 +254,8 @@ class Engine {
         // laid out in turn, as a player does it), not gone to directly: a
         // line keeps the place it was given while it stays on screen.
         std::optional<int64_t> play_from;
-        std::string fonts_folder; // fonts beside the machine's own; empty for none
+        std::string fonts_folder;            // fonts beside the machine's own; empty for none
+        std::vector<std::string> font_files; // single font files beside those (a style's replacement font)
     };
     Status sub_frame(const SubFrame &work);
     // Where the videos' frame indexes are kept: "vs_indexes" under the work
@@ -278,9 +279,16 @@ class Engine {
     };
     struct PreviewShow {
         std::optional<std::string> script;
+        // The single font files the script is drawn with from now on (the
+        // fonts put in a style's place), given when they changed.
+        std::optional<std::vector<std::string>> font_files;
         int64_t frame = 0;
         bool played = false;
     };
+    // The fonts of a folder (empty: the user's fonts folder, by the
+    // settings), each with its names, and the list the editor's Fonts panel
+    // offers of them. An EventFonts.
+    Status fonts(const std::string &folder = {});
     Status preview_open(const PreviewOpen &work);
     Status preview_show(const PreviewShow &work);
     Status preview_close();

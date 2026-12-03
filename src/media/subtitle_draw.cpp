@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstring>
 #include <format>
+#include <fstream>
+#include <iterator>
 
 extern "C" {
 #include <ass/ass.h>
@@ -48,7 +50,8 @@ SubtitleDrawer::SubtitleDrawer(SubtitleDrawer &&) noexcept = default;
 SubtitleDrawer &SubtitleDrawer::operator=(SubtitleDrawer &&) noexcept = default;
 SubtitleDrawer::~SubtitleDrawer() = default;
 
-Result<SubtitleDrawer> SubtitleDrawer::make(int width, int height, const std::string &fonts_folder) {
+Result<SubtitleDrawer> SubtitleDrawer::make(int width, int height, const std::string &fonts_folder,
+                                            const std::vector<std::string> &font_files) {
     if (width <= 0 || height <= 0)
         return fail(Msg::SubtitleDrawFailed, std::format("a picture of {} by {} cannot be drawn on", width, height));
     auto impl = std::make_unique<Impl>();
@@ -59,6 +62,15 @@ Result<SubtitleDrawer> SubtitleDrawer::make(int width, int height, const std::st
     ass_set_message_cb(impl->library, said, nullptr);
     if (!fonts_folder.empty()) ass_set_fonts_dir(impl->library, fonts_folder.c_str());
     ass_set_extract_fonts(impl->library, 1); // fonts a script carries in itself are used
+    // single font files, from memory (libass keeps a copy of its own)
+    for (const std::string &file : font_files) {
+        std::ifstream in(file, std::ios::binary);
+        const std::string bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        if (!in || bytes.empty()) continue;
+        const size_t slash = file.find_last_of('/');
+        const std::string name = slash == std::string::npos ? file : file.substr(slash + 1);
+        ass_add_font(impl->library, name.c_str(), bytes.data(), static_cast<int>(bytes.size()));
+    }
     impl->renderer = ass_renderer_init(impl->library);
     if (!impl->renderer) return fail(Msg::SubtitleDrawFailed, "libass could not start its renderer");
     ass_set_frame_size(impl->renderer, width, height);

@@ -81,6 +81,7 @@ Started 2026-11-13.
 | GUI, step 12 (the job's set-up, part 8c). A frame with subtitles drawn on it, and what the lines table works out (`src/media/subtitle_draw`; `src/subtitles/editor`; `src/engine/edit.cpp`; `mk/fontlibs.mk`) | `SubtitleDrawer`: a script (an ASS file's text, from memory) laid out by libass, called directly, and its pieces put on an RGB picture as FFmpeg's filter puts them (`blend_mask`: `ff_blend_mask` for 8-bit pictures); `pass` for a frame that is played past (libass keeps a line where it put it while the line stays on screen). Which frame a time means: `frame_shown_at`, `first_frame_from` (where a line that starts then is first seen), on the frame index's times in whole milliseconds. `vsg sub-frame <video> <subtitle file> <out.png>` (`--frame`, `--time`, `--start`, `--play-from`, `--fonts`; `Engine::sub_frame`, `EventSubtitleFrame`); the video's frame index is kept in `vs_indexes` under the work folder, as in the Python app. libass and the font libraries under it are now in our programs too, joined into one object whose inner names are private (`FONT_BUNDLE`), so that they meet neither OpenCV's own FreeType and HarfBuzz nor the machine's, which Qt loads. For the lines table: `overlapping_lines`, `has_effect_tags`, `flagged_lines`, `next_flagged`, `filter_said`. **The picture: the same bytes as our `ffmpeg` gives with its `ass` filter**, on a video whose pictures are RGB as stored, for 10 frames gone to directly (ffmpeg seeking to the frame) and 5 played to (ffmpeg run from the start): plain and stacked lines, a fading sign, a half see-through drawing, a turned line running off the picture, a boxed line, karaoke, a line left of the picture, and a line in a font that only the fonts folder gives (the machine's own FFmpeg 7.1 gave the same bytes on the frame it was tried on). The cutting of a piece at the picture's edge, which libass never asks for, on 8 made pieces. **The table: same as the Python app's own table and state** on 32 tables (overlaps of every line, 40 texts for the effect tags, the flagged lines, "Next" from every line, the count line) |
 | GUI, step 13 (the job's set-up, part 8d). The style editor's window: preview, lines, Styles tab (`src/gui/StyleEditorDialog`, `SetupDialog`, `MainWindow`; `src/engine/preview.cpp`, `engine/editor.h`) | A subtitle row's "Style Editor..." asks the engine for the row's track (`edit_row`, into a folder of this set-up window's visit) and opens the editor on it: the preview on the left (Play, one frame back and one frame on, a slider, the time and the frame number), the panel on the right (Styles; Filtering and Fonts are there, switched off), the lines table below with its characters-per-second colours. A click on a line shows the first frame the line is on, picks its style and marks the lines on screen with it. A changed control is a step of the editor done by the engine's rule (`apply_editor_step`), the controls then show what the document holds, and the preview is drawn again from memory. OK puts the three records on the row (`set_style_edits`); Cancel leaves the row. "Copy Style Edits" and "Paste Style Edits" in a row's menu. The preview's pictures come from a session the engine keeps open while the window is (`Engine::preview_open`, `preview_show`, `preview_close`; `EventPreview`, `EventPreviewFrame`): a frame that is played to is laid out after those before it, a frame that is gone to afresh. What the editor took out of the files goes when the set-up window closes (`edit_close`); the frame index stays. **The picture in the window is, byte for byte, what `vsg sub-frame` draws** for the document's script and the frame, gone to and played to; the lines, styles and controls are what `vsg edit-track` gives, and the style changes OK saves are those of the same steps done by `vsg --steps`. On a real episode (1440 by 1080, 10-bit HEVC, 3,157 lines, debug build): 7 s to open the first time (the frames indexed), under 2 s after that, and playing at full speed (122 frames in 5 s, none left out) |
 | GUI, step 14 (the job's set-up, part 8e). The style editor's Filtering panel (`src/gui/StyleEditorDialog`, `SetupDialog`) | The panel where a signs track is told which lines it keeps: include or exclude, a tick for every style with its line count, Select All and Select None, the count line ("Result: N events kept, M events removed"). "Preview filter in events table" greys the lines the filter drops; "Flag excluded lines with effects" puts ⚠️ on the dropped lines that hold an effect tag, says how many there are, and "Next ▶" goes from one to the next. A line's own menu in the table: "Force include (keep)", "Force exclude (remove)", "Clear filter override" ("Change style..." is there, switched off until its part). The style of the picked line is in bold in the list. "Edit Generated Track..." in a signs row's menu opens the editor on this panel; OK puts the filter on the row, which is then "Generated" and says what it keeps, and the styles its source uses are kept with it for the queue's check. Every change is the engine's step (`apply_editor_step`); what the table marks is the engine's (`kept_lines`, `flagged_lines`, `next_flagged`, `filter_said`). **Same as `vsg --steps ... edit-track` for the same steps**: the lines kept and flagged, the count line and the filter that is saved, on the made files |
+| GUI, step 15 (the job's set-up, part 8f). The style editor's Fonts panel (`src/gui/StyleEditorDialog`; `src/subtitles/editor`: `font_choices`, `font_rows`, `picked_fonts`, `replacement_font_files`; `src/engine/preview`: `Engine::fonts`; `src/media/subtitle_draw`) | The panel that puts another font in a style's place: a row for every style that names a font (the font the file has for it), each with a list of the fonts of the user's fonts folder, every entry drawn in its own typeface; "Apply Replacements" makes the picks the document's (a pick alone changes nothing), "Refresh Fonts" reads the folder again, "Clear All" takes every replacement away. The preview is then drawn with the replacement fonts: their files are read and handed to libass from memory, nothing is copied anywhere. OK puts the replacements on the row ("Styled \| Fonts: 1") and into the layout. New commands and options: `vsg fonts [<folder>]` (the folder's fonts and the list the panel offers), `vsg sub-frame --font-file <file>` (may be given more than once), `preview_fonts` in `edit-track`'s answer. **Same as the Python tab** for what the lists offer, which entry a style with a replacement shows and what Apply hands back: 15 cases run on Python's own `FontsTab` (`tests/reference/gen_editor_rules.py`, the made fonts of `tests/data/fonts/find` and two named with a bracket, `tests/data/editor_fonts`). **Same as our ffmpeg's `ass` filter, byte for byte**, for a script drawn with a single font file against the same font in a fonts folder; **the window's picture is `vsg sub-frame`'s byte for byte** after Apply, after Clear All and when a row with a replacement is opened again. 30 of 30 deliberate breaks were caught by a test. Not checked by a test: how a dropped-down list is drawn (looked at in a picture: each font in its own typeface), and the words "Fonts folder: (not set)" in the window (the default fonts folder is always there; `vsg fonts` on a folder that is not there is tested) |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -396,7 +397,7 @@ drawing on a made file, and where and in what colour the text is.
 | 8c | ~~The picture with subtitles~~ **done 2026-12-03** | the `src/media` call above and a command that writes one frame as a picture; what the lines table shows that is worked out (overlaps, characters per second, lines with effects) |
 | 8d | ~~The editor window: preview, lines, Styles tab~~ **done 2026-12-03** | opened by "Style Editor..."; play, slider, the time, one frame back and one frame on (new: the maintainer's wish), a click on a line shows its frame; the Styles tab with the colour picker and Reset; OK puts the style changes on the row. "Copy / Paste Style Edits" in the row's menu |
 | 8e | ~~The Filtering tab~~ **done 2026-12-03** | the tab, the greyed lines, the flagged lines and "Next", the table's menu; "Edit Generated Track..."; a signs track's "still to be configured" mark goes when its filter is set |
-| 8f | The Fonts tab | the styles' fonts, the user's fonts folder as the list (each in its typeface), Apply, Refresh, Clear All; the preview draws with the replacement |
+| 8f | ~~The Fonts tab~~ **done 2026-12-03** | the styles' fonts, the user's fonts folder as the list (each in its typeface), Apply, Refresh, Clear All; the preview draws with the replacement |
 | 8g | Favourite colours, Resample, Strip Tags, Change style | the favourites' file with its command and the "Manage Favorite Colors" window; the Resample window (kept beside the Rescale tick: to a typed size); the two line edits. First a run of the Python app on a real file, to see what of the three arrives in the output; how Resample's result is saved so that it does, and the ruling on the other two, follow from it |
 | 8h | Image tracks | the OCR run before the editor opens (progress and Stop on the main window's ways, kept while the set-up is open), the "OCR is needed" refusal |
 
@@ -1616,6 +1617,26 @@ a mistake or a doubtful choice. None is changed without a decision.
     compares them (the Kelvin sign is a k, the long s an s, the dotless
     i an i; a digit is any decimal digit). `\frz`, `\blur`, `\K` with
     no digit and `\an0` are none.
+156. **The Fonts tab's lists.** "(none)" first, then every font file of
+    the user's fonts folder (subfolders too) by its family's name in
+    small letters. A font is shown by its full name when that differs
+    from the family's, else by the family's name, with its style in
+    brackets when that is not "Regular"; the script is given the full
+    name in the first case and the family's in the second. A file that
+    cannot be read as a font is in the list, named by its file. A style
+    has a row when the file names a font for it; the row shows that font,
+    not one typed in the Styles tab.
+157. **A replacement whose font is in no file of the folder gets an entry
+    of its own in its style's list** (the name alone), and Apply then
+    hands it back with its name and without a file: a replacement made
+    with another fonts folder loses its file when Apply is pressed with
+    that entry still picked. Such a name is cut at its first " (" then
+    ("Elsewhere (Bold)" comes back as "Elsewhere"); a font of the folder
+    keeps its whole name, brackets and all.
+158. **A font picked in a list is nothing until "Apply Replacements"**,
+    and "Refresh Fonts" puts every list back to what is applied. Apply
+    makes the replacements anew from the lists: one that a style of the
+    file no longer has a row for is gone.
 
 ### Fixed here: the Python app is wrong
 
@@ -1979,8 +2000,22 @@ that's fine").
     frames are left out so that the time stays true (they are still laid
     out, so a line keeps its place); the Python player shows every frame
     and falls behind.
-  - The Fonts panel, Resample, Strip Tags, "Change style..." and the
-    favourite colours are there and switched off until their parts.
+  - Resample, Strip Tags, "Change style..." and the favourite colours
+    are there and switched off until their parts.
+  - The Fonts panel shows a style's replacement again by the
+    replacement's own file. The Python tab takes the first entry whose
+    name starts with the replacement's name: of two fonts of one name it
+    shows the first whichever was picked, and a "Bold" can come back as
+    the "Bold Italic" listed before it; the next Apply then saves that
+    other font.
+  - No font file is copied for the preview. The Python tab copies a
+    picked font's file into the folder of the track's own fonts at
+    Apply; here the files the document's replacements name are read and
+    given to libass from memory whenever they change, also when a row
+    that has replacements is opened.
+  - Every entry of a list is drawn with its file's own member of its
+    family (a Medium as Medium, a Bold as Bold); the Python tab draws
+    every file of a family with the family's first font.
   - "Edit Generated Track..." opens the editor on its Filtering panel
     (the Python entry opens it on Styles, like the row's button).
   - What the table shows of the filter follows the filter: the ⚠️ marks,

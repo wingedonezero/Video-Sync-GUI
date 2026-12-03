@@ -195,11 +195,13 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
         askPreview([host = host_, video, fonts] { host->runPreviewOpen(video, fonts); });
     });
     connect(previewLink_, &PreviewLink::showAsked, this,
-            [this](const QString &script, bool withScript, qlonglong frame, bool played) {
-                askPreview([host = host_, script, withScript, frame, played] {
-                    host->runPreviewShow(script, withScript, frame, played);
+            [this](const QString &script, bool withScript, const QStringList &fontFiles, bool withFonts,
+                   qlonglong frame, bool played) {
+                askPreview([host = host_, script, withScript, fontFiles, withFonts, frame, played] {
+                    host->runPreviewShow(script, withScript, fontFiles, withFonts, frame, played);
                 });
             });
+    connect(previewLink_, &PreviewLink::fontsAsked, this, [this] { askPreview([host = host_] { host->runFonts(); }); });
     connect(previewLink_, &PreviewLink::closeAsked, this,
             [this] { askPreview([host = host_] { host->runPreviewClose(); }); });
     namesLink_ = new TrackNamesLink(this);
@@ -421,6 +423,10 @@ void MainWindow::onEvent(const vsg::Event &event) {
         Q_EMIT previewLink_->opened(*preview);
         // (the line in the log, below)
     }
+    if (const auto *fonts = std::get_if<vsg::EventFonts>(&event)) {
+        Q_EMIT previewLink_->fontsArrived(*fonts); // the editor's Fonts panel lists them
+        return;
+    }
     if (const auto *picture = std::get_if<vsg::EventPreviewFrame>(&event)) {
         Q_EMIT previewLink_->shown(*picture); // the editor shows it
         return;
@@ -460,12 +466,13 @@ void MainWindow::onEvent(const vsg::Event &event) {
     }
 
     if (const auto *result = std::get_if<vsg::EventResult>(&event);
-        result && (result->command.starts_with("preview-") || result->command == "edit-close")) {
+        result &&
+        (result->command.starts_with("preview-") || result->command == "edit-close" || result->command == "fonts")) {
         // the style editor's own commands: not the window's "Working…", and no line unless one failed
         if (previewPending_ > 0) --previewPending_;
         if (result->status != vsg::Status::Ok) {
             if (!line.empty()) appendLine(text(line), vsg::LogLevel::Error);
-            if (result->command != "edit-close")
+            if (result->command.starts_with("preview-"))
                 Q_EMIT previewLink_->failed(errors_.isEmpty() ? text(line) : errors_.last());
         }
         errors_.clear();

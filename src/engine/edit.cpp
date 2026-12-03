@@ -141,6 +141,7 @@ Result<EventEditTrack> Engine::ready_track(const EditTrack &work) {
     out.script = std::move(*script);
     out.style_patch = subtitles::style_patch_json(subtitles::style_changes(out.doc));
     out.font_replacements = subtitles::font_replacements_json(out.doc.fonts);
+    out.preview_fonts = subtitles::replacement_font_files(out.doc);
     out.filter_config = subtitles::filter_config_json(out.doc.filter);
     out.kept_lines = subtitles::kept_lines(out.doc);
     out.flagged_lines = subtitles::flagged_lines(out.doc);
@@ -309,7 +310,7 @@ Status Engine::sub_frame(const SubFrame &work) {
 
     media::RgbFrame picture;
     if (const auto read = reader->read_rgb(frame, picture); !read) return failed(read.error());
-    auto drawer = media::SubtitleDrawer::make(picture.width, picture.height, work.fonts_folder);
+    auto drawer = media::SubtitleDrawer::make(picture.width, picture.height, work.fonts_folder, work.font_files);
     if (!drawer) return failed(drawer.error());
     if (auto set = drawer->set_script(*script); !set) return failed(set.error());
     if (work.play_from)

@@ -199,6 +199,23 @@ def test_the_fonts_folder_decides_the_font(media, config, tmp_path):
     assert with_folder == by_ffmpeg(media, 12, "script.ass")
 
 
+def test_a_single_font_file_is_drawn_with_as_a_fonts_folder_is(media, config, tmp_path):
+    """--font-file: a font handed to libass from memory (the style editor's replacement fonts), with no folder at all."""
+    _, with_folder = ours(media, config, tmp_path, "--frame", "12")
+    _, without = ours(media, config, tmp_path, "--frame", "12", fonts=False)
+    run, with_file = ours(media, config, tmp_path, "--frame", "12", "--font-file", str(FOLDER_FONT), fonts=False)
+    assert run.status == "ok" and with_file == with_folder == by_ffmpeg(media, 12, "script.ass") and with_file != without
+    # more than one, and beside a folder; a file that is no font, or is not there, is passed over
+    other = ROOT / "tests" / "data" / "fonts" / "find" / "alpha.ttf"
+    for files in ([other, FOLDER_FONT], [FOLDER_FONT, other], [ROOT / "tests" / "data" / "fonts" / "empty.ttf", ROOT / "tests" / "data" / "fonts" / "find" / "broken.ttf", tmp_path / "none.ttf", FOLDER_FONT]):
+        run, both = ours(media, config, tmp_path, "--frame", "12", *[o for f in files for o in ("--font-file", str(f))], fonts=False)
+        assert run.status == "ok" and both == with_folder, files
+    run, alone = ours(media, config, tmp_path, "--frame", "12", "--font-file", str(tmp_path / "none.ttf"), fonts=False)
+    assert run.status == "ok" and alone == without
+    run, beside = ours(media, config, tmp_path, "--frame", "12", "--font-file", str(other))
+    assert run.status == "ok" and beside == with_folder
+
+
 def test_a_piece_is_cut_to_the_picture():
     """libass hands over pieces that are inside the picture already; the cutting is FFmpeg's, kept, and checked here on its own: a piece that hangs over each
     edge is drawn where it is, cut, by the blend's own arithmetic."""

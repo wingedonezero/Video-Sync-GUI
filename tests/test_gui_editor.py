@@ -17,6 +17,7 @@ The files are the made ones of tests/reference/edit_media.py."""
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -44,7 +45,17 @@ def temp(work: Path) -> list[str]:
     return ["--set", f"paths.temp_root={work / 'temp'}", "--set", f"paths.output_folder={work / 'out'}"]
 
 
-def window(work: Path, steps: list[dict]) -> list[dict]:
+@pytest.fixture(scope="module")
+def fonts(tmp_path_factory) -> Path:
+    """A fonts folder of the user's: made fonts, some in subfolders, two of one name, a file that is no font, and "Test Sans" (no machine has it)."""
+    folder = tmp_path_factory.mktemp("gui_editor_fonts") / "fonts"
+    shutil.copytree(ROOT / "tests" / "data" / "fonts" / "find", folder)
+    for name in ("basic.ttf", "medium.ttf"):
+        shutil.copy(ROOT / "tests" / "data" / "fonts" / name, folder / name)
+    return folder
+
+
+def window(work: Path, steps: list[dict], fonts: Path | None = None) -> list[dict]:
     work.mkdir(parents=True, exist_ok=True)
     states = 0
     for step in steps:
@@ -53,7 +64,8 @@ def window(work: Path, steps: list[dict]) -> list[dict]:
             states += 1
     script = work / "steps.json"
     script.write_text(json.dumps(steps), encoding="utf-8")
-    done = subprocess.run([str(VSG_GUI), "--config", str(work / "vsg.toml"), *temp(work), "--test-script", str(script)], capture_output=True, text=True, timeout=600,
+    folder = ["--set", f"fonts.directory={fonts}"] if fonts else []
+    done = subprocess.run([str(VSG_GUI), "--config", str(work / "vsg.toml"), *temp(work), *folder, "--test-script", str(script)], capture_output=True, text=True, timeout=600,
                           env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
     assert done.returncode == 0, done.stderr[-3000:]
     return [json.loads((work / f"state{i}.json").read_text(encoding="utf-8")) for i in range(states)]
@@ -81,7 +93,7 @@ def pixels(picture: Path) -> bytes:
 
 def by_command(media: Path, work: Path, steps: list[dict], *frame: str, track: int = 1, file: Path | None = None, video: str = "subs.mkv") -> tuple[dict, bytes]:
     """What `vsg edit-track` gives for the track (a track of subs.mkv, or a subtitle file) after these editor steps, and the frame `vsg sub-frame` draws of its
-    script on the video (with the fonts the track's file carries, as the editor has them)."""
+    script on the video (with the fonts the track's file carries and the fonts put in styles' places, as the editor has them)."""
     work.mkdir(parents=True, exist_ok=True)
     config = work / "vsg.toml"
     steps_file = work / "steps_cli.json"
@@ -93,7 +105,8 @@ def by_command(media: Path, work: Path, steps: list[dict], *frame: str, track: i
     script = work / "script.ass"
     script.write_bytes(event["script"].encode("utf-8"))
     out = work / "cli.png"
-    drawn = vsg(config, *temp(work), "--fonts", event["fonts_folder"], *frame, "sub-frame", str(media / video), str(script), str(out))
+    replacements = [option for file in event["preview_fonts"] for option in ("--font-file", file)]
+    drawn = vsg(config, *temp(work), "--fonts", event["fonts_folder"], *replacements, *frame, "sub-frame", str(media / video), str(script), str(out))
     assert drawn.status == "ok", drawn.events[-3:]
     return event, pixels(out)
 
@@ -113,7 +126,7 @@ def test_the_editor_opens_on_a_rows_track(media, tmp_path):
     assert (form["fontname"], form["fontsize"], form["bold"], form["italic"], form["outline"], form["shadow"]) == ("Open Sans Semibold", 52.5, True, False, 2.4, 1)
     assert (form["marginl"], form["marginr"], form["marginv"], form["primarycolor"], form["backcolor"]) == (60, 60, 45, "#FFFFFFFF", "#7F000000")
     assert editor["panel"] == "Styles"
-    assert editor["panels"] == [{"name": "Styles", "enabled": True}, {"name": "Filtering", "enabled": True}, {"name": "Fonts", "enabled": False}]
+    assert editor["panels"] == [{"name": "Styles", "enabled": True}, {"name": "Filtering", "enabled": True}, {"name": "Fonts", "enabled": True}]
     # the preview: the first frame, as the command draws it
     assert (editor["frame"], editor["frames"], editor["picture"]) == (0, FRAMES, {"width": WIDTH, "height": HEIGHT})
     assert editor["time"] == "0:00:00.00 / 0:00:01.95   Frame 0 / 47" and editor["playing"] is False and editor["play"] == "Play"
@@ -264,7 +277,7 @@ def test_the_filtering_panel_is_where_a_signs_track_is_set_up(media, tmp_path):
     event, _ = by_command(media, tmp_path / "c", [], "--frame", "0")
     editor = opened_on["style_editor"]
     assert editor["panel"] == "Filtering" and editor["lines"] == 17
-    assert editor["panels"] == [{"name": "Styles", "enabled": True}, {"name": "Filtering", "enabled": True}, {"name": "Fonts", "enabled": False}]
+    assert editor["panels"] == [{"name": "Styles", "enabled": True}, {"name": "Filtering", "enabled": True}, {"name": "Fonts", "enabled": True}]
     assert filter_of(opened_on)["mode"] == "exclude"
     assert [t["label"] for t in filter_of(opened_on)["styles"]] == [f"{s['name']} ({s['lines']} lines)" for s in event["styles"]]
     assert not any(t["on"] for t in filter_of(opened_on)["styles"])
@@ -364,3 +377,139 @@ def test_what_the_editor_took_out_goes_when_the_set_up_closes(media, tmp_path):
     other = tmp_path / "x"
     window(other, [*opened(media, 1), {"do": "setup-style", "row": 1}, {"do": "editor-cancel"}, {"do": "close"}])
     assert [path for path in (other / "temp" / "style_editor").rglob("*") if path.is_file()] == []
+
+
+# ---------------------------------------------------------------- the Fonts panel
+
+FONTS_PANEL = {"do": "editor-panel", "name": "Fonts"}
+
+
+def pick_font(style: str, **entry) -> dict:
+    return {"do": "editor-font", "style": style, **entry}
+
+
+def replaced(style: str, original: str, name: str, file: Path | None) -> dict:
+    """A replacement as an editor step names it."""
+    return {"style": style, "original_font": original, "new_font_name": name, **({"font_file_path": str(file)} if file else {})}
+
+
+def test_the_fonts_panel_lists_the_styles_and_the_folders_fonts(media, fonts, tmp_path):
+    state, = window(tmp_path / "w", [*opened(media, 1), {"do": "setup-style", "row": 1}, dict(FONTS_PANEL), dict(STATE)], fonts)
+    editor = state["style_editor"]
+    assert editor["panel"] == "Fonts" and editor["panels"] == [{"name": name, "enabled": True} for name in ("Styles", "Filtering", "Fonts")]
+    panel = editor["fonts"]
+    event, _ = by_command(media, tmp_path / "c", [], "--frame", "0")
+    listed = vsg(tmp_path / "c" / "vsg.toml", "fonts", str(fonts)).one("fonts")
+    assert panel["folder"] == f"Fonts folder: {fonts}" and panel["drawn_with"] == []
+    # a row for every style that names a font, each with the folder's fonts as `vsg fonts` lists them
+    named = [(s["name"], s["values"]["fontname"]) for s in event["styles"] if s["values"]["fontname"]]
+    assert [(r["number"], r["style"], r["original"]) for r in panel["rows"]] == [(str(i + 1), *one) for i, one in enumerate(named)] and len(named) == 5
+    shown = [c["shown"] for c in listed["choices"]]
+    assert shown == ["(none)", "broken", "Find Alpha", "Find Beta Medium", "Find Gamma", "Find Twin", "Find Twin", "Test Sans", "Test Sans Medium"]
+    for row in panel["rows"]:
+        assert row["choices"] == shown and (row["picked"], row["index"]) == ("(none)", 0)
+        # every font is shown in its own typeface: the file's member of its family; a file that is no font in a name's
+        faces = row["faces"]
+        assert faces[2] == "Find Alpha|Regular" and faces[7] == "Test Sans|Regular" and faces[8] == "Test Sans|Medium" and faces[1] == "broken"
+        assert faces[3].startswith("Find Beta") and faces[5].startswith("Find Twin") and "Find" not in faces[0] and "Test" not in faces[0]
+
+
+def test_apply_puts_a_font_in_a_styles_place_and_the_preview_is_drawn_with_it(media, fonts, tmp_path):
+    work = tmp_path / "w"
+    picked, applied, done = window(work, [
+        *opened(media, 1), {"do": "setup-style", "row": 1}, dict(FONTS_PANEL), {"do": "editor-seek", "frame": 12},
+        {"do": "editor-picture", "file": str(tmp_path / "before.png")},
+        # a font picked is not yet a replacement: nothing changes until Apply
+        pick_font("Default", shown="Test Sans"), dict(STATE), {"do": "editor-picture", "file": str(tmp_path / "picked.png")},
+        {"do": "editor-fonts-apply"}, dict(STATE), {"do": "editor-picture", "file": str(tmp_path / "applied.png")},
+        {"do": "editor-ok"}, dict(STATE), {"do": "setup-ok"}], fonts)
+    font = fonts / "basic.ttf"
+    steps = [{"fonts": [replaced("Default", "Open Sans Semibold", "Test Sans", font)]}]
+    _, plain = by_command(media, tmp_path / "p", [], "--frame", "12")
+    event, drawn = by_command(media, tmp_path / "c", steps, "--frame", "12")
+    assert event["preview_fonts"] == [str(font)]
+    before, unapplied, after = (pixels(tmp_path / f"{name}.png") for name in ("before", "picked", "applied"))
+    editor = picked["style_editor"]
+    assert editor["fonts"]["rows"][0]["picked"] == "Test Sans" and editor["fonts"]["drawn_with"] == []
+    assert before == unapplied == plain
+    editor = applied["style_editor"]
+    assert [(r["picked"], r["index"]) for r in editor["fonts"]["rows"]] == [("Test Sans", 7), *[("(none)", 0)] * 4]
+    assert editor["fonts"]["drawn_with"] == [str(font)] and editor["form"]["fontname"] == "Test Sans" and editor["note"] == ""
+    assert after == drawn and after != before  # the picture is the command's, drawn with the font's file
+    # OK: the replacement is the row's, and the layout's
+    assert done["style_editor"] is None and done["setup"]["rows"][1]["badges"] == "Styled | Fonts: 1"
+    saved = vsg(work / "vsg.toml", *temp(work), "layout", *sources(media)).one("layout")["layout"]["enhanced_layout"][1]
+    assert saved["font_replacements"] == event["font_replacements"] == {
+        "Default": {"original_font": "Open Sans Semibold", "new_font_name": "Test Sans", "font_file_path": str(font)}}
+    # (the font's name is a style change too, as in the Python app: the style no longer has the file's)
+    assert saved["style_patch"] == event["style_patch"] == {"Default": {"fontname": "Test Sans"}}
+
+
+def test_refresh_drops_what_was_not_applied_and_clear_all_takes_every_replacement_away(media, fonts, tmp_path):
+    two, refreshed, cleared = window(tmp_path / "w", [
+        *opened(media, 1), {"do": "setup-style", "row": 1}, dict(FONTS_PANEL), {"do": "editor-seek", "frame": 12},
+        pick_font("Default", shown="Test Sans"), pick_font("Signs", shown="Find Alpha"), pick_font("OP Romaji", shown="Test Sans"), {"do": "editor-fonts-apply"},
+        dict(STATE),
+        pick_font("Signs", index=0), pick_font("Unused", shown="Find Gamma"), {"do": "editor-fonts-refresh"}, dict(STATE),
+        {"do": "editor-fonts-clear"}, dict(STATE), {"do": "editor-picture", "file": str(tmp_path / "cleared.png")}], fonts)
+    picks = lambda state: [r["picked"] for r in state["style_editor"]["fonts"]["rows"]]  # noqa: E731
+    both = [str(fonts / "basic.ttf"), str(fonts / "alpha.ttf")]  # each file once, though two styles have the one
+    assert picks(two) == ["Test Sans", "Find Alpha", "Test Sans", "(none)", "(none)"] and two["style_editor"]["fonts"]["drawn_with"] == both
+    # the folder read again: the lists are the document's once more
+    assert picks(refreshed) == picks(two) and refreshed["style_editor"]["fonts"]["drawn_with"] == both
+    assert refreshed["style_editor"]["fonts"]["rows"][0]["choices"] == two["style_editor"]["fonts"]["rows"][0]["choices"]
+    assert picks(cleared) == ["(none)"] * 5 and cleared["style_editor"]["fonts"]["drawn_with"] == []
+    assert cleared["style_editor"]["form"]["fontname"] == "Open Sans Semibold"
+    _, plain = by_command(media, tmp_path / "c", [], "--frame", "12")
+    assert pixels(tmp_path / "cleared.png") == plain
+
+
+def test_a_replacement_is_shown_again_by_its_own_file_and_drawn_at_once(media, fonts, tmp_path):
+    work = tmp_path / "w"
+    # two fonts of one name: the second of them is picked
+    first, again = window(work, [
+        *opened(media, 1), {"do": "setup-style", "row": 1}, dict(FONTS_PANEL), pick_font("Default", index=6), {"do": "editor-fonts-apply"}, dict(STATE),
+        {"do": "editor-ok"}, {"do": "setup-style", "row": 1}, dict(FONTS_PANEL), {"do": "editor-seek", "frame": 12}, dict(STATE),
+        {"do": "editor-picture", "file": str(tmp_path / "again.png")}, {"do": "editor-ok"}, {"do": "setup-ok"}], fonts)
+    listed = vsg(work / "vsg.toml", "fonts", str(fonts)).one("fonts")["choices"]
+    assert [c["shown"] for c in listed[5:7]] == ["Find Twin", "Find Twin"] and listed[5]["path"] != listed[6]["path"]
+    twin = listed[6]["path"]
+    for state in (first, again):
+        editor = state["style_editor"]
+        assert (editor["fonts"]["rows"][0]["picked"], editor["fonts"]["rows"][0]["index"]) == ("Find Twin", 6)
+        assert editor["fonts"]["drawn_with"] == [twin] and editor["form"]["fontname"] == "Find Twin"
+    event, drawn = by_command(media, tmp_path / "c", [{"fonts": [replaced("Default", "Open Sans Semibold", "Find Twin", Path(twin))]}], "--frame", "12")
+    assert pixels(tmp_path / "again.png") == drawn
+    saved = vsg(work / "vsg.toml", *temp(work), "layout", *sources(media)).one("layout")["layout"]["enhanced_layout"][1]
+    assert saved["font_replacements"] == event["font_replacements"] and saved["font_replacements"]["Default"]["font_file_path"] == twin
+
+
+def test_a_replacement_that_is_in_no_file_of_the_folder_and_a_folder_without_fonts(media, fonts, tmp_path):
+    # a layout that names a font the folder does not have (the folder was another when it was made)
+    work = tmp_path / "w"
+    work.mkdir()
+    steps_file = work / "row.json"
+    steps_file.write_text(json.dumps({"steps": [{"fonts": [replaced("Signs", "Arial", "Somewhere Else", None)]}]}), encoding="utf-8")
+    config = work / "vsg.toml"
+    add = work / "setup.json"
+    add.write_text(json.dumps({"steps": [{"add": ["Source 1", 0]}, {"add": ["Source 2", 1]}]}), encoding="utf-8")
+    made = vsg(config, *temp(work), "--steps", str(add), "setup", *sources(media))
+    assert made.status == "ok", made.events[-3:]
+    put = vsg(config, *temp(work), "--row", "1", "--steps", str(steps_file), "edit-row", *sources(media))
+    assert put.status == "ok" and put.one("edit_track")["saved"] is True, put.events[-3:]
+    state, applied = window(work, [{"do": "drop", "paths": sources(media)}, {"do": "find"}, dict(OPEN), {"do": "setup-style", "row": 1}, dict(FONTS_PANEL), dict(STATE),
+                                   {"do": "editor-fonts-apply"}, dict(STATE), {"do": "editor-ok"}, {"do": "setup-ok"}], fonts)
+    for one in (state, applied):
+        row = one["style_editor"]["fonts"]["rows"][1]
+        assert row["style"] == "Signs" and row["choices"][-1] == "Somewhere Else" and len(row["choices"]) == 10
+        assert (row["picked"], row["index"]) == ("Somewhere Else", 9) and one["style_editor"]["fonts"]["drawn_with"] == []
+        assert len(one["style_editor"]["fonts"]["rows"][0]["choices"]) == 9  # (the entry is that row's alone)
+    saved = vsg(config, *temp(work), "layout", *sources(media)).one("layout")["layout"]["enhanced_layout"][1]
+    assert saved["font_replacements"] == {"Signs": {"original_font": "Arial", "new_font_name": "Somewhere Else", "font_file_path": None}}
+    # a fonts folder with no font in it: the rows are there, with nothing to pick
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    none, = window(tmp_path / "n", [*opened(media, 1), {"do": "setup-style", "row": 1}, dict(FONTS_PANEL), dict(STATE)], empty)
+    panel = none["style_editor"]["fonts"]
+    assert panel["folder"] == f"Fonts folder: {empty}" and [r["choices"] for r in panel["rows"]] == [["(none)"]] * 5
+

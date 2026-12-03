@@ -250,6 +250,7 @@ std::string text_of(const EventEditTrack &e) {
                            line.comment ? " (comment)" : "", line.text);
     out += std::format("\n  style changes: {}", e.style_patch.empty() ? "none" : e.style_patch);
     out += std::format("\n  font replacements: {}", e.font_replacements.empty() ? "none" : e.font_replacements);
+    for (const std::string &file : e.preview_fonts) out += std::format("\n    drawn with {}", file);
     out +=
         std::format("\n  filter: {} ({} of {} lines kept)", e.filter_config, e.kept_lines.size(), e.view.lines.size());
     if (e.saved) out += "\n  put on the row, and the layout saved";
@@ -484,6 +485,14 @@ std::string text_of(const EventVideoComparison &e) {
                                   r.fps_match ? "match" : "differ", r.fps_ratio);
     if (r.needs_scaling) out += std::format(", scale by {:.6f}", r.scale_factor);
     for (const std::string &warning : r.warnings) out += "\n  " + warning;
+    return out;
+}
+
+std::string text_of(const EventFonts &e) {
+    if (!e.there) return std::format("fonts folder: {} (not there)", e.folder);
+    std::string out = std::format("fonts folder: {}\n  {} font file(s):", e.folder, e.fonts.size());
+    for (const subtitles::FontChoice &choice : e.choices)
+        if (!choice.path.empty()) out += std::format("\n    {}  ({})", choice.shown, choice.path);
     return out;
 }
 

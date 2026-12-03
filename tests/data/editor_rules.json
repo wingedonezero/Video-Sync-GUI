@@ -29887,5 +29887,2170 @@
     3
    ]
   }
+ ],
+ "fonts": [
+  {
+   "name": "nothing picked",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {},
+   "style_patch": {},
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    }
+   },
+   "picks": {},
+   "applied": {}
+  },
+  {
+   "name": "one font picked",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {},
+   "style_patch": {},
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    }
+   },
+   "picks": {
+    "Plain": "Find Alpha"
+   },
+   "applied": {
+    "Plain": {
+     "original_font": "Arial",
+     "new_font_name": "Find Alpha",
+     "font_file_path": "{FONTS}/alpha.ttf"
+    }
+   }
+  },
+  {
+   "name": "fonts of subfolders",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {},
+   "style_patch": {},
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    }
+   },
+   "picks": {
+    "Plain": "Find Beta Medium",
+    "Signs": "Find Gamma"
+   },
+   "applied": {
+    "Plain": {
+     "original_font": "Arial",
+     "new_font_name": "Find Beta Medium",
+     "font_file_path": "{FONTS}/sub/beta.TTF"
+    },
+    "Signs": {
+     "original_font": "Open Sans",
+     "new_font_name": "Find Gamma",
+     "font_file_path": "{FONTS}/sub/deeper/gamma.otf"
+    }
+   }
+  },
+  {
+   "name": "a file that is no font, named by its file",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {},
+   "style_patch": {},
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    }
+   },
+   "picks": {
+    "Third": "broken"
+   },
+   "applied": {
+    "Third": {
+     "original_font": "Find Alpha",
+     "new_font_name": "broken",
+     "font_file_path": "{FONTS}/broken.ttf"
+    }
+   }
+  },
+  {
+   "name": "opened with a replacement that is in the folder",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {
+    "Plain": {
+     "original_font": "Arial",
+     "new_font_name": "Find Alpha",
+     "font_file_path": "{FONTS}/alpha.ttf"
+    }
+   },
+   "style_patch": {},
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "Find Alpha",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    }
+   },
+   "picks": null,
+   "applied": null
+  },
+  {
+   "name": "... and one picked beside it",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {
+    "Plain": {
+     "original_font": "Arial",
+     "new_font_name": "Find Alpha",
+     "font_file_path": "{FONTS}/alpha.ttf"
+    }
+   },
+   "style_patch": {},
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "Find Alpha",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    }
+   },
+   "picks": {
+    "Signs": "Find Gamma"
+   },
+   "applied": {
+    "Plain": {
+     "original_font": "Arial",
+     "new_font_name": "Find Alpha",
+     "font_file_path": "{FONTS}/alpha.ttf"
+    },
+    "Signs": {
+     "original_font": "Open Sans",
+     "new_font_name": "Find Gamma",
+     "font_file_path": "{FONTS}/sub/deeper/gamma.otf"
+    }
+   }
+  },
+  {
+   "name": "... and it is taken away again",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {
+    "Plain": {
+     "original_font": "Arial",
+     "new_font_name": "Find Alpha",
+     "font_file_path": "{FONTS}/alpha.ttf"
+    }
+   },
+   "style_patch": {},
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "Find Alpha",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    }
+   },
+   "picks": {
+    "Plain": "(none)"
+   },
+   "applied": {}
+  },
+  {
+   "name": "opened with a replacement that is in no file",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {
+    "Signs": {
+     "original_font": "Open Sans",
+     "new_font_name": "Somewhere Else",
+     "font_file_path": "/gone/else.ttf"
+    }
+   },
+   "style_patch": {},
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "Somewhere Else",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Somewhere Else",
+       "path": null,
+       "libass_name": null
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    }
+   },
+   "picks": null,
+   "applied": null
+  },
+  {
+   "name": "... and Apply keeps its name, without its file",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {
+    "Signs": {
+     "original_font": "Open Sans",
+     "new_font_name": "Somewhere Else",
+     "font_file_path": "/gone/else.ttf"
+    }
+   },
+   "style_patch": {},
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "Somewhere Else",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Somewhere Else",
+       "path": null,
+       "libass_name": null
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    }
+   },
+   "picks": {},
+   "applied": {
+    "Signs": {
+     "original_font": "Open Sans",
+     "new_font_name": "Somewhere Else",
+     "font_file_path": null
+    }
+   }
+  },
+  {
+   "name": "opened with a replacement for a style the track has not",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {
+    "Ghost": {
+     "original_font": "Arial",
+     "new_font_name": "Find Alpha",
+     "font_file_path": "{FONTS}/alpha.ttf"
+    }
+   },
+   "style_patch": {},
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    }
+   },
+   "picks": {
+    "Plain": "Find Gamma"
+   },
+   "applied": {
+    "Plain": {
+     "original_font": "Arial",
+     "new_font_name": "Find Gamma",
+     "font_file_path": "{FONTS}/sub/deeper/gamma.otf"
+    }
+   }
+  },
+  {
+   "name": "opened with style changes: the row shows the file's font",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {},
+   "style_patch": {
+    "Plain": {
+     "fontname": "Typed Font"
+    }
+   },
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    }
+   },
+   "picks": {
+    "Plain": "Find Alpha"
+   },
+   "applied": {
+    "Plain": {
+     "original_font": "Arial",
+     "new_font_name": "Find Alpha",
+     "font_file_path": "{FONTS}/alpha.ttf"
+    }
+   }
+  },
+  {
+   "name": "a family named with a bracket",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {},
+   "style_patch": {},
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "Panel Bold (Display)",
+       "path": "{FONTS}/bracket_full.ttf",
+       "libass_name": "Panel Bold (Display)"
+      },
+      {
+       "shown": "Panel (Wide)",
+       "path": "{FONTS}/bracket.ttf",
+       "libass_name": "Panel (Wide)"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "Panel Bold (Display)",
+       "path": "{FONTS}/bracket_full.ttf",
+       "libass_name": "Panel Bold (Display)"
+      },
+      {
+       "shown": "Panel (Wide)",
+       "path": "{FONTS}/bracket.ttf",
+       "libass_name": "Panel (Wide)"
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "Panel Bold (Display)",
+       "path": "{FONTS}/bracket_full.ttf",
+       "libass_name": "Panel Bold (Display)"
+      },
+      {
+       "shown": "Panel (Wide)",
+       "path": "{FONTS}/bracket.ttf",
+       "libass_name": "Panel (Wide)"
+      }
+     ]
+    }
+   },
+   "picks": {
+    "Plain": "Panel (Wide)"
+   },
+   "applied": {
+    "Plain": {
+     "original_font": "Arial",
+     "new_font_name": "Panel (Wide)",
+     "font_file_path": "{FONTS}/bracket.ttf"
+    }
+   },
+   "folder": "editor_fonts"
+  },
+  {
+   "name": "a full name with a bracket",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {},
+   "style_patch": {},
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "Panel Bold (Display)",
+       "path": "{FONTS}/bracket_full.ttf",
+       "libass_name": "Panel Bold (Display)"
+      },
+      {
+       "shown": "Panel (Wide)",
+       "path": "{FONTS}/bracket.ttf",
+       "libass_name": "Panel (Wide)"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "Panel Bold (Display)",
+       "path": "{FONTS}/bracket_full.ttf",
+       "libass_name": "Panel Bold (Display)"
+      },
+      {
+       "shown": "Panel (Wide)",
+       "path": "{FONTS}/bracket.ttf",
+       "libass_name": "Panel (Wide)"
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "Panel Bold (Display)",
+       "path": "{FONTS}/bracket_full.ttf",
+       "libass_name": "Panel Bold (Display)"
+      },
+      {
+       "shown": "Panel (Wide)",
+       "path": "{FONTS}/bracket.ttf",
+       "libass_name": "Panel (Wide)"
+      }
+     ]
+    }
+   },
+   "picks": {
+    "Signs": "Panel Bold (Display)"
+   },
+   "applied": {
+    "Signs": {
+     "original_font": "Open Sans",
+     "new_font_name": "Panel Bold (Display)",
+     "font_file_path": "{FONTS}/bracket_full.ttf"
+    }
+   },
+   "folder": "editor_fonts"
+  },
+  {
+   "name": "a replacement in no file, named with a bracket",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {
+    "Signs": {
+     "original_font": "Open Sans",
+     "new_font_name": "Elsewhere (Bold)",
+     "font_file_path": null
+    }
+   },
+   "style_patch": {},
+   "label": "Fonts folder: {FONTS}",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    },
+    "Signs": {
+     "current": "Elsewhere (Bold)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Elsewhere (Bold)",
+       "path": null,
+       "libass_name": null
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      },
+      {
+       "shown": "broken",
+       "path": "{FONTS}/broken.ttf",
+       "libass_name": "broken"
+      },
+      {
+       "shown": "Find Alpha",
+       "path": "{FONTS}/alpha.ttf",
+       "libass_name": "Find Alpha"
+      },
+      {
+       "shown": "Find Beta Medium",
+       "path": "{FONTS}/sub/beta.TTF",
+       "libass_name": "Find Beta Medium"
+      },
+      {
+       "shown": "Find Gamma",
+       "path": "{FONTS}/sub/deeper/gamma.otf",
+       "libass_name": "Find Gamma"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/twin_a.ttf",
+       "libass_name": "Find Twin"
+      },
+      {
+       "shown": "Find Twin",
+       "path": "{FONTS}/sub/twin_b.ttf",
+       "libass_name": "Find Twin"
+      }
+     ]
+    }
+   },
+   "picks": {},
+   "applied": {
+    "Signs": {
+     "original_font": "Open Sans",
+     "new_font_name": "Elsewhere",
+     "font_file_path": null
+    }
+   }
+  },
+  {
+   "name": "no fonts folder",
+   "text": "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Plain,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Fontless,,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Signs,Open Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\nStyle: Third,Find Alpha,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Plain,,0,0,0,,one\n",
+   "replacements": {},
+   "style_patch": {},
+   "label": "Fonts folder: (not set)",
+   "rows": [
+    [
+     "1",
+     "Plain",
+     "Arial"
+    ],
+    [
+     "2",
+     "Signs",
+     "Open Sans"
+    ],
+    [
+     "3",
+     "Third",
+     "Find Alpha"
+    ]
+   ],
+   "offered": {
+    "Plain": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      }
+     ]
+    },
+    "Signs": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      }
+     ]
+    },
+    "Third": {
+     "current": "(none)",
+     "choices": [
+      {
+       "shown": "(none)",
+       "path": null,
+       "libass_name": null
+      }
+     ]
+    }
+   },
+   "picks": null,
+   "applied": null,
+   "missing_folder": true
+  }
  ]
 }

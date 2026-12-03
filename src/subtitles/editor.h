@@ -16,6 +16,7 @@
 
 #include "base/error.h"
 #include "subtitles/data.h"
+#include "subtitles/font_file.h"
 #include "subtitles/style_ops.h"
 
 namespace vsg::subtitles {
@@ -191,6 +192,44 @@ int64_t next_flagged(const std::vector<int64_t> &flagged, int64_t picked);
 // The filter's count line: "Result: N events kept, M events removed
 // (total: T)" ("included" in include mode), comments left out of all three.
 std::string filter_said(const EditorDoc &doc);
+
+// ---- the Fonts panel (tabs/fonts_tab.py) ----
+
+// One entry of a style's list of fonts to put in its place.
+struct FontChoice {
+    std::string shown;       // as the list shows it
+    std::string path;        // the font's file; empty for "(none)" and for a name that is in no file of the folder
+    std::string libass_name; // the name the script is given for it; empty where there is no file
+    bool operator==(const FontChoice &) const = default;
+};
+// What every style's list offers: "(none)", then the fonts of the user's
+// fonts folder by their family's name (in small letters; fonts of one name
+// in the order they are given: scan_fonts' order, by path). A font is shown
+// by its full name when that says more than the family's, else by its
+// family's name with its style in brackets when that is not "Regular". A
+// file that could not be read as a font is in the list too, named by its
+// file.
+std::vector<FontChoice> font_choices(const std::vector<FontFile> &fonts);
+// One row of the panel: a style that names a font (in the file: a font name
+// typed in the Styles tab is not what is shown), with its list and what is
+// picked in it. A style that has a replacement shows it: the entry of that
+// replacement's file, else the first entry whose name starts with the
+// replacement's name (the Python tab's rule), else an entry added for the
+// name alone.
+struct FontRow {
+    std::string style, original_font;
+    std::vector<FontChoice> choices;
+    size_t current = 0;
+};
+std::vector<FontRow> font_rows(const EditorDoc &doc, const std::vector<FontFile> &fonts);
+// "Apply Replacements": a replacement for every row with a font picked (a
+// row at "(none)" has none), named as the script is to name the font, with
+// the font's file. Given to set_font_replacements.
+std::vector<FontReplacement> picked_fonts(const std::vector<FontRow> &rows);
+// The font files a document's replacements name, each once, in the
+// replacements' order: what the preview is drawn with beside the track's
+// own fonts, as the output will carry them.
+std::vector<std::string> replacement_font_files(const EditorDoc &doc);
 
 // The style changes: for every style, the values that are not the file's.
 std::vector<StylePatch> style_changes(const EditorDoc &doc);

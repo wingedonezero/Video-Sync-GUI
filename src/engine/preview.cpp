@@ -20,6 +20,8 @@
 #include "media/frame_index.h"
 #include "media/frames.h"
 #include "media/subtitle_draw.h"
+#include "subtitles/editor.h"
+#include "subtitles/font_file.h"
 
 namespace vsg {
 
@@ -33,6 +35,8 @@ struct Engine::Preview {
     std::string script;
     bool has_script = false;
     int64_t last = -1; // the frame laid out last with the script as it is; -1: none
+    int width = 0, height = 0;
+    std::string fonts_folder;
 };
 
 Status Engine::preview_open(const PreviewOpen &work) {
@@ -60,8 +64,16 @@ Status Engine::preview_open(const PreviewOpen &work) {
     EventPreview opened{work.video, *index_file,     reader->index().built || reader->index().rebuilt,
                         frames,     reader->width(), reader->height(),
                         times};
-    preview_ = std::make_shared<Preview>(
-        Preview{std::move(*reader), std::move(*drawer), std::move(times), frames, {}, false, -1});
+    preview_ = std::make_shared<Preview>(Preview{std::move(*reader),
+                                                 std::move(*drawer),
+                                                 std::move(times),
+                                                 frames,
+                                                 {},
+                                                 false,
+                                                 -1,
+                                                 opened.width,
+                                                 opened.height,
+                                                 work.fonts_folder});
     send(std::move(opened));
     return finish("preview-open", Status::Ok);
 }
@@ -77,6 +89,13 @@ Status Engine::preview_show(const PreviewShow &work) {
     if (work.frame < 0 || work.frame >= p.frames)
         return failed(
             {Msg::FrameReadFailed, std::format("the video has {} frames: there is no frame {}", p.frames, work.frame)});
+    if (work.font_files) {
+        // other fonts: libass is started anew with them (it takes its fonts when it starts)
+        auto drawer = media::SubtitleDrawer::make(p.width, p.height, p.fonts_folder, *work.font_files);
+        if (!drawer) return failed(drawer.error());
+        p.drawer = std::move(*drawer);
+        p.last = -1;
+    }
     if (work.script) {
         p.script = *work.script;
         p.has_script = true;
@@ -114,6 +133,18 @@ Status Engine::preview_show(const PreviewShow &work) {
     }
     send(std::move(shown));
     return finish_quiet("preview-show", Status::Ok);
+}
+
+Status Engine::fonts(const std::string &folder) {
+    begin();
+    EventFonts found;
+    found.folder = folder.empty() ? where().fonts : folder;
+    std::error_code ec;
+    found.there = fs::is_directory(found.folder, ec);
+    if (found.there) found.fonts = subtitles::scan_fonts(found.folder, true);
+    found.choices = subtitles::font_choices(found.fonts);
+    send(std::move(found));
+    return finish("fonts", Status::Ok);
 }
 
 Status Engine::preview_close() {

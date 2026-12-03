@@ -16,6 +16,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/error.h"
 #include "media/frames.h"
@@ -25,9 +26,13 @@ namespace vsg::media {
 class SubtitleDrawer {
   public:
     // For pictures of this size. fonts_folder: fonts beside the machine's
-    // own (a source's attached fonts); empty for none. Fails with
-    // SubtitleDrawFailed when libass cannot be started.
-    static Result<SubtitleDrawer> make(int width, int height, const std::string &fonts_folder);
+    // own (a source's attached fonts); empty for none. font_files: single
+    // font files beside those (the fonts put in a style's place in the
+    // editor): each is read and handed to libass from memory, so none has
+    // to be copied anywhere; one that cannot be read is passed over. Fails
+    // with SubtitleDrawFailed when libass cannot be started.
+    static Result<SubtitleDrawer> make(int width, int height, const std::string &fonts_folder,
+                                       const std::vector<std::string> &font_files = {});
 
     SubtitleDrawer(SubtitleDrawer &&) noexcept;
     SubtitleDrawer &operator=(SubtitleDrawer &&) noexcept;

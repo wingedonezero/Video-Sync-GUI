@@ -175,6 +175,8 @@ struct EventEditTrack {
     std::string script;             // the track as an ASS file's text: what the preview draws
     // what the editor hands back at OK, as a layout holds it (JSON; empty for none), and the lines the filter keeps
     std::string style_patch, font_replacements, filter_config;
+    // the font files the replacements name: the preview draws the script with them, beside the track's own fonts
+    std::vector<std::string> preview_fonts;
     std::vector<int64_t> kept_lines;
     // the lines the filter drops that hold an effect tag, and the filter's count line
     std::vector<int64_t> flagged_lines;
@@ -413,6 +415,15 @@ struct EventSubtitleFrame {
     int pieces = 0; // how many pieces of subtitle were drawn (0: none is shown then)
 };
 
+// The fonts of a folder (the user's fonts folder), and how the style
+// editor's Fonts panel lists them.                             (JSON "fonts")
+struct EventFonts {
+    std::string folder;
+    bool there = false; // the folder is there
+    std::vector<subtitles::FontFile> fonts;
+    std::vector<subtitles::FontChoice> choices; // "(none)" first
+};
+
 // The style editor's preview, opened on a video: its frames. (JSON "preview")
 struct EventPreview {
     std::string video, index_file;
@@ -463,8 +474,8 @@ using Event =
                  EventExternalSubtitles, EventEditTrack, EventJobStarted, EventJobFinished, EventExtracted,
                  EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish,
                  EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles,
-                 EventVideoProperties, EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventPreview,
-                 EventPreviewFrame, EventToolOutput, EventResult>;
+                 EventVideoProperties, EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventFonts,
+                 EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

@@ -1,13 +1,18 @@
 // The style editor: a subtitle track with a preview of the video, the
 // track's lines, and its styles to change. Laid out as the Python app's
 // "Subtitle Editor": the video on the left, a panel on the right (Styles,
-// Filtering; Fonts is not built yet), the lines below.
+// Filtering, Fonts), the lines below.
 //
 // The Filtering panel is where a track made of another's lines (a signs
 // track) is told which lines it keeps: the styles ticked are kept alone
 // (include) or left out (exclude), and a line's own menu in the table
 // forces it in or out. The table can show what the filter drops, and mark
 // the dropped lines that look like signs or songs.
+//
+// The Fonts panel puts another font in a style's place: every style that
+// names a font has a list of the fonts of the user's fonts folder, each
+// shown in its own typeface. "Apply Replacements" makes the picks the
+// document's; the preview is then drawn with those fonts' files.
 //
 // The window holds the document the engine gave it (Engine::edit_row: an
 // EventEditTrack) and changes it only through the engine's rules
@@ -27,6 +32,7 @@
 
 #include <QDialog>
 #include <QElapsedTimer>
+#include <QFont>
 #include <QHash>
 #include <QImage>
 #include <QJsonObject>
@@ -61,7 +67,11 @@ class PreviewLink : public QObject {
   Q_SIGNALS:
     void openAsked(const QString &video, const QString &fonts);
     // script: the script to draw from now on, when withScript
-    void showAsked(const QString &script, bool withScript, qlonglong frame, bool played);
+    // fontFiles: the single font files to draw with from now on, when withFonts
+    void showAsked(const QString &script, bool withScript, const QStringList &fontFiles, bool withFonts,
+                   qlonglong frame, bool played);
+    void fontsAsked(); // the fonts of the user's fonts folder
+    void fontsArrived(const vsg::EventFonts &fonts);
     void closeAsked();
     void opened(const vsg::EventPreview &preview);
     void shown(const vsg::EventPreviewFrame &frame);
@@ -89,16 +99,17 @@ class StyleEditorDialog : public QDialog {
 
   public:
     StyleEditorDialog(const vsg::EventEditTrack &track, PreviewLink *link, QWidget *parent = nullptr);
+    ~StyleEditorDialog() override;
 
     // The document as it is now: what OK hands back.
     const vsg::editor::EditorDoc &doc() const { return doc_; }
-    // The panel shown: "Styles", "Filtering".
+    // The panel shown: "Styles", "Filtering", "Fonts".
     void showPanel(const QString &name);
 
     // the one that is open, for the tests
     static StyleEditorDialog *current() { return current_; }
     // a picture is awaited, or the video is playing: a test's next step waits for it
-    bool busy() const { return opening_ || awaiting_ || playing_; }
+    bool busy() const { return opening_ || awaiting_ || playing_ || fontsAwaited_; }
     bool testStep(const QJsonObject &step);
     QJsonObject state() const;
 
@@ -116,6 +127,11 @@ class StyleEditorDialog : public QDialog {
     void lineMenu(const QPoint &at);
     QMenu *lineMenuOf(int row); // a line's own menu: forced in, forced out, left to its style
     void nextFlagged();
+    QWidget *buildFonts();
+    void askFonts(); // the fonts folder is read (again)
+    void fontsArrived(const vsg::EventFonts &fonts);
+    void fillFonts();  // the rows, from the document and the folder's fonts
+    void applyFonts(); // "Apply Replacements": the rows' picks become the document's
     // every row's colour and number, from what is picked, what the filter keeps and what is flagged
     void paintRows();
     void fillTable();
@@ -186,6 +202,17 @@ class StyleEditorDialog : public QDialog {
     QCheckBox *previewFilter_ = nullptr, *flagEffects_ = nullptr;
     QLabel *found_ = nullptr, *said_ = nullptr;
     QPushButton *nextFlagged_ = nullptr;
+
+    // the Fonts panel
+    std::vector<vsg::editor::FontFile> userFonts_; // the fonts of the user's fonts folder
+    std::vector<vsg::editor::FontRow> fontRows_;   // the rows, each with what is picked in it (not yet applied)
+    bool fontsAwaited_ = false;
+    QLabel *fontFolder_ = nullptr;
+    QTableWidget *fontTable_ = nullptr;
+    QList<QComboBox *> fontCombos_;
+    QHash<QString, QFont> faces_;            // a font file given to Qt: the font Qt draws with for it
+    QList<int> faceIds_;                     // Qt's numbers of those, taken back when the window goes
+    std::vector<std::string> sentFontFiles_; // the font files the preview draws with now
 
     QTableWidget *table_ = nullptr;
     QList<int> highlighted_; // the lines on screen with the one picked

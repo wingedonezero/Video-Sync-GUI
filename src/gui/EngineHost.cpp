@@ -114,9 +114,21 @@ void EngineHost::runPreviewOpen(const QString &video, const QString &fonts) {
     engine_->preview_open({video.toStdString(), fonts.toStdString()});
 }
 
-void EngineHost::runPreviewShow(const QString &script, bool withScript, qlonglong frame, bool played) {
-    engine_->preview_show(
-        {withScript ? std::optional<std::string>(script.toStdString()) : std::nullopt, frame, played});
+void EngineHost::runPreviewShow(const QString &script, bool withScript, const QStringList &fontFiles, bool withFonts,
+                                qlonglong frame, bool played) {
+    vsg::Engine::PreviewShow show;
+    if (withScript) show.script = script.toStdString();
+    if (withFonts) {
+        show.font_files.emplace();
+        for (const QString &file : fontFiles) show.font_files->push_back(file.toStdString());
+    }
+    show.frame = frame;
+    show.played = played;
+    engine_->preview_show(show);
+}
+
+void EngineHost::runFonts() {
+    engine_->fonts();
 }
 
 void EngineHost::runPreviewClose() {

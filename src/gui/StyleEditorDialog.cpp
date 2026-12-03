@@ -5,6 +5,7 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
+#include <QFontDatabase>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -17,6 +18,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QRawFont>
 #include <QScrollArea>
 #include <QShortcut>
 #include <QSlider>
@@ -24,6 +26,7 @@
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStandardItemModel>
+#include <QStyledItemDelegate>
 #include <QTableWidget>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -120,13 +123,22 @@ StyleEditorDialog::StyleEditorDialog(const vsg::EventEditTrack &track, PreviewLi
     if (style_->count() > 0) pickStyle(style_->itemText(0));
     fillForm();
     fillFilter();
+    fillFonts();
 
+    connect(link_, &PreviewLink::fontsArrived, this, &StyleEditorDialog::fontsArrived);
     connect(link_, &PreviewLink::opened, this, &StyleEditorDialog::previewOpened);
     connect(link_, &PreviewLink::shown, this, &StyleEditorDialog::pictureArrived);
     connect(link_, &PreviewLink::failed, this, &StyleEditorDialog::previewFailed);
     showPlace();
     // the video is opened once the window is up (its frames are indexed first when they never were)
-    QTimer::singleShot(0, this, [this] { Q_EMIT link_->openAsked(video_, fonts_); });
+    QTimer::singleShot(0, this, [this] {
+        Q_EMIT link_->openAsked(video_, fonts_);
+        askFonts();
+    });
+}
+
+StyleEditorDialog::~StyleEditorDialog() {
+    for (const int id : faceIds_) QFontDatabase::removeApplicationFont(id);
 }
 
 void StyleEditorDialog::buildVideo(QWidget *into) {
@@ -181,16 +193,11 @@ void StyleEditorDialog::buildStyles(QWidget *into) {
     auto *layout = new QVBoxLayout(into);
     layout->setContentsMargins(0, 0, 0, 0);
 
-    // the panel: Styles, Filtering; Fonts comes with its part
+    // the panel: Styles, Filtering, Fonts
     auto *panelRow = new QHBoxLayout;
     panelRow->addWidget(new QLabel(tr("Panel:"), into));
     panel_ = new QComboBox(into);
     panel_->addItems({tr("Styles"), tr("Filtering"), tr("Fonts")});
-    if (auto *model = qobject_cast<QStandardItemModel *>(panel_->model()))
-        for (int later = 2; later < panel_->count(); ++later) {
-            model->item(later)->setEnabled(false);
-            model->item(later)->setToolTip(tr("Not built yet"));
-        }
     panelRow->addWidget(panel_, 1);
     layout->addLayout(panelRow);
 
@@ -297,6 +304,7 @@ void StyleEditorDialog::buildStyles(QWidget *into) {
     pages_ = new QStackedWidget(into);
     pages_->addWidget(scroll);
     pages_->addWidget(buildFiltering());
+    pages_->addWidget(buildFonts());
     layout->addWidget(pages_, 1);
     connect(panel_, &QComboBox::currentIndexChanged, this, [this](int index) {
         if (index >= 0 && index < pages_->count()) pages_->setCurrentIndex(index);
@@ -618,6 +626,161 @@ void StyleEditorDialog::nextFlagged() {
     table_->scrollToItem(table_->item(static_cast<int>(next), C_NUMBER));
 }
 
+// ---------------------------------------------------------------- the Fonts panel
+
+QWidget *StyleEditorDialog::buildFonts() {
+    auto *scroll = new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    auto *page = new QWidget(scroll);
+    auto *column = new QVBoxLayout(page);
+
+    auto *about = new QLabel(tr("Replace fonts used in subtitle styles. Select a replacement font from the dropdown - "
+                                "fonts are shown with a preview of their appearance."),
+                             page);
+    about->setWordWrap(true);
+    column->addWidget(about);
+    fontFolder_ = new QLabel(tr("Fonts folder: (not set)"), page);
+    fontFolder_->setStyleSheet(QStringLiteral("color: #888;"));
+    fontFolder_->setWordWrap(true);
+    column->addWidget(fontFolder_);
+
+    auto *group = new QGroupBox(tr("Font Replacements"), page);
+    auto *rows = new QVBoxLayout(group);
+    fontTable_ = new QTableWidget(group);
+    fontTable_->setColumnCount(4);
+    fontTable_->setHorizontalHeaderLabels({tr("#"), tr("Style"), tr("Original Font"), tr("Replacement")});
+    fontTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    fontTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    fontTable_->verticalHeader()->setVisible(false);
+    fontTable_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    fontTable_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Interactive);
+    fontTable_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Interactive);
+    fontTable_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
+    fontTable_->setColumnWidth(1, 120);
+    fontTable_->setColumnWidth(2, 150);
+    rows->addWidget(fontTable_);
+
+    auto *buttons = new QHBoxLayout;
+    auto *apply = new QPushButton(tr("Apply Replacements"), group);
+    apply->setObjectName(QStringLiteral("fonts-apply"));
+    apply->setToolTip(tr("Apply selected font replacements"));
+    auto *refresh = new QPushButton(tr("Refresh Fonts"), group);
+    refresh->setObjectName(QStringLiteral("fonts-refresh"));
+    refresh->setToolTip(tr("Rescan fonts directory"));
+    auto *clear = new QPushButton(tr("Clear All"), group);
+    clear->setObjectName(QStringLiteral("fonts-clear"));
+    clear->setToolTip(tr("Reset all fonts to original"));
+    buttons->addWidget(apply);
+    buttons->addWidget(refresh);
+    buttons->addWidget(clear);
+    buttons->addStretch();
+    rows->addLayout(buttons);
+    column->addWidget(group, 1);
+    connect(apply, &QPushButton::clicked, this, &StyleEditorDialog::applyFonts);
+    connect(refresh, &QPushButton::clicked, this, &StyleEditorDialog::askFonts);
+    connect(clear, &QPushButton::clicked, this, [this] {
+        doStep({{QStringLiteral("fonts"), QJsonArray()}});
+        fillFonts();
+    });
+
+    auto *tip = new QLabel(tr("<i>Tip: Select fonts from the dropdowns, then click 'Apply Replacements' to apply "
+                              "them. Select '(none)' to keep the original font.</i>"),
+                           page);
+    tip->setWordWrap(true);
+    tip->setStyleSheet(QStringLiteral("color: gray;"));
+    column->addWidget(tip);
+    scroll->setWidget(page);
+    return scroll;
+}
+
+void StyleEditorDialog::askFonts() {
+    if (fontsAwaited_) return;
+    fontsAwaited_ = true;
+    Q_EMIT link_->fontsAsked();
+}
+
+void StyleEditorDialog::fontsArrived(const vsg::EventFonts &fonts) {
+    fontsAwaited_ = false;
+    userFonts_ = fonts.fonts;
+    fontFolder_->setText(fonts.there ? tr("Fonts folder: %1").arg(text(fonts.folder)) : tr("Fonts folder: (not set)"));
+    // each font given to Qt, so that the lists can show it in its own typeface (Qt's own fonts only: the
+    // preview's are libass's)
+    for (const vsg::editor::FontFile &font : userFonts_) {
+        const QString path = text(font.path);
+        if (faces_.contains(path)) continue;
+        const int id = QFontDatabase::addApplicationFont(path);
+        if (id < 0) continue;
+        faceIds_.append(id);
+        const QStringList families = QFontDatabase::applicationFontFamilies(id);
+        if (families.isEmpty()) continue;
+        // the file's own member of its family (its Bold, its Medium): the family alone would draw every member
+        // of it alike
+        const QRawFont own(path, 11);
+        faces_.insert(path, own.isValid() && !own.styleName().isEmpty()
+                                ? QFontDatabase::font(families.first(), own.styleName(), 11)
+                                : QFont(families.first()));
+    }
+    fillFonts(); // (a pick that was not applied is gone, as in the Python tab)
+}
+
+void StyleEditorDialog::fillFonts() {
+    fontRows_ = vsg::editor::font_rows(doc_, userFonts_);
+    fontCombos_.clear();
+    fontTable_->setRowCount(0);
+    fontTable_->setRowCount(static_cast<int>(fontRows_.size()));
+    for (size_t at = 0; at < fontRows_.size(); ++at) {
+        const vsg::editor::FontRow &row = fontRows_[at];
+        const int line = static_cast<int>(at);
+        auto *number = new QTableWidgetItem(QString::number(line + 1));
+        number->setTextAlignment(Qt::AlignCenter);
+        fontTable_->setItem(line, 0, number);
+        fontTable_->setItem(line, 1, new QTableWidgetItem(text(row.style)));
+        auto *original = new QTableWidgetItem(text(row.original_font));
+        original->setForeground(Qt::gray);
+        fontTable_->setItem(line, 2, original);
+
+        auto *combo = new QComboBox(fontTable_);
+        // a delegate that draws an entry with the entry's own font
+        combo->setItemDelegate(new QStyledItemDelegate(combo));
+        combo->setMinimumWidth(200);
+        combo->view()->setMinimumWidth(300);
+        for (const vsg::editor::FontChoice &choice : row.choices) {
+            const QString shown = text(choice.shown);
+            combo->addItem(shown);
+            const int entry = combo->count() - 1;
+            QFont face = combo->font();
+            if (const auto loaded = faces_.constFind(text(choice.path)); loaded != faces_.constEnd())
+                face = *loaded;
+            else if (entry > 0)
+                face = QFont(shown); // a name in no file of the folder: the machine's font of that name, if any
+            face.setPointSize(11);
+            combo->setItemData(entry, face, Qt::FontRole);
+            combo->setItemData(entry, QSize(200, 28), Qt::SizeHintRole);
+        }
+        combo->setCurrentIndex(static_cast<int>(row.current));
+        connect(combo, &QComboBox::currentIndexChanged, this, [this, at](int index) {
+            if (index >= 0 && at < fontRows_.size()) fontRows_[at].current = static_cast<size_t>(index);
+        });
+        fontTable_->setCellWidget(line, 3, combo);
+        fontCombos_.append(combo);
+    }
+    fontTable_->resizeRowsToContents();
+}
+
+void StyleEditorDialog::applyFonts() {
+    QJsonArray list;
+    for (const auto &one : vsg::editor::picked_fonts(fontRows_)) {
+        QJsonObject replacement{{QStringLiteral("style"), text(one.style)},
+                                {QStringLiteral("original_font"), text(one.original_font)},
+                                {QStringLiteral("new_font_name"), text(one.new_font_name)}};
+        if (one.font_file_path) replacement.insert(QStringLiteral("font_file_path"), text(*one.font_file_path));
+        list.append(replacement);
+    }
+    doStep({{QStringLiteral("fonts"), list}});
+    fillFonts();
+}
+
 void StyleEditorDialog::showPanel(const QString &name) {
     const int index = panel_->findText(name);
     if (index >= 0 && index < pages_->count()) panel_->setCurrentIndex(index);
@@ -672,8 +835,15 @@ void StyleEditorDialog::send() {
         script = *made;
         scriptChanged_ = false;
     }
+    // the fonts put in styles' places, when they are others than the preview draws with
+    const std::vector<std::string> files = vsg::editor::replacement_font_files(doc_);
+    const bool withFonts = files != sentFontFiles_;
+    QStringList fontFiles;
+    for (const std::string &file : files) fontFiles.append(text(file));
+    sentFontFiles_ = files;
     awaiting_ = true;
-    Q_EMIT link_->showAsked(QString::fromStdString(script), withScript, wantedFrame_, wantedPlayed_ && !withScript);
+    Q_EMIT link_->showAsked(QString::fromStdString(script), withScript, fontFiles, withFonts, wantedFrame_,
+                            wantedPlayed_ && !withScript && !withFonts);
 }
 
 void StyleEditorDialog::pictureArrived(const vsg::EventPreviewFrame &frame) {
@@ -803,6 +973,41 @@ bool StyleEditorDialog::testStep(const QJsonObject &step) {
         const auto *model = qobject_cast<QStandardItemModel *>(panel_->model());
         if (index < 0 || !model || !model->item(index)->isEnabled()) return false;
         panel_->setCurrentIndex(index);
+        return true;
+    }
+    if (what == QLatin1String("editor-font")) {
+        // a font picked in a style's list: by the entry's place, or by what it shows
+        const QString style = step.value(QStringLiteral("style")).toString();
+        for (size_t at = 0; at < fontRows_.size(); ++at) {
+            if (text(fontRows_[at].style) != style) continue;
+            QComboBox *combo = fontCombos_[static_cast<int>(at)];
+            const int index = step.contains(QStringLiteral("index"))
+                                  ? step.value(QStringLiteral("index")).toInt(-1)
+                                  : combo->findText(step.value(QStringLiteral("shown")).toString());
+            if (index < 0 || index >= combo->count()) return false;
+            combo->setCurrentIndex(index);
+            return true;
+        }
+        return false;
+    }
+    if (what == QLatin1String("editor-font-list")) {
+        // a style's list as it drops down, as a picture
+        const QString style = step.value(QStringLiteral("style")).toString();
+        for (size_t at = 0; at < fontRows_.size(); ++at) {
+            if (text(fontRows_[at].style) != style) continue;
+            QComboBox *combo = fontCombos_[static_cast<int>(at)];
+            combo->showPopup();
+            const bool saved = combo->view()->window()->grab().save(step.value(QStringLiteral("file")).toString());
+            combo->hidePopup();
+            return saved;
+        }
+        return false;
+    }
+    if (what == QLatin1String("editor-fonts-apply") || what == QLatin1String("editor-fonts-refresh") ||
+        what == QLatin1String("editor-fonts-clear")) {
+        auto *button = findChild<QPushButton *>(what.mid(7));
+        if (!button) return false;
+        button->click();
         return true;
     }
     if (what == QLatin1String("editor-filter-mode")) {
@@ -936,6 +1141,29 @@ QJsonObject StyleEditorDialog::state() const {
         {QStringLiteral("flagged"), flagged},
         {QStringLiteral("numbers"), numbers},
         {QStringLiteral("marks"), marks}};
+    QJsonArray fontRows; // the Fonts panel: each row with its list, what is picked, and the typeface of every entry
+    for (int row = 0; row < fontTable_->rowCount(); ++row) {
+        const QComboBox *combo = fontCombos_[row];
+        QJsonArray choices, faces;
+        for (int entry = 0; entry < combo->count(); ++entry) {
+            choices.append(combo->itemText(entry));
+            const QFont face = combo->itemData(entry, Qt::FontRole).value<QFont>();
+            faces.append(face.styleName().isEmpty() ? face.family()
+                                                    : face.family() + QLatin1Char('|') + face.styleName());
+        }
+        fontRows.append(QJsonObject{{QStringLiteral("number"), fontTable_->item(row, 0)->text()},
+                                    {QStringLiteral("style"), fontTable_->item(row, 1)->text()},
+                                    {QStringLiteral("original"), fontTable_->item(row, 2)->text()},
+                                    {QStringLiteral("picked"), combo->currentText()},
+                                    {QStringLiteral("index"), combo->currentIndex()},
+                                    {QStringLiteral("choices"), choices},
+                                    {QStringLiteral("faces"), faces}});
+    }
+    QJsonArray drawnWith;
+    for (const std::string &file : sentFontFiles_) drawnWith.append(text(file));
+    const QJsonObject fonts{{QStringLiteral("folder"), fontFolder_->text()},
+                            {QStringLiteral("rows"), fontRows},
+                            {QStringLiteral("drawn_with"), drawnWith}};
     QJsonObject form;
     if (form_->isEnabled()) {
         form = {{QStringLiteral("fontname"), fontName_->text()},
@@ -964,6 +1192,7 @@ QJsonObject StyleEditorDialog::state() const {
         {QStringLiteral("overlapping"), highlighted},
         {QStringLiteral("panel"), panel_->currentText()},
         {QStringLiteral("filter"), filter},
+        {QStringLiteral("fonts"), fonts},
         {QStringLiteral("warning"), warning_->isVisible() ? warning_->text() : QString()},
         {QStringLiteral("note"), note_->isVisible() ? note_->text() : QString()},
         {QStringLiteral("frame"), frame_},

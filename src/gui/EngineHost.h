@@ -51,7 +51,9 @@ class EngineHost : public QObject {
     void runEditRow(const vsg::jobs::Setup &setup, size_t row, const std::string &session);
     void runEditClose(const std::string &session);
     void runPreviewOpen(const QString &video, const QString &fonts);
-    void runPreviewShow(const QString &script, bool withScript, qlonglong frame, bool played);
+    void runPreviewShow(const QString &script, bool withScript, const QStringList &fontFiles, bool withFonts,
+                        qlonglong frame, bool played);
+    void runFonts(); // the user's fonts folder
     void runPreviewClose();
 
   public Q_SLOTS:

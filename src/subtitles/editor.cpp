@@ -506,6 +506,88 @@ std::string filter_said(const EditorDoc &doc) {
                        doc.filter.mode == "include" ? "included" : "kept", total - kept, total);
 }
 
+std::vector<FontChoice> font_choices(const std::vector<FontFile> &fonts) {
+    std::vector<const FontFile *> sorted;
+    for (const FontFile &font : fonts) sorted.push_back(&font);
+    std::stable_sort(sorted.begin(), sorted.end(), [](const FontFile *a, const FontFile *b) {
+        return py::lower(a->names.family_name) < py::lower(b->names.family_name);
+    });
+    std::vector<FontChoice> choices = {{"(none)", "", ""}};
+    for (const FontFile *font : sorted) {
+        const FontNames &names = font->names;
+        FontChoice choice;
+        choice.path = font->path;
+        if (!names.full_name.empty() && names.full_name != names.family_name) {
+            // (the full name tells a family's fonts apart: "Vesta Pro Bold", "Vesta Pro Bold Italic")
+            choice.shown = choice.libass_name = names.full_name;
+        } else {
+            choice.shown = choice.libass_name = names.family_name;
+            if (!names.subfamily.empty() && py::lower(names.subfamily) != "regular")
+                choice.shown += " (" + names.subfamily + ")";
+        }
+        choices.push_back(std::move(choice));
+    }
+    return choices;
+}
+
+std::vector<FontRow> font_rows(const EditorDoc &doc, const std::vector<FontFile> &fonts) {
+    const std::vector<FontChoice> choices = font_choices(fonts);
+    std::vector<FontRow> rows;
+    for (const Style &style : doc.data.styles) {
+        const Style *original = style_named(doc.original, style.name);
+        const std::string &font = original ? original->fontname : style.fontname;
+        if (font.empty()) continue;
+        FontRow row{style.name, font, choices, 0};
+        const auto replaced = std::find_if(doc.fonts.begin(), doc.fonts.end(),
+                                           [&](const FontReplacement &r) { return r.style == style.name; });
+        if (replaced != doc.fonts.end() && !replaced->new_font_name.empty()) {
+            size_t found = 0;
+            // the replacement's own file, when the folder has it
+            if (replaced->font_file_path)
+                for (size_t i = 1; i < row.choices.size() && !found; ++i)
+                    if (row.choices[i].path == *replaced->font_file_path &&
+                        row.choices[i].libass_name == replaced->new_font_name)
+                        found = i;
+            for (size_t i = 1; i < row.choices.size() && !found; ++i)
+                if (row.choices[i].shown.starts_with(replaced->new_font_name)) found = i;
+            if (!found) {
+                row.choices.push_back({replaced->new_font_name, "", ""});
+                found = row.choices.size() - 1;
+            }
+            row.current = found;
+        }
+        rows.push_back(std::move(row));
+    }
+    return rows;
+}
+
+std::vector<std::string> replacement_font_files(const EditorDoc &doc) {
+    std::vector<std::string> files;
+    for (const FontReplacement &one : doc.fonts)
+        if (one.font_file_path && !one.font_file_path->empty() &&
+            std::find(files.begin(), files.end(), *one.font_file_path) == files.end())
+            files.push_back(*one.font_file_path);
+    return files;
+}
+
+std::vector<FontReplacement> picked_fonts(const std::vector<FontRow> &rows) {
+    std::vector<FontReplacement> picked;
+    for (const FontRow &row : rows) {
+        if (row.current >= row.choices.size()) continue;
+        const FontChoice &choice = row.choices[row.current];
+        if (choice.shown.empty() || choice.shown == "(none)") continue;
+        FontReplacement one;
+        one.style = row.style;
+        one.original_font = row.original_font;
+        // (a name that is in no file: what stands before a bracket)
+        one.new_font_name =
+            !choice.libass_name.empty() ? choice.libass_name : choice.shown.substr(0, choice.shown.find(" ("));
+        if (!choice.path.empty()) one.font_file_path = choice.path;
+        picked.push_back(std::move(one));
+    }
+    return picked;
+}
+
 std::vector<StylePatch> style_changes(const EditorDoc &doc) {
     std::vector<StylePatch> patch;
     for (const Style &style : doc.data.styles) {

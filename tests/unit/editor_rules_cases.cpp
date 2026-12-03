@@ -110,7 +110,7 @@ json edits_on(const jobs::LayoutItem &item) {
 
 } // namespace
 
-int run_editor_rules_cases(const char *path) {
+int run_editor_rules_cases(const char *path, const char *fonts_folder) {
     std::ifstream in(path, std::ios::binary);
     const json data = json::parse(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
     json out;
@@ -260,6 +260,67 @@ int run_editor_rules_cases(const char *path) {
                               subtitles::overlapping_lines(doc->data, lines)};
         }
         out["tables"].push_back(std::move(one));
+    }
+    // the Fonts panel, with the fonts of the folder given
+    out["fonts"] = json::array();
+    if (fonts_folder) {
+        // (a case with a folder of its own names it: one beside the cases' file)
+        const std::string cases_file = path;
+        const std::string beside = cases_file.substr(0, cases_file.find_last_of('/') + 1);
+        for (const json &c : data["fonts"]) {
+            const std::string folder = c.contains("folder") ? beside + c["folder"].get<std::string>() : fonts_folder;
+            const std::vector<subtitles::FontFile> fonts = subtitles::scan_fonts(folder, true);
+            const auto shorter = [&](const std::string &file) {
+                return file.empty() ? json(nullptr) : json("{FONTS}" + file.substr(folder.size()));
+            };
+            const bool missing = c.value("missing_folder", false);
+            json with = {{"style_patch", c["style_patch"]}};
+            // (the folder's own place in a replacement's file)
+            json replacements = c["replacements"];
+            for (auto &[style, r] : replacements.items())
+                if (r["font_file_path"].is_string()) {
+                    std::string file = r["font_file_path"];
+                    if (file.starts_with("{FONTS}")) file = folder + file.substr(7);
+                    r["font_file_path"] = file;
+                }
+            with["font_replacements"] = replacements;
+            auto doc = opened("fonts.ass", c["text"], with);
+            json one = json::object();
+            if (doc) {
+                std::vector<subtitles::FontRow> rows =
+                    subtitles::font_rows(*doc, missing ? std::vector<subtitles::FontFile>() : fonts);
+                one["rows"] = json::array();
+                one["offered"] = json::object();
+                for (size_t i = 0; i < rows.size(); ++i) {
+                    one["rows"].push_back({std::to_string(i + 1), rows[i].style, rows[i].original_font});
+                    json choices = json::array();
+                    for (const subtitles::FontChoice &choice : rows[i].choices)
+                        choices.push_back(
+                            {{"shown", choice.shown},
+                             {"path", shorter(choice.path)},
+                             {"libass_name", choice.libass_name.empty() ? json(nullptr) : json(choice.libass_name)}});
+                    one["offered"][rows[i].style] = {{"current", rows[i].choices[rows[i].current].shown},
+                                                     {"choices", std::move(choices)}};
+                }
+                if (c["picks"].is_object()) {
+                    for (subtitles::FontRow &row : rows)
+                        if (c["picks"].contains(row.style))
+                            for (size_t i = 0; i < row.choices.size(); ++i)
+                                if (row.choices[i].shown == c["picks"][row.style].get<std::string>()) {
+                                    row.current = i;
+                                    break;
+                                }
+                    json applied = json::object();
+                    for (const subtitles::FontReplacement &r : subtitles::picked_fonts(rows))
+                        applied[r.style] = {
+                            {"original_font", r.original_font},
+                            {"new_font_name", r.new_font_name},
+                            {"font_file_path", r.font_file_path ? shorter(*r.font_file_path) : json(nullptr)}};
+                    one["applied"] = std::move(applied);
+                }
+            }
+            out["fonts"].push_back(std::move(one));
+        }
     }
     std::cout << out.dump() << "\n";
     return 0;

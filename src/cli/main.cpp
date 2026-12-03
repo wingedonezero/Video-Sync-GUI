@@ -64,6 +64,9 @@ commands:
   layout-remove <source 1> [<source 2> ...]
                              the layouts of the jobs these sources give, removed
   layout-clear               every layout removed
+  fonts [<folder>]           the fonts of the user's fonts folder (or of the folder given), each
+                             with its names, and the list the style editor's Fonts panel offers
+                             of them for a style's replacement
   external-subtitles <file> [<file> ...]
                              subtitle files that are in no source, as a set-up can take them:
                              each one's codec and language (ffprobe); one without a subtitle
@@ -139,7 +142,8 @@ commands:
                              a line that starts then is first seen); --play-from <n> to reach it
                              by playing from that frame (a line keeps the place it was given
                              while it stays on screen); --fonts <folder> for fonts beside the
-                             machine's own. The video's frame index is kept in the
+                             machine's own, --font-file <file> for a single font file (may be
+                             given more than once). The video's frame index is kept in the
                              work folder
   frame-table <video> <index folder>
                              the real time of every frame, from the video's ffms2 index
@@ -577,6 +581,20 @@ json to_json(const vsg::EventVideoComparison &e) {
             {"warnings", r.warnings},           {"detection_confidence", r.detection_confidence}};
 }
 
+json to_json(const vsg::EventFonts &e) {
+    json fonts = json::array(), choices = json::array();
+    for (const vsg::subtitles::FontFile &font : e.fonts)
+        fonts.push_back({{"path", font.path},
+                         {"family_name", font.names.family_name},
+                         {"subfamily", font.names.subfamily},
+                         {"full_name", font.names.full_name},
+                         {"postscript_name", font.names.postscript_name},
+                         {"valid", font.names.is_valid}});
+    for (const vsg::subtitles::FontChoice &choice : e.choices)
+        choices.push_back({{"shown", choice.shown}, {"path", choice.path}, {"libass_name", choice.libass_name}});
+    return {{"event", "fonts"}, {"folder", e.folder}, {"there", e.there}, {"fonts", fonts}, {"choices", choices}};
+}
+
 json to_json(const vsg::EventPreview &e) {
     return {{"event", "preview"}, {"video", e.video}, {"index_file", e.index_file}, {"built", e.built},
             {"frames", e.frames}, {"width", e.width}, {"height", e.height},         {"times_ms", e.times_ms}};
@@ -946,6 +964,7 @@ json to_json(const vsg::EventEditTrack &e) {
             {"style_patch", e.style_patch.empty() ? json(nullptr) : json::parse(e.style_patch)},
             {"font_replacements", e.font_replacements.empty() ? json(nullptr) : json::parse(e.font_replacements)},
             {"filter_config", json::parse(e.filter_config)},
+            {"preview_fonts", e.preview_fonts},
             {"kept_lines", e.kept_lines},
             {"flagged_lines", e.flagged_lines},
             {"filter_said", e.filter_said},
@@ -1079,6 +1098,7 @@ const Command kCommands[] = {
     {"video-props", 1, 2, "video-props takes a video and, if wanted, a second to compare it with"},
     {"frame-table", 2, 2, "frame-table takes a video and the folder its index is kept in"},
     {"sub-frame", 3, 3, "sub-frame takes a video, a subtitle file and the picture to write"},
+    {"fonts", 0, 1, "fonts takes nothing, or a folder"},
     {"video-verify", 3, 3,
      "video-verify takes the source video, the target video and the folder their indexes are kept in"},
     {"ocr", 1, 2, "ocr takes an image subtitle track and, if wanted, the subtitle file to write"},
@@ -1223,6 +1243,10 @@ int main(int argc, char **argv) {
              : name == "--play-from" ? sub_frame.play_from
              : name == "--time"      ? sub_frame.time_ms
                                      : sub_frame.start_ms) = *number;
+        } else if (arg == "--font-file") {
+            const char *v = value("--font-file");
+            if (!v) return 2;
+            sub_frame.font_files.emplace_back(v);
         } else if (arg == "--fonts") {
             const char *v = value("--fonts");
             if (!v) return 2;
@@ -1423,6 +1447,7 @@ int main(int argc, char **argv) {
     }
     if (command == "video-props") status = engine.video_properties(args[0], args.size() > 1 ? args[1] : "");
     if (command == "frame-table") status = engine.frame_table(args[0], args[1]);
+    if (command == "fonts") status = engine.fonts(args.empty() ? std::string() : args[0]);
     if (command == "sub-frame") {
         sub_frame.video = args[0], sub_frame.subtitles = args[1], sub_frame.out = args[2];
         status = engine.sub_frame(sub_frame);
