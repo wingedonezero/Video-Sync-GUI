@@ -224,13 +224,39 @@ window:
 | 4 | ~~Track settings~~ **done 2026-12-02** | language, custom name and the saved names, to FLAC, OCR, to ASS, rescale, size. (Its "Configure Frame Sync Exclusions..." is part 7) |
 | 5 | ~~Source settings~~ **done 2026-12-03** | the track to correlate, source separation for a source; the analysis step then follows them |
 | 6 | ~~External subtitles and generated tracks~~ **done 2026-12-03** | files from outside (a row timed to a source: "Sync to"); "Create Signs Track...": the row, marked as still to be configured. (A signs track has no window of its own, as was written here first: its styles are chosen in the style editor's Filtering tab. That, and the queue's check of a job's generated tracks, are part 8; the maintainer, 2026-12-03: no stand-in window, "just build the gesture") |
-| 7 | Sync exclusions | the styles left out of, or alone taken into, frame sync; the queue's check of them |
+| 7 | Sync exclusions: **set aside** (maintainer, 2026-12-03: "leave that greyed out, I forget why I even added that; we'll come back to it later") | the styles left out of, or alone taken into, frame sync; the queue's check of them. The track settings' "Configure Frame Sync Exclusions..." stays there, switched off; a layout still carries a row's exclusions as it holds them. See "Set aside for later" |
 | 8 | The style editor | the subtitle editor with its preview, fonts, favourite colours, resample, OCR for an image track, copy and paste of style edits; its Filtering tab, where a signs track's styles are chosen (and "Edit Generated Track..."); the queue's checks of a job's style edits and of its generated tracks |
 
 ### Set aside for later (maintainer, 2026-11-14)
 
 The maintainer's order: get everything else ported and working together
 first, so the rewrite is nearly whole, then come back to these.
+
+- **The frame sync exclusions window** (the set-up's part 7; maintainer,
+  2026-12-03). What it is: behind the track settings of an ASS or SSA
+  subtitle track, a window that lists the track's styles with their line
+  counts; the ticked ones are left out of frame matching in
+  video-verified sync and take the corrected offset alone (or, the other
+  way round, only the ticked ones are frame-matched). What was found
+  when it was looked at, to be decided when it is taken up again:
+  - In the Python app the window reads the styles from the track's
+    "original path", which for a track inside a Matroska file is that
+    file: its list is then empty and nothing can be ticked (tried on a
+    made file with an ASS track). It works only for an external `.ass`
+    file.
+  - For such an external file the queue's check then looks for a source
+    named "External" among the job's sources and says "Source 'External'
+    not found" every time (read in the code, not run).
+  - The window's OK changes the row at once, also when the track
+    settings it was opened from are then cancelled.
+  - Building it so that it works means reading a track's real styles
+    (the track taken out of its file first): an engine call and a
+    command (`track-styles`) that the style editor's Filtering tab and
+    the queue's checks need as well.
+  A start was made and taken out again, kept as a patch against commit
+  `7a8257e0` (the rules of the window; the call that reads a track's
+  styles): `~/Desktop/Makemkv/Tests/native_port/layouts/part7_sync_exclusions_wip.patch`,
+  with `probe_sync_exclusion.py` beside it (the try of the Python window).
 
 - **The other separation models**: the Roformer in its two kinds
   (BS-Roformer, three installed models; MelBand Roformer, three), and any
