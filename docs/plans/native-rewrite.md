@@ -184,7 +184,8 @@ path, "needs configuration"; the sync exclusions (styles, mode).
   "Use Source Separation for this source". These are the per-source
   choices the analysis step waits for.
 - The style editor / subtitle editor (`subtitle_editor`, 4,350 lines):
-  with its preview, the fonts (`font_manager_dialog`), the favourite
+  with its preview, the fonts (its Fonts tab; `font_manager_dialog` is
+  opened by nothing), the favourite
   colours (`favorites_dialog`), the resample window, and for an image
   track the OCR run that gives it something to edit. Copy and paste of
   style edits between rows, with warnings for styles that are missing.
@@ -226,6 +227,165 @@ window:
 | 6 | ~~External subtitles and generated tracks~~ **done 2026-12-03** | files from outside (a row timed to a source: "Sync to"); "Create Signs Track...": the row, marked as still to be configured. (A signs track has no window of its own, as was written here first: its styles are chosen in the style editor's Filtering tab. That, and the queue's check of a job's generated tracks, are part 8; the maintainer, 2026-12-03: no stand-in window, "just build the gesture") |
 | 7 | Sync exclusions: **set aside** (maintainer, 2026-12-03: "leave that greyed out, I forget why I even added that; we'll come back to it later") | the styles left out of, or alone taken into, frame sync; the queue's check of them. The track settings' "Configure Frame Sync Exclusions..." stays there, switched off; a layout still carries a row's exclusions as it holds them. See "Set aside for later" |
 | 8 | The style editor | the subtitle editor with its preview, fonts, favourite colours, resample, OCR for an image track, copy and paste of style edits; its Filtering tab, where a signs track's styles are chosen (and "Edit Generated Track..."); the queue's checks of a job's style edits and of its generated tracks |
+
+#### Part 8, the style editor: what there is and the order proposed
+
+Proposed 2026-12-02 and talked through with the maintainer the same day;
+nothing of it is built.
+
+**Decided by the maintainer (2026-12-02):**
+
+- **The window is a player and a subtitle editor in time units**, as it
+  is in Python: the times shown, the slider and a click on a line all
+  work in time, because subtitles are in time. Asked for on top of that:
+  **buttons to go one frame back and one frame on**, "like Avidemux, or
+  the cut editor of my disc remuxer". The Python player has none (Play,
+  the slider and the time are all it has).
+- **Rescale and Resample are both kept**: the track settings' Rescale
+  tick is the automatic one (to the video's picture, done by the job);
+  the editor's "Resample..." is to a size that is typed in. What
+  Resample needs so that its result is in the output is settled in 8g,
+  after a run of the Python app has shown what arrives there today.
+- **Working in memory**: "that's fine for now" to this: a track is taken
+  out of its source once, with mkvextract as the job does it (lines
+  forced in or out of a filter are kept by their number, so the editor
+  must see the lines in the job's order), and the source's fonts once,
+  into one folder under the work folder; from there on the lines, the
+  edits, the preview and an image track's OCR result are in memory (no
+  preview file written again at every change, as Python does); the
+  folder is removed when the set-up window closes; the only thing saved
+  is the three records, into the layout at OK.
+- The "Font Manager" window that nothing opens is not what shows fonts:
+  the list that shows every font in its own typeface, and the preview
+  drawn with the replacement, are the Fonts tab's, and are ported (8f).
+
+**What the Python editor is** (read in `vsg_qt/subtitle_editor`, and in
+the set-up window's `_launch_style_editor` and what it calls):
+
+- One window, opened by a subtitle row's "Style Editor..." button (and by
+  "Edit Generated Track..." in a signs track's menu). On top the video
+  with the subtitles drawn on it (play, a slider, the time) beside a
+  panel that is one of three tabs; below, every line of the track in a
+  table (#, layer, start, end, characters per second, style, actor,
+  text). A click on a line shows its frame.
+- **What it gives back is three records and nothing else**, kept on the
+  row and saved in the layout: the style changes (`style_patch`: per
+  style, the values that differ from the file's), the font replacements
+  (`font_replacements`: per style, the old font, the new font's name and
+  its file) and the filter (`filter_config`: include or exclude, the
+  styles, and lines forced in or out by their number). The job takes the
+  track out of its file again and applies these; the file the editor
+  worked on is not used by the job.
+- Before it opens, the track is made ready: taken out of its source into
+  the editor's temp folder (an external file is copied), an SRT made
+  into ASS, and the source's font attachments taken out into a folder so
+  the preview can draw with them. For an image track (VobSub, PGS) with
+  "Perform OCR" ticked, the whole track is run through OCR first, with a
+  progress window and Cancel, and the editor works on that text; without
+  the tick the editor says OCR is needed and does not open.
+- **Styles tab**: pick a style (a click on a line picks its style); font
+  name and size, the four colours (a colour picker; a star saves a colour
+  to the favourites, a menu takes one from them, "Manage Favorites..."),
+  bold, italic, underline, strikeout, outline, shadow, the three margins;
+  "Reset" (the style as the file has it), "Resample..." (a small window:
+  from and to resolution, "From Video" asks ffprobe), "Strip Tags" (the
+  override tags taken out of the selected lines).
+- **Fonts tab**: every style with its font and a list to pick a
+  replacement from the user's fonts folder (each shown in its own
+  typeface); "Apply Replacements" (copies the font's file beside the
+  attached ones so the preview draws with it), "Refresh Fonts", "Clear
+  All".
+- **Filtering tab** (what a signs track is set up with): include or
+  exclude, a tick per style with its line count, Select All / None,
+  "Preview filter in events table" (lines that would go are greyed),
+  "Flag excluded lines with effects" with a count and "Next", the
+  numbers of what is kept. The table's menu on a line: "Force include
+  (keep)", "Force exclude (remove)", "Clear filter override", "Change
+  style...".
+- In the set-up window: "Copy Style Edits" and "Paste Style Edits" in a
+  row's menu (the style changes and font replacements of one row put on
+  another; a style the other track has not is left out and named in a
+  warning; nothing fits: refused).
+- In the queue: two checks of a configured job, each giving the
+  "Configured ⚠️" mark with its reasons: a job's style changes and font
+  replacements name only styles its track has (an OCR track: only
+  Default and Top); a signs track's source track still has the styles it
+  had when the filter was made (styles gone: the list is quietly brought
+  up to date; new styles: a warning).
+
+**Found while reading, to be confirmed by a run when its part comes:**
+
+- "Strip Tags", "Change style..." of a line, and most of "Resample..."
+  change only the editor's own copy of the file. The job does not use
+  that copy, and none of the three records carries a line's text, a
+  line's style or the script's resolution. So in the output, stripped
+  tags are back, a line whose style was changed has its old style (and
+  the filter then sees the old one), and after a resample only the
+  styles' scaled values arrive (as style changes) with the script's
+  resolution unchanged, which would draw the text at the wrong size.
+  Resample is ruled on above (kept, to a typed size). If a run shows
+  the same of the other two, they need the maintainer's ruling: left
+  out, kept as a look at the preview only, or made real (a record the
+  job applies).
+- `font_manager_dialog` (485 lines) is opened by nothing: the Fonts tab
+  took its place. `subprocess_launcher.py` is run by nothing: the editor
+  opens inside the app. The OCR run's JSON file (`ocr_preview_json`) is
+  written and remembered, and read by nothing. None of the three is
+  ported.
+- The OCR before the editor is the full OCR of the whole track (the same
+  model as the job's), with the report and the debug folder off: minutes
+  for a long track. It is kept while the set-up window is open, so the
+  editor opens at once the second time.
+
+**What the native side has already:** the style operations (style patch,
+font replacement, rescale, size, the style filter with its forced lines,
+Qt and ASS colours: `src/subtitles/style_ops`); font files (a folder
+scanned, a font's names: `font_file`); reading and writing ASS and SRT;
+taking a track and the font attachments out of a file (`src/mux/extract`,
+`vsg extract`, `vsg attachments`); a video's pictures by frame number as
+RGB with every frame's real time (`src/media/frames`); the OCR of a whole
+track (`vsg ocr`); libass and its font libraries built in `libs/`. The
+layout already carries the three records as it finds them.
+
+**What it has not:** a picture with the subtitles drawn on it; the
+editor's rules as plain calls (the three records made and changed, the
+lines the filter keeps, overlaps, characters per second, lines with
+effects); a track made ready in one call; the favourite colours' file;
+the two queue checks; the windows.
+
+**The preview picture** (the way explained to the maintainer, who asked
+only that nothing be missing and that it work the same, with times
+kept). The Python app decodes the video
+with PyAV and has FFmpeg's `subtitles` filter (libass) draw on each
+picture. Proposed here: one call in `src/media` that gives frame *n* of
+a video with a subtitle file drawn on it, the picture from the frame
+reader that is there (ffms2, zimg) and the drawing by libass called
+directly. A line's first frame is then exactly its frame by the video's
+real frame times, the same times the rest of the app works with (the
+Python player seeks by time and shows what the decoder arrives at); a
+step of one frame is the next number; the subtitles go to libass from
+memory, so no file is written for the preview; and
+libass joins FFmpeg, ffms2 and zimg as what only `src/media` includes.
+Playing is the frames asked for in order by a timer (no sound, as in
+Python). There is no Python picture to match bit for bit (another
+libass, another FreeType, drawn on YUV there): the check is libass's own
+drawing on a made file, and where and in what colour the text is.
+
+**In parts**, each with its rules and command first, then the window:
+
+| | Part | What |
+|---|---|---|
+| 8a | A track made ready, and its styles | one engine call: a subtitle row's track taken out of its source into the work folder (an external file copied), SRT made into ASS, the source's fonts taken out; the answer is the file, the fonts folder, the styles with their line counts and the lines. A command for it. (This is also the `track-styles` call the set-aside exclusions window needs) |
+| 8b | The editor's rules, without a window | the three records as rules in `src/jobs/setup`: a style's values changed and reset, the style changes made by comparing with the file, font replacements set and cleared, the filter (mode, styles, lines forced in and out) and which lines it keeps; copy and paste of style edits between rows with the missing styles named; all as steps of the steps file. The two queue checks, with the "Configured ⚠️" mark and its reasons on the main window. After this a signs track can be set up from the command line |
+| 8c | The picture with subtitles | the `src/media` call above and a command that writes one frame as a picture; what the lines table shows that is worked out (overlaps, characters per second, lines with effects) |
+| 8d | The editor window: preview, lines, Styles tab | opened by "Style Editor..."; play, slider, the time, one frame back and one frame on (new: the maintainer's wish), a click on a line shows its frame; the Styles tab with the colour picker and Reset; OK puts the style changes on the row. "Copy / Paste Style Edits" in the row's menu |
+| 8e | The Filtering tab | the tab, the greyed lines, the flagged lines and "Next", the table's menu; "Edit Generated Track..."; a signs track's "still to be configured" mark goes when its filter is set |
+| 8f | The Fonts tab | the styles' fonts, the user's fonts folder as the list (each in its typeface), Apply, Refresh, Clear All; the preview draws with the replacement |
+| 8g | Favourite colours, Resample, Strip Tags, Change style | the favourites' file with its command and the "Manage Favorite Colors" window; the Resample window (kept beside the Rescale tick: to a typed size); the two line edits. First a run of the Python app on a real file, to see what of the three arrives in the output; how Resample's result is saved so that it does, and the ruling on the other two, follow from it |
+| 8h | Image tracks | the OCR run before the editor opens (progress and Stop on the main window's ways, kept while the set-up is open), the "OCR is needed" refusal |
+
+8c and 8d are the large ones. 8a to 8c have nothing to click; the first
+window is 8d.
 
 ### Set aside for later (maintainer, 2026-11-14)
 
