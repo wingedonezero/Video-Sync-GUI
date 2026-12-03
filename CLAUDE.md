@@ -62,7 +62,7 @@ src/cli/     command line          -+ and events
              track's settings, a source's settings and the saved track
              names; the style editor: a preview that plays and steps by
              frames, the track's lines, the Styles, Filtering and Fonts
-             panels)
+             panels, the favourite colours and their window)
 src/engine/  commands, events, the GPU worker's launcher (for one task, or
              kept running for a task that takes many requests), a queue of
              jobs worked through, a job's shell (its folder, its log, its
@@ -137,7 +137,8 @@ src/jobs/    which files make a job (a file: one job; a folder: a batch,
              of a set-up as a file; which track and which video a row's
              style editor opens on, its result put on the row, copy and
              paste of style edits; the checks of a configured job against
-             its files' styles), the saved track names
+             its files' styles), the saved track names, the favourite
+             colours (a style's colours kept under a name)
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
              source separation with it, the descriptors of pictures for

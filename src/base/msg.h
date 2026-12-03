@@ -100,6 +100,11 @@ enum class Msg : int {
     EditTrackRefused = 594,  // a row the style editor does not open for (an image track without OCR, no file to play)
     EditStepRefused = 595,   // a step of the style editor that cannot be done (a style the track has not, ...)
     StyleEditsRefused = 596, // style edits not put on a row, not copied or not pasted (none there, no style fits)
+    FavoriteColorsUnreadable =
+        597, // favorite_colors.json cannot be read or is no list of colours: the list starts empty
+    FavoriteColorsSaveFailed = 598, // favorite_colors.json could not be written
+    FavoriteColorRefused =
+        599, // a favourite colour not added, changed or removed (no name, no colour, nobody has the id)
 
     // 600: audio
     AudioPlanInvalid = 600,

@@ -9,6 +9,11 @@
 // forces it in or out. The table can show what the filter drops, and mark
 // the dropped lines that look like signs or songs.
 //
+// A colour of a style can be kept as a favourite (the star beside it asks
+// for a name) and taken from the favourites (the menu beside the star,
+// which also opens "Manage Favorite Colors"). The favourites are the
+// engine's (Engine::favorite_colors).
+//
 // The Fonts panel puts another font in a style's place: every style that
 // names a font has a list of the fonts of the user's fonts folder, each
 // shown in its own typeface. "Apply Replacements" makes the picks the
@@ -72,6 +77,9 @@ class PreviewLink : public QObject {
                    qlonglong frame, bool played);
     void fontsAsked(); // the fonts of the user's fonts folder
     void fontsArrived(const vsg::EventFonts &fonts);
+    // the favourite colours: the list, or one added, changed or removed (Engine::favorite_colors)
+    void favoritesAsked(const QString &action, const QString &first, const QString &second, const QString &third);
+    void favoritesArrived(const vsg::EventFavoriteColors &colors);
     void closeAsked();
     void opened(const vsg::EventPreview &preview);
     void shown(const vsg::EventPreviewFrame &frame);
@@ -141,6 +149,10 @@ class StyleEditorDialog : public QDialog {
     void setControl(const QString &key, const QJsonValue &value);
     void doStep(const QJsonObject &step);
     void pickColour(const QString &key);
+    // the star: the colour kept as a favourite under the name typed (the engine says what a name is worth)
+    void starColour(const QString &key, const QString &typed);
+    QMenu *favoritesMenuOf(const QString &key); // the favourites to take a colour from, and "Manage Favorites..."
+    void favoritesArrived(const vsg::EventFavoriteColors &colors);
     void lineSelected(int row);
     void say(const QString &text);
 
@@ -190,6 +202,9 @@ class StyleEditorDialog : public QDialog {
     QDoubleSpinBox *fontSize_ = nullptr, *outline_ = nullptr, *shadow_ = nullptr;
     QHash<QString, QPushButton *> colours_;
     QHash<QString, QString> colourValues_;
+    QHash<QString, QPushButton *> stars_, loads_;
+    vsg::EventFavoriteColors favorites_; // the favourite colours as the engine last gave them
+    QString starAwaited_;                // the colour whose star was pressed: filled when the favourite is saved
     QHash<QString, QCheckBox *> switches_;
     QHash<QString, QSpinBox *> margins_;
 

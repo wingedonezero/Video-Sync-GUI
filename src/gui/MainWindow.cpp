@@ -35,6 +35,7 @@
 #include <QVBoxLayout>
 
 #include "AddJobDialog.h"
+#include "FavoriteColorsDialog.h"
 #include "SettingsDialog.h"
 #include "SetupDialog.h"
 #include "SourceSettingsDialog.h"
@@ -202,6 +203,12 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
                 });
             });
     connect(previewLink_, &PreviewLink::fontsAsked, this, [this] { askPreview([host = host_] { host->runFonts(); }); });
+    connect(previewLink_, &PreviewLink::favoritesAsked, this,
+            [this](const QString &action, const QString &first, const QString &second, const QString &third) {
+                askPreview([host = host_, action, first, second, third] {
+                    host->runFavoriteColors(action, first, second, third);
+                });
+            });
     connect(previewLink_, &PreviewLink::closeAsked, this,
             [this] { askPreview([host = host_] { host->runPreviewClose(); }); });
     namesLink_ = new TrackNamesLink(this);
@@ -427,6 +434,13 @@ void MainWindow::onEvent(const vsg::Event &event) {
         Q_EMIT previewLink_->fontsArrived(*fonts); // the editor's Fonts panel lists them
         return;
     }
+    if (const auto *colors = std::get_if<vsg::EventFavoriteColors>(&event)) {
+        if (colors->changed)
+            appendLine(tr("Favorite colors: %1, kept in %2").arg(colors->colors.size()).arg(text(colors->file)),
+                       vsg::LogLevel::Info);
+        Q_EMIT previewLink_->favoritesArrived(*colors); // the editor and the manage window show them
+        return;
+    }
     if (const auto *picture = std::get_if<vsg::EventPreviewFrame>(&event)) {
         Q_EMIT previewLink_->shown(*picture); // the editor shows it
         return;
@@ -466,8 +480,8 @@ void MainWindow::onEvent(const vsg::Event &event) {
     }
 
     if (const auto *result = std::get_if<vsg::EventResult>(&event);
-        result &&
-        (result->command.starts_with("preview-") || result->command == "edit-close" || result->command == "fonts")) {
+        result && (result->command.starts_with("preview-") || result->command == "edit-close" ||
+                   result->command == "fonts" || result->command == "favorite-colors")) {
         // the style editor's own commands: not the window's "Working…", and no line unless one failed
         if (previewPending_ > 0) --previewPending_;
         if (result->status != vsg::Status::Ok) {
@@ -1316,6 +1330,8 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         addDialog_->reject();
         return true;
     }
+    if (what.startsWith(QLatin1String("favorites-")))
+        return FavoriteColorsDialog::current() && FavoriteColorsDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("names-")))
         return TrackNamesDialog::current() && TrackNamesDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("track-")))
@@ -1417,14 +1433,15 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
     if (what == QLatin1String("snapshot")) {
         QApplication::processEvents();
         const QString of = step.value(QStringLiteral("of")).toString();
-        QWidget *shown = of == QLatin1String("dialog")     ? static_cast<QWidget *>(addDialog_.data())
-                         : of == QLatin1String("settings") ? static_cast<QWidget *>(settingsDialog_.data())
-                         : of == QLatin1String("setup")    ? static_cast<QWidget *>(setupDialog_.data())
-                         : of == QLatin1String("track")    ? static_cast<QWidget *>(TrackSettingsDialog::current())
-                         : of == QLatin1String("source")   ? static_cast<QWidget *>(SourceSettingsDialog::current())
-                         : of == QLatin1String("names")    ? static_cast<QWidget *>(TrackNamesDialog::current())
-                         : of == QLatin1String("editor")   ? static_cast<QWidget *>(StyleEditorDialog::current())
-                                                           : this;
+        QWidget *shown = of == QLatin1String("dialog")      ? static_cast<QWidget *>(addDialog_.data())
+                         : of == QLatin1String("settings")  ? static_cast<QWidget *>(settingsDialog_.data())
+                         : of == QLatin1String("setup")     ? static_cast<QWidget *>(setupDialog_.data())
+                         : of == QLatin1String("track")     ? static_cast<QWidget *>(TrackSettingsDialog::current())
+                         : of == QLatin1String("source")    ? static_cast<QWidget *>(SourceSettingsDialog::current())
+                         : of == QLatin1String("names")     ? static_cast<QWidget *>(TrackNamesDialog::current())
+                         : of == QLatin1String("editor")    ? static_cast<QWidget *>(StyleEditorDialog::current())
+                         : of == QLatin1String("favorites") ? static_cast<QWidget *>(FavoriteColorsDialog::current())
+                                                            : this;
         return shown && shown->grab().save(step.value(QStringLiteral("file")).toString());
     }
     if (what == QLatin1String("state")) {
@@ -1478,6 +1495,9 @@ QJsonObject MainWindow::state() const {
             {QStringLiteral("track_names"), TrackNamesDialog::current()
                                                 ? QJsonValue(TrackNamesDialog::current()->state())
                                                 : QJsonValue(QJsonValue::Null)},
+            {QStringLiteral("favorite_colors"), FavoriteColorsDialog::current()
+                                                    ? QJsonValue(FavoriteColorsDialog::current()->state())
+                                                    : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("style_editor"), StyleEditorDialog::current()
                                                  ? QJsonValue(StyleEditorDialog::current()->state())
                                                  : QJsonValue(QJsonValue::Null)},

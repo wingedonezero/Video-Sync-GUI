@@ -1,5 +1,7 @@
 #include "StyleEditorDialog.h"
 
+#include "FavoriteColorsDialog.h"
+
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
@@ -10,6 +12,7 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
@@ -51,6 +54,13 @@ const QList<QPair<QString, const char *>> kSwitches = {{QStringLiteral("bold"), 
 const QList<QPair<QString, const char *>> kMargins = {{QStringLiteral("marginl"), "Left:"},
                                                       {QStringLiteral("marginr"), "Right:"},
                                                       {QStringLiteral("marginv"), "Vertical:"}};
+
+// The name a colour's star offers to start with: the colour's own ("Primary", ..., "Back").
+QString offeredName(QString key) {
+    key.remove(QStringLiteral("color"));
+    if (!key.isEmpty()) key[0] = key[0].toUpper();
+    return key;
+}
 
 void notYet(QWidget *widget) {
     widget->setEnabled(false);
@@ -126,6 +136,7 @@ StyleEditorDialog::StyleEditorDialog(const vsg::EventEditTrack &track, PreviewLi
     fillFonts();
 
     connect(link_, &PreviewLink::fontsArrived, this, &StyleEditorDialog::fontsArrived);
+    connect(link_, &PreviewLink::favoritesArrived, this, &StyleEditorDialog::favoritesArrived);
     connect(link_, &PreviewLink::opened, this, &StyleEditorDialog::previewOpened);
     connect(link_, &PreviewLink::shown, this, &StyleEditorDialog::pictureArrived);
     connect(link_, &PreviewLink::failed, this, &StyleEditorDialog::previewFailed);
@@ -134,6 +145,7 @@ StyleEditorDialog::StyleEditorDialog(const vsg::EventEditTrack &track, PreviewLi
     QTimer::singleShot(0, this, [this] {
         Q_EMIT link_->openAsked(video_, fonts_);
         askFonts();
+        Q_EMIT link_->favoritesAsked(QStringLiteral("list"), QString(), QString(), QString());
     });
 }
 
@@ -256,8 +268,22 @@ void StyleEditorDialog::buildStyles(QWidget *into) {
         auto *load = new QPushButton(QStringLiteral("▼"), row);
         save->setFixedSize(28, 28);
         load->setFixedSize(28, 28);
-        notYet(save); // the favourite colours come with their part
-        notYet(load);
+        save->setToolTip(tr("Save to favorites"));
+        load->setToolTip(tr("Load from favorites"));
+        stars_.insert(key, save);
+        loads_.insert(key, load);
+        connect(save, &QPushButton::clicked, this, [this, name = key] {
+            bool ok = false;
+            const QString typed =
+                QInputDialog::getText(this, tr("Save to Favorites"), tr("Enter a name for this color:"),
+                                      QLineEdit::Normal, offeredName(name), &ok);
+            if (ok) starColour(name, typed);
+        });
+        connect(load, &QPushButton::clicked, this, [this, name = key, load] {
+            QMenu *menu = favoritesMenuOf(name);
+            menu->setAttribute(Qt::WA_DeleteOnClose);
+            menu->popup(load->mapToGlobal(load->rect().bottomLeft()));
+        });
         rowLayout->addWidget(button, 1);
         rowLayout->addWidget(save);
         rowLayout->addWidget(load);
@@ -419,6 +445,42 @@ void StyleEditorDialog::pickColour(const QString &key) {
     const QColor picked = QColorDialog::getColor(QColor(colourValues_.value(key, QStringLiteral("#FFFFFFFF"))), this,
                                                  tr("Select Color"), QColorDialog::ShowAlphaChannel);
     if (picked.isValid()) setControl(key, picked.name(QColor::HexArgb));
+}
+
+void StyleEditorDialog::starColour(const QString &key, const QString &typed) {
+    starAwaited_ = key;
+    Q_EMIT link_->favoritesAsked(QStringLiteral("add"), typed, colourValues_.value(key, QStringLiteral("#FFFFFFFF")),
+                                 QString());
+}
+
+void StyleEditorDialog::favoritesArrived(const vsg::EventFavoriteColors &colors) {
+    favorites_ = colors;
+    if (!starAwaited_.isEmpty()) {
+        // the star is filled once its colour is a favourite (a name of nothing saves none)
+        if (colors.changed && stars_.contains(starAwaited_)) stars_[starAwaited_]->setText(QStringLiteral("★"));
+        starAwaited_.clear();
+    }
+}
+
+QMenu *StyleEditorDialog::favoritesMenuOf(const QString &key) {
+    auto *menu = new QMenu(this);
+    if (favorites_.colors.empty()) {
+        menu->addAction(tr("No favorites saved"))->setEnabled(false);
+    } else {
+        for (const vsg::EventFavoriteColors::One &color : favorites_.colors) {
+            QAction *action = menu->addAction(text(color.menu));
+            action->setData(text(color.hex));
+            connect(action, &QAction::triggered, this,
+                    [this, key, hex = text(color.hex)] { setControl(key, hex); }); // as a colour picked
+        }
+    }
+    menu->addSeparator();
+    connect(menu->addAction(tr("Manage Favorites...")), &QAction::triggered, this, [this] {
+        auto *window = new FavoriteColorsDialog(link_, favorites_, this);
+        window->setAttribute(Qt::WA_DeleteOnClose);
+        window->open();
+    });
+    return menu;
 }
 
 void StyleEditorDialog::lineSelected(int row) {
@@ -968,6 +1030,32 @@ bool StyleEditorDialog::testStep(const QJsonObject &step) {
         }
         return true;
     }
+    if (what == QLatin1String("editor-favorite-save")) {
+        // a colour's star, its question answered with this name
+        const QString key = step.value(QStringLiteral("key")).toString();
+        if (!stars_.contains(key) || !form_->isEnabled()) return false;
+        starColour(key, step.value(QStringLiteral("name")).toString());
+        return true;
+    }
+    if (what == QLatin1String("editor-favorite-menu")) {
+        // an entry of a colour's menu of favourites, by what it says (or by its place)
+        const QString key = step.value(QStringLiteral("key")).toString();
+        if (!loads_.contains(key) || !form_->isEnabled()) return false;
+        QMenu *menu = favoritesMenuOf(key);
+        menu->deleteLater();
+        const QList<QAction *> entries = menu->actions();
+        const int place = step.value(QStringLiteral("index")).toInt(-1);
+        for (int i = 0; i < entries.size(); ++i) {
+            QAction *entry = entries[i];
+            const bool wanted =
+                place >= 0 ? i == place : entry->text() == step.value(QStringLiteral("text")).toString();
+            if (!wanted || entry->isSeparator()) continue;
+            if (!entry->isEnabled()) return false;
+            entry->trigger();
+            return true;
+        }
+        return false;
+    }
     if (what == QLatin1String("editor-panel")) {
         const int index = panel_->findText(step.value(QStringLiteral("name")).toString());
         const auto *model = qobject_cast<QStandardItemModel *>(panel_->model());
@@ -1164,6 +1252,25 @@ QJsonObject StyleEditorDialog::state() const {
     const QJsonObject fonts{{QStringLiteral("folder"), fontFolder_->text()},
                             {QStringLiteral("rows"), fontRows},
                             {QStringLiteral("drawn_with"), drawnWith}};
+    // the favourite colours: every star, and the menu a colour's button opens (the same for the four)
+    QJsonObject stars, offered;
+    for (auto it = stars_.begin(); it != stars_.end(); ++it) {
+        stars.insert(it.key(), it.value()->text());
+        offered.insert(it.key(), offeredName(it.key()));
+    }
+    QJsonArray favoritesMenu;
+    {
+        QMenu *menu = const_cast<StyleEditorDialog *>(this)->favoritesMenuOf(QStringLiteral("primarycolor"));
+        for (const QAction *entry : menu->actions())
+            favoritesMenu.append(QJsonObject{{QStringLiteral("text"), entry->text()},
+                                             {QStringLiteral("enabled"), entry->isEnabled()},
+                                             {QStringLiteral("separator"), entry->isSeparator()},
+                                             {QStringLiteral("data"), QJsonValue::fromVariant(entry->data())}});
+        delete menu;
+    }
+    const QJsonObject favorites{{QStringLiteral("stars"), stars},
+                                {QStringLiteral("offered"), offered},
+                                {QStringLiteral("menu"), favoritesMenu}};
     QJsonObject form;
     if (form_->isEnabled()) {
         form = {{QStringLiteral("fontname"), fontName_->text()},
@@ -1193,6 +1300,7 @@ QJsonObject StyleEditorDialog::state() const {
         {QStringLiteral("panel"), panel_->currentText()},
         {QStringLiteral("filter"), filter},
         {QStringLiteral("fonts"), fonts},
+        {QStringLiteral("favorites"), favorites},
         {QStringLiteral("warning"), warning_->isVisible() ? warning_->text() : QString()},
         {QStringLiteral("note"), note_->isVisible() ? note_->text() : QString()},
         {QStringLiteral("frame"), frame_},

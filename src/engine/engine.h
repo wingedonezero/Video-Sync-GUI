@@ -162,6 +162,15 @@ class Engine {
     // removed (empty, there already, not there) is a warning and the list
     // stays as it is.
     Status track_names(const std::string &action, const std::string &first = {}, const std::string &second = {});
+    // The favourite colours (jobs/favorite_colors.h), kept beside the settings
+    // file: "list"; "add" (first: the name as it was typed, second: the
+    // colour, "#AARRGGBB" or "#RRGGBB"); "update" (first: the id, second: the
+    // name as typed, third: the colour, or empty to keep it); "remove"
+    // (first: the id). An EventFavoriteColors; a colour that is not added,
+    // changed or removed (no name typed, no colour, an id nobody has) is a
+    // warning and the list stays as it is.
+    Status favorite_colors(const std::string &action, const std::string &first = {}, const std::string &second = {},
+                           const std::string &third = {});
     // Extracts tracks (all, or the given ids) into out_dir, named for role ("Source 2").
     Status extract(const std::string &path, const std::string &out_dir, const std::string &role,
                    const std::optional<std::vector<int64_t>> &track_ids);

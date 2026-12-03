@@ -91,6 +91,10 @@ commands:
   track-names [add <name> | rename <old> <new> | remove <name> | find <text>]
                              the saved track names (offered for a subtitle track's custom name):
                              the list, or one added, renamed or removed, or those that hold a text
+  favorite-colors [add <name> <colour> | update <id> <name> [<colour>] | remove <id>]
+                             the favourite colours (kept for a subtitle style's colours in the
+                             style editor): the list, or one added, changed or removed. A colour
+                             is #AARRGGBB or #RRGGBB
   analyze <source 1> <source 2> [<source 3> ...]
                              a job's first step for the jobs these sources give (see jobs): the
                              delay of every other source against Source 1, by their audio (or by
@@ -975,6 +979,18 @@ json to_json(const vsg::EventExternalSubtitles &e) {
     return {{"event", "external_subtitles"}, {"tracks", track_list_json(e.tracks)}};
 }
 
+json to_json(const vsg::EventFavoriteColors &e) {
+    json colors = json::array();
+    for (const vsg::EventFavoriteColors::One &color : e.colors)
+        colors.push_back(
+            {{"id", color.id}, {"name", color.name}, {"hex", color.hex}, {"menu", color.menu}, {"row", color.row}});
+    return {{"event", "favorite_colors"},
+            {"file", e.file},
+            {"colors", colors},
+            {"changed", e.changed},
+            {"touched", e.touched.empty() ? json(nullptr) : json(e.touched)}};
+}
+
 json to_json(const vsg::EventTrackNames &e) {
     return {{"event", "track_names"}, {"file", e.file}, {"names", e.names}, {"changed", e.changed}};
 }
@@ -1080,6 +1096,8 @@ const Command kCommands[] = {
     {"edit-track", 1, 2, "edit-track takes a file and, for a track inside it, the track's id"},
     {"edit-row", 1, 64, "edit-row takes Source 1 and the other sources, with --row <n>"},
     {"track-names", 0, 3, "track-names takes nothing, or add <name>, rename <old> <new>, remove <name> or find <text>"},
+    {"favorite-colors", 0, 4,
+     "favorite-colors takes nothing, or add <name> <colour>, update <id> <name> [<colour>] or remove <id>"},
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
     {"attachments", 2, 2, "attachments takes a file and a folder"},
@@ -1385,6 +1403,17 @@ int main(int argc, char **argv) {
         const size_t wanted = action == "list" ? args.size() : action == "rename" ? 3 : 2;
         if (args.size() != wanted) return usage_error(known->usage);
         status = engine.track_names(action, args.size() > 1 ? args[1] : "", args.size() > 2 ? args[2] : "");
+    }
+    if (command == "favorite-colors") {
+        const std::string action = args.empty() ? "list" : args[0];
+        const bool fits = action == "list"     ? args.size() <= 1
+                          : action == "add"    ? args.size() == 3
+                          : action == "update" ? args.size() == 3 || args.size() == 4
+                          : action == "remove" ? args.size() == 2
+                                               : true; // (the engine says what it takes)
+        if (!fits) return usage_error(known->usage);
+        status = engine.favorite_colors(action, args.size() > 1 ? args[1] : "", args.size() > 2 ? args[2] : "",
+                                        args.size() > 3 ? args[3] : "");
     }
     if (command == "layout-paste") {
         if (paste_from == 0) return usage_error(known->usage);

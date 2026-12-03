@@ -513,3 +513,107 @@ def test_a_replacement_that_is_in_no_file_of_the_folder_and_a_folder_without_fon
     panel = none["style_editor"]["fonts"]
     assert panel["folder"] == f"Fonts folder: {empty}" and [r["choices"] for r in panel["rows"]] == [["(none)"]] * 5
 
+
+# ---------------------------------------------------------------- the favourite colours
+
+FAVORITES = json.loads((ROOT / "tests" / "data" / "favorite_colors.json").read_text(encoding="utf-8"))  # the Python app's manager and windows
+MANAGE = {"do": "editor-favorite-menu", "key": "primarycolor", "text": "Manage Favorites..."}
+
+
+def favorites_of(work: Path) -> list[tuple[str, str]]:
+    return [(c["name"], c["hex"]) for c in vsg(work / "vsg.toml", "favorite-colors").one("favorite_colors")["colors"]]
+
+
+def test_a_colour_is_kept_as_a_favourite_and_taken_from_the_favourites(media, tmp_path):
+    work = tmp_path / "w"
+    star = lambda key, name: {"do": "editor-favorite-save", "key": key, "name": name}  # noqa: E731
+    none, kept, unnamed, taken, done = window(work, [
+        *opened(media, 1), {"do": "setup-style", "row": 1}, dict(STATE),
+        # the star beside a colour: the colour as the control holds it, under the name typed
+        set_control("primarycolor", "#80112233"), star("primarycolor", "  Mine  "), dict(STATE),
+        star("outlinecolor", ""), dict(STATE),  # no name: nothing is saved, and the star stays empty
+        # the menu beside the star gives a favourite to any colour of any style
+        {"do": "editor-pick", "style": "Signs"}, {"do": "editor-favorite-menu", "key": "backcolor", "text": "Mine (#112233)"}, dict(STATE),
+        {"do": "editor-ok"}, dict(STATE), {"do": "setup-ok"}])
+    empty = next(f for f in FAVORITES["files"] if f["name"] == "no file")["shown"]["menu"]
+    assert none["style_editor"]["favorites"]["stars"] == dict.fromkeys(("primarycolor", "secondarycolor", "outlinecolor", "backcolor"), "☆")
+    assert none["style_editor"]["favorites"]["menu"] == empty
+    # the name each star offers to start with is the Python tab's
+    assert none["style_editor"]["favorites"]["offered"] == {key: asked["text"] for key, asked in FAVORITES["typed"]["offered"].items()}
+    assert none["style_editor"]["favorites"]["offered"]["backcolor"] == "Back"
+    assert [e["text"] for e in empty] == ["No favorites saved", "", "Manage Favorites..."] and empty[0]["enabled"] is False
+    assert kept["style_editor"]["favorites"]["stars"] == {"primarycolor": "★", "secondarycolor": "☆", "outlinecolor": "☆", "backcolor": "☆"}
+    menu = kept["style_editor"]["favorites"]["menu"]
+    assert menu == [{"text": "Mine (#112233)", "enabled": True, "separator": False, "data": "#80112233"}, *empty[1:]]
+    assert unnamed["style_editor"]["favorites"] == kept["style_editor"]["favorites"]
+    assert taken["style_editor"]["style"] == "Signs" and taken["style_editor"]["form"]["backcolor"] == "#80112233"
+    # the list is the engine's, in its file beside the settings; the colours are style changes like any picked colour
+    assert favorites_of(work) == [("Mine", "#80112233")] and (work / "favorite_colors.json").is_file()
+    event, _ = by_command(media, tmp_path / "c", [{"style": ["Default", {"primarycolor": "#80112233"}]}, {"style": ["Signs", {"backcolor": "#80112233"}]}], "--frame", "0")
+    saved = vsg(work / "vsg.toml", *temp(work), "layout", *sources(media)).one("layout")["layout"]["enhanced_layout"][1]
+    assert done["style_editor"] is None and saved["style_patch"] == event["style_patch"] and set(saved["style_patch"]) == {"Default", "Signs"}
+
+
+def test_manage_favorite_colors_looks_after_the_list(media, tmp_path):
+    work = tmp_path / "w"
+    work.mkdir()
+    good = next(f for f in FAVORITES["files"] if f["name"] == "a good file")
+    (work / "favorite_colors.json").write_text(good["text"], encoding="utf-8")
+    manage = lambda what, **more: {"do": f"favorites-{what}", **more}  # noqa: E731
+    states = window(work, [
+        *opened(media, 1), {"do": "setup-style", "row": 1}, dict(STATE), dict(MANAGE), dict(STATE),
+        manage("pick", row=1), dict(STATE), manage("name", text="  renamed  "), dict(STATE), manage("save"), dict(STATE),
+        manage("color", hex="#40102030"), dict(STATE), manage("save"), dict(STATE),
+        manage("add", hex="#ffabcdef"), dict(STATE), manage("name", text="Third"), manage("save"), dict(STATE),
+        manage("pick", row=0), manage("delete", confirm=False), dict(STATE), manage("delete", confirm=True), dict(STATE),
+        manage("close"), dict(STATE),
+        dict(MANAGE), manage("pick", row=0), manage("delete", confirm=True), manage("pick", row=0), manage("delete", confirm=True), dict(STATE), manage("close"),
+        {"do": "editor-cancel"}, {"do": "setup-cancel"}])
+    opened_on, listed, picked, typed, renamed, recoloured, saved, added, third, asked, deleted, closed, emptied = states
+    # the menu and the window's rows are the Python windows' for the same file
+    assert opened_on["favorite_colors"] is None and opened_on["style_editor"]["favorites"]["menu"] == good["shown"]["menu"]
+    window_ = listed["favorite_colors"]
+    assert window_["title"] == "Manage Favorite Colors" and window_["rows"] == good["shown"]["rows"]
+    # (the list has the keyboard when the window opens, and Qt then stands on its first row: the first favourite is picked)
+    assert (window_["row"], window_["name"], window_["swatch"], window_["save"], window_["delete"]) == (0, "Sky", "#80c0ff", False, True)
+    window_ = picked["favorite_colors"]
+    assert (window_["row"], window_["name"], window_["swatch"], window_["save"], window_["delete"]) == (1, 'Ünïcödé 字幕 "quoted"', "#00ff00", False, True)
+    assert typed["favorite_colors"]["save"] is True and typed["favorite_colors"]["rows"] == good["shown"]["rows"]  # (nothing is changed before Save)
+    window_ = renamed["favorite_colors"]
+    assert window_["rows"][1]["text"] == "renamed  (#00FF00)" and window_["rows"][1]["id"] == good["shown"]["rows"][1]["id"]
+    assert (window_["row"], window_["name"], window_["save"], window_["delete"]) == (1, "renamed", False, True)  # it is stood on again
+    assert (recoloured["favorite_colors"]["swatch"], recoloured["favorite_colors"]["save"]) == ("#102030", True)
+    assert recoloured["favorite_colors"]["rows"][1]["tint"] == [0, 255, 0, 60]
+    assert saved["favorite_colors"]["rows"][1] == {"text": "renamed  (#102030)", "id": good["shown"]["rows"][1]["id"], "tint": [16, 32, 48, 60]}
+    # a colour added is stood on, its name ready to be typed over
+    window_ = added["favorite_colors"]
+    assert [r["text"] for r in window_["rows"]] == ["Sky  (#80C0FF)", "renamed  (#102030)", "New Color  (#ABCDEF)"]
+    assert (window_["row"], window_["name"], window_["name_selected"], window_["swatch"], window_["delete"]) == (2, "New Color", "New Color", "#abcdef", True)
+    assert third["favorite_colors"]["rows"][2]["text"] == "Third  (#ABCDEF)" and third["favorite_colors"]["row"] == 2
+    # Delete asks first
+    assert len(asked["favorite_colors"]["rows"]) == 3
+    window_ = deleted["favorite_colors"]
+    assert [r["text"] for r in window_["rows"]] == ["renamed  (#102030)", "Third  (#ABCDEF)"] and (window_["row"], window_["save"], window_["delete"]) == (-1, False, False)
+    assert closed["favorite_colors"] is None
+    assert [e["text"] for e in closed["style_editor"]["favorites"]["menu"]] == ["renamed (#102030)", "Third (#ABCDEF)", "", "Manage Favorites..."]
+    assert [e["data"] for e in closed["style_editor"]["favorites"]["menu"]] == ["#40102030", "#FFABCDEF", None, None]
+    # the last one gone: the line is empty again
+    window_ = emptied["favorite_colors"]
+    assert (window_["rows"], window_["name"], window_["swatch"], window_["save"], window_["delete"]) == ([], "", "#ffffff", False, False)
+    assert favorites_of(work) == [] and json.loads((work / "favorite_colors.json").read_text(encoding="utf-8")) == {"version": 1, "favorites": []}
+
+
+def test_a_favourite_whose_colour_is_no_colour_is_listed_and_can_be_renamed(media, tmp_path):
+    """A file changed by hand: the rows are the Python window's for it, and Save with only another name leaves the colour as it is."""
+    work = tmp_path / "w"
+    work.mkdir()
+    odd = next(f for f in FAVORITES["files"] if f["name"] == "entries that are no favourites")
+    (work / "favorite_colors.json").write_text(odd["text"], encoding="utf-8")
+    listed, renamed = window(work, [*opened(media, 1), {"do": "setup-style", "row": 1}, dict(MANAGE), dict(STATE), {"do": "favorites-pick", "row": 1},
+                                    {"do": "favorites-name", "text": "still kept"}, {"do": "favorites-save"}, dict(STATE), {"do": "favorites-close"},
+                                    {"do": "editor-cancel"}, {"do": "setup-cancel"}])
+    assert listed["favorite_colors"]["rows"] == odd["shown"]["rows"] and len(odd["shown"]["rows"]) == 4
+    assert listed["style_editor"]["favorites"]["menu"] == odd["shown"]["menu"]
+    assert [r["text"] for r in renamed["favorite_colors"]["rows"]][:2] == ["small letters  (#ff00aa)", "still kept  (#ZEBRA)"] and renamed["favorite_colors"]["row"] == 1
+    assert favorites_of(work)[1] == ("still kept", "#ZEBRA")
+

@@ -82,6 +82,7 @@ Started 2026-11-13.
 | GUI, step 13 (the job's set-up, part 8d). The style editor's window: preview, lines, Styles tab (`src/gui/StyleEditorDialog`, `SetupDialog`, `MainWindow`; `src/engine/preview.cpp`, `engine/editor.h`) | A subtitle row's "Style Editor..." asks the engine for the row's track (`edit_row`, into a folder of this set-up window's visit) and opens the editor on it: the preview on the left (Play, one frame back and one frame on, a slider, the time and the frame number), the panel on the right (Styles; Filtering and Fonts are there, switched off), the lines table below with its characters-per-second colours. A click on a line shows the first frame the line is on, picks its style and marks the lines on screen with it. A changed control is a step of the editor done by the engine's rule (`apply_editor_step`), the controls then show what the document holds, and the preview is drawn again from memory. OK puts the three records on the row (`set_style_edits`); Cancel leaves the row. "Copy Style Edits" and "Paste Style Edits" in a row's menu. The preview's pictures come from a session the engine keeps open while the window is (`Engine::preview_open`, `preview_show`, `preview_close`; `EventPreview`, `EventPreviewFrame`): a frame that is played to is laid out after those before it, a frame that is gone to afresh. What the editor took out of the files goes when the set-up window closes (`edit_close`); the frame index stays. **The picture in the window is, byte for byte, what `vsg sub-frame` draws** for the document's script and the frame, gone to and played to; the lines, styles and controls are what `vsg edit-track` gives, and the style changes OK saves are those of the same steps done by `vsg --steps`. On a real episode (1440 by 1080, 10-bit HEVC, 3,157 lines, debug build): 7 s to open the first time (the frames indexed), under 2 s after that, and playing at full speed (122 frames in 5 s, none left out) |
 | GUI, step 14 (the job's set-up, part 8e). The style editor's Filtering panel (`src/gui/StyleEditorDialog`, `SetupDialog`) | The panel where a signs track is told which lines it keeps: include or exclude, a tick for every style with its line count, Select All and Select None, the count line ("Result: N events kept, M events removed"). "Preview filter in events table" greys the lines the filter drops; "Flag excluded lines with effects" puts ⚠️ on the dropped lines that hold an effect tag, says how many there are, and "Next ▶" goes from one to the next. A line's own menu in the table: "Force include (keep)", "Force exclude (remove)", "Clear filter override" ("Change style..." is there, switched off until its part). The style of the picked line is in bold in the list. "Edit Generated Track..." in a signs row's menu opens the editor on this panel; OK puts the filter on the row, which is then "Generated" and says what it keeps, and the styles its source uses are kept with it for the queue's check. Every change is the engine's step (`apply_editor_step`); what the table marks is the engine's (`kept_lines`, `flagged_lines`, `next_flagged`, `filter_said`). **Same as `vsg --steps ... edit-track` for the same steps**: the lines kept and flagged, the count line and the filter that is saved, on the made files |
 | GUI, step 15 (the job's set-up, part 8f). The style editor's Fonts panel (`src/gui/StyleEditorDialog`; `src/subtitles/editor`: `font_choices`, `font_rows`, `picked_fonts`, `replacement_font_files`; `src/engine/preview`: `Engine::fonts`; `src/media/subtitle_draw`) | The panel that puts another font in a style's place: a row for every style that names a font (the font the file has for it), each with a list of the fonts of the user's fonts folder, every entry drawn in its own typeface; "Apply Replacements" makes the picks the document's (a pick alone changes nothing), "Refresh Fonts" reads the folder again, "Clear All" takes every replacement away. The preview is then drawn with the replacement fonts: their files are read and handed to libass from memory, nothing is copied anywhere. OK puts the replacements on the row ("Styled \| Fonts: 1") and into the layout. New commands and options: `vsg fonts [<folder>]` (the folder's fonts and the list the panel offers), `vsg sub-frame --font-file <file>` (may be given more than once), `preview_fonts` in `edit-track`'s answer. **Same as the Python tab** for what the lists offer, which entry a style with a replacement shows and what Apply hands back: 15 cases run on Python's own `FontsTab` (`tests/reference/gen_editor_rules.py`, the made fonts of `tests/data/fonts/find` and two named with a bracket, `tests/data/editor_fonts`). **Same as our ffmpeg's `ass` filter, byte for byte**, for a script drawn with a single font file against the same font in a fonts folder; **the window's picture is `vsg sub-frame`'s byte for byte** after Apply, after Clear All and when a row with a replacement is opened again. 30 of 30 deliberate breaks were caught by a test. Not checked by a test: how a dropped-down list is drawn (looked at in a picture: each font in its own typeface), and the words "Fonts folder: (not set)" in the window (the default fonts folder is always there; `vsg fonts` on a folder that is not there is tested) |
+| GUI, step 16 (the job's set-up, part 8g, first half). The favourite colours (`src/jobs/favorite_colors`; `Engine::favorite_colors`; `src/gui/FavoriteColorsDialog`, `StyleEditorDialog`) | Colours kept under a name for a subtitle style's colours, in `favorite_colors.json` beside the settings file (the Python app's file: its layout, its keys; whatever else an entry holds is kept). In the style editor a star beside each of a style's four colours asks for a name and keeps the colour, and a menu beside the star gives a favourite to that colour (a style change like any picked colour) and opens "Manage Favorite Colors": the list with a hint of each colour, a name or a colour changed and saved, "Add Color...", "Delete" (it asks first). New command: `vsg favorite-colors [add <name> <colour> \| update <id> <name> [<colour>] \| remove <id>]`. **Same as the Python app's own `FavoriteColorsManager` and windows**: 10 files as they may be found (none, good, entries that are no favourites, no JSON) read and added to, 35 steps of adding, changing and removing with the file's text after each (an id and a time put aside: they are random and of the moment), what the Styles tab's menu and the manage window's rows show (the real widgets), and what the two windows make of a typed name (`tests/reference/gen_favorite_colors.py`). 46 of 46 deliberate breaks were caught by a test. Not checked by a test: the three small windows themselves (the name asked for by the star, the colour picker, Delete's question; a test gives their answer), and a time written without its fraction when the microsecond is nought |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -319,6 +320,30 @@ the set-up window's `_launch_style_editor` and what it calls):
   had when the filter was made (styles gone: the list is quietly brought
   up to date; new styles: a warning).
 
+**Confirmed by a run of the Python app (2026-12-03).** A made track with
+a 1280x720 script was opened in the Python editor's own state and Styles
+tab; Resample to 1920x1080, Strip Tags on a sign line and "Change
+style..." on a dialogue line were done; the style patch the editor hands
+back was put on a layout row and the Python job merged
+(`Tests/native_port/layouts/py_editor_into_output.py`). In the output's
+track:
+
+| | in the editor | in the job's output |
+|---|---|---|
+| script resolution | 1920x1080 | 1280x720, as in the source |
+| style sizes (Default) | 78.75 (from 52.5) | 78.75, on the 1280x720 script |
+| the sign line's tags | gone | back (`{\pos(640,120)\fad(200,200)}`) |
+| the dialogue line's style | Signs | Default, as in the source |
+
+So after a Resample the Python job's output draws that track's text 1.5
+times too large (the styles are scaled, the script and the tags inside
+the lines are not), and Strip Tags and "Change style..." change the
+preview and nothing else. Put to the maintainer 2026-12-03, with the
+proposal to make all three real (Resample as a size kept on the row,
+which the job rescales to before the style changes; the two line edits
+kept by line number, as a filter's forced lines are); the three stay
+switched off in the window until the ruling.
+
 **Found while reading, to be confirmed by a run when its part comes:**
 
 - "Strip Tags", "Change style..." of a line, and most of "Resample..."
@@ -398,7 +423,7 @@ drawing on a made file, and where and in what colour the text is.
 | 8d | ~~The editor window: preview, lines, Styles tab~~ **done 2026-12-03** | opened by "Style Editor..."; play, slider, the time, one frame back and one frame on (new: the maintainer's wish), a click on a line shows its frame; the Styles tab with the colour picker and Reset; OK puts the style changes on the row. "Copy / Paste Style Edits" in the row's menu |
 | 8e | ~~The Filtering tab~~ **done 2026-12-03** | the tab, the greyed lines, the flagged lines and "Next", the table's menu; "Edit Generated Track..."; a signs track's "still to be configured" mark goes when its filter is set |
 | 8f | ~~The Fonts tab~~ **done 2026-12-03** | the styles' fonts, the user's fonts folder as the list (each in its typeface), Apply, Refresh, Clear All; the preview draws with the replacement |
-| 8g | Favourite colours, Resample, Strip Tags, Change style | the favourites' file with its command and the "Manage Favorite Colors" window; the Resample window (kept beside the Rescale tick: to a typed size); the two line edits. First a run of the Python app on a real file, to see what of the three arrives in the output; how Resample's result is saved so that it does, and the ruling on the other two, follow from it |
+| 8g | Favourite colours (**done 2026-12-03**); Resample, Strip Tags, Change style (**waiting for the maintainer's ruling**, see "Confirmed by a run" above) | the favourites' file with its command and the "Manage Favorite Colors" window; the Resample window (kept beside the Rescale tick: to a typed size); the two line edits. First a run of the Python app on a real file, to see what of the three arrives in the output; how Resample's result is saved so that it does, and the ruling on the other two, follow from it |
 | 8h | Image tracks | the OCR run before the editor opens (progress and Stop on the main window's ways, kept while the set-up is open), the "OCR is needed" refusal |
 
 8c and 8d are the large ones. 8a to 8c have nothing to click; the first
@@ -1637,6 +1662,23 @@ a mistake or a doubtful choice. None is changed without a decision.
     and "Refresh Fonts" puts every list back to what is applied. Apply
     makes the replacements anew from the lists: one that a style of the
     file no longer has a row for is gone.
+159. **The favourite colours' file.** An entry counts when it has an id, a
+    name and a colour that is a text starting with "#", whatever the
+    colour then is ("#zebra" is listed, on a black hint); any other entry
+    is passed over and gone at the next save, and what else an entry
+    holds is written back. A file that is no JSON gives an empty list and
+    stays as it is until a colour is saved, which then replaces it. A
+    colour is kept in capital letters with "#" before it; a list shows a
+    colour of nine characters without its first three (the opacity), any
+    other as it is.
+160. **A favourite's name.** The star saves nothing for an empty name, and
+    "Unnamed Color" for a name of nothing but space; the manage window's
+    Save makes both "Unnamed Color". Two favourites may have one name and
+    one colour.
+161. **"Manage Favorite Colors" opens with its first favourite picked**
+    (the list has the keyboard, and Qt then stands on its first row), and
+    after a Delete nothing is picked while the line still shows the
+    deleted favourite's name, unless the list is empty.
 
 ### Fixed here: the Python app is wrong
 
@@ -2000,8 +2042,18 @@ that's fine").
     frames are left out so that the time stays true (they are still laid
     out, so a line keeps its place); the Python player shows every frame
     and falls behind.
-  - Resample, Strip Tags, "Change style..." and the favourite colours
-    are there and switched off until their parts.
+  - Resample, Strip Tags and "Change style..." are there and switched
+    off until the maintainer has ruled on them (part 8g).
+  - The favourite colours: a file the Python manager stops with an error
+    on (its top no object, its favourites no list, no UTF-8) is said as a
+    file that cannot be used, and an entry that is no object is passed
+    over. The command line refuses a colour that is not "#" and six or
+    eight hex digits (the Python manager keeps any text; its windows only
+    ever give it colours). An id or a name that is no text (a file
+    changed by hand) is shown as JSON writes it. Letters other than a to
+    z in a colour are not made capitals. The manager's `reorder` and
+    `clear_all`, which nothing calls, are not ported. Colours kept or
+    refused are lines of the log, not of the terminal.
   - The Fonts panel shows a style's replacement again by the
     replacement's own file. The Python tab takes the first entry whose
     name starts with the replacement's name: of two fonts of one name it

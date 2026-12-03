@@ -263,6 +263,13 @@ std::string text_of(const EventTrackNames &e) {
     return out;
 }
 
+std::string text_of(const EventFavoriteColors &e) {
+    std::string out = std::format("{} favorite color(s){}:", e.colors.size(), e.changed ? " (changed)" : "");
+    for (const EventFavoriteColors::One &color : e.colors)
+        out += std::format("\n  {}  {}  {}", color.hex, color.id, color.name);
+    return out;
+}
+
 std::string text_of(const EventJobStarted &e) {
     return std::format("job {} of {}: {}\n  folder: {}\n  log:    {}", e.number, e.total, e.name, e.folder, e.log_file);
 }

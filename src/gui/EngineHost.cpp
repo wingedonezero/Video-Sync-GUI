@@ -131,6 +131,11 @@ void EngineHost::runFonts() {
     engine_->fonts();
 }
 
+void EngineHost::runFavoriteColors(const QString &action, const QString &first, const QString &second,
+                                   const QString &third) {
+    engine_->favorite_colors(action.toStdString(), first.toStdString(), second.toStdString(), third.toStdString());
+}
+
 void EngineHost::runPreviewClose() {
     engine_->preview_close();
 }

@@ -192,6 +192,21 @@ struct EventTrackNames {
     bool changed = false;
 };
 
+// The favourite colours, in the order they were added; as they stand, or
+// after one was added, changed or removed.                (JSON "favorite_colors")
+struct EventFavoriteColors {
+    struct One {
+        std::string id, name;
+        std::string hex;  // as it is kept: "#AARRGGBB"
+        std::string menu; // as the style editor's menu shows it: "name (#RRGGBB)"
+        std::string row;  // as the manage window lists it: "name  (#RRGGBB)"
+    };
+    std::string file; // where they are kept
+    std::vector<One> colors;
+    bool changed = false;
+    std::string touched; // the id of the one added or changed; empty for none
+};
+
 // A job of the queue begins.                                (JSON "job_started")
 struct EventJobStarted {
     int64_t entry = 0, job = 0;    // its place in the queue: which row, and which job of that row
@@ -471,11 +486,11 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
-                 EventExternalSubtitles, EventEditTrack, EventJobStarted, EventJobFinished, EventExtracted,
-                 EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish,
-                 EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles,
-                 EventVideoProperties, EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventFonts,
-                 EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
+                 EventFavoriteColors, EventExternalSubtitles, EventEditTrack, EventJobStarted, EventJobFinished,
+                 EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut,
+                 EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr,
+                 EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable, EventSubtitleFrame,
+                 EventFonts, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

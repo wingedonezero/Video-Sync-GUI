@@ -26,6 +26,7 @@ add_executable(vsg-gui
     SettingsLayout.cpp SettingsLayout.h
     SetupDialog.cpp SetupDialog.h
     StyleEditorDialog.cpp StyleEditorDialog.h
+    FavoriteColorsDialog.cpp FavoriteColorsDialog.h
     SourceSettingsDialog.cpp SourceSettingsDialog.h
     TrackSettingsDialog.cpp TrackSettingsDialog.h
     TrackNamesDialog.cpp TrackNamesDialog.h

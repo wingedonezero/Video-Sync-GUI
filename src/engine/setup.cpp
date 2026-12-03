@@ -13,6 +13,7 @@
 
 #include "base/pytext.h"
 #include "engine/engine.h"
+#include "jobs/favorite_colors.h"
 #include "mux/chapter_source.h"
 
 namespace vsg {
@@ -355,6 +356,77 @@ Status Engine::track_names(const std::string &action, const std::string &first, 
     if (action == "find") names = jobs::find_track_names(names, first);
     send(EventTrackNames{file, std::move(names), changed});
     return finish("track-names", Status::Ok);
+}
+
+Status Engine::favorite_colors(const std::string &action, const std::string &first, const std::string &second,
+                               const std::string &third) {
+    begin();
+    // beside the settings file in use, like the saved track names
+    const std::string file = jobs::favorite_colors_file(std::filesystem::path(where().logs).parent_path().string());
+    auto loaded = jobs::load_favorite_colors(file);
+    // a file that cannot be used is said, and the list starts empty (the file stays until a colour is saved)
+    if (!loaded) log_line({LogLevel::Warning, loaded.error().code, {}, loaded.error().text, false});
+    std::vector<jobs::FavoriteColor> colors = loaded ? std::move(*loaded) : std::vector<jobs::FavoriteColor>();
+    const auto refused = [&](const std::string &why) {
+        log_msg(Msg::FavoriteColorRefused, LogLevel::Warning, "{}", why);
+    };
+    // a colour as it is kept, or nothing when it is no colour
+    const auto colour = [](const std::string &given) -> std::optional<std::string> {
+        const std::string hex = given.starts_with('#') ? given : "#" + given;
+        return jobs::is_qt_color(hex) ? std::optional<std::string>(hex) : std::nullopt;
+    };
+    bool changed = false;
+    std::string touched;
+    if (action == "add") {
+        const auto name = jobs::starred_favorite_name(first);
+        const auto hex = colour(second);
+        if (!name) {
+            refused("the colour is not saved: no name was given");
+        } else if (!hex) {
+            refused(std::format("the colour is not saved: {} is no colour (#AARRGGBB or #RRGGBB)", second));
+        } else {
+            touched = jobs::new_favorite_id();
+            jobs::add_favorite_color(colors, *name, *hex, touched, jobs::favorite_created_now());
+            changed = true;
+        }
+    } else if (action == "update") {
+        const auto found = std::find_if(colors.begin(), colors.end(),
+                                        [&](const jobs::FavoriteColor &color) { return color.id == first; });
+        const auto hex = third.empty() ? std::nullopt : colour(third);
+        if (found == colors.end()) {
+            refused(std::format("the colour is not changed: no favourite has the id {}", first));
+        } else if (!third.empty() && !hex) {
+            refused(std::format("the colour is not changed: {} is no colour (#AARRGGBB or #RRGGBB)", third));
+        } else {
+            // (the manage window's Save: the name as typed, and the colour it holds, which is the favourite's own
+            // when no other was picked)
+            const std::string kept = found->hex;
+            changed = jobs::update_favorite_color(colors, first, jobs::saved_favorite_name(second), hex ? *hex : kept);
+            touched = first;
+        }
+    } else if (action == "remove") {
+        changed = jobs::remove_favorite_color(colors, first);
+        if (!changed) refused(std::format("the colour is not removed: no favourite has the id {}", first));
+    } else if (action != "list") {
+        log_msg(Msg::FavoriteColorRefused, LogLevel::Error, "favorite-colors takes add, update or remove; not {}",
+                action);
+        return finish("favorite-colors", Status::Failed);
+    }
+    if (changed) {
+        if (auto saved = jobs::save_favorite_colors(file, colors); !saved) {
+            log_error(saved.error());
+            return finish("favorite-colors", Status::Failed);
+        }
+    }
+    EventFavoriteColors out;
+    out.file = file;
+    out.changed = changed;
+    out.touched = touched;
+    for (const jobs::FavoriteColor &color : colors)
+        out.colors.push_back(
+            {color.id, color.name, color.hex, jobs::favorite_menu_text(color), jobs::favorite_row_text(color)});
+    send(std::move(out));
+    return finish("favorite-colors", Status::Ok);
 }
 
 Status Engine::layout_paste_sources(const std::vector<std::string> &paths, int64_t from,

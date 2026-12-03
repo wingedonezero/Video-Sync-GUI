@@ -54,6 +54,7 @@ class EngineHost : public QObject {
     void runPreviewShow(const QString &script, bool withScript, const QStringList &fontFiles, bool withFonts,
                         qlonglong frame, bool played);
     void runFonts(); // the user's fonts folder
+    void runFavoriteColors(const QString &action, const QString &first, const QString &second, const QString &third);
     void runPreviewClose();
 
   public Q_SLOTS:

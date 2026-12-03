@@ -17,6 +17,7 @@
 
 #include "base/pyjson.h"
 #include "base/pytext.h"
+#include "jobs/pyjson_value.h"
 #include "media/hash.h"
 
 namespace vsg::jobs {
@@ -41,24 +42,7 @@ JsonText as_text(const Json &value) {
 
 // Any JSON value the way Python's json.dump(indent=2) lays it out.
 void write_value(py::JsonWriter &w, const Json &v) {
-    switch (v.type()) {
-    case Json::value_t::boolean: w.truth(v.get<bool>()); break;
-    case Json::value_t::number_integer: w.whole(v.get<int64_t>()); break;
-    case Json::value_t::number_unsigned: w.out += std::to_string(v.get<uint64_t>()); break;
-    case Json::value_t::number_float: w.number(v.get<double>()); break;
-    case Json::value_t::string: w.text(v.get_ref<const std::string &>()); break;
-    case Json::value_t::array:
-        w.open('[');
-        for (const Json &one : v) w.item(), write_value(w, one);
-        w.close(']');
-        break;
-    case Json::value_t::object:
-        w.open('{');
-        for (const auto &[key, one] : v.items()) w.key(key), write_value(w, one);
-        w.close('}');
-        break;
-    default: w.null(); break;
-    }
+    write_python_value(w, v);
 }
 
 void write_blob(py::JsonWriter &w, const JsonText &text) {
