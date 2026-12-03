@@ -1,0 +1,323 @@
+"""The style editor's rules without its window (src/subtitles/editor.h: the
+editor's document; src/jobs/setup.h: what OK puts on a row, copy and paste
+of style edits, the queue's checks of a configured job) against the Python
+app's own code, on the cases of tests/data/editor_rules.json (made by
+tests/reference/gen_editor_rules.py, which drives the Python editor's state
+with its real Styles tab and Filtering tab, the set-up window's own
+functions and the queue's own checks).
+
+  * what the Styles tab's controls hold for a style;
+  * editor sessions, step by step: the style changes, the font
+    replacements, the filter and the lines it keeps after every step;
+  * what OK puts on a row; "Copy Style Edits" and "Paste Style Edits";
+  * the queue's checks: every issue in Python's words.
+
+Then the same through the commands (`vsg edit-track --steps`,
+`vsg edit-row --steps`, the set-up's steps `style-edits`,
+`copy-style-edits`, `paste-style-edits`, `vsg layout-states`) on made
+files, and the "Configured ⚠️" mark in the window.
+
+Not the Python app's, on purpose (the plan, "Fixed here"): the editor
+opened a second time on a row keeps the first visit's style changes. The
+Python editor saves over the file it is then given again and takes that as
+the file's own: "reopened" shows what it hands back."""
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from helpers import FFMPEG, ROOT, VSG_GUI, VSG_UNIT, vsg
+
+sys.path.insert(0, str(ROOT / "tests" / "reference"))
+import edit_media  # noqa: E402
+
+DATA = Path(__file__).parent / "data" / "editor_rules.json"
+REFERENCE = json.loads(DATA.read_text(encoding="utf-8"))
+FORMS, SESSIONS, REOPENED, ROWS, PASTES, CHECKS, MEDIA_CHECKS = (REFERENCE[k] for k in ("forms", "sessions", "reopened", "rows", "pastes", "checks", "media_checks"))
+
+NO_SUCH_ROW, NOT_FOR_TYPE, STEP_REFUSED, EDITS_REFUSED = 578, 579, 595, 596
+
+
+@pytest.fixture(scope="module")
+def native():
+    out = subprocess.run([str(VSG_UNIT), "editor-rules", str(DATA)], capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr[-3000:]
+    assert out.stderr == ""
+    return json.loads(out.stdout)
+
+
+@pytest.fixture(scope="module")
+def media(tmp_path_factory) -> Path:
+    folder = tmp_path_factory.mktemp("editor_media")
+    edit_media.build(folder, FFMPEG)
+    return folder
+
+
+# ---- the Styles tab's controls ----
+
+def test_the_reference_is_whole():
+    assert sum(len(c["forms"]) for c in FORMS) == 15 and len(SESSIONS) == 56 and sum(len(s["steps"]) for s in SESSIONS) == 334
+    assert len(ROWS) == 96 and len(PASTES) == 16 and len(CHECKS) == 26 and len(MEDIA_CHECKS) == 5
+
+
+@pytest.mark.parametrize("index", range(len(FORMS)), ids=lambda i: FORMS[i]["name"])
+def test_the_controls_hold_what_the_python_tab_holds(native, index):
+    assert native["forms"][index] == FORMS[index]["forms"]
+
+
+def test_the_forms_cover_what_a_control_cannot_hold():
+    forms = {f["style"]: f["form"] for f in FORMS[0]["forms"]}
+    assert forms["Small"]["fontsize"] == 1.0 and forms["Huge"]["fontsize"] == 500.0 and forms["Huge"]["outline"] == 20.0
+    assert forms["Halves"]["fontsize"] == 52.13 and forms["Halves"]["outline"] == 2.38 and forms["Halves"]["shadow"] == 0.63  # exact halves go up
+    assert forms["Halves"]["marginl"] == 0 and forms["Huge"]["marginl"] == 9999
+    assert forms["Halves"]["bold"] is True and forms["Halves"]["italic"] is True  # 2 and -2: on
+    assert forms["Odd Colour"] is None  # the Python tab stops with an error
+
+
+# ---- sessions ----
+
+@pytest.mark.parametrize("index", range(len(SESSIONS)), ids=lambda i: SESSIONS[i]["name"].replace(" ", "_"))
+def test_an_editor_session_goes_as_in_python(native, index):
+    want, got = SESSIONS[index], native["sessions"][index]
+    assert "error" not in got
+    assert got["opened"] == want["opened"]
+    for number, (step, after) in enumerate(zip(want["steps"], got["steps"])):
+        refused = after.pop("refused", None)
+        assert after == step["after"], f"after step {number + 1}: {step['step']}"
+        # a step Python passes over without a word is refused here, and changes nothing either
+        if refused is not None:
+            assert refused == STEP_REFUSED and "Odd Colour" in json.dumps(step["step"])
+    assert len(got["steps"]) == len(want["steps"])
+
+
+def test_the_sessions_cover_the_rules():
+    steps = [s for case in SESSIONS for s in case["steps"]]
+    kinds = {next(iter(s["step"])) for s in steps}
+    assert kinds == {"style", "reset", "fonts", "filter-mode", "filter-styles", "force-include", "force-exclude", "clear-forced"}
+    # one change writes every control's value: a size above what the control holds comes down with it
+    one = next(case for case in SESSIONS if case["name"] == "one change writes every control's value")
+    assert one["steps"][0]["step"] == {"style": ["Huge", {"italic": False}]} and one["steps"][0]["after"]["style_patch"]["Huge"]["fontsize"] == 500.0
+    # a control set to what it holds changes nothing
+    same = next(case for case in SESSIONS if case["name"].startswith("a control set to what it holds"))
+    assert all(s["after"]["style_patch"] == {} for s in same["steps"])
+    # replacements cleared give a typed font name back to the file's
+    fonts = next(case for case in SESSIONS if case["name"] == "font replacements")
+    assert fonts["steps"][2]["after"]["fontnames"]["Small"] == "Typed Font" and fonts["steps"][3]["after"]["fontnames"]["Small"] == "Arial"
+
+
+def test_the_editor_opened_again_keeps_the_first_visits_changes(native):
+    """Fixed here: the Python editor hands back only what differs from the file it saved over."""
+    for want, got in zip(REOPENED, native["reopened"]):
+        assert got["after_first"] == want["after_first"] == {"Plain": {"fontsize": 60.0}}
+        assert got["after_second"]["Plain"]["fontsize"] == 60.0
+        assert "fontsize" not in want["python_after_second"].get("Plain", {})  # what Python does
+    assert native["reopened"][0]["after_second"] == {"Plain": {"fontsize": 60.0}} and REOPENED[0]["python_after_second"] == {}
+    assert native["reopened"][1]["after_second"] == {"Plain": {"fontsize": 60.0, "bold": -1}}
+
+
+# ---- what OK puts on a row ----
+
+@pytest.mark.parametrize("index", range(len(ROWS)))
+def test_ok_puts_the_records_on_the_row_as_python_does(native, index):
+    assert native["rows"][index] == ROWS[index]["after"]
+
+
+def test_rows_the_records_are_not_for(native):
+    assert native["other_rows"] == [NOT_FOR_TYPE, NO_SUCH_ROW, NOT_FOR_TYPE, NOT_FOR_TYPE]
+    # a signs track is no longer marked once it has a filter, even an empty one; without one the mark stays
+    marked = [(c["filter_config"] != {}, "needs_configuration" in c["after"]) for c in ROWS if c["accepted"] and c["before"].get("needs_configuration")]
+    assert set(marked) == {(True, False), (False, True)}
+
+
+# ---- copy and paste ----
+
+@pytest.mark.parametrize("index", range(len(PASTES)), ids=lambda i: PASTES[i]["name"].replace(" ", "_"))
+def test_style_edits_are_copied_and_pasted_as_in_python(native, index):
+    want, got = PASTES[index], native["pastes"][index]
+    if want["copy_boxes"]:
+        assert got["copy_refused"] == {"code": EDITS_REFUSED, "text": want["copy_boxes"][0]["text"]}
+    else:
+        assert got["copy_said"] == want["copy_said"]
+    if want["paste_boxes"]:
+        assert got["paste_refused"] == {"code": EDITS_REFUSED, "text": want["paste_boxes"][0]["text"]}
+    else:
+        assert got["paste_said"] == want["paste_said"] and got["warnings"] == want["after"].get("pasted_warnings", [])
+    assert got["after"] == want["after"]
+    assert got["source_after"] == {k: v for k, v in want["source"].items() if k in ("style_patch", "font_replacements")}
+
+
+# ---- the queue's checks ----
+
+@pytest.mark.parametrize("index", range(len(CHECKS)), ids=lambda i: CHECKS[i]["name"].replace(" ", "_"))
+def test_a_layout_is_checked_as_the_python_queue_checks_it(native, index):
+    want, got = CHECKS[index], native["checks"][index]
+    assert got["issues"] == want["issues"]
+    assert got["tip"] == want["tip"]
+    if want["saved"] is None:
+        assert got["saved_lists"] is None
+    else:
+        assert got["saved_lists"] == [row.get("original_style_list", []) for row in want["saved"]]
+
+
+def test_a_signs_track_as_the_window_makes_it_is_not_checked():
+    """Python behaviour kept: the styles a signs track's source had are never written down, so its check has nothing to compare with."""
+    made = next(case for case in CHECKS if case["name"] == "a signs track as the set-up window makes it")
+    assert made["layout"]["enhanced_layout"][0]["filter_config"]["filter_styles"] == ["Signs", "Gone"] and made["issues"] == []
+
+
+# ---- through the commands, on made files ----
+
+def write(path: Path, steps: list) -> Path:
+    path.write_text(json.dumps({"steps": steps}), encoding="utf-8")
+    return path
+
+
+def test_steps_done_in_the_editor(tmp_path, config):
+    session = next(case for case in SESSIONS if case["name"] == "one control of each kind")
+    file = tmp_path / "odd.ass"
+    file.write_bytes(session["text"].encode("utf-8"))
+    steps = write(tmp_path / "steps.json", [s["step"] for s in session["steps"]])
+    run = vsg(config, "--steps", str(steps), "edit-track", str(file))
+    assert run.status == "ok", run.events[-3:]
+    event, want = run.one("edit_track"), session["steps"][-1]["after"]
+    assert event["style_patch"] == want["style_patch"] and event["font_replacements"] is None
+    assert event["filter_config"] == want["filter_config"] and event["kept_lines"] == want["kept"] and event["saved"] is False
+    plain = next(style for style in event["styles"] if style["name"] == "Plain")
+    assert plain["values"]["fontsize"] == 60.0 and plain["values"]["fontname"] == "Noto Sans"  # the view is the changed track's
+    assert "Style: Plain,Noto Sans,60," in event["script"]
+    # a step that cannot be done: an error, and nothing comes back
+    bad = vsg(config, "--steps", str(write(tmp_path / "bad.json", [{"style": ["Nowhere", {"bold": True}]}])), "edit-track", str(file))
+    assert bad.status == "failed" and bad.log(STEP_REFUSED) and not bad.of("edit_track")
+    for step in ({"dance": 1}, {"style": ["Plain", {"fontsize": "big"}]}, {"style": ["Plain", {"primarycolor": "#GG000000"}]}, {"filter-mode": "sideways"},
+                 {"reset": "Odd Colour"}):
+        assert vsg(config, "--steps", str(write(tmp_path / "bad.json", [step])), "edit-track", str(file)).log(STEP_REFUSED), step
+
+
+def test_a_rows_steps_are_saved_and_the_editor_opens_with_them_again(media, config, tmp_path):
+    temp = ["--set", f"paths.temp_root={tmp_path / 'work'}"]
+    sources = [str(media / "plain.mkv"), str(media / "subs.mkv")]
+    made = vsg(config, *temp, "--steps", str(write(tmp_path / "setup.json", [{"add": ["Source 1", 0]}, {"add": ["Source 2", 1]}, {"signs": ["Source 2", 1]}])),
+               "setup", *sources)
+    assert made.status == "ok", made.events[-3:]
+    first = vsg(config, *temp, "--row", "1", "--steps", str(write(tmp_path / "one.json", [{"style": ["Default", {"fontsize": 60}]}])), "edit-row", *sources)
+    assert first.status == "ok", first.events[-3:]
+    assert first.one("edit_track")["saved"] is True and first.one("edit_track")["style_patch"] == {"Default": {"fontsize": 60.0}}
+    row = first.one("layout")["layout"]["enhanced_layout"][1]
+    assert row["style_patch"] == {"Default": {"fontsize": 60.0}} and row["font_replacements"] is None
+    assert row["filter_config"] == {"filter_mode": "exclude", "filter_styles": [], "forced_include": [], "forced_exclude": []}
+    # a second visit: the first one's change is there, and another is added to it
+    again = vsg(config, *temp, "--row", "1", "edit-row", *sources).one("edit_track")
+    assert again["style_patch"] == {"Default": {"fontsize": 60.0}} and again["saved"] is False
+    assert next(s for s in again["styles"] if s["name"] == "Default")["values"]["fontsize"] == 60.0
+    second = vsg(config, *temp, "--row", "1", "--steps", str(write(tmp_path / "two.json", [{"style": ["Default", {"italic": True}]}])), "edit-row", *sources)
+    assert second.one("edit_track")["style_patch"] == {"Default": {"fontsize": 60.0, "italic": -1}}
+    assert second.one("layout")["layout"]["enhanced_layout"][1]["style_patch"] == {"Default": {"fontsize": 60.0, "italic": -1}}
+    # a signs track set up from the command line: its filter, and the mark that it is still to be configured goes
+    before = vsg(config, *temp, "layout", *sources).one("layout")["layout"]["enhanced_layout"][2]
+    assert before["is_generated"] is True and before["needs_configuration"] is True
+    signs = vsg(config, *temp, "--row", "2", "--steps", str(write(tmp_path / "signs.json", [{"filter-mode": "include"}, {"filter-styles": ["Signs", "OP Romaji"]},
+                                                                                              {"force-exclude": 0}])), "edit-row", *sources)
+    assert signs.status == "ok", signs.events[-3:]
+    kept = signs.one("edit_track")["kept_lines"]
+    shown = signs.one("edit_track")["lines"]
+    assert [shown[i]["style"] for i in kept if not shown[i]["comment"]] == ["Signs", "Signs", "OP Romaji"] and 0 in kept  # (line 0 is a comment: always kept)
+    after = signs.one("layout")["layout"]["enhanced_layout"][2]
+    assert after["filter_config"] == {"filter_mode": "include", "filter_styles": ["Signs", "OP Romaji"], "forced_include": [], "forced_exclude": [0]}
+    assert "needs_configuration" not in after and after["is_generated"] is True
+    assert signs.one("layout")["issues"] == []
+
+
+def stripped(issue: str) -> str:
+    """An issue without the row's name, which is the track's own description on real files."""
+    return re.sub(r"'[^']*'", "'…'", issue, count=1)
+
+
+def test_style_edits_through_the_set_up_steps_and_the_checks(media, config, tmp_path):
+    temp = ["--set", f"paths.temp_root={tmp_path / 'work'}"]
+    sources = [str(media / "plain.mkv"), str(media / "subs.mkv")]
+    patch = lambda *names: {name: {"bold": -1} for name in names}  # noqa: E731
+    steps = [{"add": ["Source 1", 0]}, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]},
+             {"style-edits": [1, {"style_patch": patch("Default", "Signs"), "font_replacements": {"Signs": {"original_font": "Arial", "new_font_name": "Lato",
+                                                                                                         "font_file_path": "/f/Lato.ttf"}}}]},
+             {"copy-style-edits": 1}, {"paste-style-edits": 2}, {"paste-style-edits": 3}]
+    done = vsg(config, *temp, "--steps", str(write(tmp_path / "steps.json", steps)), "setup", *sources)
+    assert done.status == "ok", done.events[-3:]
+    rows = done.one("layout")["layout"]["enhanced_layout"]
+    assert rows[1]["style_patch"] == patch("Default", "Signs") and list(rows[1]["font_replacements"]) == ["Signs"]
+    assert rows[2]["style_patch"] == patch("Default") and rows[2]["font_replacements"] is None  # the SSA track has Default and Top
+    assert rows[3]["style_patch"] == patch("Default")  # SubRip: one style, Default
+    assert done.one("layout")["issues"] == []
+    # a paste that fits no style is refused, and so is one with nothing copied
+    fresh = lambda: vsg(config, *temp, "layout-remove", *sources)  # noqa: E731 (a set-up opens with the rows of a saved layout)
+    fresh()
+    none_fit = [{"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"style-edits": [0, {"style_patch": patch("Signs")}]}, {"copy-style-edits": 0}, {"paste-style-edits": 1}]
+    assert vsg(config, *temp, "--steps", str(write(tmp_path / "none.json", none_fit)), "setup", *sources).log(EDITS_REFUSED)
+    assert vsg(config, *temp, "--steps", str(write(tmp_path / "empty.json", [{"add": ["Source 2", 1]}, {"paste-style-edits": 0}])), "setup", *sources).log(EDITS_REFUSED)
+    assert vsg(config, *temp, "--steps", str(write(tmp_path / "bare.json", [{"add": ["Source 2", 1]}, {"copy-style-edits": 0}])), "setup", *sources).log(EDITS_REFUSED)
+
+    # a style the track defines and no line uses: a paste takes it (it goes by the styles the file has), and the check then
+    # reports it (it goes by the styles in use: Python behaviour kept)
+    fresh()
+    unused = [{"add": ["Source 2", 1]}, {"signs": ["Source 2", 1]}, {"style-edits": [0, {"style_patch": patch("Unused")}]}, {"copy-style-edits": 0},
+              {"paste-style-edits": 1}]
+    pasted = vsg(config, *temp, "--steps", str(write(tmp_path / "unused.json", unused)), "setup", *sources)
+    assert pasted.status == "ok", pasted.events[-3:]
+    assert pasted.one("layout")["layout"]["enhanced_layout"][1]["style_patch"] == patch("Unused")
+    assert len(pasted.one("layout")["issues"]) == 2 and all(i.endswith("Style patch references missing styles: Unused") for i in pasted.one("layout")["issues"])
+
+    # style changes for styles the tracks do not use: said when the layout is saved, and by layout-states
+    fresh()
+    wrong = [{"add": ["Source 1", 0]}, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"style-edits": [1, {"style_patch": patch("Default", "Nope")}]},
+             {"style-edits": [2, {"style_patch": patch("Top", "Signs")}]}]
+    saved = vsg(config, *temp, "--steps", str(write(tmp_path / "wrong.json", wrong)), "setup", *sources)
+    want = next(case for case in MEDIA_CHECKS if case["name"] == "style changes for styles the track has not")
+    assert [stripped(i) for i in saved.one("layout")["issues"]] == [stripped(i) for i in want["issues"]]
+    states = vsg(config, *temp, "layout-states", *sources).one("layout_states")["jobs"]
+    assert len(states) == 1 and states[0]["configured"] is True
+    assert [stripped(i) for i in states[0]["issues"]] == [stripped(i) for i in want["issues"]]
+    assert states[0]["tip"] == "Layout validation warnings:\n" + "\n".join(states[0]["issues"])
+    assert "'ASS (eng)'" in states[0]["issues"][0] or "ASS" in states[0]["issues"][0]
+
+    # a signs track that carries its source's styles: the layout file given the list, as nothing in either app writes it
+    fresh()
+    signs = [{"add": ["Source 1", 0]}, {"signs": ["Source 2", 1]}, {"style-edits": [1, {"filter_config": {"filter_mode": "include", "filter_styles": ["Signs", "Gone"],
+                                                                                                             "forced_include": [], "forced_exclude": []}}]}]
+    made = vsg(config, *temp, "--steps", str(write(tmp_path / "signs.json", signs)), "setup", *sources)
+    assert made.one("layout")["issues"] == []  # no list, no check (Python behaviour kept)
+    file = Path(made.one("layout")["file"])
+    held = json.loads(file.read_text(encoding="utf-8"))
+    held["enhanced_layout"][1]["original_style_list"] = ["Default", "Signs"]
+    file.write_text(json.dumps(held, indent=2, ensure_ascii=False), encoding="utf-8")
+    want = next(case for case in MEDIA_CHECKS if case["name"] == "a signs track whose source has new styles")
+    got = vsg(config, *temp, "layout-states", *sources).one("layout_states")["jobs"][0]["issues"]
+    assert [stripped(i) for i in got] == [stripped(i) for i in want["issues"]]
+    # only fewer styles than the list has: the list is brought up to date in the file, and nothing is said
+    held["enhanced_layout"][1]["original_style_list"] = ["Default", "Signs", "OP Romaji", "Ünïcödé 字幕", "Missing Style", "Long Gone"]
+    held["enhanced_layout"][1]["filter_config"]["filter_styles"] = ["Signs"]
+    file.write_text(json.dumps(held, indent=2, ensure_ascii=False), encoding="utf-8")
+    assert vsg(config, *temp, "layout-states", *sources).one("layout_states")["jobs"][0]["issues"] == []
+    assert json.loads(file.read_text(encoding="utf-8"))["enhanced_layout"][1]["original_style_list"] == sorted(["Default", "Signs", "OP Romaji", "Ünïcödé 字幕", "Missing Style"])
+
+
+def test_the_window_marks_a_job_whose_layout_no_longer_fits(media, tmp_path):
+    work = tmp_path
+    sources = [str(media / "plain.mkv"), str(media / "subs.mkv")]
+    temp = ["--set", f"paths.temp_root={work / 'temp'}", "--set", f"paths.output_folder={work / 'out'}"]
+    wrong = [{"add": ["Source 1", 0]}, {"add": ["Source 2", 1]}, {"style-edits": [1, {"style_patch": {"Nope": {"bold": -1}}}]}]
+    assert vsg(work / "vsg.toml", *temp, "--steps", str(write(work / "wrong.json", wrong)), "setup", *sources).status == "ok"
+    script = work / "steps.json"
+    script.write_text(json.dumps([{"do": "drop", "paths": sources}, {"do": "find"}, {"do": "select", "rows": [[0]]}, {"do": "state", "file": str(work / "state.json")}]),
+                      encoding="utf-8")
+    done = subprocess.run([str(VSG_GUI), "--config", str(work / "vsg.toml"), *temp, "--test-script", str(script)], capture_output=True, text=True, timeout=300,
+                          env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+    assert done.returncode == 0, done.stderr[-3000:]
+    state = json.loads((work / "state.json").read_text(encoding="utf-8"))
+    row = state["tree"][0]
+    assert row["cells"][1] == "Configured ⚠️"
+    assert row["tip"].startswith("Layout validation warnings:\nStyle Edit: '") and row["tip"].endswith("Style patch references missing styles: Nope")
+    assert "The layout no longer fits the files:" in state["details"] and "Style patch references missing styles: Nope" in state["details"]

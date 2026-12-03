@@ -9,6 +9,7 @@
 
 #include <json.hpp>
 
+#include "base/numbox.h"
 #include "base/pytext.h"
 
 namespace vsg::jobs {
@@ -61,23 +62,8 @@ LayoutItem item_of(const media::ListedTrack &track) {
 }
 
 double size_box(double value) {
-    // Qt's QDoubleSpinBox with two decimals: the value written with two
-    // decimals and read back, then kept in its range. Qt writes the nearest
-    // two-decimal number and sends an exact half away from zero (0.125 is
-    // 0.13), where the C library sends it to the even digit: so the halves,
-    // which are the odd eighths, are done here.
-    if (!(value > 0.095)) return 0.1; // (also what is not a number)
-    if (value >= 10.0) return 10.0;
-    double rounded = 1.0;
-    const double eighths = value * 8.0; // exact
-    if (eighths == std::floor(eighths) && std::fmod(eighths, 2.0) == 1.0) {
-        rounded = (eighths * 25.0 + 1.0) / 2.0 /
-                  100.0; // value * 100 is a whole number and a half: the next whole number, as hundredths
-    } else {
-        const std::string printed = std::format("{:.2f}", value);
-        std::from_chars(printed.data(), printed.data() + printed.size(), rounded);
-    }
-    return std::clamp(rounded, 0.1, 10.0);
+    // Qt's QDoubleSpinBox with two decimals, from 0.1 to 10 (base/numbox.h)
+    return two_decimal_box(value, 0.1, 10.0);
 }
 
 void clean_item(LayoutItem &item) {
@@ -314,6 +300,253 @@ Result<EditRequest> edit_request(const Setup &setup, size_t row) {
     request.file = item.original_path;
     if (item.source != "External") request.track = item.id;
     return request;
+}
+
+// ---- the style editor's result on a row ----
+
+namespace {
+
+using Ordered = nlohmann::ordered_json;
+
+// A record's text as an object: nothing for no text, text that is no JSON, null, or an empty object ("falsy" in
+// Python).
+std::optional<Ordered> record_of(const JsonText &text) {
+    if (text.empty()) return std::nullopt;
+    Ordered value = Ordered::parse(text, nullptr, false);
+    if (value.is_discarded() || !value.is_object() || value.empty()) return std::nullopt;
+    return value;
+}
+
+Result<void> not_a_subtitle_row(const Setup &setup, size_t row, std::string_view what) {
+    return fail(Msg::SetupNotForType,
+                std::format("{} is for a subtitle row: row {} is {}", what, row, setup.rows[row].type));
+}
+
+std::string joined(const std::vector<std::string> &parts, std::string_view with) {
+    std::string out;
+    for (const std::string &part : parts) {
+        if (!out.empty()) out += with;
+        out += part;
+    }
+    return out;
+}
+
+std::vector<std::string> sorted_names(std::vector<std::string> names) {
+    std::sort(names.begin(), names.end());
+    names.erase(std::unique(names.begin(), names.end()), names.end());
+    return names;
+}
+
+bool among(const std::vector<std::string> &names, const std::string &name) {
+    return std::find(names.begin(), names.end(), name) != names.end();
+}
+
+} // namespace
+
+Result<void> set_style_edits(Setup &setup, size_t row, const StyleEdits &edits) {
+    if (row >= setup.rows.size()) return no_row(setup, row);
+    if (setup.rows[row].type != "subtitles") return not_a_subtitle_row(setup, row, "the style editor");
+    LayoutItem &item = setup.rows[row];
+    const auto patch = record_of(edits.style_patch), fonts = record_of(edits.font_replacements),
+               filter = record_of(edits.filter_config);
+    item.style_patch = patch ? patch->dump() : JsonText();
+    item.font_replacements = fonts ? fonts->dump() : JsonText();
+    if (filter) {
+        item.filter_config = filter->dump();
+        // a signs track is no longer marked as still to be configured
+        if (item.is_generated) {
+            if (auto extra = record_of(item.extra); extra && extra->contains("needs_configuration")) {
+                extra->erase("needs_configuration");
+                item.extra = extra->empty() ? JsonText() : extra->dump();
+            }
+        }
+    }
+    return {};
+}
+
+Result<std::string> copy_style_edits(Setup &setup, size_t row) {
+    if (row >= setup.rows.size()) return std::unexpected(no_row(setup, row).error());
+    if (setup.rows[row].type != "subtitles")
+        return std::unexpected(not_a_subtitle_row(setup, row, "Copy Style Edits").error());
+    const LayoutItem &item = setup.rows[row];
+    const auto patch = record_of(item.style_patch), fonts = record_of(item.font_replacements);
+    if (!patch && !fonts)
+        return fail(Msg::StyleEditsRefused,
+                    "No style edits found on this track.\n\nUse the Style Editor to make changes first.");
+    setup.style_clip = Setup::StyleClip{patch ? patch->dump() : JsonText(), fonts ? fonts->dump() : JsonText(),
+                                        !item.custom_name.empty()   ? item.custom_name
+                                        : !item.description.empty() ? item.description
+                                                                    : std::string("Unknown")};
+    std::vector<std::string> parts;
+    if (patch) parts.push_back(std::format("{} style patch(es)", patch->size()));
+    if (fonts) parts.push_back(std::format("{} font replacement(s)", fonts->size()));
+    return std::format("✅ Copied {} to clipboard.", joined(parts, ", "));
+}
+
+Result<StyleEditsPasted> paste_style_edits(Setup &setup, size_t row, const std::vector<std::string> &track_styles) {
+    if (row >= setup.rows.size()) return std::unexpected(no_row(setup, row).error());
+    if (setup.rows[row].type != "subtitles")
+        return std::unexpected(not_a_subtitle_row(setup, row, "Paste Style Edits").error());
+    if (!setup.style_clip)
+        return fail(Msg::StyleEditsRefused, "Clipboard is empty.\n\nCopy style edits from another track first.");
+    const auto patch = record_of(setup.style_clip->style_patch), fonts = record_of(setup.style_clip->font_replacements);
+    if (!patch && !fonts) return fail(Msg::StyleEditsRefused, "Clipboard contains no style edits.");
+
+    StyleEditsPasted out;
+    Ordered fitting_patch = Ordered::object(), fitting_fonts = Ordered::object();
+    if (patch)
+        for (const auto &[style, values] : patch->items()) {
+            if (among(track_styles, style))
+                fitting_patch[style] = values;
+            else
+                out.warnings.push_back(std::format("Style patch: '{}' not found", style));
+        }
+    if (fonts)
+        for (const auto &[style, values] : fonts->items()) {
+            if (among(track_styles, style))
+                fitting_fonts[style] = values;
+            else
+                out.warnings.push_back(std::format("Font replacement: '{}' not found", style));
+        }
+    if (fitting_patch.empty() && fitting_fonts.empty())
+        return fail(Msg::StyleEditsRefused,
+                    "None of the styles in the clipboard exist in the target track.\n\nMissing styles:\n" +
+                        joined(out.warnings, "\n"));
+
+    LayoutItem &item = setup.rows[row];
+    // onto what the row has: a style the row has edits for takes the copied ones, where it stands
+    const auto merged = [](const JsonText &has, const Ordered &more) {
+        Ordered all = record_of(has).value_or(Ordered::object());
+        for (const auto &[style, values] : more.items()) all[style] = values;
+        return all.empty() ? JsonText() : all.dump();
+    };
+    if (const JsonText all = merged(item.style_patch, fitting_patch); !all.empty()) item.style_patch = all;
+    if (const JsonText all = merged(item.font_replacements, fitting_fonts); !all.empty()) item.font_replacements = all;
+
+    std::vector<std::string> parts;
+    if (!fitting_patch.empty()) parts.push_back(std::format("{} style patch(es)", fitting_patch.size()));
+    if (!fitting_fonts.empty()) parts.push_back(std::format("{} font replacement(s)", fitting_fonts.size()));
+    out.said = std::format("✅ Applied {}.", joined(parts, ", "));
+    if (!out.warnings.empty()) {
+        out.said += std::format(" ({} skipped)", out.warnings.size());
+        item.pasted_warnings = out.warnings;
+    }
+    return out;
+}
+
+// ---- the queue's checks of a configured job ----
+
+LayoutCheck check_layout(LayoutData &layout, const Job &job, const TrackStylesProbe &styles_of) {
+    LayoutCheck out;
+    const auto file_of = [&](const std::string &source) {
+        for (const Source &s : job.sources)
+            if (s.name == source) return s.path;
+        return std::string();
+    };
+    const auto names_in = [](const JsonText &text) {
+        std::vector<std::string> names;
+        if (const auto record = record_of(text))
+            for (const auto &[name, value] : record->items()) names.push_back(name);
+        return names;
+    };
+    const auto not_in = [](const std::vector<std::string> &names, const std::vector<std::string> &have) {
+        std::vector<std::string> missing;
+        for (const std::string &name : names)
+            if (!among(have, name)) missing.push_back(name);
+        return missing;
+    };
+
+    // the signs tracks: against the styles their source had when they were set up
+    for (LayoutItem &track : layout.enhanced_layout) {
+        if (!track.is_generated || track.original_style_list.empty()) continue;
+        const std::string name = !track.custom_name.empty() ? track.custom_name : track.name;
+        const auto say = [&](const std::string &what) {
+            out.issues.push_back(std::format("Generated: '{}': {}", name, what));
+        };
+        const std::string file = file_of(track.source);
+        if (file.empty()) {
+            say(std::format("Source '{}' not found", track.source));
+            continue;
+        }
+        const TrackStyles styles = styles_of(file, track.source_track_id);
+        if (!styles.error.empty()) {
+            say(std::format("Could not validate styles ({})", styles.error));
+            continue;
+        }
+        if (!styles.taken_out) {
+            say("Could not extract source track for validation");
+            continue;
+        }
+        std::vector<std::string> filter_styles;
+        if (const auto filter = record_of(track.filter_config);
+            filter && filter->contains("filter_styles") && (*filter)["filter_styles"].is_array())
+            for (const Ordered &style : (*filter)["filter_styles"])
+                if (style.is_string()) filter_styles.push_back(style);
+        if (const auto gone = not_in(filter_styles, styles.used); !gone.empty())
+            say(std::format("Filter styles not found in target file: {} - Generated track may not filter any events",
+                            joined(gone, ", ")));
+        const std::vector<std::string> had = sorted_names(track.original_style_list), has = sorted_names(styles.used);
+        if (had == has) continue;
+        const std::vector<std::string> missing = not_in(had, has), extra = not_in(has, had);
+        if (extra.empty()) {
+            // only fewer styles than before: nothing unwanted can come in, so the list is brought up to date
+            track.original_style_list = has;
+            out.changed = true;
+        } else {
+            std::vector<std::string> parts;
+            if (!missing.empty()) parts.push_back("Missing: " + joined(missing, ", "));
+            parts.push_back("Extra: " + joined(extra, ", "));
+            say(std::format("Style set mismatch ({})", joined(parts, "; ")));
+        }
+    }
+
+    // the style changes and font replacements: for styles the track uses
+    for (const LayoutItem &track : layout.enhanced_layout) {
+        if (track.type != "subtitles") continue;
+        const std::vector<std::string> patched = names_in(track.style_patch),
+                                       replaced = names_in(track.font_replacements);
+        if (patched.empty() && replaced.empty()) continue;
+        const std::string name = !track.custom_name.empty() ? track.custom_name : track.description;
+        const auto say = [&](const std::string &what) {
+            out.issues.push_back(std::format("Style Edit: '{}'{}", name, what));
+        };
+        if (track.perform_ocr) {
+            // what OCR makes has these two styles, whatever the track
+            const std::vector<std::string> made = {"Default", "Top"};
+            if (const auto gone = sorted_names(not_in(patched, made)); !gone.empty())
+                say(std::format(
+                    " (OCR): Style patch references styles not in OCR output: {} (OCR only has: Default, Top)",
+                    joined(gone, ", ")));
+            if (const auto gone = sorted_names(not_in(replaced, made)); !gone.empty())
+                say(std::format(
+                    " (OCR): Font replacements reference styles not in OCR output: {} (OCR only has: Default, Top)",
+                    joined(gone, ", ")));
+            continue;
+        }
+        const std::string file = file_of(track.source);
+        if (file.empty()) {
+            say(std::format(": Source '{}' not found", track.source));
+            continue;
+        }
+        const TrackStyles styles = styles_of(file, track.id);
+        if (!styles.error.empty()) {
+            say(std::format(": Could not validate style edits ({})", styles.error));
+            continue;
+        }
+        if (!styles.taken_out) {
+            say(": Could not extract track for style validation");
+            continue;
+        }
+        if (const auto gone = sorted_names(not_in(patched, styles.used)); !gone.empty())
+            say(std::format(": Style patch references missing styles: {}", joined(gone, ", ")));
+        if (const auto gone = sorted_names(not_in(replaced, styles.used)); !gone.empty())
+            say(std::format(": Font replacements reference missing styles: {}", joined(gone, ", ")));
+    }
+    return out;
+}
+
+std::string issues_tip(const std::vector<std::string> &issues) {
+    return issues.empty() ? std::string() : "Layout validation warnings:\n" + joined(issues, "\n");
 }
 
 bool can_make_signs(std::string_view type, std::string_view codec_id) {
@@ -635,7 +868,7 @@ Result<size_t> row_of(const Json &value) {
 
 } // namespace
 
-Result<void> apply_step(Setup &setup, std::string_view step_json, const ExternalProbe &probe) {
+Result<void> apply_step(Setup &setup, std::string_view step_json, const StepTools &tools) {
     const Json step = Json::parse(step_json, nullptr, false);
     if (step.is_discarded() || !step.is_object() || step.size() != 1)
         return bad_step("a step is an object with one name: what is done, and to what");
@@ -755,8 +988,9 @@ Result<void> apply_step(Setup &setup, std::string_view step_json, const External
     }
     if (what == "external") {
         if (!to.is_string()) return bad_step("external takes a subtitle file's path");
-        if (!probe) return bad_step("external: a file can only be looked at where the tools are (the engine's set-up)");
-        auto track = probe(to.get<std::string>());
+        if (!tools.external)
+            return bad_step("external: a file can only be looked at where the tools are (the engine's set-up)");
+        auto track = tools.external(to.get<std::string>());
         if (!track) return std::unexpected(track.error());
         add_external(setup, std::move(*track));
         return {};
@@ -767,6 +1001,38 @@ Result<void> apply_step(Setup &setup, std::string_view step_json, const External
         const auto row = row_of(to[0]);
         if (!row) return std::unexpected(row.error());
         return set_sync_to(setup, *row, to[1].get<std::string>());
+    }
+    if (what == "style-edits") {
+        if (!to.is_array() || to.size() != 2 || !to[1].is_object())
+            return bad_step("style-edits takes a row and the editor's records: [2, {\"style_patch\": {...}}]");
+        const auto row = row_of(to[0]);
+        if (!row) return std::unexpected(row.error());
+        const auto text_at = [&](const char *key) {
+            return to[1].contains(key) && !to[1][key].is_null() ? to[1][key].dump() : JsonText();
+        };
+        return set_style_edits(setup, *row,
+                               {text_at("style_patch"), text_at("font_replacements"), text_at("filter_config")});
+    }
+    if (what == "copy-style-edits" || what == "paste-style-edits") {
+        const auto row = row_of(to);
+        if (!row) return std::unexpected(row.error());
+        if (what == "copy-style-edits") {
+            const auto copied = copy_style_edits(setup, *row);
+            if (!copied) return std::unexpected(copied.error());
+            return {};
+        }
+        if (*row >= setup.rows.size()) return no_row(setup, *row);
+        if (!tools.styles)
+            return bad_step(
+                "paste-style-edits: a track's styles can only be read where the tools are (the engine's set-up)");
+        const LayoutItem &item = setup.rows[*row];
+        const TrackStyles styles = tools.styles(
+            item.original_path, item.source == "External" ? std::nullopt : std::optional<int64_t>(item.id));
+        if (!styles.taken_out || !styles.error.empty())
+            return fail(Msg::StyleEditsRefused, "Could not prepare subtitle file for pasting.");
+        const auto pasted = paste_style_edits(setup, *row, styles.defined);
+        if (!pasted) return std::unexpected(pasted.error());
+        return {};
     }
     if (what == "signs") {
         if (!to.is_array() || to.size() != 2 || !to[0].is_string() || !to[1].is_number_integer())
@@ -785,14 +1051,14 @@ Result<void> apply_step(Setup &setup, std::string_view step_json, const External
     return bad_step(std::format("{} is not a step there is", what));
 }
 
-Result<void> apply_steps(Setup &setup, std::string_view steps_json, const ExternalProbe &probe) {
+Result<void> apply_steps(Setup &setup, std::string_view steps_json, const StepTools &tools) {
     const Json root = Json::parse(steps_json, nullptr, false);
     if (root.is_discarded() || !root.is_object() || !root.contains("steps") || !root["steps"].is_array())
         return bad_step("the steps file is not a JSON object with a list named steps");
     size_t number = 0;
     for (const Json &step : root["steps"]) {
         ++number;
-        if (auto done = apply_step(setup, step.dump(), probe); !done)
+        if (auto done = apply_step(setup, step.dump(), tools); !done)
             return fail(done.error().code, std::format("step {}: {}", number, done.error().text));
     }
     return {};

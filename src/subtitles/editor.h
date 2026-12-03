@@ -11,10 +11,12 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/error.h"
 #include "subtitles/data.h"
+#include "subtitles/style_ops.h"
 
 namespace vsg::subtitles {
 
@@ -79,6 +81,128 @@ EditorView editor_view(const Data &data);
 // to centiseconds, the writer's style); here no file is written, and
 // `converted` says that it was done. Everything else is held as it was read.
 Result<Data> editor_data(Data read, const std::string &path, bool *converted = nullptr);
+
+// ---- the editor's document: a track with what is changed in it ----
+//
+// Port of the Python editor's state (vsg_qt/subtitle_editor/state/
+// editor_state.py) and of what its tabs do to it (tabs/styles_tab.py,
+// tabs/filtering_tab.py; editor_window.py for the font replacements). What
+// the editor hands back are three records, kept on the set-up's row: the
+// style changes, the font replacements and the filter.
+
+// A font replacement for one style.
+struct FontReplacement {
+    std::string style;
+    std::string original_font;
+    std::string new_font_name;
+    std::optional<std::string> font_file_path;
+    bool operator==(const FontReplacement &) const = default;
+};
+
+// Which lines a track made of another's keeps (a signs track).
+struct FilterConfig {
+    std::string mode = "exclude";        // "include": only the styles' lines; "exclude": all but theirs
+    std::vector<std::string> styles;     // a set
+    std::vector<int64_t> forced_include; // lines kept whatever their style (counted from 0), sorted
+    std::vector<int64_t> forced_exclude; // lines dropped whatever their style, sorted
+    bool operator==(const FilterConfig &) const = default;
+};
+
+struct EditorDoc {
+    Data data;                   // the track as it is now
+    std::vector<Style> original; // its styles as the file has them
+    FilterConfig filter;
+    std::vector<FontReplacement> fonts;
+};
+
+// The document a track opens as, with the row's records of an earlier visit:
+// the style changes are put on the styles (a style or a value the track has
+// not is passed over), the filter is taken as it is (of its styles, those
+// the track has are kept when it has any of them).
+EditorDoc open_editor(Data data, const std::vector<StylePatch> &style_patch = {},
+                      const std::optional<FilterConfig> &filter = std::nullopt,
+                      std::vector<FontReplacement> fonts = {});
+
+// What the Styles tab's controls hold for a style. The controls cannot hold
+// every value a file can: the size is kept between 1 and 500 and the border
+// and the shadow between 0 and 20, each with two decimals (base/numbox.h);
+// a margin between 0 and 9999; a switch is on for anything but 0; a colour
+// is #AARRGGBB.
+struct StyleForm {
+    std::string fontname;
+    double fontsize = 0;
+    std::string primary, secondary, outline_color, back;
+    bool bold = false, italic = false, underline = false, strikeout = false;
+    double outline = 0, shadow = 0;
+    int64_t margin_l = 0, margin_r = 0, margin_v = 0;
+    bool operator==(const StyleForm &) const = default;
+};
+// Nothing for a style with a colour that is no hex number (the Python tab
+// stops with an error when such a style is picked).
+std::optional<StyleForm> style_form(const Style &style);
+// A control changed: every control's value is written to the style, as the
+// Python tab does it (so the size, the borders, the margins, the switches
+// and the colours of the style become what the controls can hold, changed
+// or not). False for a style the track has not, or a colour that is none.
+bool apply_style_form(EditorDoc &doc, const std::string &style, const StyleForm &form);
+// "Reset": the style as the file has it.
+bool reset_style(EditorDoc &doc, const std::string &style);
+
+// "Apply Replacements" with these (none: "Clear All"): a style named gets
+// the new font's name (an empty name leaves it as it is); every other style
+// gets the font the file has for it back, a name typed in the Styles tab
+// included.
+void set_font_replacements(EditorDoc &doc, std::vector<FontReplacement> replacements);
+
+// The filter. The mode is "include" or "exclude" (false for another).
+bool set_filter_mode(EditorDoc &doc, const std::string &mode);
+// The styles ticked: those of them the track has. Ticking what is ticked
+// already changes nothing (a style the track has not, taken over from an
+// earlier visit, then stays in the filter).
+void set_filter_styles(EditorDoc &doc, const std::vector<std::string> &styles);
+// A line forced in, forced out, or left to its style again. A line that is
+// not there is passed over.
+void force_include(EditorDoc &doc, int64_t line);
+void force_exclude(EditorDoc &doc, int64_t line);
+void clear_forced(EditorDoc &doc, int64_t line);
+// The lines the filter keeps, counted from 0: comments always.
+std::vector<int64_t> kept_lines(const EditorDoc &doc);
+
+// The style changes: for every style, the values that are not the file's.
+std::vector<StylePatch> style_changes(const EditorDoc &doc);
+
+// The three records as the layout file holds them (JSON; the names are the
+// Python app's), and read from it. Empty text for no style changes and for
+// no replacements; the filter always has a text.
+std::string style_patch_json(const std::vector<StylePatch> &patch);
+std::string font_replacements_json(const std::vector<FontReplacement> &fonts);
+std::string filter_config_json(const FilterConfig &filter);
+Result<std::vector<StylePatch>> style_patch_of(std::string_view json);
+Result<std::vector<FontReplacement>> font_replacements_of(std::string_view json);
+// Nothing for no text, null, or an empty object. The older names ("mode",
+// "styles") are read too.
+Result<std::optional<FilterConfig>> filter_config_of(std::string_view json);
+
+// One step done to a document, as a user does it in the editor (a JSON
+// object with one name):
+//   {"style": ["Default", {"fontsize": 60, "bold": true, "primarycolor": "#FF102030"}]}
+//        the style picked and controls set: fontname, fontsize, primarycolor,
+//        secondarycolor, outlinecolor, backcolor, bold, italic, underline,
+//        strikeout, outline, shadow, marginl, marginr, marginv. A number is
+//        what its control makes of it; a control set to what it holds is no
+//        change (a name typed and a colour picked always are one)
+//   {"reset": "Default"}
+//   {"fonts": [{"style": "Default", "original_font": "Arial", "new_font_name": "Lato", "font_file_path":
+//   "/f/Lato.ttf"}]}
+//        the font replacements applied; none: cleared
+//   {"filter-mode": "include"}   {"filter-styles": ["Signs", "OP"]}
+//   {"force-include": 3}   {"force-exclude": 4}   {"clear-forced": 3}     lines counted from 0
+// A step that cannot be done (a style the track has not, a colour that is
+// none, a name that is no step) is an error (EditStepRefused) and changes
+// nothing.
+Result<void> apply_editor_step(EditorDoc &doc, std::string_view step_json);
+// {"steps": [...]}: each in turn, to the first that cannot be done.
+Result<void> apply_editor_steps(EditorDoc &doc, std::string_view steps_json);
 
 } // namespace vsg::subtitles
 

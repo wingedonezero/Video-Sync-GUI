@@ -512,7 +512,13 @@ void MainWindow::paintJob(QTreeWidgetItem *row, const QueueJob &job) const {
                           : job.result == QLatin1String("Analyzed") ? QColor(0x20, 0x90, 0x40)
                                                                     : QColor();
     row->setData(C_STATUS, Qt::ForegroundRole, colour.isValid() ? QVariant(colour) : QVariant());
-    row->setToolTip(C_STATUS, job.result == QLatin1String("Failed") ? job.error : job.notes.join(QLatin1Char('\n')));
+    // the tip: why it failed, what wants a look, or (before a run) what of its layout does not fit: the engine's words
+    std::vector<std::string> issues;
+    for (const QString &issue : job.issues) issues.push_back(issue.toStdString());
+    row->setToolTip(C_STATUS, job.result == QLatin1String("Failed") ? job.error
+                              : !job.notes.isEmpty()                ? job.notes.join(QLatin1Char('\n'))
+                              : job.result.isEmpty()                ? text(vsg::setup::issues_tip(issues))
+                                                                    : QString());
 }
 
 QString MainWindow::batchStatus(const QueueEntry &entry) const {
@@ -686,14 +692,18 @@ void MainWindow::setupSaved(vsg::Status) {
     if (setupDialog_) setupDialog_->accept();
 }
 
-void MainWindow::setConfigured(const std::string &jobId, bool configured) {
+void MainWindow::setConfigured(const std::string &jobId, bool configured, const std::vector<std::string> &issues) {
     for (QueueEntry &entry : queue_)
         for (QueueJob &job : entry.jobs) {
             if (vsg::setup::job_id(job.job) != jobId) continue;
             job.configured = configured;
+            job.issues.clear();
+            for (const std::string &issue : issues) job.issues << text(issue);
             // a job that has run shows how that went; its details say whether it is set up
             if (job.result.isEmpty() && !running_)
-                job.status = configured ? tr("Configured") : tr("Needs Configuration");
+                job.status = !configured            ? tr("Needs Configuration")
+                             : job.issues.isEmpty() ? tr("Configured")
+                                                    : tr("Configured ⚠️");
         }
 }
 
@@ -709,7 +719,7 @@ void MainWindow::layoutArrived(const vsg::EventLayout &layout) {
     QList<Place> selected;
     const QList<QTreeWidgetItem *> items = tree_->selectedItems();
     for (const QTreeWidgetItem *item : items) selected.append(placeOf(item));
-    setConfigured(layout.layout.job_id, true);
+    setConfigured(layout.layout.job_id, true, layout.issues);
     fillTree(selected);
 }
 
@@ -719,7 +729,7 @@ void MainWindow::statesArrived(const vsg::EventLayoutStates &states) {
     for (const QTreeWidgetItem *item : items) selected.append(placeOf(item));
     int configured = 0;
     for (const vsg::EventLayoutStates::One &one : states.jobs) {
-        setConfigured(one.job_id, one.configured);
+        setConfigured(one.job_id, one.configured, one.issues);
         configured += one.configured ? 1 : 0;
     }
     if (configured > 0)
@@ -1081,7 +1091,14 @@ void MainWindow::updateDetails() {
         const QueueJob &job = entry.jobs[place.job];
         lines << tr("Job: %1").arg(nameOf(text(job.job.sources.front().path))) << tr("Status: %1").arg(job.status);
         if (!job.result.isEmpty())
-            lines << tr("Set-up: %1").arg(job.configured ? tr("Configured") : tr("Needs Configuration"));
+            lines << tr("Set-up: %1")
+                         .arg(!job.configured        ? tr("Needs Configuration")
+                              : job.issues.isEmpty() ? tr("Configured")
+                                                     : tr("Configured ⚠️"));
+        if (!job.issues.isEmpty()) {
+            lines << QString() << tr("The layout no longer fits the files:");
+            for (const QString &issue : job.issues) lines << QStringLiteral("  ") + issue;
+        }
         if (!job.delays.isEmpty()) lines << tr("Delays: %1").arg(job.delays);
         if (!job.notes.isEmpty()) {
             lines << QString() << tr("To look at:");
@@ -1336,6 +1353,7 @@ QJsonObject MainWindow::state() const {
         for (int c = 0; c < C_COUNT; ++c) cells.append(item->text(c));
         for (int i = 0; i < item->childCount(); ++i) children.append(self(item->child(i), self));
         return {{QStringLiteral("cells"), cells},
+                {QStringLiteral("tip"), item->toolTip(C_STATUS)},
                 {QStringLiteral("open"), item->isExpanded()},
                 {QStringLiteral("selected"), item->isSelected()},
                 {QStringLiteral("children"), children}};

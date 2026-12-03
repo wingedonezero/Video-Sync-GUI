@@ -1,8 +1,13 @@
 #include "subtitles/editor.h"
 
+#include <algorithm>
+#include <cmath>
 #include <format>
 #include <map>
 
+#include <json.hpp>
+
+#include "base/numbox.h"
 #include "base/pytext.h"
 #include "subtitles/files.h"
 #include "subtitles/style_ops.h"
@@ -123,6 +128,577 @@ Result<Data> editor_data(Data read, const std::string &path, bool *converted) {
     auto again = read_ass(*bytes, py::path_with_suffix(path, ".ass"));
     if (again && converted) *converted = true;
     return again;
+}
+
+// ---- the editor's document ----
+
+namespace {
+
+using Json = nlohmann::ordered_json;
+
+// A style's 23 values under the names the Python app gives them (SubtitleStyle.to_dict), in its order.
+Fields style_fields(const Style &s) {
+    return {{"name", s.name},
+            {"fontname", s.fontname},
+            {"fontsize", s.fontsize},
+            {"primary_color", s.primary_color},
+            {"secondary_color", s.secondary_color},
+            {"outline_color", s.outline_color},
+            {"back_color", s.back_color},
+            {"bold", s.bold},
+            {"italic", s.italic},
+            {"underline", s.underline},
+            {"strike_out", s.strike_out},
+            {"scale_x", s.scale_x},
+            {"scale_y", s.scale_y},
+            {"spacing", s.spacing},
+            {"angle", s.angle},
+            {"border_style", s.border_style},
+            {"outline", s.outline},
+            {"shadow", s.shadow},
+            {"alignment", s.alignment},
+            {"margin_l", s.margin_l},
+            {"margin_r", s.margin_r},
+            {"margin_v", s.margin_v},
+            {"encoding", s.encoding}};
+}
+
+// One value put on a style by its name; a name the style has not, or a value of another kind, is passed over.
+void set_style_field(Style &s, const std::string &key, const Value &value) {
+    const auto text = [&](std::string &into) {
+        if (const std::string *v = std::get_if<std::string>(&value)) into = *v;
+    };
+    const auto number = [&](double &into) {
+        if (const double *v = std::get_if<double>(&value))
+            into = *v;
+        else if (const int64_t *w = std::get_if<int64_t>(&value))
+            into = static_cast<double>(*w);
+    };
+    const auto whole = [&](int64_t &into) {
+        if (const int64_t *v = std::get_if<int64_t>(&value))
+            into = *v;
+        else if (const double *d = std::get_if<double>(&value); d && *d == std::floor(*d) && std::abs(*d) < 9e15)
+            into = static_cast<int64_t>(*d);
+    };
+    if (key == "fontname")
+        text(s.fontname);
+    else if (key == "fontsize")
+        number(s.fontsize);
+    else if (key == "primary_color")
+        text(s.primary_color);
+    else if (key == "secondary_color")
+        text(s.secondary_color);
+    else if (key == "outline_color")
+        text(s.outline_color);
+    else if (key == "back_color")
+        text(s.back_color);
+    else if (key == "bold")
+        whole(s.bold);
+    else if (key == "italic")
+        whole(s.italic);
+    else if (key == "underline")
+        whole(s.underline);
+    else if (key == "strike_out")
+        whole(s.strike_out);
+    else if (key == "scale_x")
+        number(s.scale_x);
+    else if (key == "scale_y")
+        number(s.scale_y);
+    else if (key == "spacing")
+        number(s.spacing);
+    else if (key == "angle")
+        number(s.angle);
+    else if (key == "border_style")
+        whole(s.border_style);
+    else if (key == "outline")
+        number(s.outline);
+    else if (key == "shadow")
+        number(s.shadow);
+    else if (key == "alignment")
+        whole(s.alignment);
+    else if (key == "margin_l")
+        whole(s.margin_l);
+    else if (key == "margin_r")
+        whole(s.margin_r);
+    else if (key == "margin_v")
+        whole(s.margin_v);
+    else if (key == "encoding")
+        whole(s.encoding);
+}
+
+Style *style_named(Data &data, const std::string &name) {
+    for (Style &style : data.styles)
+        if (style.name == name) return &style;
+    return nullptr;
+}
+
+const Style *style_named(const std::vector<Style> &styles, const std::string &name) {
+    for (const Style &style : styles)
+        if (style.name == name) return &style;
+    return nullptr;
+}
+
+bool holds(const std::vector<std::string> &names, const std::string &name) {
+    return std::find(names.begin(), names.end(), name) != names.end();
+}
+
+// The filter's styles that the track has, in the track's order: what is ticked in the list.
+std::vector<std::string> ticked(const EditorDoc &doc) {
+    std::vector<std::string> out;
+    for (const Style &style : doc.data.styles)
+        if (holds(doc.filter.styles, style.name)) out.push_back(style.name);
+    return out;
+}
+
+void put(std::vector<int64_t> &sorted, int64_t value) {
+    const auto at = std::lower_bound(sorted.begin(), sorted.end(), value);
+    if (at == sorted.end() || *at != value) sorted.insert(at, value);
+}
+
+bool take(std::vector<int64_t> &sorted, int64_t value) {
+    const auto at = std::lower_bound(sorted.begin(), sorted.end(), value);
+    if (at == sorted.end() || *at != value) return false;
+    sorted.erase(at);
+    return true;
+}
+
+std::vector<int64_t> as_set(std::vector<int64_t> values) {
+    std::sort(values.begin(), values.end());
+    values.erase(std::unique(values.begin(), values.end()), values.end());
+    return values;
+}
+
+Json json_of(const Value &value) {
+    if (const bool *b = std::get_if<bool>(&value)) return *b;
+    if (const int64_t *i = std::get_if<int64_t>(&value)) return *i;
+    if (const double *d = std::get_if<double>(&value)) return *d;
+    if (const std::string *t = std::get_if<std::string>(&value)) return *t;
+    return nullptr;
+}
+
+std::optional<Json> parsed(std::string_view text) {
+    if (text.empty()) return Json(nullptr);
+    Json value = Json::parse(text, nullptr, false);
+    if (value.is_discarded()) return std::nullopt;
+    return value;
+}
+
+Error step_refused(std::string text) {
+    return Error{Msg::EditStepRefused, std::move(text)};
+}
+
+} // namespace
+
+EditorDoc open_editor(Data data, const std::vector<StylePatch> &style_patch, const std::optional<FilterConfig> &filter,
+                      std::vector<FontReplacement> fonts) {
+    EditorDoc doc;
+    doc.original = data.styles;
+    doc.data = std::move(data);
+    for (const auto &[name, fields] : style_patch)
+        if (Style *style = style_named(doc.data, name))
+            for (const auto &[key, value] : fields) set_style_field(*style, key, value);
+    if (filter) {
+        doc.filter = *filter;
+        doc.filter.forced_include = as_set(std::move(doc.filter.forced_include));
+        doc.filter.forced_exclude = as_set(std::move(doc.filter.forced_exclude));
+        // the list is filled and ticked: once one of the styles is ticked, the filter is what is ticked
+        if (auto found = ticked(doc); !found.empty()) doc.filter.styles = std::move(found);
+    }
+    doc.fonts = std::move(fonts);
+    return doc;
+}
+
+std::optional<StyleForm> style_form(const Style &style) {
+    StyleForm form;
+    const auto primary = ass_color_to_qt(style.primary_color), secondary = ass_color_to_qt(style.secondary_color),
+               outline = ass_color_to_qt(style.outline_color), back = ass_color_to_qt(style.back_color);
+    if (!primary || !secondary || !outline || !back) return std::nullopt;
+    form.fontname = style.fontname;
+    form.fontsize = two_decimal_box(style.fontsize, 1.0, 500.0);
+    form.primary = *primary, form.secondary = *secondary, form.outline_color = *outline, form.back = *back;
+    form.bold = style.bold != 0, form.italic = style.italic != 0;
+    form.underline = style.underline != 0, form.strikeout = style.strike_out != 0;
+    form.outline = two_decimal_box(style.outline, 0.0, 20.0);
+    form.shadow = two_decimal_box(style.shadow, 0.0, 20.0);
+    form.margin_l = std::clamp<int64_t>(style.margin_l, 0, 9999);
+    form.margin_r = std::clamp<int64_t>(style.margin_r, 0, 9999);
+    form.margin_v = std::clamp<int64_t>(style.margin_v, 0, 9999);
+    return form;
+}
+
+bool apply_style_form(EditorDoc &doc, const std::string &name, const StyleForm &form) {
+    Style *style = style_named(doc.data, name);
+    if (!style) return false;
+    const auto primary = qt_color_to_ass(form.primary), secondary = qt_color_to_ass(form.secondary),
+               outline = qt_color_to_ass(form.outline_color), back = qt_color_to_ass(form.back);
+    if (!primary || !secondary || !outline || !back) return false;
+    style->fontname = form.fontname;
+    style->fontsize = form.fontsize;
+    style->primary_color = *primary, style->secondary_color = *secondary;
+    style->outline_color = *outline, style->back_color = *back;
+    style->bold = form.bold ? -1 : 0, style->italic = form.italic ? -1 : 0;
+    style->underline = form.underline ? -1 : 0, style->strike_out = form.strikeout ? -1 : 0;
+    style->outline = form.outline, style->shadow = form.shadow;
+    style->margin_l = form.margin_l, style->margin_r = form.margin_r, style->margin_v = form.margin_v;
+    return true;
+}
+
+bool reset_style(EditorDoc &doc, const std::string &name) {
+    Style *style = style_named(doc.data, name);
+    const Style *original = style_named(doc.original, name);
+    if (!style || !original) return false;
+    *style = *original;
+    return true;
+}
+
+void set_font_replacements(EditorDoc &doc, std::vector<FontReplacement> replacements) {
+    // (a style named twice: the later one, where the first stood)
+    std::vector<FontReplacement> kept;
+    for (FontReplacement &r : replacements) {
+        const auto same =
+            std::find_if(kept.begin(), kept.end(), [&](const FontReplacement &k) { return k.style == r.style; });
+        if (same == kept.end())
+            kept.push_back(std::move(r));
+        else
+            *same = std::move(r);
+    }
+    doc.fonts = std::move(kept);
+    for (Style &style : doc.data.styles) {
+        const auto named = std::find_if(doc.fonts.begin(), doc.fonts.end(),
+                                        [&](const FontReplacement &r) { return r.style == style.name; });
+        if (named != doc.fonts.end()) {
+            if (!named->new_font_name.empty()) style.fontname = named->new_font_name;
+        } else if (const Style *original = style_named(doc.original, style.name);
+                   original && !original->fontname.empty()) {
+            style.fontname = original->fontname;
+        }
+    }
+}
+
+bool set_filter_mode(EditorDoc &doc, const std::string &mode) {
+    if (mode != "include" && mode != "exclude") return false;
+    doc.filter.mode = mode;
+    return true;
+}
+
+void set_filter_styles(EditorDoc &doc, const std::vector<std::string> &styles) {
+    std::vector<std::string> wanted;
+    for (const Style &style : doc.data.styles)
+        if (holds(styles, style.name)) wanted.push_back(style.name);
+    if (wanted != ticked(doc)) doc.filter.styles = std::move(wanted);
+}
+
+void force_include(EditorDoc &doc, int64_t line) {
+    if (line < 0 || line >= static_cast<int64_t>(doc.data.events.size())) return;
+    take(doc.filter.forced_exclude, line);
+    put(doc.filter.forced_include, line);
+}
+
+void force_exclude(EditorDoc &doc, int64_t line) {
+    if (line < 0 || line >= static_cast<int64_t>(doc.data.events.size())) return;
+    take(doc.filter.forced_include, line);
+    put(doc.filter.forced_exclude, line);
+}
+
+void clear_forced(EditorDoc &doc, int64_t line) {
+    if (line < 0 || line >= static_cast<int64_t>(doc.data.events.size())) return;
+    take(doc.filter.forced_include, line);
+    take(doc.filter.forced_exclude, line);
+}
+
+std::vector<int64_t> kept_lines(const EditorDoc &doc) {
+    std::vector<int64_t> kept;
+    const bool include = doc.filter.mode == "include";
+    for (size_t i = 0; i < doc.data.events.size(); ++i) {
+        const Event &event = doc.data.events[i];
+        const auto line = static_cast<int64_t>(i);
+        bool keep = true;
+        if (!event.is_comment) {
+            const bool match = holds(doc.filter.styles, event.style);
+            keep = include ? match : !match;
+            if (std::binary_search(doc.filter.forced_include.begin(), doc.filter.forced_include.end(), line))
+                keep = true;
+            if (std::binary_search(doc.filter.forced_exclude.begin(), doc.filter.forced_exclude.end(), line))
+                keep = false;
+        }
+        if (keep) kept.push_back(line);
+    }
+    return kept;
+}
+
+std::vector<StylePatch> style_changes(const EditorDoc &doc) {
+    std::vector<StylePatch> patch;
+    for (const Style &style : doc.data.styles) {
+        const Style *original = style_named(doc.original, style.name);
+        if (!original) continue;
+        const Fields now = style_fields(style), was = style_fields(*original);
+        Fields changed;
+        for (size_t i = 0; i < now.size(); ++i)
+            if (now[i].second != was[i].second) changed.push_back(now[i]);
+        if (!changed.empty()) patch.emplace_back(style.name, std::move(changed));
+    }
+    return patch;
+}
+
+std::string style_patch_json(const std::vector<StylePatch> &patch) {
+    if (patch.empty()) return {};
+    Json out = Json::object();
+    for (const auto &[name, fields] : patch) {
+        Json values = Json::object();
+        for (const auto &[key, value] : fields) values[key] = json_of(value);
+        out[name] = std::move(values);
+    }
+    return out.dump();
+}
+
+std::string font_replacements_json(const std::vector<FontReplacement> &fonts) {
+    if (fonts.empty()) return {};
+    Json out = Json::object();
+    for (const FontReplacement &r : fonts)
+        out[r.style] = Json{{"original_font", r.original_font},
+                            {"new_font_name", r.new_font_name},
+                            {"font_file_path", r.font_file_path ? Json(*r.font_file_path) : Json(nullptr)}};
+    return out.dump();
+}
+
+std::string filter_config_json(const FilterConfig &filter) {
+    return Json{{"filter_mode", filter.mode},
+                {"filter_styles", filter.styles},
+                {"forced_include", filter.forced_include},
+                {"forced_exclude", filter.forced_exclude}}
+        .dump();
+}
+
+Result<std::vector<StylePatch>> style_patch_of(std::string_view json) {
+    const auto value = parsed(json);
+    if (!value || !(value->is_null() || value->is_object()))
+        return fail(Msg::StyleEditsRefused, "style changes that are no JSON object");
+    std::vector<StylePatch> out;
+    if (value->is_null()) return out;
+    for (const auto &[name, values] : value->items()) {
+        Fields fields;
+        if (values.is_object())
+            for (const auto &[key, v] : values.items()) {
+                if (v.is_string())
+                    fields.emplace_back(key, v.get<std::string>());
+                else if (v.is_boolean())
+                    fields.emplace_back(key, v.get<bool>());
+                else if (v.is_number_integer())
+                    fields.emplace_back(key, v.get<int64_t>());
+                else if (v.is_number())
+                    fields.emplace_back(key, v.get<double>());
+                else
+                    fields.emplace_back(key, nullptr);
+            }
+        out.emplace_back(name, std::move(fields));
+    }
+    return out;
+}
+
+Result<std::vector<FontReplacement>> font_replacements_of(std::string_view json) {
+    const auto value = parsed(json);
+    if (!value || !(value->is_null() || value->is_object()))
+        return fail(Msg::StyleEditsRefused, "font replacements that are no JSON object");
+    std::vector<FontReplacement> out;
+    if (value->is_null()) return out;
+    for (const auto &[name, r] : value->items()) {
+        FontReplacement one;
+        one.style = name;
+        if (r.is_object()) {
+            if (r.contains("original_font") && r["original_font"].is_string()) one.original_font = r["original_font"];
+            if (r.contains("new_font_name") && r["new_font_name"].is_string()) one.new_font_name = r["new_font_name"];
+            if (r.contains("font_file_path") && r["font_file_path"].is_string())
+                one.font_file_path = r["font_file_path"].get<std::string>();
+        }
+        out.push_back(std::move(one));
+    }
+    return out;
+}
+
+Result<std::optional<FilterConfig>> filter_config_of(std::string_view json) {
+    const auto value = parsed(json);
+    if (!value || !(value->is_null() || value->is_object()))
+        return fail(Msg::StyleEditsRefused, "a filter that is no JSON object");
+    if (value->is_null() || value->empty()) return std::optional<FilterConfig>();
+    const Json &v = *value;
+    FilterConfig filter;
+    // (the newer names, or the older ones: "mode" and "styles")
+    const auto text_at = [&](const char *key) {
+        return v.contains(key) && v[key].is_string() ? v[key].get<std::string>() : std::string();
+    };
+    if (const std::string mode = text_at("filter_mode"); !mode.empty())
+        filter.mode = mode;
+    else if (v.contains("mode"))
+        filter.mode = text_at("mode");
+    const auto names_at = [&](const char *key) {
+        std::vector<std::string> names;
+        if (v.contains(key) && v[key].is_array())
+            for (const Json &name : v[key])
+                if (name.is_string() && !holds(names, name.get<std::string>())) names.push_back(name);
+        return names;
+    };
+    filter.styles = names_at("filter_styles");
+    if (filter.styles.empty()) filter.styles = names_at("styles");
+    const auto lines_at = [&](const char *key) {
+        std::vector<int64_t> lines;
+        if (v.contains(key) && v[key].is_array())
+            for (const Json &line : v[key])
+                if (line.is_number_integer()) lines.push_back(line.get<int64_t>());
+        return as_set(std::move(lines));
+    };
+    filter.forced_include = lines_at("forced_include");
+    filter.forced_exclude = lines_at("forced_exclude");
+    return std::optional<FilterConfig>(std::move(filter));
+}
+
+Result<void> apply_editor_step(EditorDoc &doc, std::string_view step_json) {
+    const Json step = Json::parse(step_json, nullptr, false);
+    if (step.is_discarded() || !step.is_object() || step.size() != 1)
+        return std::unexpected(step_refused("an editor step is a JSON object with one name"));
+    const std::string kind = step.begin().key();
+    const Json &value = step.begin().value();
+
+    if (kind == "style") {
+        if (!value.is_array() || value.size() != 2 || !value[0].is_string() || !value[1].is_object())
+            return std::unexpected(step_refused("\"style\" takes a style's name and the controls that are set"));
+        const std::string name = value[0];
+        const Style *style = style_named(doc.data.styles, name);
+        if (!style) return std::unexpected(step_refused(std::format("the track has no style {}", name)));
+        const auto held = style_form(*style);
+        if (!held)
+            return std::unexpected(step_refused(std::format("the style {} has a colour that is no hex number", name)));
+        StyleForm form = *held;
+        bool always = false; // a name typed and a colour picked write the controls even when nothing differs
+        for (const auto &[key, v] : value[1].items()) {
+            const auto colour = [&](std::string &into) {
+                if (!v.is_string() || v.get<std::string>().empty()) return false;
+                into = v.get<std::string>();
+                always = true;
+                return true;
+            };
+            const auto number = [&](double &into, double low, double high) {
+                if (!v.is_number()) return false;
+                into = two_decimal_box(v.get<double>(), low, high);
+                return true;
+            };
+            const auto margin = [&](int64_t &into) {
+                if (!v.is_number_integer()) return false;
+                into = std::clamp<int64_t>(v.get<int64_t>(), 0, 9999);
+                return true;
+            };
+            const auto tick = [&](bool &into) {
+                if (!v.is_boolean()) return false;
+                into = v.get<bool>();
+                return true;
+            };
+            bool good = false;
+            if (key == "fontname") {
+                if ((good = v.is_string())) form.fontname = v, always = true;
+            } else if (key == "fontsize")
+                good = number(form.fontsize, 1.0, 500.0);
+            else if (key == "outline")
+                good = number(form.outline, 0.0, 20.0);
+            else if (key == "shadow")
+                good = number(form.shadow, 0.0, 20.0);
+            else if (key == "primarycolor")
+                good = colour(form.primary);
+            else if (key == "secondarycolor")
+                good = colour(form.secondary);
+            else if (key == "outlinecolor")
+                good = colour(form.outline_color);
+            else if (key == "backcolor")
+                good = colour(form.back);
+            else if (key == "bold")
+                good = tick(form.bold);
+            else if (key == "italic")
+                good = tick(form.italic);
+            else if (key == "underline")
+                good = tick(form.underline);
+            else if (key == "strikeout")
+                good = tick(form.strikeout);
+            else if (key == "marginl")
+                good = margin(form.margin_l);
+            else if (key == "marginr")
+                good = margin(form.margin_r);
+            else if (key == "marginv")
+                good = margin(form.margin_v);
+            if (!good)
+                return std::unexpected(
+                    step_refused(std::format("\"style\": {} is no control, or its value is of another kind", key)));
+        }
+        if (!always && form == *held) return {};
+        if (!apply_style_form(doc, name, form))
+            return std::unexpected(
+                step_refused(std::format("the style {} was given a colour that is no hex number", name)));
+        return {};
+    }
+    if (kind == "reset") {
+        if (!value.is_string()) return std::unexpected(step_refused("\"reset\" takes a style's name"));
+        const std::string name = value;
+        const Style *style = style_named(doc.data.styles, name);
+        if (!style) return std::unexpected(step_refused(std::format("the track has no style {}", name)));
+        if (!style_form(*style))
+            return std::unexpected(step_refused(std::format("the style {} has a colour that is no hex number", name)));
+        reset_style(doc, name);
+        return {};
+    }
+    if (kind == "fonts") {
+        if (!value.is_array()) return std::unexpected(step_refused("\"fonts\" takes a list of replacements"));
+        std::vector<FontReplacement> list;
+        for (const Json &r : value) {
+            if (!r.is_object() || !r.contains("style") || !r["style"].is_string())
+                return std::unexpected(step_refused("a font replacement names its style"));
+            FontReplacement one;
+            one.style = r["style"];
+            if (r.contains("original_font") && r["original_font"].is_string()) one.original_font = r["original_font"];
+            if (r.contains("new_font_name") && r["new_font_name"].is_string()) one.new_font_name = r["new_font_name"];
+            if (r.contains("font_file_path") && r["font_file_path"].is_string())
+                one.font_file_path = r["font_file_path"].get<std::string>();
+            list.push_back(std::move(one));
+        }
+        set_font_replacements(doc, std::move(list));
+        return {};
+    }
+    if (kind == "filter-mode") {
+        if (!value.is_string() || !set_filter_mode(doc, value))
+            return std::unexpected(step_refused("\"filter-mode\" is \"include\" or \"exclude\""));
+        return {};
+    }
+    if (kind == "filter-styles") {
+        std::vector<std::string> names;
+        if (!value.is_array()) return std::unexpected(step_refused("\"filter-styles\" takes a list of style names"));
+        for (const Json &name : value) {
+            if (!name.is_string())
+                return std::unexpected(step_refused("\"filter-styles\" takes a list of style names"));
+            names.push_back(name);
+        }
+        set_filter_styles(doc, names);
+        return {};
+    }
+    if (kind == "force-include" || kind == "force-exclude" || kind == "clear-forced") {
+        if (!value.is_number_integer())
+            return std::unexpected(step_refused(std::format("\"{}\" takes a line's number", kind)));
+        const int64_t line = value;
+        if (kind == "force-include")
+            force_include(doc, line);
+        else if (kind == "force-exclude")
+            force_exclude(doc, line);
+        else
+            clear_forced(doc, line);
+        return {};
+    }
+    return std::unexpected(step_refused(std::format("{} is no editor step", kind)));
+}
+
+Result<void> apply_editor_steps(EditorDoc &doc, std::string_view steps_json) {
+    const Json all = Json::parse(steps_json, nullptr, false);
+    if (all.is_discarded() || !all.is_object() || !all.contains("steps") || !all["steps"].is_array())
+        return std::unexpected(step_refused("an editor steps file is a JSON object with a list \"steps\""));
+    for (size_t i = 0; i < all["steps"].size(); ++i) {
+        if (auto done = apply_editor_step(doc, all["steps"][i].dump()); !done)
+            return std::unexpected(step_refused(std::format("step {}: {}", i + 1, done.error().text)));
+    }
+    return {};
 }
 
 } // namespace vsg::subtitles

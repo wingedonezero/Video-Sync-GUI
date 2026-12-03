@@ -136,6 +136,8 @@ struct EventLayout {
     jobs::Job job;
     std::string file; // the layout's file
     jobs::LayoutData layout;
+    // saved, pasted: what of it does not fit the job's files (jobs::check_layout); none: the job is "Configured"
+    std::vector<std::string> issues;
 };
 
 // Which jobs have a layout.                                   (JSON "layout_states")
@@ -144,6 +146,8 @@ struct EventLayoutStates {
         std::string job_id;
         std::string name; // Source 1's file name
         bool configured = false;
+        // of a configured job: what of its layout does not fit its files any more ("Configured ⚠️")
+        std::vector<std::string> issues;
     };
     std::vector<One> jobs;
 };
@@ -166,9 +170,13 @@ struct EventEditTrack {
     bool converted = false;         // SubRip made into ASS (in memory: no file is written)
     std::string fonts_folder;       // the source's fonts, for the preview (an empty folder: none)
     std::vector<std::string> fonts; // their file names, sorted
-    subtitles::Data data;           // the track, as the editor holds it
+    subtitles::EditorDoc doc;       // the track, as the editor holds it: with the row's records, and the steps done
     subtitles::EditorView view;     // what its table and its lists show
     std::string script;             // the track as an ASS file's text: what the preview draws
+    // what the editor hands back at OK, as a layout holds it (JSON; empty for none), and the lines the filter keeps
+    std::string style_patch, font_replacements, filter_config;
+    std::vector<int64_t> kept_lines;
+    bool saved = false; // put on the row, and the job's layout saved (a row's steps from a file)
 };
 
 // The saved track names, sorted as they are shown; as they stand, or after

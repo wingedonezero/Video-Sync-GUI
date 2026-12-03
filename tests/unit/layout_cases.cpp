@@ -174,7 +174,7 @@ json run_setup(const json &c, const std::string &folder) {
     json refused = json::array(), codes = json::array();
     size_t index = 0;
     for (const json &step : c["steps"]) {
-        if (const auto done = jobs::apply_step(setup, step.dump(), looked_at); !done) {
+        if (const auto done = jobs::apply_step(setup, step.dump(), jobs::StepTools{looked_at, {}}); !done) {
             refused.push_back(index);
             codes.push_back(static_cast<int>(done.error().code));
         }

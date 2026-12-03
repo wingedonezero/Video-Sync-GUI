@@ -203,6 +203,7 @@ std::string text_of(const EventLayout &e) {
     const jobs::LayoutData &l = e.layout;
     std::string out = std::format("layout of {} {}: {} track(s)\n  file: {}", file_name_of(e.job), e.what,
                                   l.enhanced_layout.size(), e.file);
+    for (const std::string &issue : e.issues) out += "\n  ⚠️ " + issue;
     if (e.what != "shown") return out;
     for (const jobs::LayoutItem &row : jobs::rows_in_order(l))
         out += std::format("\n    {}. {}", row.user_order_index, row_text(row));
@@ -214,8 +215,13 @@ std::string text_of(const EventLayout &e) {
 
 std::string text_of(const EventLayoutStates &e) {
     std::string out = std::format("{} job(s):", e.jobs.size());
-    for (const EventLayoutStates::One &job : e.jobs)
-        out += std::format("\n  {}: {}", job.name, job.configured ? "Configured" : "Needs Configuration");
+    for (const EventLayoutStates::One &job : e.jobs) {
+        out += std::format("\n  {}: {}", job.name,
+                           !job.configured      ? "Needs Configuration"
+                           : job.issues.empty() ? "Configured"
+                                                : "Configured ⚠️");
+        for (const std::string &issue : job.issues) out += "\n      " + issue;
+    }
     return out;
 }
 
@@ -242,6 +248,11 @@ std::string text_of(const EventEditTrack &e) {
         out += std::format("\n    {:>4} {} {} {} {:>3} {}{}{} {}", line.number, line.layer, line.start, line.end,
                            line.cps.text, line.style, line.actor.empty() ? "" : " [" + line.actor + "]",
                            line.comment ? " (comment)" : "", line.text);
+    out += std::format("\n  style changes: {}", e.style_patch.empty() ? "none" : e.style_patch);
+    out += std::format("\n  font replacements: {}", e.font_replacements.empty() ? "none" : e.font_replacements);
+    out +=
+        std::format("\n  filter: {} ({} of {} lines kept)", e.filter_config, e.kept_lines.size(), e.view.lines.size());
+    if (e.saved) out += "\n  put on the row, and the layout saved";
     return out;
 }
 

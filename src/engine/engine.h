@@ -136,14 +136,23 @@ class Engine {
         // folder of its own there; a source's fonts once). Empty: a folder
         // of its own under edit_folder(), removed when the call ends.
         std::string folder;
+        // The records of an earlier visit, as a layout holds them (JSON;
+        // empty for none): the editor opens with them.
+        std::string style_patch, font_replacements, filter_config;
+        // Steps done in the editor once it is open (subtitles/editor.h:
+        // apply_editor_steps; a JSON object with a list "steps"). Empty: none.
+        std::string steps;
     };
     Status edit_track(const EditTrack &work);
     // The same for a row of a set-up (jobs::edit_request says which file,
     // which track, which video; a row the editor does not open for is an
     // error), and for a row of a job's saved set-up, by its sources (a
     // subtitle file that is in no source is not in a set-up opened again).
+    // With a steps file the steps are done in the editor, its result is put
+    // on the row as OK does, and the job's layout is saved.
     Status edit_row(const jobs::Setup &setup, size_t row, const std::string &folder);
-    Status edit_row_sources(const std::vector<std::string> &paths, int64_t job, size_t row, const std::string &folder);
+    Status edit_row_sources(const std::vector<std::string> &paths, int64_t job, size_t row, const std::string &folder,
+                            const std::string &steps_path = {});
     // Where the style editor's files go: "style_editor" under the work folder.
     std::string edit_folder() const;
     // The saved track names (jobs/track_names.h), kept beside the settings file:
@@ -293,8 +302,13 @@ class Engine {
     void send_states(const std::vector<jobs::Job> &jobs);
     // the style editor (engine/edit.cpp)
     Result<EventEditTrack> ready_track(const EditTrack &work);
+    Result<EventEditTrack> edit_made(EditTrack work);
     Status edit_ready(EditTrack work);
-    Status edit_ready_row(const jobs::Setup &setup, size_t row, const std::string &folder);
+    Result<EditTrack> edit_work_of(const jobs::Setup &setup, size_t row, const std::string &folder);
+    // a track's styles, the track taken out of its file for it (jobs::TrackStylesProbe)
+    jobs::TrackStyles track_styles(const std::string &file, std::optional<int64_t> track);
+    // what of a layout does not fit the job's files (jobs::check_layout); a list brought up to date is saved
+    std::vector<std::string> layout_issues(jobs::LayoutData &layout, const jobs::Job &job);
 
     void begin();
     media::ToolLogOptions tool_log_options() const;

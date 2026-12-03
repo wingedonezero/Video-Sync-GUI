@@ -16,6 +16,8 @@
 #include <atomic>
 #include <filesystem>
 #include <format>
+#include <fstream>
+#include <iterator>
 
 #include <unistd.h>
 
@@ -116,17 +118,31 @@ Result<EventEditTrack> Engine::ready_track(const EditTrack &work) {
         out.fonts.push_back(it->path().filename().string());
     std::sort(out.fonts.begin(), out.fonts.end());
 
-    out.view = subtitles::editor_view(*data);
-    auto script = subtitles::ass_bytes(*data);
+    // the editor's document: the row's records of an earlier visit put on it, then the steps
+    const auto patch = subtitles::style_patch_of(work.style_patch);
+    const auto fonts = subtitles::font_replacements_of(work.font_replacements);
+    const auto filter = subtitles::filter_config_of(work.filter_config);
+    if (!patch) return std::unexpected(patch.error());
+    if (!fonts) return std::unexpected(fonts.error());
+    if (!filter) return std::unexpected(filter.error());
+    out.doc = subtitles::open_editor(std::move(*data), *patch, *filter, *fonts);
+    if (!work.steps.empty())
+        if (auto done = subtitles::apply_editor_steps(out.doc, work.steps); !done) return std::unexpected(done.error());
+
+    out.view = subtitles::editor_view(out.doc.data);
+    auto script = subtitles::ass_bytes(out.doc.data);
     if (!script)
         return fail(Msg::EditTrackFailed, std::format("{} cannot be written as ASS for the preview: {}",
                                                       py::path_name(out.edit_file), script.error().text));
     out.script = std::move(*script);
-    out.data = std::move(*data);
+    out.style_patch = subtitles::style_patch_json(subtitles::style_changes(out.doc));
+    out.font_replacements = subtitles::font_replacements_json(out.doc.fonts);
+    out.filter_config = subtitles::filter_config_json(out.doc.filter);
+    out.kept_lines = subtitles::kept_lines(out.doc);
     return out;
 }
 
-Status Engine::edit_ready(EditTrack work) {
+Result<EventEditTrack> Engine::edit_made(EditTrack work) {
     // without a folder named: one of its own under the work folder, gone again when the track is read
     const bool own = work.folder.empty();
     if (own) {
@@ -136,12 +152,17 @@ Status Engine::edit_ready(EditTrack work) {
     auto ready = ready_track(work);
     std::error_code ec;
     if (own) fs::remove_all(work.folder, ec);
+    if (ready) ready->kept = !own;
+    return ready;
+}
+
+Status Engine::edit_ready(EditTrack work) {
+    auto ready = edit_made(std::move(work));
     if (!ready) {
         if (cancel_.load()) return finish("edit-track", Status::Cancelled);
         log_error(ready.error());
         return finish("edit-track", Status::Failed);
     }
-    ready->kept = !own;
     send(std::move(*ready));
     return finish("edit-track", Status::Ok);
 }
@@ -151,39 +172,106 @@ Status Engine::edit_track(const EditTrack &work) {
     return edit_ready(work);
 }
 
-Status Engine::edit_row(const jobs::Setup &setup, size_t row, const std::string &folder) {
-    begin();
-    return edit_ready_row(setup, row, folder);
+Result<Engine::EditTrack> Engine::edit_work_of(const jobs::Setup &setup, size_t row, const std::string &folder) {
+    const auto request = jobs::edit_request(setup, row);
+    if (!request) return std::unexpected(request.error());
+    if (request->ocr_first)
+        return fail(
+            Msg::EditTrackRefused,
+            std::format(
+                "row {} is an image track with OCR ticked: the OCR run before the style editor is not built yet", row));
+    const jobs::LayoutItem &item = setup.rows[row];
+    return EditTrack{request->file,    request->track,         request->video,     folder,
+                     item.style_patch, item.font_replacements, item.filter_config, {}};
 }
 
-Status Engine::edit_ready_row(const jobs::Setup &setup, size_t row, const std::string &folder) {
-    const auto request = jobs::edit_request(setup, row);
-    if (!request) {
-        log_error(request.error());
+Status Engine::edit_row(const jobs::Setup &setup, size_t row, const std::string &folder) {
+    begin();
+    auto work = edit_work_of(setup, row, folder);
+    if (!work) {
+        log_error(work.error());
         return finish("edit-track", Status::Failed);
     }
-    if (request->ocr_first) {
-        log_msg(Msg::EditTrackRefused, LogLevel::Error,
-                "row {} is an image track with OCR ticked: the OCR run before the style editor is not built yet", row);
-        return finish("edit-track", Status::Failed);
-    }
-    return edit_ready({request->file, request->track, request->video, folder});
+    return edit_ready(std::move(*work));
 }
 
 Status Engine::edit_row_sources(const std::vector<std::string> &paths, int64_t number, size_t row,
-                                const std::string &folder) {
+                                const std::string &folder, const std::string &steps_path) {
     begin();
+    const auto failed = [&](const Error &error) {
+        log_error(error);
+        return finish("edit-track", Status::Failed);
+    };
     const auto job = job_of(paths, number);
-    if (!job) {
-        log_error(job.error());
-        return finish("edit-track", Status::Failed);
+    if (!job) return failed(job.error());
+    auto setup = open_setup(*job);
+    if (!setup) return failed(setup.error());
+    auto work = edit_work_of(*setup, row, folder);
+    if (!work) return failed(work.error());
+    if (steps_path.empty()) return edit_ready(std::move(*work));
+
+    std::ifstream in(steps_path, std::ios::binary);
+    work->steps.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    if (!in || work->steps.empty())
+        return failed({Msg::EditStepRefused, "the steps file cannot be read: " + steps_path});
+    auto ready = edit_made(std::move(*work));
+    if (!ready) {
+        if (cancel_.load()) return finish("edit-track", Status::Cancelled);
+        return failed(ready.error());
     }
-    const auto setup = open_setup(*job);
-    if (!setup) {
-        log_error(setup.error());
-        return finish("edit-track", Status::Failed);
+    // OK: the editor's result onto the row, and the layout saved
+    if (auto put =
+            jobs::set_style_edits(*setup, row, {ready->style_patch, ready->font_replacements, ready->filter_config});
+        !put)
+        return failed(put.error());
+    const bool saved = save_setup(*job, *setup);
+    ready->saved = saved;
+    send(std::move(*ready));
+    return finish("edit-track", saved ? Status::Ok : Status::Failed);
+}
+
+// A track's styles for the queue's checks and for a paste of style edits:
+// the track is taken out into a folder of its own, read, and the folder
+// removed. (The Python queue does the same, into the system's temp folder.)
+jobs::TrackStyles Engine::track_styles(const std::string &file, std::optional<int64_t> track) {
+    jobs::TrackStyles out;
+    std::string read_from = file;
+    std::string folder;
+    std::error_code ec;
+    if (track) {
+        static std::atomic<int64_t> counter{0};
+        folder = py::path_join(edit_folder(), std::format("check_{}_{}", ::getpid(), counter.fetch_add(1)));
+        fs::create_directories(folder, ec);
+        auto extracted = mux::extract_tracks(file, folder, extract_tools(), "validate", std::vector<int64_t>{*track},
+                                             tool_log_options(), &cancel_);
+        if (!extracted) {
+            out.error = first_line(extracted.error().text);
+        } else if (extracted->empty()) {
+            out.taken_out = false;
+        } else {
+            read_from = extracted->front().path;
+        }
     }
-    return edit_ready_row(*setup, row, folder);
+    if (out.taken_out && out.error.empty()) {
+        if (auto data = subtitles::read_file(read_from); !data) {
+            out.error = data.error().text;
+        } else {
+            for (const subtitles::Style &style : data->styles) out.defined.push_back(style.name);
+            for (const auto &[name, count] : data->style_counts()) out.used.push_back(name);
+        }
+    }
+    if (!folder.empty()) fs::remove_all(folder, ec);
+    return out;
+}
+
+std::vector<std::string> Engine::layout_issues(jobs::LayoutData &layout, const jobs::Job &job) {
+    jobs::LayoutCheck check =
+        jobs::check_layout(layout, job, [this](const std::string &file, std::optional<int64_t> track) {
+            return track_styles(file, track);
+        });
+    if (check.changed)
+        if (auto saved = jobs::save_layout(layouts_folder(), layout); !saved) log_error(saved.error());
+    return std::move(check.issues);
 }
 
 } // namespace vsg

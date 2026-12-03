@@ -102,7 +102,8 @@ bool Engine::save_setup(const jobs::Job &job, const jobs::Setup &setup) {
         return false;
     }
     log_text(LogLevel::Info, "[LayoutManager] Saved layout for job {}", layout->job_id);
-    send(EventLayout{"saved", job, jobs::layout_file(folder, layout->job_id), std::move(*layout)});
+    std::vector<std::string> issues = layout_issues(*layout, job);
+    send(EventLayout{"saved", job, jobs::layout_file(folder, layout->job_id), std::move(*layout), std::move(issues)});
     return true;
 }
 
@@ -111,7 +112,12 @@ void Engine::send_states(const std::vector<jobs::Job> &jobs) {
     const std::string folder = layouts_folder();
     for (const jobs::Job &job : jobs) {
         const std::string id = jobs::job_id(job);
-        states.jobs.push_back({id, name_of(job), jobs::layout_exists(folder, id)});
+        EventLayoutStates::One one{id, name_of(job), jobs::layout_exists(folder, id), {}};
+        // a configured job: does its layout still fit its files (the styles its style edits and signs tracks name)
+        if (one.configured)
+            if (auto layout = jobs::load_layout(folder, id); layout && *layout)
+                one.issues = layout_issues(**layout, job);
+        states.jobs.push_back(std::move(one));
     }
     send(states);
 }
@@ -155,10 +161,13 @@ Status Engine::setup_sources(const std::vector<std::string> &paths, int64_t numb
         return finish("setup", Status::Failed);
     }
     // (a step that adds a subtitle file has it looked at here, where the tools are)
-    const jobs::ExternalProbe probe = [this](const std::string &file) {
+    jobs::StepTools tools;
+    tools.external = [this](const std::string &file) {
         return jobs::probe_external_subtitle(file, tool_path("ffprobe", true), tool_log_options(), &cancel_);
     };
-    if (auto done = jobs::apply_steps(*setup, text, probe); !done) {
+    // (and a step that pastes style edits has the row's styles read: the track is taken out of its file)
+    tools.styles = [this](const std::string &file, std::optional<int64_t> track) { return track_styles(file, track); };
+    if (auto done = jobs::apply_steps(*setup, text, tools); !done) {
         log_error(done.error());
         return finish("setup", Status::Failed);
     }
@@ -178,7 +187,7 @@ Status Engine::layout(const jobs::Job &job) {
         log_msg(Msg::LayoutNone, LogLevel::Error, "{} has no layout: it is not set up", name_of(job));
         return finish("layout", Status::Failed);
     }
-    send(EventLayout{"shown", job, jobs::layout_file(folder, id), std::move(**saved)});
+    send(EventLayout{"shown", job, jobs::layout_file(folder, id), std::move(**saved), {}});
     return finish("layout", Status::Ok);
 }
 
@@ -275,7 +284,9 @@ Status Engine::layout_paste(const jobs::LayoutData &copied, const QueueEntry &en
             continue;
         }
         log_text(LogLevel::Info, "[LayoutManager] Saved layout for job {}", layout->job_id);
-        send(EventLayout{"pasted", target, jobs::layout_file(folder, layout->job_id), std::move(*layout)});
+        std::vector<std::string> issues = layout_issues(*layout, target);
+        send(EventLayout{"pasted", target, jobs::layout_file(folder, layout->job_id), std::move(*layout),
+                         std::move(issues)});
         ++pasted;
     }
     if (pasted == 0) {

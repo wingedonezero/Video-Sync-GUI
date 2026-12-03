@@ -77,6 +77,7 @@ Started 2026-11-13.
 | GUI, step 8 (the job's set-up, part 5). A source's settings, and the analysis that follows them (`src/jobs/setup`: the source settings' rules; `src/engine/analyze.cpp`; `src/gui/SourceSettingsDialog`) | A right click on a source in the set-up: "Configure Correlation Settings..." opens the source's settings, laid out as the Python app's window: which of the source's audio tracks is correlated (for Source 1: which is the reference for every comparison; "Auto" goes by the analysis language), and for another source whether both are separated first; Reset; "Clear Source Settings" for a source that has some; the rows of the source's audio tracks carry the mark (`source_settings_offer`, `source_settings_of`, `set_source_settings`, `clear_source_settings`; the steps `source-settings` and `clear-source-settings`). The analysis of a job reads its set-up's source settings: the chosen reference track for Source 1's container delay and the decode, a source's chosen track, and the method and delay mode for separated sources when the source asks for separation and a mode is set (Source 1 is separated once for a job). **Same as the Python app's own source settings window (opened by the set-up window, its controls set, OK) on the 83 source-settings steps of the reference's 142 set-ups and on what it offers and opens with in 13 cases; and as the Python app's own job on 5 more cases of the analysis reference (28 in all): every log line and delay** |
 | GUI, step 9 (the job's set-up, part 6). Subtitle files that are in no source, and signs tracks (`src/jobs/setup`; `src/engine/setup.cpp`; `src/gui/SetupDialog`) | "Add External Subtitle(s)...": the files picked are looked at with ffprobe (`vsg external-subtitles <file> ...`, `Engine::external_subtitles`, `EventExternalSubtitles`; `external_track`, `probe_external_subtitle`) and those with a subtitle stream are listed under "External Subtitles" (each is track 0 of its own file: its codec, its language tag, its file's name without the ending as its name); taken into the output like a source's track, with a "Sync to Source" list on its row (`sync_to_choices`, `set_sync_to`). "Create Signs Track..." in a text subtitle track's menu (SRT, ASS, SSA; a source's or an external file's) adds a second row made of that track, marked "Generated ⚠️ Needs Config" (`add_generated_track`, `can_make_signs`). The steps `external`, `sync-to` and `signs` of a steps file. Which styles a signs track keeps is chosen in the style editor (part 8); until then the row stays as it is made. **Same as the Python app's own set-up window (its "Add External Subtitle(s)..." on 8 made files, with ffprobe's own answers; its "Sync to" list; its "Create Signs Track...") on the 89 such steps of the reference's 158 set-ups, opened again and pasted** |
 | GUI, step 10 (the job's set-up, part 8a). A subtitle track made ready for the style editor (`src/jobs/setup`: `edit_request`; `src/subtitles/editor`; `src/engine/edit.cpp`) | What the set-up window's "Style Editor..." does before the editor opens, and what the editor then shows, with no window yet. `edit_request`: which file and track a subtitle row is (a subtitle file that is in no source: the file), which video the preview plays (the row's own source; Source 1 for such a file), an image track with OCR ticked marked "OCR first", one without refused with the Python window's words. `Engine::edit_track` / `edit_row` (`vsg edit-track <file> [<track id>]`, `vsg edit-row --row <n> <sources>`, `EventEditTrack`): the track taken out with mkvextract into a folder of its source, the source's fonts once, SubRip made into ASS in memory (`editor_data`), and `editor_view`: every row of the lines table (number, layer, times cut to centiseconds, characters per second with its colour and tip, style, actor, the text with its star) and every style with its line count, its values and its four colours as the Styles tab holds them; the script the preview will draw. An image track with OCR ticked is refused until part 8h. **Same as the Python app's own code**: its "Style Editor..." run on 100 rows; its editor's state, lines table and Filtering tab on 81 files (445 lines: made-up styles and lines, every border of the characters per second, SubRip made into ASS); 14 tracks made ready on made files (mkvextract's file byte for byte, the fonts by name and content, the table, the styles, the preview's script) |
+| GUI, step 11 (the job's set-up, part 8b). The style editor's rules without its window, and the queue's checks (`src/subtitles/editor`; `src/jobs/setup`; `src/engine/edit.cpp`, `setup.cpp`; `src/gui/MainWindow`) | The editor's document (`EditorDoc`, `open_editor`): a track with the row's records of an earlier visit put on it. What the Styles tab's controls hold for a style and what a changed control writes (`style_form`, `apply_style_form`; `base/numbox.h`: the two-decimal number box, now also behind the size multiplier), Reset, the font replacements put on the styles (`set_font_replacements`), the filter (mode, styles, lines forced in and out, `kept_lines`), and the three records it hands back (`style_changes`, and the records as the layout's JSON and back). The steps of an editor steps file (`apply_editor_step`): `vsg --steps <file> edit-track <file> [<id>]` does them and shows the records; `vsg --row <n> --steps <file> edit-row <sources>` does them on a row of a saved set-up, puts the result on the row as OK does and saves the layout: a signs track can be set up from the command line. In the set-up: `set_style_edits` (OK), `copy_style_edits`, `paste_style_edits`, and the steps `style-edits`, `copy-style-edits`, `paste-style-edits`. The queue's checks (`check_layout`, `Engine::layout_issues`): run when a layout is saved or pasted and when the configured jobs are listed (`vsg layout-states`: each job's issues and tip); the main window shows "Configured ⚠️" with the reasons in the details and as the status's tip. **Same as the Python app's own code**: its Styles tab's controls on 15 styles; 56 editor sessions (334 steps, after each: the style changes, the font replacements, the filter, the lines kept) driven through its editor state and real tabs; what its set-up window puts on a row at OK in 96 cases; its copy and paste of style edits in 16; its queue's two checks on 26 layouts with given styles and on made files |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -337,7 +338,7 @@ the set-up window's `_launch_style_editor` and what it calls):
   model as the job's), with the report and the debug folder off: minutes
   for a long track. It is kept while the set-up window is open, so the
   editor opens at once the second time.
-- (Found in 8a, to be confirmed by a run in 8b.) The Python editor saves
+- (Found in 8a; confirmed by a run in 8b, see "Fixed here".) The Python editor saves
   its result over the file it was given, and the set-up window gives it
   the same file when the editor is opened on the row a second time. The
   editor then takes that file's values, which already hold the first
@@ -388,7 +389,7 @@ drawing on a made file, and where and in what colour the text is.
 | | Part | What |
 |---|---|---|
 | 8a | ~~A track made ready, and its styles~~ **done 2026-12-02** | one engine call: a subtitle row's track taken out of its source into the work folder (an external file copied), SRT made into ASS, the source's fonts taken out; the answer is the file, the fonts folder, the styles with their line counts and the lines. A command for it. (This is also the `track-styles` call the set-aside exclusions window needs) |
-| 8b | The editor's rules, without a window | the three records as rules in `src/jobs/setup`: a style's values changed and reset, the style changes made by comparing with the file, font replacements set and cleared, the filter (mode, styles, lines forced in and out) and which lines it keeps; copy and paste of style edits between rows with the missing styles named; all as steps of the steps file. The two queue checks, with the "Configured ⚠️" mark and its reasons on the main window. After this a signs track can be set up from the command line |
+| 8b | ~~The editor's rules, without a window~~ **done 2026-12-02** | the three records as rules in `src/jobs/setup`: a style's values changed and reset, the style changes made by comparing with the file, font replacements set and cleared, the filter (mode, styles, lines forced in and out) and which lines it keeps; copy and paste of style edits between rows with the missing styles named; all as steps of the steps file. The two queue checks, with the "Configured ⚠️" mark and its reasons on the main window. After this a signs track can be set up from the command line |
 | 8c | The picture with subtitles | the `src/media` call above and a command that writes one frame as a picture; what the lines table shows that is worked out (overlaps, characters per second, lines with effects) |
 | 8d | The editor window: preview, lines, Styles tab | opened by "Style Editor..."; play, slider, the time, one frame back and one frame on (new: the maintainer's wish), a click on a line shows its frame; the Styles tab with the colour picker and Reset; OK puts the style changes on the row. "Copy / Paste Style Edits" in the row's menu |
 | 8e | The Filtering tab | the tab, the greyed lines, the flagged lines and "Next", the table's menu; "Edit Generated Track..."; a signs track's "still to be configured" mark goes when its filter is set |
@@ -1511,6 +1512,52 @@ a mistake or a doubtful choice. None is changed without a decision.
     and a "}" anywhere, paired or not.
 146. **A style's line count leaves comment lines out**, and a line whose
     style the file does not have is counted for no style.
+147. **One changed control in the Styles tab writes every control's
+    value to the style.** The controls cannot hold every value a file
+    can (the size from 1 to 500 and the border and shadow from 0 to 20,
+    each with two decimals, an exact half going up; a margin from 0 to
+    9999; a switch on for anything but 0; a colour as eight hex digits),
+    so the style changes then also hold what the controls made of the
+    other values: a size of 600 comes back as 500, a bold of 1 as -1,
+    a colour written `&HFFFFFF` as `&H00FFFFFF`. A control set to what it
+    holds already changes nothing; a font name typed again, and a colour
+    picked again, do.
+148. **Font replacements applied give every style that is not named its
+    font from the file back**, a font name typed in the Styles tab
+    included. A replacement without a new name leaves its style's font
+    as it is. A replaced font is in the style changes too (the font name
+    differs from the file's), beside its own record.
+149. **A filter taken over from an earlier visit loses the styles the
+    track has not as soon as it has one the track has**; when it has
+    none of them it is kept as it is until a style is ticked or
+    unticked (ticking what is ticked changes nothing). A line number
+    forced in or out that the track has not is kept.
+150. **Every row the editor was closed on with OK gets a filter**, a
+    signs track or not: the editor always hands one back (empty for a
+    row that is none). A signs track is no longer marked "to be
+    configured" once it has one, also an empty one; its row still says
+    "Needs Config" while the filter names no style.
+151. **A signs track is never checked against its source.** The queue's
+    check compares the source's styles with the list the row carries of
+    the styles it had (`original_style_list`), brings the list up to
+    date when styles are only gone, and warns when there are new ones;
+    it also says which of the filter's styles the source has not. But
+    nothing in the Python app ever writes that list (the set-up window
+    saves it as it finds it: empty), and without it the whole check,
+    the part about the filter's own styles included, is passed over.
+    Ported as it is: `check_layout` does all of it for a row that has
+    the list. For the maintainer: writing the list when a signs track's
+    filter is set would make the check run.
+152. **The check of style changes counts a style as there only when a
+    line uses it**: changes for a style the file defines and no line
+    uses are reported as "missing styles". For an OCR row the styles
+    are taken to be Default and Top, whatever the track; a row of a
+    file that is in no source always reports "Source 'External' not
+    found".
+153. **A paste of style edits takes a style the row has edits for whole**
+    (the copied values replace the row's for that style, they are not
+    joined), and the warnings of a paste stay on the row until the
+    set-up is closed, also after a later paste that had none.
 
 ### Fixed here: the Python app is wrong
 
@@ -1662,6 +1709,27 @@ happen": every batch's files are named 1.mkv, 2.mkv, ... or s1e1, ...).
   named another way (a slash at the end, a ".." in the path) are the
   same job. Everything else a layout file holds is still the Python
   app's (`tests/test_layouts.py` compares the files without the id).
+
+**The style editor opened a second time on a row lost the first visit's
+style changes** (found 2026-12-02 reading the code, confirmed by a run:
+`reopened` in `tests/data/editor_rules.json`; to be confirmed by the
+maintainer).
+
+- **What the Python app does.** At OK the editor saves its result over
+  the file it was given, and the set-up window gives it that same file
+  when "Style Editor..." is pressed on the row again in the same window.
+  The editor takes the values in that file, which already hold the first
+  visit's changes, as the file's own, and hands back only what differs
+  from them. With nothing changed the second time it hands back no style
+  changes, and the row's are removed; with something changed, only the
+  new change is kept. (A new set-up window takes the track out afresh,
+  so it does not happen across windows.)
+- **Here.** The file that is taken out is never written to. The editor
+  opens on the track as its file has it with the row's style changes put
+  on it, and what it hands back is everything that differs from the
+  file: the first visit's changes and the second's
+  (`test_the_editor_opened_again_keeps_the_first_visits_changes`,
+  `test_a_rows_steps_are_saved_and_the_editor_opens_with_them_again`).
 
 **A tick on Default or Forced below a row that has it did nothing, a
 Default could not be unticked, and Move Up / Move Down broke the row**
@@ -1823,6 +1891,20 @@ that's fine").
 - **A WebVTT file that is in no source has a script for the preview.**
   The Python editor opens on it and then cannot write one (it stops with
   "Unsupported output format: .vtt" at the first change).
+- **The editor's steps: what Python passes over is refused.** A step on
+  a style whose colour is no hex number (the Python tab stops with an
+  error when such a style is picked, and its controls then still show
+  the style picked before), a control given a value of another kind, an
+  empty colour, a filter mode that is neither "include" nor "exclude":
+  errors (#595), and nothing is changed. The styles of a filter are kept
+  in the track's order (Python: a set, in no order).
+- **The queue's checks take a track out into the work folder**
+  (`style_editor/check_...`, removed again); the Python queue uses the
+  system's temp folder. They run when a layout is saved or pasted and
+  when jobs are added, not every time the queue is drawn.
+- **A row shows "Styled" for style changes**; the Python row says
+  "Edited" instead once the editor was opened on it in that window,
+  changed or not (it goes by the file it took out).
 - **SubRip that cannot be made into ASS is an error.** The Python window
   logs a warning, hands the SubRip file on, and the editor then fails to
   load it.

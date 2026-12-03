@@ -99,7 +99,9 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              by a delay without touching a picture, font files (a font's
              widths and names, the file of a font by its name), what the
              style editor shows of a track (the rows of its lines table,
-             its styles with their line counts)
+             its styles with their line counts) and the editor's document
+             (a style's controls, Reset, font replacements, the filter, the
+             three records it hands back; its steps as a file)
 src/ocr/     an image subtitle track into text: the OCR model's answer
              into lines and boxes, the lines checked against the picture's
              pixels and grouped, the results made into a track (styles,
@@ -126,7 +128,9 @@ src/jobs/    which files make a job (a file: one job; a folder: a batch,
              ticked on each, a track's settings, a source's settings,
              subtitle files that are in no source, signs tracks; the steps
              of a set-up as a file; which track and which video a row's
-             style editor opens on), the saved track names
+             style editor opens on, its result put on the row, copy and
+             paste of style edits; the checks of a configured job against
+             its files' styles), the saved track names
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
              source separation with it, the descriptors of pictures for
@@ -134,7 +138,8 @@ src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              PaddleOCR-VL from its safetensors and tokenizer files)
 src/base/    log (the app log apart from a job's log files), the folders
              the app keeps things in, errors, message numbers, settings,
-             exact types, processes,
+             exact types, processes, the value a two-decimal number box
+             holds (numbox),
              file mapping, shared memory, Python's text rules (pytext: its
              digits, spaces, rounding, lower case, case folding, ...), Python's JSON
              layout (pyjson),

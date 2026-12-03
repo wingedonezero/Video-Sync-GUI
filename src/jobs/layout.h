@@ -75,6 +75,8 @@ struct LayoutItem {
     // whatever else a layout file holds for it, kept as it is (the Python
     // app keeps a row's every field): a JSON object's text, empty for none
     JsonText extra;
+    // of this visit to the set-up only (never saved): the styles a paste of style edits could not be put on
+    std::vector<std::string> pasted_warnings;
 };
 
 // What is set for one source.

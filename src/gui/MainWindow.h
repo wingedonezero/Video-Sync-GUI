@@ -72,6 +72,8 @@ class MainWindow : public QMainWindow {
         QString status;
         bool open = false;       // its sources are shown
         bool configured = false; // it has a saved layout
+        // ... and what of that layout does not fit the job's files any more (the engine's check): "Configured ⚠️"
+        QStringList issues;
         // What its last run left: the delays found, where it wrote, why it
         // failed, what wants a look (the engine's notes) and how steady each
         // source's delays were. Kept with the queue, not on disk: the job's
@@ -116,7 +118,7 @@ class MainWindow : public QMainWindow {
     void setupSaved(vsg::Status status);
     void layoutArrived(const vsg::EventLayout &layout);       // a job has a layout now: its row says so
     void statesArrived(const vsg::EventLayoutStates &states); // which jobs have a layout: their rows say so
-    void setConfigured(const std::string &jobId, bool configured);
+    void setConfigured(const std::string &jobId, bool configured, const std::vector<std::string> &issues = {});
     void copyLayout();  // the selected job's layout, kept to be pasted
     void pasteLayout(); // the copied layout onto the selected jobs of its batch
     void layoutCopied(vsg::Status status);

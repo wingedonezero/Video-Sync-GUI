@@ -5,7 +5,9 @@
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -71,13 +73,18 @@ commands:
                              its file (without an id the file is a subtitle file itself),
                              SubRip made into ASS, the file's fonts taken out; what the editor
                              opens with: the lines, the styles, the script its preview draws.
+                             --steps <file>: steps done in the editor (a style's controls set,
+                             Reset, font replacements, the filter: a JSON object with a list
+                             "steps"); the answer then has the editor's three records
                              --folder <folder> to take things out to and keep; without it a
                              folder under the work folder, removed again
   edit-row <source 1> [<source 2> ...]
                              the same for row --row <n> (0 for the first) of the job's saved
                              set-up, as the set-up window's "Style Editor..." does it: which
                              track, which video the preview plays, or why the editor does not
-                             open for that row (--job <n> among several; --folder)
+                             open for that row (--job <n> among several; --folder). With
+                             --steps <file> the steps are done in the editor, its result is
+                             put on the row as OK does, and the layout is saved
   track-names [add <name> | rename <old> <new> | remove <name> | find <text>]
                              the saved track names (offered for a subtitle track's custom name):
                              the list, or one added, renamed or removed, or those that hold a text
@@ -827,13 +834,18 @@ json to_json(const vsg::EventLayout &e) {
             {"what", e.what},
             {"sources", sources_json(e.job)},
             {"file", e.file},
-            {"layout", json::parse(vsg::setup::layout_text(e.layout))}};
+            {"layout", json::parse(vsg::setup::layout_text(e.layout))},
+            {"issues", e.issues}};
 }
 
 json to_json(const vsg::EventLayoutStates &e) {
     json jobs = json::array();
     for (const vsg::EventLayoutStates::One &job : e.jobs)
-        jobs.push_back({{"job_id", job.job_id}, {"name", job.name}, {"configured", job.configured}});
+        jobs.push_back({{"job_id", job.job_id},
+                        {"name", job.name},
+                        {"configured", job.configured},
+                        {"issues", job.issues},
+                        {"tip", vsg::setup::issues_tip(job.issues)}});
     return {{"event", "layout_states"}, {"jobs", std::move(jobs)}};
 }
 
@@ -902,7 +914,12 @@ json to_json(const vsg::EventEditTrack &e) {
             {"fonts", e.fonts},
             {"styles", std::move(styles)},
             {"lines", std::move(lines)},
-            {"script", e.script}};
+            {"script", e.script},
+            {"style_patch", e.style_patch.empty() ? json(nullptr) : json::parse(e.style_patch)},
+            {"font_replacements", e.font_replacements.empty() ? json(nullptr) : json::parse(e.font_replacements)},
+            {"filter_config", json::parse(e.filter_config)},
+            {"kept_lines", e.kept_lines},
+            {"saved", e.saved}};
 }
 
 json to_json(const vsg::EventExternalSubtitles &e) {
@@ -1277,11 +1294,18 @@ int main(int argc, char **argv) {
             track = vsg::py::to_int(args[1]);
             if (!track || *track < 0) return usage_error(known->usage);
         }
-        status = engine.edit_track({args[0], track, {}, edit_folder});
+        vsg::Engine::EditTrack work{args[0], track, {}, edit_folder, {}, {}, {}, {}};
+        if (!steps_path.empty()) {
+            // steps done in the editor once the track is open (the same steps a row's --steps takes)
+            std::ifstream in(steps_path, std::ios::binary);
+            work.steps.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+            if (!in || work.steps.empty()) return usage_error("--steps: the file cannot be read: " + steps_path);
+        }
+        status = engine.edit_track(work);
     }
     if (command == "edit-row") {
         if (!edit_row) return usage_error(known->usage);
-        status = engine.edit_row_sources(args, job_number, static_cast<size_t>(*edit_row), edit_folder);
+        status = engine.edit_row_sources(args, job_number, static_cast<size_t>(*edit_row), edit_folder, steps_path);
     }
     if (command == "track-names") {
         const std::string action = args.empty() ? "list" : args[0];

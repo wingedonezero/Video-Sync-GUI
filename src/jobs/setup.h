@@ -88,6 +88,12 @@ struct Setup {
     // subtitle files that are in no source, added to be taken ("External"); each is its own track, numbered 0
     std::vector<media::ListedTrack> external;
     bool from_saved = false; // the rows are a saved layout's
+    // "Copy Style Edits": what was copied, until the set-up is closed
+    struct StyleClip {
+        JsonText style_patch, font_replacements;
+        std::string source_name;
+    };
+    std::optional<StyleClip> style_clip;
 };
 
 // The set-up a job opens with: empty, or its saved layout put back.
@@ -227,6 +233,65 @@ struct EditRequest {
 // whose source has no file to play.
 Result<EditRequest> edit_request(const Setup &setup, size_t row);
 
+// ---- the style editor's result on a row, and its copy to another row
+// (the Python window: ui.py, _launch_subtitle_editor_dialog,
+// _copy_style_edits, _paste_style_edits) ----
+
+// The three records the editor hands back at OK, each as the layout file
+// holds it (JSON; empty for none).
+struct StyleEdits {
+    JsonText style_patch, font_replacements, filter_config;
+};
+// OK: the style changes and the font replacements are the row's from now
+// on (none: the row has none); a filter is the row's when there is one
+// (none leaves the row's as it is), and a signs track is then no longer
+// marked as still to be configured. A subtitle row only.
+Result<void> set_style_edits(Setup &setup, size_t row, const StyleEdits &edits);
+// "Copy Style Edits": the row's style changes and font replacements, kept
+// in the set-up. The answer is what the window says; a row that has
+// neither is refused (StyleEditsRefused) with the window's words.
+Result<std::string> copy_style_edits(Setup &setup, size_t row);
+// "Paste Style Edits" onto a row whose track has these styles: what is
+// copied is put on the row style by style (a style the row has edits for
+// already takes the copied ones); a style the track has not is left out
+// and named in the answer's warnings, which stay on the row for this
+// visit. Nothing copied, or no style that fits: refused with the window's
+// words.
+struct StyleEditsPasted {
+    std::string said;
+    std::vector<std::string> warnings;
+};
+Result<StyleEditsPasted> paste_style_edits(Setup &setup, size_t row, const std::vector<std::string> &track_styles);
+
+// ---- the queue's checks of a configured job (the Python queue:
+// job_queue_dialog/logic.py, _validate_generated_tracks,
+// _validate_style_edits, and how _update_row joins them) ----
+
+// A track's styles, asked of whoever can take the track out of its file.
+struct TrackStyles {
+    bool taken_out = true;            // false: the track could not be taken out of the file
+    std::string error;                // not empty: its file could not be read (the reason)
+    std::vector<std::string> defined; // the styles the file has
+    std::vector<std::string> used;    // those a line that is no comment uses
+};
+using TrackStylesProbe = std::function<TrackStyles(const std::string &file, std::optional<int64_t> track)>;
+// What does not fit any more in a layout, for the job's files as they are:
+//   * a signs track that carries the styles its source had when it was set
+//     up: styles of its filter that the source has not, and a source that
+//     has other styles now (only fewer: the list is brought up to date,
+//     `changed`, and nothing is said);
+//   * a subtitle row with style changes or font replacements for styles its
+//     track does not use (an OCR row: for styles other than Default, Top).
+// Each issue is worded as the Python queue words it, with "Generated: " or
+// "Style Edit: " in front.
+struct LayoutCheck {
+    std::vector<std::string> issues;
+    bool changed = false;
+};
+LayoutCheck check_layout(LayoutData &layout, const Job &job, const TrackStylesProbe &styles_of);
+// The tip of a job's status when there are issues.
+std::string issues_tip(const std::vector<std::string> &issues);
+
 // ---- the steps as a file ----
 //
 // What a user does in the window, written down: a JSON object with "steps",
@@ -250,13 +315,25 @@ Result<EditRequest> edit_request(const Setup &setup, size_t row);
 //   {"add": ["External", 0]}         ... and taken: the first file added
 //   {"sync-to": [5, "Source 2"]}     row 5, an external subtitle, timed to Source 2
 //   {"signs": ["Source 1", 3]}       a signs track made of that text subtitle track
+//   {"style-edits": [2, {"style_patch": {...}, "font_replacements": {...},
+//                        "filter_config": {...}}]}
+//                                   the style editor closed with OK on row 2,
+//                                   handing these records back (StyleEdits)
+//   {"copy-style-edits": 2}  {"paste-style-edits": 4}
+//                                   a row's style edits copied, and pasted onto another
 // One step, and all of a file's in order: the first that is refused ends it
 // (its number, from 1, is in the error's text).
 // probe: a subtitle file looked at (probe_external_subtitle with the tools
 // in use), for the step that adds one; without it that step is refused.
 using ExternalProbe = std::function<Result<media::ListedTrack>(const std::string &file)>;
-Result<void> apply_step(Setup &setup, std::string_view step_json, const ExternalProbe &probe = nullptr);
-Result<void> apply_steps(Setup &setup, std::string_view steps_json, const ExternalProbe &probe = nullptr);
+// ... and the styles of a row's track (the track taken out of its file),
+// for the step that pastes style edits. Without them those steps are refused.
+struct StepTools {
+    ExternalProbe external;
+    TrackStylesProbe styles;
+};
+Result<void> apply_step(Setup &setup, std::string_view step_json, const StepTools &tools = {});
+Result<void> apply_steps(Setup &setup, std::string_view steps_json, const StepTools &tools = {});
 
 } // namespace vsg::jobs
 
