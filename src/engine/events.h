@@ -35,6 +35,8 @@
 #include "media/video_properties.h"
 #include "mux/extract.h"
 #include "mux/options.h"
+#include "subtitles/data.h"
+#include "subtitles/editor.h"
 #include "subtitles/frame_grid.h"
 #include "subtitles/surgical_rounding.h"
 
@@ -150,6 +152,23 @@ struct EventLayoutStates {
 // set-up: those that have a subtitle stream.               (JSON "external_subtitles")
 struct EventExternalSubtitles {
     std::vector<media::ListedTrack> tracks;
+};
+
+// A subtitle track made ready for the style editor: where it was read from,
+// the source's fonts, and what the editor opens with.          (JSON "edit_track")
+struct EventEditTrack {
+    std::string file;               // the file the track is in; a subtitle file that is in no source: the file itself
+    std::optional<int64_t> track;   // its id in that file; nothing for a subtitle file
+    std::string video;              // what the preview plays (asked for a set-up's row; else empty)
+    std::string folder;             // where the track and the fonts were taken out to
+    bool kept = false;              // the folder was named by the caller and is still there
+    std::string edit_file;          // the file the track was read from: taken out of `file`, or `file`
+    bool converted = false;         // SubRip made into ASS (in memory: no file is written)
+    std::string fonts_folder;       // the source's fonts, for the preview (an empty folder: none)
+    std::vector<std::string> fonts; // their file names, sorted
+    subtitles::Data data;           // the track, as the editor holds it
+    subtitles::EditorView view;     // what its table and its lists show
+    std::string script;             // the track as an ASS file's text: what the preview draws
 };
 
 // The saved track names, sorted as they are shown; as they stand, or after
@@ -400,10 +419,10 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
-                 EventExternalSubtitles, EventJobStarted, EventJobFinished, EventExtracted, EventAttachments,
-                 EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded,
-                 EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
-                 EventVideoComparison, EventFrameTable, EventToolOutput, EventResult>;
+                 EventExternalSubtitles, EventEditTrack, EventJobStarted, EventJobFinished, EventExtracted,
+                 EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish,
+                 EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles,
+                 EventVideoProperties, EventVideoComparison, EventFrameTable, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

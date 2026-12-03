@@ -287,6 +287,35 @@ Result<void> set_sync_to(Setup &setup, size_t row, std::string_view source) {
     return {};
 }
 
+Result<EditRequest> edit_request(const Setup &setup, size_t row) {
+    if (row >= setup.rows.size())
+        return fail(Msg::SetupNoSuchRow, std::format("the set-up has no row {} (it has {})", row, setup.rows.size()));
+    const LayoutItem &item = setup.rows[row];
+    if (item.type != "subtitles")
+        return fail(Msg::SetupNotForType,
+                    std::format("the style editor is for a subtitle row: row {} is {}", row, item.type));
+    EditRequest request;
+    // the preview plays the row's own source; a file that is in no source is shown on Source 1
+    const std::string_view plays =
+        item.source == "External" ? std::string_view("Source 1") : std::string_view(item.source);
+    for (const auto &[name, tracks] : setup.tracks)
+        if (name == plays && !tracks.empty()) request.video = tracks.front().original_path;
+    if (request.video.empty())
+        return fail(Msg::EditTrackRefused, std::format("Reference video path is missing for {}.", plays));
+    const std::string codec = py::upper_ascii(item.codec_id);
+    const bool image = codec.find("VOBSUB") != std::string::npos || codec.find("PGS") != std::string::npos ||
+                       codec.find("HDMV") != std::string::npos;
+    if (image && !item.perform_ocr)
+        return fail(Msg::EditTrackRefused,
+                    "This is an image-based subtitle (VobSub/PGS) which cannot be edited directly.\n\n"
+                    "To use the Style Editor, enable 'Perform OCR' in Track Settings first. "
+                    "This will convert the images to editable text.");
+    request.ocr_first = image;
+    request.file = item.original_path;
+    if (item.source != "External") request.track = item.id;
+    return request;
+}
+
 bool can_make_signs(std::string_view type, std::string_view codec_id) {
     const std::string codec = py::upper_ascii(codec_id);
     return type == "subtitles" && (codec == "S_TEXT/UTF8" || codec == "S_TEXT/ASS" || codec == "S_TEXT/SSA");

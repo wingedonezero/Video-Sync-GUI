@@ -92,6 +92,10 @@ enum class Msg : int {
     TrackSettingRefused = 586,  // a track setting its kind of track cannot have, or a language the list has not
     SourceSettingRefused = 587, // a source setting the source cannot have (a track it has not, separation for Source 1)
     ExternalSubtitleRefused = 588, // a file added as an external subtitle has no subtitle stream ffprobe can name
+    // 589 to 591 were used in work on the frame sync exclusions window that was set aside; kept for it
+    EditTrackFailed = 592,  // a subtitle track could not be made ready for the style editor (not taken out, not read)
+    EditFontsFailed = 593,  // a source's fonts could not be taken out for the editor's preview: it opens without them
+    EditTrackRefused = 594, // a row the style editor does not open for (an image track without OCR, no file to play)
 
     // 600: audio
     AudioPlanInvalid = 600,

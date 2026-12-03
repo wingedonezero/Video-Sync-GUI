@@ -226,6 +226,25 @@ std::string text_of(const EventExternalSubtitles &e) {
     return out;
 }
 
+std::string text_of(const EventEditTrack &e) {
+    std::string out = e.track ? std::format("track {} of {} made ready for the style editor:", *e.track, e.file)
+                              : std::format("{} made ready for the style editor:", e.file);
+    out += std::format("\n  read from: {}{}", e.edit_file, e.converted ? " (SubRip, made into ASS)" : "");
+    if (!e.video.empty()) out += std::format("\n  the preview plays: {}", e.video);
+    out += std::format("\n  fonts: {} in {}{}", e.fonts.size(), e.fonts_folder, e.kept ? "" : " (removed again)");
+    for (const std::string &font : e.fonts) out += "\n    " + font;
+    out += std::format("\n  {} style(s):", e.view.styles.size());
+    for (const subtitles::EditorStyle &style : e.view.styles)
+        out += std::format("\n    {} ({} lines): {} {}", style.style.name, style.lines, style.style.fontname,
+                           subtitles::format_number(style.style.fontsize).value_or("?"));
+    out += std::format("\n  {} line(s):", e.view.lines.size());
+    for (const subtitles::EditorLine &line : e.view.lines)
+        out += std::format("\n    {:>4} {} {} {} {:>3} {}{}{} {}", line.number, line.layer, line.start, line.end,
+                           line.cps.text, line.style, line.actor.empty() ? "" : " [" + line.actor + "]",
+                           line.comment ? " (comment)" : "", line.text);
+    return out;
+}
+
 std::string text_of(const EventTrackNames &e) {
     std::string out = std::format("{} saved track name(s){}:", e.names.size(), e.changed ? " (changed)" : "");
     for (const std::string &name : e.names) out += "\n  " + name;

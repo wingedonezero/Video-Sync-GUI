@@ -123,6 +123,29 @@ class Engine {
     // ("External", track 0 of its file), one without is a warning. An
     // EventExternalSubtitles.
     Status external_subtitles(const std::vector<std::string> &files);
+    // A subtitle track made ready for the style editor (engine/edit.cpp):
+    // taken out of its file with mkvextract (a subtitle file that is in no
+    // source is read where it is), SubRip made into ASS, the file's fonts
+    // taken out for the preview. An EventEditTrack: the track as the editor
+    // holds it, what its table and lists show, and where things are.
+    struct EditTrack {
+        std::string file;             // the file the track is in, or a subtitle file
+        std::optional<int64_t> track; // the track's id; nothing for a subtitle file
+        std::string video;            // what the preview is to play: handed on in the event
+        // Where the track and the fonts are taken out to (each source's in a
+        // folder of its own there; a source's fonts once). Empty: a folder
+        // of its own under edit_folder(), removed when the call ends.
+        std::string folder;
+    };
+    Status edit_track(const EditTrack &work);
+    // The same for a row of a set-up (jobs::edit_request says which file,
+    // which track, which video; a row the editor does not open for is an
+    // error), and for a row of a job's saved set-up, by its sources (a
+    // subtitle file that is in no source is not in a set-up opened again).
+    Status edit_row(const jobs::Setup &setup, size_t row, const std::string &folder);
+    Status edit_row_sources(const std::vector<std::string> &paths, int64_t job, size_t row, const std::string &folder);
+    // Where the style editor's files go: "style_editor" under the work folder.
+    std::string edit_folder() const;
     // The saved track names (jobs/track_names.h), kept beside the settings file:
     // "list" (all, sorted as they are shown), "find" (those that hold the
     // text first), "add" (first), "rename" (first to second), "remove"
@@ -268,6 +291,10 @@ class Engine {
     Result<jobs::Setup> open_setup(const jobs::Job &job);
     bool save_setup(const jobs::Job &job, const jobs::Setup &setup);
     void send_states(const std::vector<jobs::Job> &jobs);
+    // the style editor (engine/edit.cpp)
+    Result<EventEditTrack> ready_track(const EditTrack &work);
+    Status edit_ready(EditTrack work);
+    Status edit_ready_row(const jobs::Setup &setup, size_t row, const std::string &folder);
 
     void begin();
     media::ToolLogOptions tool_log_options() const;

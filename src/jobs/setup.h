@@ -212,6 +212,21 @@ bool clear_source_settings(Setup &setup, std::string_view source);
 // The layout of the set-up for the job. A set-up with no row is not one.
 Result<LayoutData> finish(const Setup &setup, const Job &job);
 
+// ---- a subtitle row opened in the style editor (the Python window's
+// "Style Editor..." button: ui.py, _launch_style_editor) ----
+
+// What the editor needs of the row before it can open.
+struct EditRequest {
+    std::string file;             // the file the track is in; for a subtitle file that is in no source, the file itself
+    std::optional<int64_t> track; // the track's id in that file; nothing for a file that is in no source
+    std::string video;      // what the preview plays: the file of the row's source (Source 1's for a file in no source)
+    bool ocr_first = false; // an image track with OCR ticked: read by OCR before the editor opens
+};
+// A subtitle row only. An image track (VobSub, PGS) without OCR ticked is
+// refused with what the Python window says (EditTrackRefused); so is a row
+// whose source has no file to play.
+Result<EditRequest> edit_request(const Setup &setup, size_t row);
+
 // ---- the steps as a file ----
 //
 // What a user does in the window, written down: a JSON object with "steps",

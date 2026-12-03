@@ -66,6 +66,18 @@ commands:
                              subtitle files that are in no source, as a set-up can take them:
                              each one's codec and language (ffprobe); one without a subtitle
                              stream is a warning
+  edit-track <file> [<track id>]
+                             a subtitle track made ready for the style editor: taken out of
+                             its file (without an id the file is a subtitle file itself),
+                             SubRip made into ASS, the file's fonts taken out; what the editor
+                             opens with: the lines, the styles, the script its preview draws.
+                             --folder <folder> to take things out to and keep; without it a
+                             folder under the work folder, removed again
+  edit-row <source 1> [<source 2> ...]
+                             the same for row --row <n> (0 for the first) of the job's saved
+                             set-up, as the set-up window's "Style Editor..." does it: which
+                             track, which video the preview plays, or why the editor does not
+                             open for that row (--job <n> among several; --folder)
   track-names [add <name> | rename <old> <new> | remove <name> | find <text>]
                              the saved track names (offered for a subtitle track's custom name):
                              the list, or one added, renamed or removed, or those that hold a text
@@ -139,6 +151,9 @@ options:
   --config <file>            the settings file (default: .config/vsg.toml next to the programs)
   --log <file>               this run's log lines and results into this file too (added to its end)
   --set group.key=value      a setting for this run only; may be given more than once
+  --row <n>                  edit-row: the row of the set-up, 0 for the first
+  --folder <folder>          edit-track, edit-row: where the track and the fonts are taken out to
+                             and kept (default: a folder under the work folder, removed again)
   --role <name>              track-list, extract, attachments: the source the file is
                              ("Source 1", the default); correlate: the second file's
                              name in the log ("Source 2")
@@ -822,6 +837,74 @@ json to_json(const vsg::EventLayoutStates &e) {
     return {{"event", "layout_states"}, {"jobs", std::move(jobs)}};
 }
 
+json to_json(const vsg::EventEditTrack &e) {
+    json styles = json::array();
+    for (const vsg::subtitles::EditorStyle &shown : e.view.styles) {
+        const vsg::subtitles::Style &s = shown.style;
+        const auto colour = [](const std::optional<std::string> &c) { return c ? json(*c) : json(nullptr); };
+        // the values under the names the Python app gives them (SubtitleStyle.to_dict)
+        styles.push_back({{"name", s.name},
+                          {"lines", shown.lines},
+                          {"values",
+                           {{"name", s.name},
+                            {"fontname", s.fontname},
+                            {"fontsize", s.fontsize},
+                            {"primary_color", s.primary_color},
+                            {"secondary_color", s.secondary_color},
+                            {"outline_color", s.outline_color},
+                            {"back_color", s.back_color},
+                            {"bold", s.bold},
+                            {"italic", s.italic},
+                            {"underline", s.underline},
+                            {"strike_out", s.strike_out},
+                            {"scale_x", s.scale_x},
+                            {"scale_y", s.scale_y},
+                            {"spacing", s.spacing},
+                            {"angle", s.angle},
+                            {"border_style", s.border_style},
+                            {"outline", s.outline},
+                            {"shadow", s.shadow},
+                            {"alignment", s.alignment},
+                            {"margin_l", s.margin_l},
+                            {"margin_r", s.margin_r},
+                            {"margin_v", s.margin_v},
+                            {"encoding", s.encoding}}},
+                          {"qt",
+                           {{"primary", colour(shown.primary)},
+                            {"secondary", colour(shown.secondary)},
+                            {"outline", colour(shown.outline)},
+                            {"back", colour(shown.back)}}}});
+    }
+    json lines = json::array();
+    for (const vsg::subtitles::EditorLine &l : e.view.lines)
+        lines.push_back({{"number", l.number},
+                         {"layer", l.layer},
+                         {"start", l.start},
+                         {"end", l.end},
+                         {"start_ms", l.start_ms},
+                         {"end_ms", l.end_ms},
+                         {"cps", l.cps.text},
+                         {"cps_color", {l.cps.red, l.cps.green, l.cps.blue}},
+                         {"cps_tip", l.cps.tip},
+                         {"style", l.style},
+                         {"actor", l.actor},
+                         {"text", l.text},
+                         {"comment", l.comment}});
+    return {{"event", "edit_track"},
+            {"file", e.file},
+            {"track", e.track ? json(*e.track) : json(nullptr)},
+            {"video", e.video},
+            {"folder", e.folder},
+            {"kept", e.kept},
+            {"edit_file", e.edit_file},
+            {"converted", e.converted},
+            {"fonts_folder", e.fonts_folder},
+            {"fonts", e.fonts},
+            {"styles", std::move(styles)},
+            {"lines", std::move(lines)},
+            {"script", e.script}};
+}
+
 json to_json(const vsg::EventExternalSubtitles &e) {
     return {{"event", "external_subtitles"}, {"tracks", track_list_json(e.tracks)}};
 }
@@ -928,6 +1011,8 @@ const Command kCommands[] = {
     {"layout-remove", 1, 64, "layout-remove takes Source 1 and the other sources"},
     {"layout-clear", 0, 0, "layout-clear takes no arguments"},
     {"external-subtitles", 1, 400, "external-subtitles takes one or more subtitle files"},
+    {"edit-track", 1, 2, "edit-track takes a file and, for a track inside it, the track's id"},
+    {"edit-row", 1, 64, "edit-row takes Source 1 and the other sources, with --row <n>"},
     {"track-names", 0, 3, "track-names takes nothing, or add <name>, rename <old> <new>, remove <name> or find <text>"},
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
@@ -988,6 +1073,8 @@ int main(int argc, char **argv) {
     std::vector<std::string> words;
     std::string steps_path;
     int64_t job_number = 0, paste_from = 0;
+    std::optional<int64_t> edit_row;
+    std::string edit_folder;
     std::vector<int64_t> paste_onto;
 
     for (int i = 1; i < argc; i++) {
@@ -1116,6 +1203,15 @@ int main(int argc, char **argv) {
             const auto number = vsg::py::to_int(v);
             if (!number || *number < 1) return usage_error(name + " takes a job's number, 1 for the first");
             (name == "--job" ? job_number : paste_from) = *number;
+        } else if (arg == "--row") {
+            const char *v = value("--row");
+            if (!v) return 2;
+            edit_row = vsg::py::to_int(v);
+            if (!edit_row || *edit_row < 0) return usage_error("--row takes a row's number, 0 for the first");
+        } else if (arg == "--folder") {
+            const char *v = value("--folder");
+            if (!v) return 2;
+            edit_folder = v;
         } else if (arg == "--to") {
             const char *v = value("--to");
             if (!v) return 2;
@@ -1175,6 +1271,18 @@ int main(int argc, char **argv) {
     if (command == "layout-remove") status = engine.layout_remove_sources(args);
     if (command == "layout-clear") status = engine.layout_clear();
     if (command == "external-subtitles") status = engine.external_subtitles(args);
+    if (command == "edit-track") {
+        std::optional<int64_t> track;
+        if (args.size() > 1) {
+            track = vsg::py::to_int(args[1]);
+            if (!track || *track < 0) return usage_error(known->usage);
+        }
+        status = engine.edit_track({args[0], track, {}, edit_folder});
+    }
+    if (command == "edit-row") {
+        if (!edit_row) return usage_error(known->usage);
+        status = engine.edit_row_sources(args, job_number, static_cast<size_t>(*edit_row), edit_folder);
+    }
     if (command == "track-names") {
         const std::string action = args.empty() ? "list" : args[0];
         const size_t wanted = action == "list" ? args.size() : action == "rename" ? 3 : 2;

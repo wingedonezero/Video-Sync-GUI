@@ -21,10 +21,12 @@ using jobs::clear_source_settings; // "Clear Source Settings"
 using jobs::click_default;         // a click on a row's Default
 using jobs::click_forced;          // a click on a subtitle row's Forced
 using jobs::click_name;            // a click on a row's Set Name
-using jobs::find_track_names;      // the saved names that hold a text
-using jobs::is_blocked_video;      // video is taken from Source 1 only
-using jobs::language_choices;      // the languages the track settings offer
-using jobs::move_row;              // a row one place up or down
+using jobs::edit_request;          // what the style editor needs of a subtitle row, or why it does not open
+using jobs::EditRequest;
+using jobs::find_track_names; // the saved names that hold a text
+using jobs::is_blocked_video; // video is taken from Source 1 only
+using jobs::language_choices; // the languages the track settings offer
+using jobs::move_row;         // a row one place up or down
 using jobs::remove_row;
 using jobs::set_attachments;
 using jobs::set_chapter_source;

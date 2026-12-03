@@ -66,7 +66,9 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              jobs worked through, a job's shell (its folder, its log, its
              work folder) and its first step, the analysis, which follows
              the source settings of the job's set-up (later: the other
-             steps), a job's set-up and its layout as commands
+             steps), a job's set-up and its layout as commands, a subtitle
+             row's track made ready for the style editor (taken out once,
+             then held in memory)
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing, a video's frame index (ffms2), its
              pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
@@ -95,7 +97,9 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              patches, fonts, sizes, the style filter), image subtitle
              tracks read into pictures and times (VobSub, PGS) and moved
              by a delay without touching a picture, font files (a font's
-             widths and names, the file of a font by its name)
+             widths and names, the file of a font by its name), what the
+             style editor shows of a track (the rows of its lines table,
+             its styles with their line counts)
 src/ocr/     an image subtitle track into text: the OCR model's answer
              into lines and boxes, the lines checked against the picture's
              pixels and grouped, the results made into a track (styles,
@@ -121,7 +125,8 @@ src/jobs/    which files make a job (a file: one job; a folder: a batch,
              of its set-up (which tracks go into the output and what is
              ticked on each, a track's settings, a source's settings,
              subtitle files that are in no source, signs tracks; the steps
-             of a set-up as a file), the saved track names
+             of a set-up as a file; which track and which video a row's
+             style editor opens on), the saved track names
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
              source separation with it, the descriptors of pictures for

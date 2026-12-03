@@ -76,6 +76,7 @@ Started 2026-11-13.
 | GUI, step 7 (the job's set-up, part 4). Track settings and the saved track names (`src/jobs/setup`: the track settings' rules; `src/jobs/track_names`; `src/base/pytext`: `casefold`; `src/gui/TrackSettingsDialog`, `TrackNamesDialog`) | A row's "Settings..." opens the track's settings, laid out as the Python app's window: the language (its list of 27), a custom name, and for its kind of track to FLAC (a lossless codec that is not FLAC), OCR (an image track), to ASS (SRT), rescale and the size; OK puts the values onto the row (`track_settings_offer`, `track_settings_of`, `set_track_settings`, which the `options` step of a steps file goes through too). The saved track names: `vsg track-names [add \| rename \| remove \| find]`, `Engine::track_names`, `EventTrackNames`; kept in `track_names.json` beside the settings file as the Python app writes it; their window (search, Add, Rename, Remove, Use Selected) opens from a subtitle track's "Saved…" and from the settings window's "Manage Saved Track Names…". `py::casefold` (Python's `str.casefold()`). The frame sync exclusions' button is there, switched off (part 7). **Same as the Python app's own track settings window (opened by the row, its controls set, OK) on the settings steps of the reference's set-ups (123 of 137 then; 133 of 142 now), on what it offers for 108 kinds of track, and as its saved-names code on 38 changes to a list, 20 searches and 8 files; `casefold` on every character there is** |
 | GUI, step 8 (the job's set-up, part 5). A source's settings, and the analysis that follows them (`src/jobs/setup`: the source settings' rules; `src/engine/analyze.cpp`; `src/gui/SourceSettingsDialog`) | A right click on a source in the set-up: "Configure Correlation Settings..." opens the source's settings, laid out as the Python app's window: which of the source's audio tracks is correlated (for Source 1: which is the reference for every comparison; "Auto" goes by the analysis language), and for another source whether both are separated first; Reset; "Clear Source Settings" for a source that has some; the rows of the source's audio tracks carry the mark (`source_settings_offer`, `source_settings_of`, `set_source_settings`, `clear_source_settings`; the steps `source-settings` and `clear-source-settings`). The analysis of a job reads its set-up's source settings: the chosen reference track for Source 1's container delay and the decode, a source's chosen track, and the method and delay mode for separated sources when the source asks for separation and a mode is set (Source 1 is separated once for a job). **Same as the Python app's own source settings window (opened by the set-up window, its controls set, OK) on the 83 source-settings steps of the reference's 142 set-ups and on what it offers and opens with in 13 cases; and as the Python app's own job on 5 more cases of the analysis reference (28 in all): every log line and delay** |
 | GUI, step 9 (the job's set-up, part 6). Subtitle files that are in no source, and signs tracks (`src/jobs/setup`; `src/engine/setup.cpp`; `src/gui/SetupDialog`) | "Add External Subtitle(s)...": the files picked are looked at with ffprobe (`vsg external-subtitles <file> ...`, `Engine::external_subtitles`, `EventExternalSubtitles`; `external_track`, `probe_external_subtitle`) and those with a subtitle stream are listed under "External Subtitles" (each is track 0 of its own file: its codec, its language tag, its file's name without the ending as its name); taken into the output like a source's track, with a "Sync to Source" list on its row (`sync_to_choices`, `set_sync_to`). "Create Signs Track..." in a text subtitle track's menu (SRT, ASS, SSA; a source's or an external file's) adds a second row made of that track, marked "Generated ⚠️ Needs Config" (`add_generated_track`, `can_make_signs`). The steps `external`, `sync-to` and `signs` of a steps file. Which styles a signs track keeps is chosen in the style editor (part 8); until then the row stays as it is made. **Same as the Python app's own set-up window (its "Add External Subtitle(s)..." on 8 made files, with ffprobe's own answers; its "Sync to" list; its "Create Signs Track...") on the 89 such steps of the reference's 158 set-ups, opened again and pasted** |
+| GUI, step 10 (the job's set-up, part 8a). A subtitle track made ready for the style editor (`src/jobs/setup`: `edit_request`; `src/subtitles/editor`; `src/engine/edit.cpp`) | What the set-up window's "Style Editor..." does before the editor opens, and what the editor then shows, with no window yet. `edit_request`: which file and track a subtitle row is (a subtitle file that is in no source: the file), which video the preview plays (the row's own source; Source 1 for such a file), an image track with OCR ticked marked "OCR first", one without refused with the Python window's words. `Engine::edit_track` / `edit_row` (`vsg edit-track <file> [<track id>]`, `vsg edit-row --row <n> <sources>`, `EventEditTrack`): the track taken out with mkvextract into a folder of its source, the source's fonts once, SubRip made into ASS in memory (`editor_data`), and `editor_view`: every row of the lines table (number, layer, times cut to centiseconds, characters per second with its colour and tip, style, actor, the text with its star) and every style with its line count, its values and its four colours as the Styles tab holds them; the script the preview will draw. An image track with OCR ticked is refused until part 8h. **Same as the Python app's own code**: its "Style Editor..." run on 100 rows; its editor's state, lines table and Filtering tab on 81 files (445 lines: made-up styles and lines, every border of the characters per second, SubRip made into ASS); 14 tracks made ready on made files (mkvextract's file byte for byte, the fonts by name and content, the table, the styles, the preview's script) |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -336,6 +337,17 @@ the set-up window's `_launch_style_editor` and what it calls):
   model as the job's), with the report and the debug folder off: minutes
   for a long track. It is kept while the set-up window is open, so the
   editor opens at once the second time.
+- (Found in 8a, to be confirmed by a run in 8b.) The Python editor saves
+  its result over the file it was given, and the set-up window gives it
+  the same file when the editor is opened on the row a second time. The
+  editor then takes that file's values, which already hold the first
+  visit's changes, as "the file's own", and the style changes it hands
+  back at the second OK are only what differs from them: the first
+  visit's changes would be gone from the row (and with nothing changed
+  the second time, the row's style changes are removed). Here the file
+  that was taken out is never written to, so the question does not come
+  up; but the reference for 8b must be made with a file that is fresh
+  each time.
 
 **What the native side has already:** the style operations (style patch,
 font replacement, rescale, size, the style filter with its forced lines,
@@ -375,7 +387,7 @@ drawing on a made file, and where and in what colour the text is.
 
 | | Part | What |
 |---|---|---|
-| 8a | A track made ready, and its styles | one engine call: a subtitle row's track taken out of its source into the work folder (an external file copied), SRT made into ASS, the source's fonts taken out; the answer is the file, the fonts folder, the styles with their line counts and the lines. A command for it. (This is also the `track-styles` call the set-aside exclusions window needs) |
+| 8a | ~~A track made ready, and its styles~~ **done 2026-12-02** | one engine call: a subtitle row's track taken out of its source into the work folder (an external file copied), SRT made into ASS, the source's fonts taken out; the answer is the file, the fonts folder, the styles with their line counts and the lines. A command for it. (This is also the `track-styles` call the set-aside exclusions window needs) |
 | 8b | The editor's rules, without a window | the three records as rules in `src/jobs/setup`: a style's values changed and reset, the style changes made by comparing with the file, font replacements set and cleared, the filter (mode, styles, lines forced in and out) and which lines it keeps; copy and paste of style edits between rows with the missing styles named; all as steps of the steps file. The two queue checks, with the "Configured ⚠️" mark and its reasons on the main window. After this a signs track can be set up from the command line |
 | 8c | The picture with subtitles | the `src/media` call above and a command that writes one frame as a picture; what the lines table shows that is worked out (overlaps, characters per second, lines with effects) |
 | 8d | The editor window: preview, lines, Styles tab | opened by "Style Editor..."; play, slider, the time, one frame back and one frame on (new: the maintainer's wish), a click on a line shows its frame; the Styles tab with the colour picker and Reset; OK puts the style changes on the row. "Copy / Paste Style Edits" in the row's menu |
@@ -1479,6 +1491,26 @@ a mistake or a doubtful choice. None is changed without a decision.
     output**, and of the same track more than once. One made of an
     external file is gone, like the file's own row, when the set-up is
     opened again (127).
+142. **For the style editor an image track is any subtitle track whose
+    codec id holds VOBSUB, PGS or HDMV**, in any case of letters: a
+    Blu-ray text track (S_HDMV/TEXTST) is asked to be read by OCR like a
+    PGS track.
+143. **A WebVTT track of a Matroska file cannot be opened in the style
+    editor**: mkvextract's file is named `.sub`, which neither app reads
+    ("Failed to load subtitle file"). A WebVTT file that is in no source
+    opens.
+144. **The preview's fonts are those of the row's own file.** A subtitle
+    file that is in no source has none, though its preview plays
+    Source 1, whose fonts are not taken.
+145. **In the editor's table a time is cut to hundredths of a second, not
+    rounded**; the characters per second are of the text without its
+    override blocks, with `\N`, `\n` and `\h` as one space each and the
+    spaces at both ends left out, shown without decimals (an exact half
+    to the even number); a line with no length, or one that ends before
+    it starts, shows "-"; the star stands before a text that has a "{"
+    and a "}" anywhere, paired or not.
+146. **A style's line count leaves comment lines out**, and a line whose
+    style the file does not have is counted for no style.
 
 ### Fixed here: the Python app is wrong
 
@@ -1774,6 +1806,26 @@ that's fine").
   (`sync_output`, `temp_work`).
 - **There is an app log.** The Python app has none: what is not a job's
   goes to the terminal it was started from, and is lost without one.
+- **The style editor writes nothing but what it takes out of a file**
+  (maintainer, 2026-12-02: one extraction, the rest in memory). A track
+  is taken out with mkvextract into the work folder and read; that file
+  is not written to again. SubRip is made into ASS in memory (the Python
+  app writes the `.ass` file), a subtitle file that is in no source is
+  read where it is (the Python app copies it), and no preview file is
+  written at every change. `vsg edit-track` without `--folder` removes
+  what it took out when it ends.
+- **A source's track and fonts are taken out into a folder named after
+  the source's whole path**, and the fonts once for a source and folder.
+  The Python app names the fonts folder after the file's name alone, so
+  two sources whose files have the same name (a batch: every source's
+  episode 1) put their fonts into one folder, and it takes them out
+  again every time the editor opens.
+- **A WebVTT file that is in no source has a script for the preview.**
+  The Python editor opens on it and then cannot write one (it stops with
+  "Unsupported output format: .vtt" at the first change).
+- **SubRip that cannot be made into ASS is an error.** The Python window
+  logs a warning, hands the SubRip file on, and the editor then fails to
+  load it.
 - **The queue is in the main window** (maintainer, 2026-12-01), not in a
   window of its own, and a folder's jobs are one row that opens into
   them: the batch moves and is removed as a whole, and a job of it moves
