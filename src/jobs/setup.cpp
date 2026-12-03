@@ -343,6 +343,22 @@ bool among(const std::vector<std::string> &names, const std::string &name) {
 
 } // namespace
 
+std::vector<std::string> script_edit_marks(const JsonText &script_edits) {
+    std::vector<std::string> marks;
+    const auto script = record_of(script_edits);
+    if (!script) return marks;
+    if (const auto size = script->find("resample"); size != script->end() && size->is_array() && size->size() == 2 &&
+                                                    (*size)[0].is_number_integer() && (*size)[1].is_number_integer())
+        marks.push_back(std::format("Resampled {}x{}", (*size)[0].get<int64_t>(), (*size)[1].get<int64_t>()));
+    size_t lines = 0;
+    if (const auto stripped = script->find("stripped_lines"); stripped != script->end() && stripped->is_array())
+        lines += stripped->size();
+    if (const auto styles = script->find("line_styles"); styles != script->end() && styles->is_object())
+        lines += styles->size();
+    if (lines > 0) marks.push_back(std::format("Line edits: {}", lines));
+    return marks;
+}
+
 Result<void> set_style_edits(Setup &setup, size_t row, const StyleEdits &edits) {
     if (row >= setup.rows.size()) return no_row(setup, row);
     if (setup.rows[row].type != "subtitles") return not_a_subtitle_row(setup, row, "the style editor");
@@ -351,6 +367,8 @@ Result<void> set_style_edits(Setup &setup, size_t row, const StyleEdits &edits) 
                filter = record_of(edits.filter_config);
     item.style_patch = patch ? patch->dump() : JsonText();
     item.font_replacements = fonts ? fonts->dump() : JsonText();
+    const auto script = record_of(edits.script_edits);
+    item.script_edits = script ? script->dump() : JsonText();
     if (filter) {
         item.filter_config = filter->dump();
         // a signs track is no longer marked as still to be configured, and keeps the styles its source has now
@@ -375,10 +393,14 @@ Result<std::string> copy_style_edits(Setup &setup, size_t row) {
     if (!patch && !fonts)
         return fail(Msg::StyleEditsRefused,
                     "No style edits found on this track.\n\nUse the Style Editor to make changes first.");
-    setup.style_clip = Setup::StyleClip{patch ? patch->dump() : JsonText(), fonts ? fonts->dump() : JsonText(),
-                                        !item.custom_name.empty()   ? item.custom_name
-                                        : !item.description.empty() ? item.description
-                                                                    : std::string("Unknown")};
+    // (a resample goes with the style changes: their sizes are the resampled script's)
+    const auto script = record_of(item.script_edits);
+    setup.style_clip =
+        Setup::StyleClip{patch ? patch->dump() : JsonText(), fonts ? fonts->dump() : JsonText(),
+                         script && script->contains("resample") ? (*script)["resample"].dump() : JsonText(),
+                         !item.custom_name.empty()   ? item.custom_name
+                         : !item.description.empty() ? item.description
+                                                     : std::string("Unknown")};
     std::vector<std::string> parts;
     if (patch) parts.push_back(std::format("{} style patch(es)", patch->size()));
     if (fonts) parts.push_back(std::format("{} font replacement(s)", fonts->size()));
@@ -424,6 +446,12 @@ Result<StyleEditsPasted> paste_style_edits(Setup &setup, size_t row, const std::
     };
     if (const JsonText all = merged(item.style_patch, fitting_patch); !all.empty()) item.style_patch = all;
     if (const JsonText all = merged(item.font_replacements, fitting_fonts); !all.empty()) item.font_replacements = all;
+    // the size the copied changes were made at: the row's script is resampled to it too
+    if (!setup.style_clip->resample.empty()) {
+        Ordered script = record_of(item.script_edits).value_or(Ordered::object());
+        script["resample"] = Ordered::parse(setup.style_clip->resample, nullptr, false);
+        item.script_edits = script.dump();
+    }
 
     std::vector<std::string> parts;
     if (!fitting_patch.empty()) parts.push_back(std::format("{} style patch(es)", fitting_patch.size()));
@@ -1012,7 +1040,8 @@ Result<void> apply_step(Setup &setup, std::string_view step_json, const StepTool
         const auto text_at = [&](const char *key) {
             return to[1].contains(key) && !to[1][key].is_null() ? to[1][key].dump() : JsonText();
         };
-        StyleEdits edits{text_at("style_patch"), text_at("font_replacements"), text_at("filter_config"), {}};
+        StyleEdits edits{text_at("style_patch"), text_at("font_replacements"), text_at("filter_config"), {}, {}};
+        edits.script_edits = text_at("script_edits");
         // (a signs track: the styles of the track it is made of, read where the tools are)
         if (*row < setup.rows.size() && setup.rows[*row].is_generated && tools.styles) {
             const LayoutItem &item = setup.rows[*row];

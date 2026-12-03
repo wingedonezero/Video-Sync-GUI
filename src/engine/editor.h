@@ -29,7 +29,7 @@ using subtitles::StyleForm;   // what the Styles tab's controls hold for a style
 using subtitles::apply_editor_step;      // one thing done in the editor (a JSON object: a control set, Reset, ...)
 using subtitles::editor_time;            // a time as the window shows it
 using subtitles::editor_view;            // the table and the lists of a document's track
-using subtitles::filter_config_json;     // the three records the editor hands back at OK ...
+using subtitles::filter_config_json;     // the records the editor hands back at OK ...
 using subtitles::filter_said;            // the filter's count line
 using subtitles::flagged_lines;          // the lines the filter drops that hold an effect tag
 using subtitles::font_replacements_json; // ...
@@ -54,22 +54,15 @@ inline Result<std::string> script_of(const EditorDoc &doc) {
 // The styles the track's lines use: kept with a signs track's filter (jobs::StyleEdits).
 inline std::vector<std::string> styles_in_use(const EditorDoc &doc) {
     std::vector<std::string> names;
-    for (const auto &[name, count] : doc.data.style_counts()) names.push_back(name);
+    // (as the file's lines use them: a line given another style here is no change of the file)
+    for (const auto &[name, count] : doc.file.style_counts()) names.push_back(name);
     return names;
 }
 
-// Does a line hold an override block: style edits may then not show on it
-// (the Python tab's warning under the buttons).
-inline bool has_override_block(const std::string &text) {
-    const size_t open = text.find('{');
-    // "{[^}]+}": an opening brace, at least one character that is no closing one, a closing brace
-    for (size_t at = open; at != std::string::npos; at = text.find('{', at + 1)) {
-        const size_t close = text.find('}', at + 1);
-        if (close == std::string::npos) return false;
-        if (close > at + 1) return true;
-    }
-    return false;
-}
+using subtitles::has_override_block; // does a line hold an override block: style edits may then not show on it
+using subtitles::script_edits_json;  // the script edits (resample, stripped lines, lines' styles) as a row keeps them
+using subtitles::script_size;        // a script's resolution: what "Resample..." starts from
+using subtitles::strip_tags_said;    // what "Strip Tags" says of what it did
 
 } // namespace vsg::editor
 

@@ -31,6 +31,7 @@ using jobs::language_choices;  // the languages the track settings offer
 using jobs::move_row;          // a row one place up or down
 using jobs::paste_style_edits; // "Paste Style Edits" onto a subtitle row
 using jobs::remove_row;
+using jobs::script_edit_marks; // a row's script edits as a few words each ("Resampled 1920x1080", ...)
 using jobs::set_attachments;
 using jobs::set_chapter_source;
 using jobs::set_source_settings;   // a source's settings: the window's values

@@ -62,11 +62,6 @@ QString offeredName(QString key) {
     return key;
 }
 
-void notYet(QWidget *widget) {
-    widget->setEnabled(false);
-    widget->setToolTip(StyleEditorDialog::tr("Not built yet"));
-}
-
 } // namespace
 
 QPointer<StyleEditorDialog> StyleEditorDialog::current_;
@@ -108,15 +103,14 @@ StyleEditorDialog::StyleEditorDialog(const vsg::EventEditTrack &track, PreviewLi
     table_->setHorizontalHeaderLabels(
         {tr("#"), tr("L"), tr("Start"), tr("End"), tr("CPS"), tr("Style"), tr("Actor"), tr("Text")});
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
-    table_->setSelectionMode(QAbstractItemView::SingleSelection);
+    table_->setSelectionMode(QAbstractItemView::ExtendedSelection); // several lines for "Strip Tags"
     table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table_->verticalHeader()->setVisible(false);
     for (int column = 0; column < C_TEXT; ++column)
         table_->horizontalHeader()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
     table_->horizontalHeader()->setSectionResizeMode(C_TEXT, QHeaderView::Stretch);
     connect(table_, &QTableWidget::itemSelectionChanged, this, [this] {
-        const QList<QTableWidgetItem *> picked = table_->selectedItems();
-        if (!picked.isEmpty()) lineSelected(picked.first()->row());
+        if (const int row = pickedLine(); row >= 0) lineSelected(row);
     });
     whole->setSizes({600, 400});
     layout->addWidget(whole, 1);
@@ -134,6 +128,7 @@ StyleEditorDialog::StyleEditorDialog(const vsg::EventEditTrack &track, PreviewLi
     fillForm();
     fillFilter();
     fillFonts();
+    fillScript();
 
     connect(link_, &PreviewLink::fontsArrived, this, &StyleEditorDialog::fontsArrived);
     connect(link_, &PreviewLink::favoritesArrived, this, &StyleEditorDialog::favoritesArrived);
@@ -229,13 +224,18 @@ void StyleEditorDialog::buildStyles(QWidget *into) {
     column->addLayout(pick);
 
     auto *actions = new QHBoxLayout;
-    auto *resample = new QPushButton(tr("Resample..."), page);
-    auto *strip = new QPushButton(tr("Strip Tags"), page);
-    notYet(resample);
-    notYet(strip);
-    actions->addWidget(resample);
-    actions->addWidget(strip);
+    resample_ = new QPushButton(tr("Resample..."), page);
+    resample_->setToolTip(tr("Rescale subtitle to different resolution"));
+    strip_ = new QPushButton(tr("Strip Tags"), page);
+    strip_->setToolTip(tr("Remove inline style tags from selected lines"));
+    scriptSize_ = new QLabel(page);
+    scriptSize_->setStyleSheet(QStringLiteral("color: gray;"));
+    actions->addWidget(resample_);
+    actions->addWidget(strip_);
+    actions->addWidget(scriptSize_);
     actions->addStretch();
+    connect(resample_, &QPushButton::clicked, this, &StyleEditorDialog::openResample);
+    connect(strip_, &QPushButton::clicked, this, &StyleEditorDialog::stripTags);
     column->addLayout(actions);
 
     warning_ = new QLabel(page);
@@ -483,6 +483,157 @@ QMenu *StyleEditorDialog::favoritesMenuOf(const QString &key) {
     return menu;
 }
 
+void StyleEditorDialog::warnFor(int row) {
+    const bool tags = row >= 0 && row < static_cast<int>(doc_.data.events.size()) &&
+                      vsg::editor::has_override_block(doc_.data.events[static_cast<size_t>(row)].text);
+    warning_->setVisible(tags);
+    if (!tags) return;
+    warning_->setStyleSheet(QStringLiteral("color: #E0A800; font-weight: bold;"));
+    warning_->setText(tr("⚠️ This line contains inline style tags. Style edits may not be visible. "
+                         "Click 'Strip Tags' to remove them."));
+}
+
+QList<int> StyleEditorDialog::selectedLines() const {
+    QList<int> rows;
+    const QModelIndexList picked = table_->selectionModel()->selectedRows();
+    for (const QModelIndex &index : picked) rows.append(index.row());
+    std::sort(rows.begin(), rows.end());
+    return rows;
+}
+
+int StyleEditorDialog::pickedLine() const {
+    const QList<int> rows = selectedLines();
+    if (rows.isEmpty()) return -1;
+    return rows.contains(table_->currentRow()) ? table_->currentRow() : rows.first();
+}
+
+void StyleEditorDialog::selectLines(const QList<int> &rows) {
+    table_->clearSelection();
+    if (rows.isEmpty()) return;
+    QItemSelection all;
+    for (const int row : rows) all.select(table_->model()->index(row, 0), table_->model()->index(row, C_COUNT - 1));
+    table_->setCurrentCell(rows.first(), 0, QItemSelectionModel::NoUpdate);
+    table_->selectionModel()->select(all, QItemSelectionModel::ClearAndSelect);
+}
+
+void StyleEditorDialog::doEditStep(const QJsonObject &step) {
+    const auto done =
+        vsg::editor::apply_editor_step(doc_, QJsonDocument(step).toJson(QJsonDocument::Compact).toStdString());
+    if (!done) say(text(done.error().text));
+    refreshView();
+    scriptChanged_ = true;
+    show(frame_, false);
+}
+
+void StyleEditorDialog::refreshView() {
+    // the lines, the styles' line counts and the controls are the document's again; what is selected stays
+    const QList<int> rows = selectedLines();
+    const int current = table_->currentRow();
+    view_ = vsg::editor::editor_view(doc_.data);
+    filling_ = true;
+    fillTable();
+    filling_ = true;
+    table_->clearSelection();
+    if (!rows.isEmpty()) {
+        QItemSelection all;
+        for (const int row : rows) all.select(table_->model()->index(row, 0), table_->model()->index(row, C_COUNT - 1));
+        table_->setCurrentCell(rows.contains(current) ? current : rows.first(), 0, QItemSelectionModel::NoUpdate);
+        table_->selectionModel()->select(all, QItemSelectionModel::ClearAndSelect);
+    }
+    filling_ = false;
+    for (const vsg::editor::EditorStyle &style : view_.styles)
+        if (QCheckBox *box = ticks_.value(text(style.style.name)))
+            box->setText(tr("%1 (%2 lines)").arg(text(style.style.name)).arg(style.lines));
+    fillForm();
+    fillFilter();
+    fillScript();
+    const int row = pickedLine();
+    warnFor(row);
+    // the picked line's style, in the panel and in bold in the filter's list
+    if (row >= 0) {
+        const QString style = text(view_.lines[static_cast<size_t>(row)].style);
+        if (style_->findText(style) >= 0 && style_->currentText() != style) pickStyle(style);
+        for (auto it = ticks_.begin(); it != ticks_.end(); ++it)
+            it.value()->setStyleSheet(it.key() == style ? QStringLiteral("font-weight: bold;") : QString());
+    }
+}
+
+void StyleEditorDialog::fillScript() {
+    const auto [width, height] = vsg::editor::script_size(doc_.data);
+    const auto [was_width, was_height] = vsg::editor::script_size(doc_.file);
+    QString words = width > 0 && height > 0 ? tr("Script: %1x%2").arg(width).arg(height) : tr("Script: no resolution");
+    if (doc_.edits.resample)
+        words += was_width > 0 && was_height > 0 ? tr(" (resampled from %1x%2)").arg(was_width).arg(was_height)
+                                                 : tr(" (resampled)");
+    scriptSize_->setText(words);
+}
+
+void StyleEditorDialog::stripTags() {
+    const QList<int> rows = selectedLines();
+    const size_t before = doc_.edits.stripped.size();
+    if (!rows.isEmpty()) {
+        QJsonArray lines;
+        for (const int row : rows) lines.append(row);
+        doEditStep({{QStringLiteral("strip-tags"), lines}});
+    }
+    // what it did, where the note for a line with tags stands
+    const auto said =
+        vsg::editor::strip_tags_said(static_cast<size_t>(rows.size()), doc_.edits.stripped.size() - before);
+    warning_->setText(text(said.text));
+    warning_->setStyleSheet(said.done ? QStringLiteral("color: #00AA00; font-weight: bold;")
+                                      : QStringLiteral("color: #E0A800; font-weight: bold;"));
+    warning_->setVisible(true);
+}
+
+void StyleEditorDialog::changeLineStyle(int row, const QString &style) {
+    doEditStep({{QStringLiteral("line-style"), QJsonArray{row, style}}});
+}
+
+void StyleEditorDialog::openResample() {
+    if (resampleWindow_) return;
+    const auto [width, height] = vsg::editor::script_size(doc_.data);
+    auto *window = new QDialog(this);
+    window->setAttribute(Qt::WA_DeleteOnClose);
+    window->setWindowTitle(tr("Resample Resolution"));
+    auto *layout = new QVBoxLayout(window);
+
+    auto *source = new QGroupBox(tr("Source Resolution (from Script)"), window);
+    auto *sourceRows = new QFormLayout(source);
+    sourceRows->addRow(tr("Width (X):"), new QLabel(QString::number(width), source));
+    sourceRows->addRow(tr("Height (Y):"), new QLabel(QString::number(height), source));
+    layout->addWidget(source);
+
+    auto *target = new QGroupBox(tr("Destination Resolution"), window);
+    auto *targetRows = new QFormLayout(target);
+    resampleX_ = new QSpinBox(target);
+    resampleX_->setRange(1, 9999);
+    resampleX_->setValue(static_cast<int>(std::clamp<int64_t>(width, 1, 9999)));
+    resampleY_ = new QSpinBox(target);
+    resampleY_->setRange(1, 9999);
+    resampleY_->setValue(static_cast<int>(std::clamp<int64_t>(height, 1, 9999)));
+    targetRows->addRow(tr("Width (X):"), resampleX_);
+    targetRows->addRow(tr("Height (Y):"), resampleY_);
+    // the size of the video's picture, once the preview has it
+    fromVideo_ = new QPushButton(tr("From Video"), target);
+    fromVideo_->setEnabled(videoWidth_ > 0 && videoHeight_ > 0);
+    connect(fromVideo_, &QPushButton::clicked, window, [this] {
+        resampleX_->setValue(videoWidth_);
+        resampleY_->setValue(videoHeight_);
+    });
+    targetRows->addRow(fromVideo_);
+    layout->addWidget(target);
+
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, window);
+    connect(buttons, &QDialogButtonBox::accepted, window, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, window, &QDialog::reject);
+    layout->addWidget(buttons);
+    connect(window, &QDialog::accepted, this, [this] {
+        doEditStep({{QStringLiteral("resample"), QJsonArray{resampleX_->value(), resampleY_->value()}}});
+    });
+    resampleWindow_ = window;
+    window->open();
+}
+
 void StyleEditorDialog::lineSelected(int row) {
     if (filling_ || row < 0 || row >= static_cast<int>(view_.lines.size())) return;
     const vsg::editor::EditorLine &line = view_.lines[static_cast<size_t>(row)];
@@ -494,10 +645,7 @@ void StyleEditorDialog::lineSelected(int row) {
     // its style in the panel
     if (style_->findText(text(line.style)) >= 0 && style_->currentText() != text(line.style))
         pickStyle(text(line.style));
-    const std::string &words = doc_.data.events[static_cast<size_t>(row)].text;
-    warning_->setVisible(vsg::editor::has_override_block(words));
-    if (warning_->isVisible())
-        warning_->setText(tr("⚠️ This line contains inline style tags. Style edits may not be visible."));
+    warnFor(row);
     // ... and in the filter's list, in bold
     for (auto it = ticks_.begin(); it != ticks_.end(); ++it)
         it.value()->setStyleSheet(it.key() == text(line.style) ? QStringLiteral("font-weight: bold;") : QString());
@@ -664,8 +812,23 @@ QMenu *StyleEditorDialog::lineMenuOf(int row) {
     connect(menu->addAction(tr("Clear filter override")), &QAction::triggered, this,
             [this, row] { doFilterStep({{QStringLiteral("clear-forced"), row}}); });
     menu->addSeparator();
-    QAction *change = menu->addAction(tr("Change style..."));
-    change->setEnabled(false); // comes with its part
+    connect(menu->addAction(tr("Change style...")), &QAction::triggered, this, [this, row] {
+        // the track's styles to pick from, the line's own first
+        QStringList names;
+        for (int i = 0; i < style_->count(); ++i) names.append(style_->itemText(i));
+        if (names.isEmpty()) return;
+        const int has = static_cast<int>(names.indexOf(text(view_.lines[static_cast<size_t>(row)].style)));
+        bool ok = false;
+        const QString style = QInputDialog::getItem(this, tr("Change Style"), tr("Select a new style:"), names,
+                                                    std::max(has, 0), false, &ok);
+        if (ok && !style.isEmpty()) changeLineStyle(row, style);
+    });
+    // a line whose tags were stripped can have them back
+    QAction *restore = menu->addAction(tr("Restore stripped tags"));
+    restore->setEnabled(std::find(doc_.edits.stripped.begin(), doc_.edits.stripped.end(), row) !=
+                        doc_.edits.stripped.end());
+    connect(restore, &QAction::triggered, this,
+            [this, row] { doEditStep({{QStringLiteral("restore-tags"), QJsonArray{row}}}); });
     return menu;
 }
 
@@ -681,8 +844,7 @@ void StyleEditorDialog::lineMenu(const QPoint &at) {
 void StyleEditorDialog::nextFlagged() {
     std::vector<int64_t> flagged;
     for (const int row : std::as_const(flagged_)) flagged.push_back(row);
-    const QList<QTableWidgetItem *> picked = table_->selectedItems();
-    const int64_t next = vsg::editor::next_flagged(flagged, picked.isEmpty() ? -1 : picked.first()->row());
+    const int64_t next = vsg::editor::next_flagged(flagged, pickedLine());
     if (next < 0) return;
     table_->selectRow(static_cast<int>(next));
     table_->scrollToItem(table_->item(static_cast<int>(next), C_NUMBER));
@@ -863,6 +1025,8 @@ void StyleEditorDialog::previewOpened(const vsg::EventPreview &preview) {
     slider_->setRange(0, static_cast<int>(std::max<int64_t>(preview.frames - 1, 0)));
     filling_ = false;
     frame_ = 0;
+    videoWidth_ = preview.width;
+    videoHeight_ = preview.height;
     scriptChanged_ = true;
     show(0, false);
 }
@@ -1150,6 +1314,50 @@ bool StyleEditorDialog::testStep(const QJsonObject &step) {
         reset_->click();
         return true;
     }
+    if (what == QLatin1String("editor-lines")) {
+        // several lines selected (Ctrl and Shift): the first is the one the panels follow
+        QList<int> rows;
+        for (const QJsonValue &line : step.value(QStringLiteral("lines")).toArray()) {
+            if (line.toInt(-1) < 0 || line.toInt(-1) >= table_->rowCount()) return false;
+            rows.append(line.toInt());
+        }
+        selectLines(rows);
+        return true;
+    }
+    if (what == QLatin1String("editor-strip")) {
+        strip_->click();
+        return true;
+    }
+    if (what == QLatin1String("editor-line-style")) {
+        // a line's "Change style...", its window closed with OK on this style
+        const int line = step.value(QStringLiteral("line")).toInt(-1);
+        const QString style = step.value(QStringLiteral("style")).toString();
+        if (line < 0 || line >= table_->rowCount() || style_->findText(style) < 0) return false;
+        table_->selectRow(line);
+        changeLineStyle(line, style);
+        return true;
+    }
+    if (what == QLatin1String("editor-resample-open")) {
+        resample_->click();
+        return !resampleWindow_.isNull();
+    }
+    if (what.startsWith(QLatin1String("editor-resample-"))) {
+        if (!resampleWindow_) return false;
+        if (what == QLatin1String("editor-resample-set")) {
+            resampleX_->setValue(step.value(QStringLiteral("width")).toInt());
+            resampleY_->setValue(step.value(QStringLiteral("height")).toInt());
+        } else if (what == QLatin1String("editor-resample-video")) {
+            if (!fromVideo_->isEnabled()) return false;
+            fromVideo_->click();
+        } else if (what == QLatin1String("editor-resample-ok")) {
+            resampleWindow_->accept();
+        } else if (what == QLatin1String("editor-resample-cancel")) {
+            resampleWindow_->reject();
+        } else {
+            return false;
+        }
+        return true;
+    }
     if (what == QLatin1String("editor-line")) {
         const int line = step.value(QStringLiteral("line")).toInt(-1);
         if (line < 0 || line >= table_->rowCount()) return false;
@@ -1284,8 +1492,27 @@ QJsonObject StyleEditorDialog::state() const {
     QJsonArray first;
     if (table_->rowCount() > 0)
         for (int column = 0; column < C_COUNT; ++column) first.append(table_->item(0, column)->text());
-    const QList<QTableWidgetItem *> picked = table_->selectedItems();
     const QImage &shown = picture_->picture();
+    QJsonArray selected, tableRows;
+    for (const int row : selectedLines()) selected.append(row);
+    for (int row = 0; row < table_->rowCount(); ++row)
+        tableRows.append(QJsonObject{{QStringLiteral("style"), table_->item(row, C_STYLE)->text()},
+                                     {QStringLiteral("text"), table_->item(row, C_TEXT)->text()}});
+    // the script itself: its resolution as the panel says it, and what was done to it
+    const auto [scriptWidth, scriptHeight] = vsg::editor::script_size(doc_.data);
+    const std::string edits = vsg::editor::script_edits_json(doc_.edits);
+    const QJsonObject script{
+        {QStringLiteral("size"), QJsonArray{static_cast<qlonglong>(scriptWidth), static_cast<qlonglong>(scriptHeight)}},
+        {QStringLiteral("said"), scriptSize_->text()},
+        {QStringLiteral("edits"),
+         edits.empty() ? QJsonValue(QJsonValue::Null)
+                       : QJsonValue(QJsonDocument::fromJson(QByteArray::fromStdString(edits)).object())}};
+    QJsonValue resampleWindow(QJsonValue::Null);
+    if (resampleWindow_)
+        resampleWindow = QJsonObject{{QStringLiteral("title"), resampleWindow_->windowTitle()},
+                                     {QStringLiteral("width"), resampleX_->value()},
+                                     {QStringLiteral("height"), resampleY_->value()},
+                                     {QStringLiteral("from_video"), fromVideo_->isEnabled()}};
     return {
         {QStringLiteral("title"), windowTitle()},
         {QStringLiteral("ready"), !opening_},
@@ -1295,7 +1522,13 @@ QJsonObject StyleEditorDialog::state() const {
         {QStringLiteral("panels"), panels},
         {QStringLiteral("lines"), table_->rowCount()},
         {QStringLiteral("first_line"), first},
-        {QStringLiteral("line"), picked.isEmpty() ? -1 : picked.first()->row()},
+        {QStringLiteral("line"), pickedLine()},
+        {QStringLiteral("selected"), selected},
+        {QStringLiteral("rows"), tableRows},
+        {QStringLiteral("script"), script},
+        {QStringLiteral("resample_window"), resampleWindow},
+        {QStringLiteral("warning_done"),
+         warning_->isVisible() && warning_->styleSheet().contains(QLatin1String("#00AA00"))},
         {QStringLiteral("overlapping"), highlighted},
         {QStringLiteral("panel"), panel_->currentText()},
         {QStringLiteral("filter"), filter},

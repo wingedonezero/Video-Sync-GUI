@@ -968,6 +968,7 @@ json to_json(const vsg::EventEditTrack &e) {
             {"style_patch", e.style_patch.empty() ? json(nullptr) : json::parse(e.style_patch)},
             {"font_replacements", e.font_replacements.empty() ? json(nullptr) : json::parse(e.font_replacements)},
             {"filter_config", json::parse(e.filter_config)},
+            {"script_edits", e.script_edits.empty() ? json(nullptr) : json::parse(e.script_edits)},
             {"preview_fonts", e.preview_fonts},
             {"kept_lines", e.kept_lines},
             {"flagged_lines", e.flagged_lines},
@@ -1385,7 +1386,7 @@ int main(int argc, char **argv) {
             track = vsg::py::to_int(args[1]);
             if (!track || *track < 0) return usage_error(known->usage);
         }
-        vsg::Engine::EditTrack work{args[0], track, {}, edit_folder, {}, {}, {}, {}};
+        vsg::Engine::EditTrack work{args[0], track, {}, edit_folder, {}, {}, {}, {}, {}};
         if (!steps_path.empty()) {
             // steps done in the editor once the track is open (the same steps a row's --steps takes)
             std::ifstream in(steps_path, std::ios::binary);

@@ -142,6 +142,9 @@ class Engine {
         // Steps done in the editor once it is open (subtitles/editor.h:
         // apply_editor_steps; a JSON object with a list "steps"). Empty: none.
         std::string steps;
+        // The script edits of an earlier visit (a resample, lines without
+        // their tags, lines given another style), as a layout holds them.
+        std::string script_edits;
     };
     Status edit_track(const EditTrack &work);
     // The same for a row of a set-up (jobs::edit_request says which file,

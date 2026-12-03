@@ -58,6 +58,10 @@ struct LayoutItem {
     bool rescale = false;         // subtitles
     double size_multiplier = 1.0; // subtitles
     JsonText style_patch, font_replacements;
+    // what the style editor does to the script itself: a resample, lines without their tags, lines given another
+    // style ({"resample": [w, h], "stripped_lines": [...], "line_styles": {"5": "Signs"}}). Not the Python app's:
+    // written into the file only when there is one.
+    JsonText script_edits;
     std::optional<std::string> sync_to; // an external subtitle: the source it is timed to
     std::string custom_lang, custom_name;
     // a track made of another's lines (a signs track)

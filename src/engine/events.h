@@ -175,6 +175,9 @@ struct EventEditTrack {
     std::string script;             // the track as an ASS file's text: what the preview draws
     // what the editor hands back at OK, as a layout holds it (JSON; empty for none), and the lines the filter keeps
     std::string style_patch, font_replacements, filter_config;
+    // what was done to the script itself: a resample, lines without their tags, lines given another style (JSON; empty
+    // for none)
+    std::string script_edits;
     // the font files the replacements name: the preview draws the script with them, beside the track's own fonts
     std::vector<std::string> preview_fonts;
     std::vector<int64_t> kept_lines;

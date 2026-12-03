@@ -108,7 +108,10 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              its styles with their line counts) and the editor's document
              (a style's controls, Reset, font replacements, the Fonts
              panel's lists and what Apply makes of them, the filter, the
-             three records it hands back; its steps as a file)
+             script edits: a resample, lines without their tags, lines
+             given another style; the records it hands back, and the one
+             function that makes the edited track of a file and those
+             records; its steps as a file)
 src/ocr/     an image subtitle track into text: the OCR model's answer
              into lines and boxes, the lines checked against the picture's
              pixels and grouped, the results made into a track (styles,

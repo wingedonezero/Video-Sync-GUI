@@ -161,7 +161,7 @@ int run_editor_rules_cases(const char *path, const char *fonts_folder) {
         setup.rows.push_back(item_of(c["before"]));
         if (c["accepted"].get<bool>()) {
             const auto done = jobs::set_style_edits(
-                setup, 0, {c["style_patch"].dump(), c["font_replacements"].dump(), c["filter_config"].dump(), {}});
+                setup, 0, {c["style_patch"].dump(), c["font_replacements"].dump(), c["filter_config"].dump(), {}, {}});
             if (!done) {
                 out["rows"].push_back({{"error", done.error().text}});
                 continue;
@@ -322,6 +322,85 @@ int run_editor_rules_cases(const char *path, const char *fonts_folder) {
             out["fonts"].push_back(std::move(one));
         }
     }
+    // "Strip Tags": the rule on every text, and what the tab says after each press
+    {
+        const json &st = data["strips"];
+        json after = json::array(), said = json::array();
+        for (const json &text : st["before"]) after.push_back(subtitles::strip_style_tags(text.get<std::string>()));
+        auto doc = opened("strip.ass", st["text"], json::object());
+        if (doc)
+            for (const json &press : st["said"]) {
+                const std::vector<int64_t> lines = press["lines"];
+                const size_t changed = subtitles::strip_tags(*doc, lines);
+                json texts = json::array();
+                for (const subtitles::Event &event : doc->data.events) texts.push_back(event.text);
+                said.push_back({{"said", subtitles::strip_tags_said(lines.size(), changed).text},
+                                {"done", subtitles::strip_tags_said(lines.size(), changed).done},
+                                {"texts", std::move(texts)}});
+            }
+        out["strips"] = {{"after", std::move(after)}, {"said", std::move(said)}};
+    }
+
+    // sessions with a resample, stripped tags and lines given another style: the script after every step; and at
+    // the end the track made anew of the file and the records alone, as the job is to make it
+    const auto script_of = [](const subtitles::EditorDoc &doc) {
+        const auto bytes = subtitles::ass_bytes(doc.data);
+        return bytes ? json(*bytes) : json(nullptr);
+    };
+    out["edits"] = json::array();
+    for (const json &c : data["edits"]["sessions"]) {
+        auto doc = opened("edit.ass", c["text"], c["opened_with"]);
+        if (!doc) {
+            out["edits"].push_back({{"error", doc.error().text}});
+            continue;
+        }
+        json session = {{"opened", script_of(*doc)}, {"steps", json::array()}};
+        for (const json &s : c["steps"]) {
+            const auto done = subtitles::apply_editor_step(*doc, s["step"].dump());
+            json styles = json::array();
+            for (const subtitles::Event &event : doc->data.events) styles.push_back(event.style);
+            json after = {
+                {"script", script_of(*doc)},
+                {"kept", subtitles::kept_lines(*doc)},
+                {"styles", std::move(styles)},
+                {"script_edits", object_or_empty(subtitles::script_edits_json(doc->edits))},
+                {"style_patch", object_or_empty(subtitles::style_patch_json(subtitles::style_changes(*doc)))}};
+            if (!done) after["refused"] = static_cast<int>(done.error().code);
+            session["steps"].push_back(std::move(after));
+        }
+        // the records alone, on the file as it is
+        auto file = subtitles::read_ass(c["text"].get<std::string>(), "edit.ass");
+        const auto edits = subtitles::script_edits_of(subtitles::script_edits_json(doc->edits));
+        const auto patch = subtitles::style_patch_of(subtitles::style_patch_json(subtitles::style_changes(*doc)));
+        if (file && edits && patch) {
+            const subtitles::EditorDoc again =
+                subtitles::open_editor(std::move(*file), *patch, doc->filter, doc->fonts, *edits);
+            session["made_anew"] = script_of(again);
+            session["made_anew_kept"] = subtitles::kept_lines(again);
+        }
+        out["edits"].push_back(std::move(session));
+    }
+    {
+        auto doc = opened("edit.ass", data["edits"]["no_whole_number"]["text"], json::object());
+        const auto before = doc ? script_of(*doc) : json(nullptr);
+        const auto done = doc ? subtitles::apply_editor_step(*doc, R"({"resample": [1920, 1080]})") : Result<void>();
+        // ... and a row that has a resample for such a file (the file was changed): the track without it
+        auto file = subtitles::read_ass(data["edits"]["no_whole_number"]["text"].get<std::string>(), "edit.ass");
+        subtitles::ScriptEdits kept;
+        kept.resample = subtitles::Size{1920, 1080};
+        kept.stripped = {3};
+        json without = nullptr;
+        if (file) {
+            const subtitles::EditorDoc opened_with =
+                subtitles::open_editor(std::move(*file), {}, std::nullopt, {}, kept);
+            without = {{"script_edits", object_or_empty(subtitles::script_edits_json(opened_with.edits))},
+                       {"line", opened_with.data.events[3].text}};
+        }
+        out["no_whole_number"] = {{"refused", done ? json(nullptr) : json(static_cast<int>(done.error().code))},
+                                  {"unchanged", doc && script_of(*doc) == before},
+                                  {"opened_with_a_resample", std::move(without)}};
+    }
+
     std::cout << out.dump() << "\n";
     return 0;
 }

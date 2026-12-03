@@ -142,6 +142,7 @@ struct SetupDialog::Row : QWidget {
         if (!t.sync_exclusion_styles.empty()) marks << SetupDialog::tr("⚡ Sync Exclusions");
         if (!t.style_patch.empty()) marks << SetupDialog::tr("Styled");
         if (!t.font_replacements.empty()) marks << SetupDialog::tr("Fonts: %1").arg(namesIn(t.font_replacements));
+        for (const std::string &mark : vsg::setup::script_edit_marks(t.script_edits)) marks << text(mark);
         if (!lang.isEmpty()) marks << SetupDialog::tr("Lang: %1").arg(text(t.custom_lang));
         if (!t.custom_name.empty()) {
             const QString custom = text(t.custom_name);
@@ -648,12 +649,12 @@ void SetupDialog::trackReady(const vsg::EventEditTrack &track) {
     // OK: what the editor hands back onto the row, by the engine's rule; the row is then drawn from the set-up again
     connect(editor, &QDialog::accepted, this, [this, editor, row] {
         const vsg::editor::EditorDoc &doc = editor->doc();
-        after(
-            vsg::setup::set_style_edits(setup_, static_cast<size_t>(row),
-                                        {vsg::editor::style_patch_json(vsg::editor::style_changes(doc)),
-                                         vsg::editor::font_replacements_json(doc.fonts),
-                                         vsg::editor::filter_config_json(doc.filter), vsg::editor::styles_in_use(doc)}),
-            row);
+        after(vsg::setup::set_style_edits(setup_, static_cast<size_t>(row),
+                                          {vsg::editor::style_patch_json(vsg::editor::style_changes(doc)),
+                                           vsg::editor::font_replacements_json(doc.fonts),
+                                           vsg::editor::filter_config_json(doc.filter), vsg::editor::styles_in_use(doc),
+                                           vsg::editor::script_edits_json(doc.edits)}),
+              row);
     });
     editor->open();
 }

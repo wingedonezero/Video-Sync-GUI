@@ -28,6 +28,7 @@ a signs track."""
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -44,6 +45,8 @@ REFERENCE = json.loads(DATA.read_text(encoding="utf-8"))
 FORMS, SESSIONS, REOPENED, ROWS, PASTES, CHECKS, MEDIA_CHECKS = (REFERENCE[k] for k in ("forms", "sessions", "reopened", "rows", "pastes", "checks", "media_checks"))
 TABLES = REFERENCE["tables"]
 FONTS = REFERENCE["fonts"]
+STRIPS = REFERENCE["strips"]
+EDITS = REFERENCE["edits"]["sessions"]
 USER_FONTS = ROOT / "tests" / "data" / "fonts" / "find"  # a fonts folder of the user's: made fonts, in subfolders too
 
 NO_SUCH_ROW, NOT_FOR_TYPE, STEP_REFUSED, EDITS_REFUSED = 578, 579, 595, 596
@@ -270,6 +273,85 @@ def test_the_fonts_cases_cover_the_panel():
 
 # ---- through the commands, on made files ----
 
+# ---- Resample, Strip Tags, a line's "Change style...": the script edits ----
+
+def test_strip_tags_takes_out_what_the_python_tab_takes_out(native):
+    assert len(STRIPS["before"]) == 53 and sum(1 for b, a in zip(STRIPS["before"], STRIPS["after"]) if a != b) == 39
+    for before, want, got in zip(STRIPS["before"], STRIPS["after"], native["strips"]["after"], strict=True):
+        assert got == want, before
+    by_text = dict(zip(STRIPS["before"], native["strips"]["after"]))
+    # a tag the list names goes with what follows it up to the next tag; one it does not name stays
+    assert by_text["{\\i1\\k20}gone and kept"] == "{\\k20}gone and kept" and by_text["{\\b1\\alpha&H80&\\fs20\\K10\\pos(1,2)\\1a&H10&}mixed"] == "{\\alpha&H80&\\K10\\1a&H10&}mixed"
+    assert by_text["{\\k20\\i1}kept and gone"] == "{\\k20}kept and gone" and by_text["{\\blur2\\be1}soft"] == "soft"
+    assert by_text["{\\alpha&H80&\\1a&H40&}alphas"] == "{\\alpha&H80&\\1a&H40&}alphas" and by_text["{\\I1\\B1\\POS(1,2)}capital tags"].startswith("{\\I1")
+    # a line without a block is left alone, one with a block is searched whole
+    assert by_text["C:\\path\\bin without a block"] == "C:\\path\\bin without a block" and by_text["C:\\path\\bin {\\i1}x"] == "C:}x"
+
+
+def test_strip_tags_says_what_the_python_tab_says(native):
+    assert len(STRIPS["said"]) == 7
+    for want, got in zip(STRIPS["said"], native["strips"]["said"], strict=True):
+        assert got["said"] == want["said"], want["lines"][:6]
+        assert got["texts"] == want["texts"], want["lines"][:6]
+        assert got["done"] is want["said"].startswith("✓")
+    assert [s["said"] for s in STRIPS["said"]][:4] == ["No lines selected. Select lines in the Events table first.", "No lines with style tags in selection.",
+                                                      "No lines with style tags in selection.", "✓ Stripped tags from 1 line(s)."]
+
+
+@pytest.mark.parametrize("index", range(len(EDITS)), ids=lambda i: EDITS[i]["name"].replace(" ", "_"))
+def test_script_edits_make_the_script_the_python_editor_shows(native, index):
+    want, got = EDITS[index], native["edits"][index]
+    assert "error" not in got and len(got["steps"]) == len(want["steps"])
+    assert got["opened"] == want["opened"]
+    apart = want["name"].startswith("apart: ")
+    for number, (step, mine) in enumerate(zip(want["steps"], got["steps"])):
+        where = f"step {number}: {step['step']}"
+        assert mine["kept"] == step["kept"] and mine["styles"] == step["styles"], where
+        assert "refused" not in mine or list(step["step"]) == ["line-style"], where
+        if not (apart and number == len(want["steps"]) - 1):
+            assert mine["script"] == step["script"], where  # byte for byte what the Python editor's preview is drawn from
+    # what the job is to do: the track made anew of the file and the records alone is the editor's
+    assert got["made_anew"] == got["steps"][-1]["script"] and got["made_anew_kept"] == got["steps"][-1]["kept"]
+
+
+def test_the_edit_sessions_cover_the_rules(native):
+    assert len(EDITS) == 17 and sum(len(s["steps"]) for s in EDITS) == 50
+    kinds = {next(iter(step["step"])) for s in EDITS for step in s["steps"]}
+    assert {"resample", "strip-tags", "line-style", "style", "fonts", "force-include", "filter-styles"} <= kinds
+    last = {s["name"]: n["steps"][-1] for s, n in zip(EDITS, native["edits"])}
+    # the records: a resample to the script's own size is none; the style changes after a resample are the user's own, scaled along
+    assert last["a resample to the size the script has"]["script_edits"] == {} and last["a resample alone"]["script_edits"] == {"resample": [1920, 1080]}
+    assert last["a resample alone"]["style_patch"] == {}
+    assert last["style changes, then a resample"]["style_patch"] == {"Default": {"fontsize": 90.0, "outline": 3.0, "margin_v": 75}, "Signs": {"bold": -1}}
+    assert last["a resample, then style changes"]["style_patch"] == {"Default": {"fontsize": 60.0}, "Song": {"primary_color": "&H00302010"}}
+    # lines: a comment can be stripped too; a line given the style it has in the file again is no edit; a line or a style that is not there is refused
+    assert last["tags stripped"]["script_edits"] == {"stripped_lines": [1, 2, 3, 4, 6]}
+    assert last["lines given another style"]["script_edits"] == {"line_styles": {"2": "Song", "3": "Default", "7": "Song"}}
+    refused = [step["step"]["line-style"] for step, mine in zip(EDITS[12]["steps"], native["edits"][12]["steps"]) if mine.get("refused")]
+    assert EDITS[12]["name"] == "lines given another style" and refused == [[1, "Ghost"], [99, "Song"]]
+    assert all(mine["refused"] == STEP_REFUSED for mine in native["edits"][12]["steps"] if "refused" in mine)
+    assert last["everything together"]["script_edits"] == {"resample": [1920, 1080], "stripped_lines": [1, 3, 4], "line_styles": {"1": "Signs", "4": "Song"}}
+
+
+def test_where_the_native_editor_is_not_the_python_editor(native):
+    """The two things kept apart on purpose (the plan, "Differences on purpose")."""
+    style_of = lambda script, name: next(line for line in script.split("\r\n") if line.startswith(f"Style: {name},"))  # noqa: E731
+    # Reset after a resample: the style as the resampled script has it; the Python tab gives it the file's values
+    want, got = next((w, g) for w, g in zip(EDITS, native["edits"]) if w["name"] == "apart: Reset after a resample")
+    assert style_of(got["steps"][-1]["script"], "Default") == style_of(got["steps"][0]["script"], "Default") == style_of(want["steps"][0]["script"], "Default")
+    assert ",78.75," in style_of(got["steps"][-1]["script"], "Default") and ",52.5," in style_of(want["steps"][-1]["script"], "Default")
+    assert got["steps"][-1]["style_patch"] == {}
+    # a drawing whose tags are stripped is plain text: its numbers are the file's here (lines first, then the resample), the resampled ones there
+    want, got = next((w, g) for w, g in zip(EDITS, native["edits"]) if w["name"] == "apart: a drawing stripped after a resample")
+    assert ",,m 0 0 l 100 0 100 50 0 50\r\n" in got["steps"][-1]["script"] and ",,m 0 0 l 150 0 150 75 0 75\r\n" in want["steps"][-1]["script"]
+    before = next(g for w, g in zip(EDITS, native["edits"]) if w["name"] == "a drawing stripped, then a resample")
+    assert got["steps"][-1]["script"] == before["steps"][-1]["script"]  # the order they were done in makes no difference
+    # a resolution that is no whole number: the Python tab stops with an error; here the step is refused, and a row that has a resample for such a file opens without it
+    assert REFERENCE["edits"]["no_whole_number"]["python_stops_with"] == "ValueError"
+    assert native["no_whole_number"] == {"refused": STEP_REFUSED, "unchanged": True,
+                                         "opened_with_a_resample": {"script_edits": {"stripped_lines": [3]}, "line": "A SIGN"}}
+
+
 def write(path: Path, steps: list) -> Path:
     path.write_text(json.dumps({"steps": steps}), encoding="utf-8")
     return path
@@ -294,6 +376,92 @@ def test_steps_done_in_the_editor(tmp_path, config):
     for step in ({"dance": 1}, {"style": ["Plain", {"fontsize": "big"}]}, {"style": ["Plain", {"primarycolor": "#GG000000"}]}, {"filter-mode": "sideways"},
                  {"reset": "Odd Colour"}):
         assert vsg(config, "--steps", str(write(tmp_path / "bad.json", [step])), "edit-track", str(file)).log(STEP_REFUSED), step
+
+
+def test_script_edits_are_kept_on_the_row_and_make_the_same_track_again(media, config, tmp_path):
+    """Resample, Strip Tags and a line's style are saved in the layout, and the track the layout makes of the file is the one the editor showed."""
+    temp = ["--set", f"paths.temp_root={tmp_path / 'work'}"]
+    sources = [str(media / "plain.mkv"), str(media / "subs.mkv")]
+    assert vsg(config, *temp, "--steps", str(write(tmp_path / "setup.json", [{"add": ["Source 1", 0]}, {"add": ["Source 2", 1]}])), "setup", *sources).status == "ok"
+    untouched = vsg(config, *temp, "--row", "1", "edit-row", *sources).one("edit_track")
+    assert untouched["script_edits"] is None and "PlayResX: 1280" in untouched["script"]
+    steps = [{"style": ["Default", {"fontsize": 60}]}, {"resample": [1920, 1080]}, {"strip-tags": [1, 2, 3]}, {"line-style": [1, "Signs"]}, {"style": ["Signs", {"bold": True}]}]
+    first = vsg(config, *temp, "--row", "1", "--steps", str(write(tmp_path / "one.json", steps)), "edit-row", *sources)
+    assert first.status == "ok", first.events[-3:]
+    event = first.one("edit_track")
+    edits = {"resample": [1920, 1080], "stripped_lines": [2, 3], "line_styles": {"1": "Signs"}}  # (line 1 has no tag to lose)
+    assert event["saved"] is True and event["script_edits"] == edits
+    assert event["style_patch"] == {"Default": {"fontsize": 90.0}, "Signs": {"bold": -1}}
+    assert "PlayResX: 1920" in event["script"] and [line["style"] for line in event["lines"]][:3] == ["Default", "Signs", "Default"]
+    assert (untouched["lines"][2]["text"], event["lines"][2]["text"]) == ("* {\\i1}An overlapping{\\i0} line\\Nin two rows", "An overlapping line\\Nin two rows")  # (the table's star: a line with tags)
+    # the layout's file holds them, after the font replacements (a row without any has no such name: the file is then the Python app's)
+    row = first.one("layout")["layout"]["enhanced_layout"][1]
+    assert row["script_edits"] == edits and "script_edits" not in first.one("layout")["layout"]["enhanced_layout"][0]
+    file, = (tmp_path / "work" / "job_layouts").glob("*.json")
+    held = file.read_text(encoding="utf-8")
+    assert held.count('"script_edits": {') == 1 and held.index('"font_replacements": null') < held.index('"script_edits": {') < held.index('"sync_to"', held.index('"script_edits": {'))
+    assert json.loads(held)["enhanced_layout"][1]["script_edits"] == edits
+    # opened again: nothing but the file and the layout, and the track is the same, byte for byte
+    again = vsg(config, *temp, "--row", "1", "edit-row", *sources).one("edit_track")
+    assert again["script"] == event["script"] and again["script_edits"] == edits and again["style_patch"] == event["style_patch"]
+    assert again["kept_lines"] == event["kept_lines"] and again["saved"] is False
+    # a second resample is from the file again, not from the resampled script; the changed sizes go along
+    second = vsg(config, *temp, "--row", "1", "--steps", str(write(tmp_path / "two.json", [{"resample": [1440, 1080]}])), "edit-row", *sources).one("edit_track")
+    fresh = vsg(config, *temp, "--steps", str(write(tmp_path / "fresh.json", [{"resample": [1440, 1080]}, {"strip-tags": [2, 3]}, {"line-style": [1, "Signs"]}])),
+                "edit-track", str(media / "subs.mkv"), "1").one("edit_track")
+    line_of = lambda script, start: [line for line in script.split("\r\n") if line.startswith(start)]  # noqa: E731
+    assert second["script_edits"] == {**edits, "resample": [1440, 1080]}
+    assert line_of(second["script"], "Dialogue:") == line_of(fresh["script"], "Dialogue:") and line_of(second["script"], "PlayRes") == line_of(fresh["script"], "PlayRes")
+    assert line_of(second["script"], "Style: OP Romaji") == line_of(fresh["script"], "Style: OP Romaji")  # (a style nobody changed)
+    assert set(second["style_patch"]) == {"Default", "Signs"}
+    # back to the file's own size: no resample is left; the tags given back: the line is the file's again
+    back = [{"resample": [1280, 720]}, {"restore-tags": [2, 3, 9]}, {"line-style": [1, "Default"]}, {"reset": "Default"}, {"reset": "Signs"}]
+    undone = vsg(config, *temp, "--row", "1", "--steps", str(write(tmp_path / "back.json", back)), "edit-row", *sources).one("edit_track")
+    assert undone["script_edits"] is None and undone["style_patch"] is None and undone["script"] == untouched["script"]
+    assert "script_edits" not in vsg(config, *temp, "layout", *sources).one("layout")["layout"]["enhanced_layout"][1]
+
+
+def test_script_edit_steps_that_cannot_be_done(media, config, tmp_path):
+    file = [str(media / "subs.mkv"), "1"]
+    for step in ({"resample": [0, 1080]}, {"resample": [1920, 10000]}, {"resample": [1920]}, {"resample": "1920x1080"}, {"resample": [1920.5, 1080]},
+                 {"strip-tags": 3}, {"strip-tags": ["3"]}, {"restore-tags": 3}, {"line-style": [1]}, {"line-style": [1, "Nowhere"]}, {"line-style": [99, "Signs"]},
+                 {"line-style": ["1", "Signs"]}):
+        run = vsg(config, "--steps", str(write(tmp_path / "bad.json", [step])), "edit-track", *file)
+        assert run.status == "failed" and run.log(STEP_REFUSED) and not run.of("edit_track"), step
+    # lines that are not there, or have nothing to lose or to get back, are no error
+    fine = vsg(config, "--steps", str(write(tmp_path / "fine.json", [{"strip-tags": [0, 1, 99, -1]}, {"restore-tags": [5]}, {"strip-tags": []}])), "edit-track", *file)
+    assert fine.status == "ok" and fine.one("edit_track")["script_edits"] is None
+
+
+def test_a_resample_goes_with_copied_style_edits_and_line_edits_stay_with_their_file(media, config, tmp_path):
+    temp = ["--set", f"paths.temp_root={tmp_path / 'work'}"]
+    sources = [str(media / "plain.mkv"), str(media / "subs.mkv")]
+    edits = {"resample": [1920, 1080], "stripped_lines": [2], "line_styles": {"1": "Signs"}}
+    steps = [{"add": ["Source 1", 0]}, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]},
+             {"style-edits": [1, {"style_patch": {"Default": {"fontsize": 90.0}}, "script_edits": edits}]},
+             {"style-edits": [3, {"style_patch": {"Default": {"bold": -1}}, "script_edits": {"stripped_lines": [0]}}]},
+             {"copy-style-edits": 1}, {"paste-style-edits": 2}, {"paste-style-edits": 3}]
+    done = vsg(config, *temp, "--steps", str(write(tmp_path / "steps.json", steps)), "setup", *sources)
+    assert done.status == "ok", done.events[-3:]
+    rows = done.one("layout")["layout"]["enhanced_layout"]
+    assert rows[1]["script_edits"] == edits
+    # "Paste Style Edits": the size the copied sizes were made at goes along; the copied row's line edits do not, and the row keeps its own
+    assert rows[2]["style_patch"] == {"Default": {"fontsize": 90.0}} and rows[2]["script_edits"] == {"resample": [1920, 1080]}
+    assert rows[3]["style_patch"] == {"Default": {"fontsize": 90.0}} and rows[3]["script_edits"] == {"stripped_lines": [0], "resample": [1920, 1080]}
+    # a layout pasted onto another job: its line numbers are that job's file's, so the line edits go; the resample stays with the style changes
+    for name in ("BD", "DVD"):
+        (tmp_path / name).mkdir()
+    for folder, source in (("BD", "plain.mkv"), ("DVD", "subs.mkv")):
+        for episode in ("Ep 1.mkv", "Ep 2.mkv"):
+            shutil.copy(media / source, tmp_path / folder / episode)
+    batch = [str(tmp_path / "BD"), str(tmp_path / "DVD")]
+    first = vsg(config, *temp, "--job", "1", "--steps", str(write(tmp_path / "batch.json", steps[:2] + [steps[4]])), "setup", *batch)
+    assert first.status == "ok" and first.one("layout")["layout"]["enhanced_layout"][1]["script_edits"] == edits
+    pasted = vsg(config, *temp, "--from", "1", "layout-paste", *batch)
+    assert pasted.status == "ok", pasted.events[-3:]
+    other = vsg(config, *temp, "--job", "2", "layout", *batch).one("layout")["layout"]["enhanced_layout"][1]
+    assert other["script_edits"] == {"resample": [1920, 1080]} and other["style_patch"] == {"Default": {"fontsize": 90.0}}
+    assert vsg(config, *temp, "--job", "1", "layout", *batch).one("layout")["layout"]["enhanced_layout"][1]["script_edits"] == edits
 
 
 def test_a_rows_steps_are_saved_and_the_editor_opens_with_them_again(media, config, tmp_path):

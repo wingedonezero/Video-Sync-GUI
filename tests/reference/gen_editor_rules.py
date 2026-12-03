@@ -178,8 +178,27 @@ class Editor:
             self.state.force_exclude_event(value)
         elif kind == "clear-forced":
             self.state.clear_forced_event(value)
+        elif kind == "resample":
+            # the Styles tab's "Resample...", its window closed with OK on this size
+            self.state.subtitle_data.apply_rescale((value[0], value[1]))
+            self.state.mark_modified()
+            self.state.save_preview()
+            tab._populate_styles()
+        elif kind == "strip-tags":
+            # "Strip Tags" with these lines selected (nothing in the Python window selects lines for it: see the plan)
+            self.state.set_selection(list(value))
+            tab._strip_tags_from_selected()
+        elif kind == "line-style":
+            # a line's "Change style...", its window closed with OK on this style
+            self.state.update_event_style(value[0], value[1])
+            self.state.save_preview()
         else:
             raise ValueError(kind)
+
+    def script(self) -> str:
+        """The track as the editor has it now: the file its preview is drawn from."""
+        self.state.save_preview()
+        return Path(self.state._preview_path).read_bytes().decode("utf-8")  # (as it is written: its line ends too)
 
     def records(self) -> dict:
         """What the window hands back at OK, and which lines the filter keeps."""
@@ -707,17 +726,129 @@ def font_cases() -> list[dict]:
     return out
 
 
+# ---- Resample, Strip Tags, a line's "Change style..." ----
+
+STRIP_TEXTS = [
+    "plain text", "{\\pos(640,120)\\fad(200,200)}A SIGN", "{\\i1}italic{\\i0} and plain", "{\\c&H0000FF&}red{\\r} again",
+    "{\\1c&HFFFFFF&\\2c&H000000&\\3c&H111111&\\4c&H222222&}four colours", "{\\fnArial\\fs40\\bord2\\shad1}font, size, border, shadow",
+    "{\\b1\\i1\\u1\\s1}switches", "{\\an8}top", "{\\move(1,2,3,4)\\org(5,6)\\clip(1,2,3,4)}moving", "{\\frx10\\fry20\\frz30\\fax0.1\\fay0.2}turned",
+    "{\\fscx120\\fscy80\\fsp2\\fe1\\q2}scaled", "{\\t(0,500,\\fs60\\c&H00FF00&)}animated", "{\\p1}m 0 0 l 10 0 10 10{\\p0} drawn",
+    # tags the list does not name stay; a name of the list that another tag starts with takes that tag too
+    "{\\k20}ka{\\k30}ra{\\kf25}o{\\ko25}ke", "{\\K20}big k", "{\\alpha&H80&\\1a&H40&}alphas", "{\\blur2\\be1}soft", "{\\iclip(1,2,3,4)}inverse clip",
+    "{\\a6}old alignment", "{\\xbord2\\ybord3\\xshad1\\yshad2}axis borders", "{\\pbo10}baseline", "{\\fade(255,0,255,0,100,200,300)}long fade",
+    # what is left of a block; blocks that end up empty; a comment in a block
+    "{\\k20\\i1}kept and gone", "{\\i1}{\\b1}two blocks", "{note}a comment in braces", "{note\\i1}comment then tag", "{\\i1 note}tag then words",
+    "{}empty block", "a {} in the middle {\\i1}x", "{\\i1}{}{\\b1}", "{{\\i1}}nested braces",
+    # outside braces: a line with a block is searched whole, a line without one is left alone
+    "line\\Nbreak {\\i1}x", "soft\\nbreak and \\h space {\\i1}x", "C:\\path\\bin {\\i1}x", "C:\\path\\bin without a block", "a \\b outside {note}",
+    "tail \\pos(1,2) after {x}", "{\\i1", "\\i1} only a closing brace", "{\\i1}unclosed {\\b1", "}{\\i1}",
+    # letters, case, other characters
+    "{\\I1\\B1\\POS(1,2)}capital tags", "{\\fnMS Gothic\\fs20}a font with a space", "{\\fn日本語\\c&HFFFFFF&}字幕", "{\\\\i1}two backslashes",
+    "{\\}a bare backslash", "{\\ i1}space after the backslash", "{\\r}reset", "{\\rSigns}reset to a style", "{\\u}bare u", "{\\q}{\\p}bare",
+    # a tag that goes, then one that stays
+    "{\\i1\\k20}gone and kept", "{\\b1\\alpha&H80&\\fs20\\K10\\pos(1,2)\\1a&H10&}mixed",
+]
+
+
+def strip_cases() -> dict:
+    """The Styles tab's "Strip Tags" (the real tab) on lines of every kind, and what it says."""
+    text = HEAD + FONT_STYLES + EVENTS + "".join(f"Dialogue: 0,0:00:{i // 60:02}:{i % 60:02}.00,0:01:00.00,Plain,,0,0,0,,{line}\n" for i, line in enumerate(STRIP_TEXTS))
+    editor = Editor(write("strip.ass", text))
+    before = [event.text for event in editor.state.events]
+    said = []
+    # what the tab says: nothing selected, lines without a tag, then every line
+    for lines in ([], [0], [0, 34], [1], [1], list(range(len(before))), [len(before) + 5, -1, 3]):
+        editor.do({"strip-tags": lines})
+        said.append({"lines": lines, "said": editor.styles._tag_warning.text(), "texts": [event.text for event in editor.state.events]})
+    editor.close()
+    return {"text": text, "before": before, "after": said[-2]["texts"], "said": said}
+
+
+EDIT_STYLES = """Style: Default,Open Sans,52.5,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2.4,1,2,60,60,45,1
+Style: Signs,Arial,40,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,1.5,0,1,0,0,8,10,10,10,1
+Style: Song,Times New Roman,36,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,-1,0,0,100,100,0,0,1,1.5,0.5,8,20,20,20,1
+"""
+EDIT_LINES = """Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hello there.
+Dialogue: 0,0:00:02.00,0:00:03.00,Default,Alice,0,0,0,,{\\i1}Italic{\\i0} and {\\c&H0000FF&\\fs60}big red
+Comment: 0,0:00:02.50,0:00:02.90,Default,,0,0,0,,{\\pos(1,2)}a comment
+Dialogue: 5,0:00:03.00,0:00:04.00,Signs,,0,0,0,,{\\pos(640,120)\\fad(200,200)\\bord3\\blur1}A SIGN
+Dialogue: 0,0:00:04.00,0:00:05.00,Signs,,100,200,30,,{\\move(100,100,400,300)\\clip(10,20,300,400)\\fscx120}moved, with margins
+Dialogue: 0,0:00:05.00,0:00:06.00,Song,,0,0,0,karaoke,{\\k20}ka{\\k30}ra{\\k25}o{\\k25}ke
+Dialogue: 0,0:00:06.00,0:00:07.00,Song,,0,0,0,,{\\an7\\p1}m 0 0 l 100 0 100 50 0 50{\\p0}
+Dialogue: 0,0:00:07.00,0:00:08.00,Ghost,,0,0,0,,a style the file has not
+Dialogue: 0,0:00:08.00,0:00:09.00,Default,,0,0,0,Banner;20;0;50,a banner
+"""
+EDIT_ASS = HEAD + EDIT_STYLES + EVENTS + EDIT_LINES
+NO_RES = EDIT_ASS.replace("PlayResX: 1280\nPlayResY: 720\n", "")
+LAYOUT_RES = EDIT_ASS.replace("PlayResY: 720\n", "PlayResY: 720\nLayoutResX: 1920\nLayoutResY: 1080\nScaledBorderAndShadow: yes\n")
+SIGNS_FILTER = {"filter_mode": "include", "filter_styles": ["Signs"], "forced_include": [], "forced_exclude": []}
+# sessions with one Resample at most: there the editor's script and the native one are the same text
+EDIT_SESSIONS = [
+    ("a resample alone", EDIT_ASS, None, [{"resample": [1920, 1080]}]),
+    ("a resample to another shape", EDIT_ASS, None, [{"resample": [1440, 1080]}]),
+    ("a resample down, to an odd size", EDIT_ASS, None, [{"resample": [853, 479]}]),
+    ("a resample to the size the script has", EDIT_ASS, None, [{"resample": [1280, 720]}]),
+    ("a script without a resolution only gets one", NO_RES, None, [{"resample": [1920, 1080]}, {"style": ["Default", {"fontsize": 60}]}]),
+    ("a script with a layout resolution and scaled borders", LAYOUT_RES, None, [{"resample": [1920, 1080]}]),
+    ("style changes, then a resample", EDIT_ASS, None, [{"style": ["Default", {"fontsize": 60, "outline": 3, "marginv": 50}]}, {"style": ["Signs", {"bold": True}]},
+                                                          {"resample": [1920, 1080]}]),
+    ("a resample, then style changes", EDIT_ASS, None, [{"resample": [1920, 1080]}, {"style": ["Default", {"fontsize": 60}]}, {"style": ["Song", {"primarycolor": "#FF102030"}]}]),
+    ("tags stripped", EDIT_ASS, None, [{"strip-tags": [1]}, {"strip-tags": [3, 4]}, {"strip-tags": [0, 1, 7]}, {"strip-tags": [5, 6, 2]}]),
+    ("tags stripped, then a resample", EDIT_ASS, None, [{"strip-tags": [3]}, {"resample": [1920, 1080]}, {"strip-tags": [4]}]),
+    ("a resample, then tags stripped", EDIT_ASS, None, [{"resample": [1920, 1080]}, {"strip-tags": [3, 4]}]),
+    ("a drawing stripped, then a resample", EDIT_ASS, None, [{"strip-tags": [6]}, {"resample": [1920, 1080]}]),
+    ("lines given another style", EDIT_ASS, None, [{"line-style": [0, "Signs"]}, {"line-style": [3, "Default"]}, {"line-style": [0, "Default"]}, {"line-style": [7, "Song"]},
+                                                    {"line-style": [2, "Song"]}, {"line-style": [1, "Ghost"]}, {"line-style": [99, "Song"]}, {"line-style": [5, "Song"]}]),
+    ("another style and the filter", EDIT_ASS, {"filter_config": SIGNS_FILTER}, [{"line-style": [0, "Signs"]}, {"line-style": [3, "Song"]}, {"force-include": 5},
+                                                                                {"line-style": [5, "Signs"]}, {"filter-styles": ["Signs", "Song"]}]),
+    ("everything together", EDIT_ASS, None, [{"style": ["Signs", {"fontsize": 44}]}, {"line-style": [1, "Signs"]}, {"strip-tags": [1, 3]}, {"resample": [1920, 1080]},
+                                              {"style": ["Default", {"italic": True}]}, {"line-style": [4, "Song"]}, {"fonts": [{"style": "Song", **FONT}]},
+                                              {"strip-tags": [4]}]),
+    # where the native editor is not the Python editor, on purpose (the plan: "Differences on purpose"):
+    # Reset after a resample: the Python tab gives the style the file's values, on the resampled script
+    ("apart: Reset after a resample", EDIT_ASS, None, [{"resample": [1920, 1080]}, {"style": ["Default", {"fontsize": 60}]}, {"reset": "Default"}]),
+    # a drawing stripped after a resample: its numbers, plain text once the tags are gone, are the resampled ones in the Python editor
+    ("apart: a drawing stripped after a resample", EDIT_ASS, None, [{"resample": [1920, 1080]}, {"strip-tags": [6]}]),
+]
+
+
+def edit_cases() -> dict:
+    """Editor sessions with Resample, Strip Tags and "Change style...": the script the editor has after every step (what its preview draws), the lines its filter
+    keeps and every line's style; and a script whose resolution is no whole number, where the rescale stops with an error."""
+    sessions = []
+    for number, (name, text, opened_with, steps) in enumerate(EDIT_SESSIONS):
+        opened_with = opened_with or {}
+        editor = Editor(write(f"edit_{number}.ass", text), None, opened_with.get("filter_config"))
+        case = {"name": name, "text": text, "opened_with": opened_with, "opened": editor.script(), "steps": []}
+        for step in steps:
+            editor.do(step)
+            case["steps"].append({"step": step, "script": editor.script(), "kept": sorted(editor.state.get_filtered_event_indices()),
+                                  "styles": [event.style for event in editor.state.events]})
+        editor.close()
+        sessions.append(case)
+    broken = EDIT_ASS.replace("PlayResX: 1280", "PlayResX: wide")
+    editor = Editor(write("edit_broken.ass", broken))
+    try:
+        editor.do({"resample": [1920, 1080]})
+        stopped = None
+    except Exception as error:  # noqa: BLE001
+        stopped = type(error).__name__
+    editor.close()
+    return {"sessions": sessions, "no_whole_number": {"text": broken, "python_stops_with": stopped}}
+
+
 def main() -> None:
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True)
     manager = JobLayoutManager(str(WORK), log_callback=lambda message: None)
     data = {"forms": form_cases(), "sessions": session_cases(), "reopened": reopened_cases(), "rows": row_cases(), "pastes": paste_cases(),
-            "checks": check_cases(manager), "media_checks": media_check_cases(manager), "tables": table_cases(), "fonts": font_cases()}
+            "checks": check_cases(manager), "media_checks": media_check_cases(manager), "tables": table_cases(), "fonts": font_cases(), "strips": strip_cases(), "edits": edit_cases()}
     out = ROOT / "tests" / "data" / "editor_rules.json"
     out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     steps = sum(len(case["steps"]) for case in data["sessions"])
     print(f"{out}: {sum(len(c['forms']) for c in data['forms'])} forms, {len(data['sessions'])} sessions ({steps} steps), {len(data['reopened'])} reopened, "
-          f"{len(data['rows'])} rows, {len(data['pastes'])} pastes, {len(data['checks'])} + {len(data['media_checks'])} checks, {len(data['tables'])} tables, {len(data['fonts'])} font panels")
+          f"{len(data['rows'])} rows, {len(data['pastes'])} pastes, {len(data['checks'])} + {len(data['media_checks'])} checks, {len(data['tables'])} tables, {len(data['fonts'])} font panels, "
+          f"{len(data['strips']['before'])} stripped texts, {len(data['edits']['sessions'])} edit sessions ({sum(len(s['steps']) for s in data['edits']['sessions'])} steps)")
 
 
 if __name__ == "__main__":

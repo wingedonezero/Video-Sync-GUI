@@ -129,7 +129,13 @@ Result<EventEditTrack> Engine::ready_track(const EditTrack &work) {
     if (!patch) return std::unexpected(patch.error());
     if (!fonts) return std::unexpected(fonts.error());
     if (!filter) return std::unexpected(filter.error());
-    out.doc = subtitles::open_editor(std::move(*data), *patch, *filter, *fonts);
+    const auto edits = subtitles::script_edits_of(work.script_edits);
+    if (!edits) return std::unexpected(edits.error());
+    out.doc = subtitles::open_editor(std::move(*data), *patch, *filter, *fonts, *edits);
+    if (edits->resample && !out.doc.edits.resample)
+        log_msg(Msg::EditStepRefused, LogLevel::Warning,
+                "the script cannot be resampled to {}x{} (its resolution is no whole number): it is left as it is",
+                edits->resample->first, edits->resample->second);
     if (!work.steps.empty())
         if (auto done = subtitles::apply_editor_steps(out.doc, work.steps); !done) return std::unexpected(done.error());
 
@@ -143,6 +149,7 @@ Result<EventEditTrack> Engine::ready_track(const EditTrack &work) {
     out.font_replacements = subtitles::font_replacements_json(out.doc.fonts);
     out.preview_fonts = subtitles::replacement_font_files(out.doc);
     out.filter_config = subtitles::filter_config_json(out.doc.filter);
+    out.script_edits = subtitles::script_edits_json(out.doc.edits);
     out.kept_lines = subtitles::kept_lines(out.doc);
     out.flagged_lines = subtitles::flagged_lines(out.doc);
     out.filter_said = subtitles::filter_said(out.doc);
@@ -189,7 +196,8 @@ Result<Engine::EditTrack> Engine::edit_work_of(const jobs::Setup &setup, size_t 
                 "row {} is an image track with OCR ticked: the OCR run before the style editor is not built yet", row));
     const jobs::LayoutItem &item = setup.rows[row];
     return EditTrack{request->file,    request->track,         request->video,     folder,
-                     item.style_patch, item.font_replacements, item.filter_config, {}};
+                     item.style_patch, item.font_replacements, item.filter_config, {},
+                     item.script_edits};
 }
 
 Status Engine::edit_row(const jobs::Setup &setup, size_t row, const std::string &folder) {
@@ -228,8 +236,9 @@ Status Engine::edit_row_sources(const std::vector<std::string> &paths, int64_t n
     }
     // OK: the editor's result onto the row, and the layout saved
     // (with the styles the track's lines use: a signs track keeps them, for the queue's check)
-    jobs::StyleEdits edits{ready->style_patch, ready->font_replacements, ready->filter_config, {}};
-    for (const auto &[name, count] : ready->doc.data.style_counts()) edits.styles_in_use.push_back(name);
+    // (the styles as the file's lines use them: a line given another style in the editor is no change of the file)
+    jobs::StyleEdits edits{ready->style_patch, ready->font_replacements, ready->filter_config, {}, ready->script_edits};
+    for (const auto &[name, count] : ready->doc.file.style_counts()) edits.styles_in_use.push_back(name);
     if (auto put = jobs::set_style_edits(*setup, row, edits); !put) return failed(put.error());
     const bool saved = save_setup(*job, *setup);
     ready->saved = saved;

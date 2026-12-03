@@ -88,8 +88,17 @@ Result<Data> editor_data(Data read, const std::string &path, bool *converted = n
 // Port of the Python editor's state (vsg_qt/subtitle_editor/state/
 // editor_state.py) and of what its tabs do to it (tabs/styles_tab.py,
 // tabs/filtering_tab.py; editor_window.py for the font replacements). What
-// the editor hands back are three records, kept on the set-up's row: the
-// style changes, the font replacements and the filter.
+// the editor hands back are records kept on the set-up's row: the style
+// changes, the font replacements, the filter, and the script edits (a
+// resample, lines without their tags, lines given another style).
+//
+// The script edits are not the Python editor's to hand back: there a
+// resample, "Strip Tags" and a line's "Change style..." change the editor's
+// own copy of the file, which the job never sees (the plan: "Confirmed by a
+// run"). Here they are a record like the others, and one function makes the
+// edited track of a file and its records (apply_script_edits, then the style
+// changes): the editor's document is made by it again after every such
+// edit, and the job is to make its track by it, so the two cannot differ.
 
 // A font replacement for one style.
 struct FontReplacement {
@@ -109,20 +118,76 @@ struct FilterConfig {
     bool operator==(const FilterConfig &) const = default;
 };
 
+// What is done to the script itself, kept by the place of a line (counted
+// from 0, comments too).
+struct ScriptEdits {
+    std::optional<Size> resample;                        // the size the script is resampled to
+    std::vector<int64_t> stripped;                       // lines whose style tags are taken out, sorted
+    std::vector<std::pair<int64_t, std::string>> styles; // lines given another style, by line
+    bool empty() const { return !resample && stripped.empty() && styles.empty(); }
+    bool operator==(const ScriptEdits &) const = default;
+};
+
+// Does a text hold an override block: "{", at least one character that is
+// no "}", then "}".
+bool has_override_block(const std::string &text);
+// "Strip Tags" on one line's text (the Styles tab's rule): in a text with
+// an override block, everything from a backslash that one of these names
+// follows up to the next backslash or "}" is taken out, wherever it stands:
+// c 1c 2c 3c 4c fn fs bord shad b i u s an pos move fad fade org clip frx
+// fry frz fax fay fscx fscy fsp fe q r t p (so \blur, \be, \iclip and
+// \pbo go with \b, \i and \p; \k, \K, \alpha, \1a, \a, \xbord
+// stay; capital letters are other tags). Blocks left empty are taken out.
+// A text without an override block stays as it is.
+std::string strip_style_tags(const std::string &text);
+// The track the script edits make of a file, in this order: a line gets its
+// other style (a line or a style the track has not is passed over), a
+// line's tags are taken out, the script is resampled. Fails when the
+// resample cannot be done (a resolution in the script that is no whole
+// number). The style changes come after it.
+Result<Data> apply_script_edits(const Data &file, const ScriptEdits &edits);
+// A script's resolution (PlayResX, PlayResY); 0 where it has none or the
+// value is no whole number.
+Size script_size(const Data &data);
+
 struct EditorDoc {
     Data data;                   // the track as it is now
-    std::vector<Style> original; // its styles as the file has them
+    std::vector<Style> original; // its styles before the style changes: the file's, resampled when the script is
     FilterConfig filter;
     std::vector<FontReplacement> fonts;
+    Data file;         // the track as it was read: what the script edits are made on anew
+    ScriptEdits edits; // the script edits as they stand
 };
 
 // The document a track opens as, with the row's records of an earlier visit:
 // the style changes are put on the styles (a style or a value the track has
 // not is passed over), the filter is taken as it is (of its styles, those
 // the track has are kept when it has any of them).
+// The script edits are made first (a resample that cannot be done is left
+// out of the document; its edits then have none).
 EditorDoc open_editor(Data data, const std::vector<StylePatch> &style_patch = {},
-                      const std::optional<FilterConfig> &filter = std::nullopt,
-                      std::vector<FontReplacement> fonts = {});
+                      const std::optional<FilterConfig> &filter = std::nullopt, std::vector<FontReplacement> fonts = {},
+                      ScriptEdits edits = {});
+
+// "Resample..." to a size (each side from 1 to 9999): the script is
+// resampled from the file anew, whatever it was resampled to before, and the
+// style values that were changed go along scaled as the script is from the
+// size it has now. The file's own size takes the resample away.
+Result<void> resample_script(EditorDoc &doc, Size size);
+// "Strip Tags" on these lines: how many lost a tag (a line that is not
+// there, has no tag to lose or was stripped before is none).
+size_t strip_tags(EditorDoc &doc, const std::vector<int64_t> &lines);
+// A stripped line gets the tags of the file back: how many did.
+size_t restore_tags(EditorDoc &doc, const std::vector<int64_t> &lines);
+// A line's "Change style...": false for a line or a style the track has not.
+// The style the file has for the line takes the change away.
+bool set_line_style(EditorDoc &doc, int64_t line, const std::string &style);
+// What "Strip Tags" says of what it did, and whether it did anything.
+struct StripSaid {
+    std::string text;
+    bool done = false;
+};
+StripSaid strip_tags_said(size_t selected, size_t changed);
 
 // What the Styles tab's controls hold for a style. The controls cannot hold
 // every value a file can: the size is kept between 1 and 500 and the border
@@ -245,6 +310,11 @@ Result<std::vector<FontReplacement>> font_replacements_of(std::string_view json)
 // Nothing for no text, null, or an empty object. The older names ("mode",
 // "styles") are read too.
 Result<std::optional<FilterConfig>> filter_config_of(std::string_view json);
+// The script edits: {"resample": [1920, 1080], "stripped_lines": [3, 7],
+// "line_styles": {"5": "Signs"}}, each name there only when it has
+// something. Empty text for none.
+std::string script_edits_json(const ScriptEdits &edits);
+Result<ScriptEdits> script_edits_of(std::string_view json);
 
 // One step done to a document, as a user does it in the editor (a JSON
 // object with one name):
@@ -260,6 +330,8 @@ Result<std::optional<FilterConfig>> filter_config_of(std::string_view json);
 //        the font replacements applied; none: cleared
 //   {"filter-mode": "include"}   {"filter-styles": ["Signs", "OP"]}
 //   {"force-include": 3}   {"force-exclude": 4}   {"clear-forced": 3}     lines counted from 0
+//   {"resample": [1920, 1080]}
+//   {"strip-tags": [3, 4]}   {"restore-tags": [3]}   {"line-style": [5, "Signs"]}
 // A step that cannot be done (a style the track has not, a colour that is
 // none, a name that is no step) is an error (EditStepRefused) and changes
 // nothing.

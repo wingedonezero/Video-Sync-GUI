@@ -14,6 +14,12 @@
 // which also opens "Manage Favorite Colors"). The favourites are the
 // engine's (Engine::favorite_colors).
 //
+// The script itself can be changed too, and what is changed is kept on the
+// row like the style changes (the engine's script edits): "Resample..."
+// gives it another resolution, "Strip Tags" takes the style tags out of the
+// lines that are selected (several can be: Ctrl and Shift), and a line's
+// menu gives it another style or its stripped tags back.
+//
 // The Fonts panel puts another font in a style's place: every style that
 // names a font has a list of the fonts of the user's fonts folder, each
 // shown in its own typeface. "Apply Replacements" makes the picks the
@@ -25,7 +31,7 @@
 // done by the rule; what the controls and the table show is always the
 // document's. The preview's pictures are the engine's (Engine::
 // preview_open, preview_show), asked for through a PreviewLink; nothing is
-// written to a file. OK hands the document back, for its three records to
+// written to a file. OK hands the document back, for its records to
 // be put on the set-up's row.
 //
 // The preview is a player in times, as subtitles are: Play, a slider, the
@@ -149,6 +155,18 @@ class StyleEditorDialog : public QDialog {
     void setControl(const QString &key, const QJsonValue &value);
     void doStep(const QJsonObject &step);
     void pickColour(const QString &key);
+    // an edit of the script itself (a resample, tags stripped or given back, a line's style): a step of the editor,
+    // then everything is drawn from the document again
+    void doEditStep(const QJsonObject &step);
+    void refreshView();
+    QList<int> selectedLines() const; // the rows that are selected, in order
+    int pickedLine() const;           // the one of them the panels follow; -1 for none
+    void selectLines(const QList<int> &rows);
+    void warnFor(int row); // the note under the buttons, for a line with inline tags
+    void stripTags();
+    void openResample();
+    void changeLineStyle(int row, const QString &style);
+    void fillScript(); // the script's resolution, beside the buttons
     // the star: the colour kept as a favourite under the name typed (the engine says what a name is worth)
     void starColour(const QString &key, const QString &typed);
     QMenu *favoritesMenuOf(const QString &key); // the favourites to take a colour from, and "Manage Favorites..."
@@ -195,7 +213,12 @@ class StyleEditorDialog : public QDialog {
     // the Styles panel
     bool filling_ = false;
     QComboBox *panel_ = nullptr, *style_ = nullptr;
-    QPushButton *reset_ = nullptr;
+    QPushButton *reset_ = nullptr, *resample_ = nullptr, *strip_ = nullptr;
+    QLabel *scriptSize_ = nullptr;
+    QPointer<QDialog> resampleWindow_; // "Resample Resolution", while it is open
+    QSpinBox *resampleX_ = nullptr, *resampleY_ = nullptr;
+    QPushButton *fromVideo_ = nullptr;
+    int videoWidth_ = 0, videoHeight_ = 0; // the video's picture, once the preview is open
     QLabel *warning_ = nullptr;
     QWidget *form_ = nullptr;
     QLineEdit *fontName_ = nullptr;

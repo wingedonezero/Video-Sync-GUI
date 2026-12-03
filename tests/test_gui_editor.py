@@ -617,3 +617,82 @@ def test_a_favourite_whose_colour_is_no_colour_is_listed_and_can_be_renamed(medi
     assert [r["text"] for r in renamed["favorite_colors"]["rows"]][:2] == ["small letters  (#ff00aa)", "still kept  (#ZEBRA)"] and renamed["favorite_colors"]["row"] == 1
     assert favorites_of(work)[1] == ("still kept", "#ZEBRA")
 
+
+# ---------------------------------------------------------------- the script itself: Resample, Strip Tags, a line's style
+
+def saved_row(work: Path, media: Path) -> dict:
+    return vsg(work / "vsg.toml", *temp(work), "layout", *sources(media)).one("layout")["layout"]["enhanced_layout"][1]
+
+
+def test_strip_tags_takes_the_tags_out_of_the_selected_lines_and_they_can_be_given_back(media, tmp_path):
+    work = tmp_path / "w"
+    none, both, stripped, again, restored, done = window(work, [
+        *opened(media, 1), {"do": "setup-style", "row": 1}, {"do": "editor-strip"}, dict(STATE),
+        # two lines selected: one with tags, one without
+        {"do": "editor-lines", "lines": [1, 2]}, {"do": "editor-seek", "frame": 30}, dict(STATE), {"do": "editor-picture", "file": str(tmp_path / "before.png")},
+        {"do": "editor-strip"}, dict(STATE), {"do": "editor-picture", "file": str(tmp_path / "stripped.png")},
+        {"do": "editor-strip"}, dict(STATE),
+        {"do": "editor-line-menu", "line": 2, "text": "Restore stripped tags"}, dict(STATE), {"do": "editor-picture", "file": str(tmp_path / "restored.png")},
+        {"do": "editor-lines", "lines": [2]}, {"do": "editor-strip"}, {"do": "editor-ok"}, dict(STATE), {"do": "setup-ok"}])
+    event, drawn = by_command(media, tmp_path / "c", [{"strip-tags": [1, 2]}], "--frame", "30")
+    plain, undrawn = by_command(media, tmp_path / "p", [], "--frame", "30")
+    editor = none["style_editor"]
+    assert (editor["warning"], editor["warning_done"]) == ("No lines selected. Select lines in the Events table first.", False) and editor["selected"] == []
+    editor = both["style_editor"]
+    assert editor["selected"] == [1, 2] and editor["line"] == 1 and editor["script"]["edits"] is None
+    assert [r["text"] for r in editor["rows"]] == [line["text"] for line in plain["lines"]]
+    editor = stripped["style_editor"]
+    assert (editor["warning"], editor["warning_done"]) == ("✓ Stripped tags from 1 line(s).", True) and editor["selected"] == [1, 2]
+    assert editor["script"]["edits"] == event["script_edits"] == {"stripped_lines": [2]}
+    assert [r["text"] for r in editor["rows"]] == [line["text"] for line in event["lines"]] and editor["rows"][2]["text"] == "An overlapping line\\Nin two rows"
+    before, after, back = (pixels(tmp_path / f"{name}.png") for name in ("before", "stripped", "restored"))
+    assert before == undrawn and after == drawn and after != before  # the line is no longer in italics, as the command draws it
+    assert (again["style_editor"]["warning"], again["style_editor"]["warning_done"]) == ("No lines with style tags in selection.", False)
+    # the line's menu gives the tags back
+    editor = restored["style_editor"]
+    assert editor["script"]["edits"] is None and editor["rows"][2]["text"] == plain["lines"][2]["text"] and back == before
+    assert editor["warning"].startswith("⚠️ This line contains inline style tags.") and editor["warning"].endswith("Click 'Strip Tags' to remove them.")
+    # OK: the stripped line is the row's, and the layout's
+    assert done["style_editor"] is None and done["setup"]["rows"][1]["badges"] == "Line edits: 1"
+    assert saved_row(work, media)["script_edits"] == {"stripped_lines": [2]} and saved_row(work, media)["style_patch"] is None
+
+
+def test_a_line_is_given_another_style_and_the_script_another_resolution(media, tmp_path):
+    work = tmp_path / "w"
+    steps = [{"line-style": [1, "Signs"]}, {"resample": [1920, 1080]}, {"style": ["Signs", {"fontsize": 66}]}]
+    styled, asked, from_video, cancelled, resampled, done, reopened = window(work, [
+        *opened(media, 1), {"do": "setup-style", "row": 1},
+        {"do": "editor-line-style", "line": 1, "style": "Signs"}, dict(STATE),
+        # "Resample...": the script's size to start with, the video's size at a click, nothing done at Cancel
+        {"do": "editor-resample-open"}, dict(STATE), {"do": "editor-resample-video"}, dict(STATE), {"do": "editor-resample-cancel"}, dict(STATE),
+        {"do": "editor-resample-open"}, {"do": "editor-resample-set", "width": 1920, "height": 1080}, {"do": "editor-resample-ok"},
+        {"do": "editor-seek", "frame": 12}, dict(STATE), {"do": "editor-picture", "file": str(tmp_path / "resampled.png")},
+        set_control("fontsize", 66), {"do": "editor-ok"}, dict(STATE),
+        # opened again from the row: the same track
+        {"do": "setup-style", "row": 1}, {"do": "editor-seek", "frame": 12}, dict(STATE), {"do": "editor-picture", "file": str(tmp_path / "again.png")},
+        {"do": "editor-cancel"}, {"do": "setup-ok"}], )
+    one, _ = by_command(media, tmp_path / "c1", steps[:1], "--frame", "12")
+    two, drawn = by_command(media, tmp_path / "c2", steps[:2], "--frame", "12")
+    three, final = by_command(media, tmp_path / "c3", steps, "--frame", "12")
+    # the line has its new style: in the table, in the panel that follows the picked line, and in the filter's counts
+    editor = styled["style_editor"]
+    assert editor["rows"][1]["style"] == "Signs" and editor["style"] == "Signs" and editor["script"]["edits"] == {"line_styles": {"1": "Signs"}}
+    assert [t["label"] for t in editor["filter"]["styles"]] == [f"{s['name']} ({s['lines']} lines)" for s in one["styles"]]
+    assert editor["script"]["said"] == "Script: 1280x720" and editor["script"]["size"] == [1280, 720]
+    assert asked["style_editor"]["resample_window"] == {"title": "Resample Resolution", "width": 1280, "height": 720, "from_video": True}
+    assert (from_video["style_editor"]["resample_window"]["width"], from_video["style_editor"]["resample_window"]["height"]) == (WIDTH, HEIGHT)
+    assert cancelled["style_editor"]["resample_window"] is None and cancelled["style_editor"]["script"] == styled["style_editor"]["script"]
+    editor = resampled["style_editor"]
+    assert editor["script"] == {"size": [1920, 1080], "said": "Script: 1920x1080 (resampled from 1280x720)", "edits": two["script_edits"]}
+    assert two["script_edits"] == {"resample": [1920, 1080], "line_styles": {"1": "Signs"}}
+    assert editor["form"]["fontsize"] == next(s for s in two["styles"] if s["name"] == "Signs")["values"]["fontsize"] == 60.0
+    assert pixels(tmp_path / "resampled.png") == drawn
+    # OK: on the row and in the layout; the style change is the one that was made, at the resampled size
+    assert done["setup"]["rows"][1]["badges"] == "Styled | Resampled 1920x1080 | Line edits: 1"
+    saved = saved_row(work, media)
+    assert saved["script_edits"] == three["script_edits"] == two["script_edits"] and saved["style_patch"] == three["style_patch"] == {"Signs": {"fontsize": 66.0}}
+    editor = reopened["style_editor"]
+    assert editor["script"]["edits"] == saved["script_edits"] and editor["script"]["size"] == [1920, 1080] and editor["rows"][1]["style"] == "Signs"
+    assert [r["text"] for r in editor["rows"]] == [line["text"] for line in three["lines"]]
+    assert pixels(tmp_path / "again.png") == final
+

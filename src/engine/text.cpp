@@ -143,6 +143,7 @@ std::string row_text(const jobs::LayoutItem &t) {
     if (!t.custom_name.empty()) marks.push_back("Name: " + t.custom_name);
     if (!t.style_patch.empty()) marks.push_back("Styled");
     if (!t.font_replacements.empty()) marks.push_back("Fonts");
+    for (const std::string &mark : jobs::script_edit_marks(t.script_edits)) marks.push_back(mark);
     if (!t.sync_exclusion_styles.empty()) marks.push_back("Sync Exclusions");
     for (size_t i = 0; i < marks.size(); ++i) out += (i ? ", " : "   | ") + marks[i];
     return out;
@@ -251,6 +252,7 @@ std::string text_of(const EventEditTrack &e) {
     out += std::format("\n  style changes: {}", e.style_patch.empty() ? "none" : e.style_patch);
     out += std::format("\n  font replacements: {}", e.font_replacements.empty() ? "none" : e.font_replacements);
     for (const std::string &file : e.preview_fonts) out += std::format("\n    drawn with {}", file);
+    out += std::format("\n  script edits: {}", e.script_edits.empty() ? "none" : e.script_edits);
     out +=
         std::format("\n  filter: {} ({} of {} lines kept)", e.filter_config, e.kept_lines.size(), e.view.lines.size());
     if (e.saved) out += "\n  put on the row, and the layout saved";

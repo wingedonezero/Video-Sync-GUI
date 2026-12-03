@@ -98,6 +98,7 @@ void write_item(py::JsonWriter &w, const LayoutItem &t) {
     w.key("size_multiplier"), w.number(t.size_multiplier);
     w.key("style_patch"), write_blob(w, t.style_patch);
     w.key("font_replacements"), write_blob(w, t.font_replacements);
+    if (!t.script_edits.empty()) w.key("script_edits"), write_blob(w, t.script_edits);
     w.key("sync_to");
     if (t.sync_to)
         w.text(*t.sync_to);
@@ -243,6 +244,8 @@ Result<LayoutItem> read_item(const Json &object, size_t index) {
     f.number("size_multiplier", t.size_multiplier);
     f.blob("style_patch", t.style_patch);
     f.blob("font_replacements", t.font_replacements);
+    f.blob("script_edits", t.script_edits);
+    if (t.script_edits == "null" || t.script_edits == "{}") t.script_edits.clear();
     if (const Json *v = f.find("sync_to")) {
         if (v->is_string())
             t.sync_to = v->get<std::string>();
@@ -668,6 +671,12 @@ std::vector<LayoutItem> rows_for_target(const std::vector<LayoutItem> &copied, c
             filter.erase("forced_include");
             filter.erase("forced_exclude");
             row.filter_config = filter.dump();
+        }
+        // ... and so with the edits of single lines; a resample goes along with the style changes it belongs to
+        if (Json edits = parsed(row.script_edits); edits.is_object()) {
+            edits.erase("stripped_lines");
+            edits.erase("line_styles");
+            row.script_edits = edits.empty() ? JsonText() : edits.dump();
         }
         out.push_back(std::move(row));
     }

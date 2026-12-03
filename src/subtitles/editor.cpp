@@ -1,7 +1,9 @@
 #include "subtitles/editor.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
+#include <cstring>
 #include <format>
 #include <map>
 
@@ -289,14 +291,112 @@ Error step_refused(std::string text) {
 
 } // namespace
 
-EditorDoc open_editor(Data data, const std::vector<StylePatch> &style_patch, const std::optional<FilterConfig> &filter,
-                      std::vector<FontReplacement> fonts) {
-    EditorDoc doc;
-    doc.original = data.styles;
-    doc.data = std::move(data);
+bool has_override_block(const std::string &text) {
+    // "{[^}]+}": an opening brace, at least one character that is no closing one, a closing brace
+    for (size_t at = text.find('{'); at != std::string::npos; at = text.find('{', at + 1)) {
+        const size_t close = text.find('}', at + 1);
+        if (close == std::string::npos) return false;
+        if (close > at + 1) return true;
+    }
+    return false;
+}
+
+std::string strip_style_tags(const std::string &text) {
+    if (!has_override_block(text)) return text;
+    // Python's r"\\(c|1c|...|p)[^\\}]*" taken out: at a backslash that one of the names follows, everything up to
+    // the next backslash or closing brace goes (which of the names it is makes no difference to how far)
+    static const char *const kNames[] = {"c",   "1c",   "2c",  "3c",  "4c",  "fn",  "fs",   "bord", "shad",
+                                         "b",   "i",    "u",   "s",   "an",  "pos", "move", "fad",  "fade",
+                                         "org", "clip", "frx", "fry", "frz", "fax", "fay",  "fscx", "fscy",
+                                         "fsp", "fe",   "q",   "r",   "t",   "p"};
+    std::string out;
+    for (size_t at = 0; at < text.size();) {
+        bool tag = false;
+        if (text[at] == '\\')
+            for (const char *name : kNames)
+                if (text.compare(at + 1, std::strlen(name), name) == 0) {
+                    tag = true;
+                    break;
+                }
+        if (!tag) {
+            out += text[at++];
+            continue;
+        }
+        ++at;
+        while (at < text.size() && text[at] != '\\' && text[at] != '}') ++at;
+    }
+    // str.replace("{}", ""): once through, from the left
+    std::string cleaned;
+    for (size_t at = 0; at < out.size();) {
+        if (out.compare(at, 2, "{}") == 0) {
+            at += 2;
+        } else {
+            cleaned += out[at++];
+        }
+    }
+    return cleaned;
+}
+
+Result<Data> apply_script_edits(const Data &file, const ScriptEdits &edits) {
+    Data data = file;
+    const auto there = [&](int64_t line) { return line >= 0 && static_cast<size_t>(line) < data.events.size(); };
+    for (const auto &[line, style] : edits.styles)
+        if (there(line) && style_named(data.styles, style)) data.events[static_cast<size_t>(line)].style = style;
+    for (const int64_t line : edits.stripped)
+        if (there(line)) {
+            std::string &text = data.events[static_cast<size_t>(line)].text;
+            text = strip_style_tags(text);
+        }
+    if (edits.resample) {
+        std::vector<std::string> log;
+        if (auto done = apply_rescale(data, *edits.resample, log); !done) return std::unexpected(done.error());
+    }
+    return data;
+}
+
+Size script_size(const Data &data) {
+    const auto side = [&](const char *key) -> int64_t {
+        const std::string *value = data.info(key);
+        if (!value) return 0;
+        const std::string text = py::strip(*value);
+        int64_t number = 0;
+        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), number);
+        return error == std::errc() && end == text.data() + text.size() ? number : 0;
+    };
+    return {side("PlayResX"), side("PlayResY")};
+}
+
+namespace {
+
+bool among(const std::vector<int64_t> &lines, int64_t line) {
+    return std::find(lines.begin(), lines.end(), line) != lines.end();
+}
+
+// The document made anew of its file: the script edits, then these style changes.
+Result<void> remake(EditorDoc &doc, ScriptEdits edits, const std::vector<StylePatch> &style_patch) {
+    auto made = apply_script_edits(doc.file, edits);
+    if (!made) return std::unexpected(made.error());
+    doc.data = std::move(*made);
+    doc.original = doc.data.styles;
+    doc.edits = std::move(edits);
     for (const auto &[name, fields] : style_patch)
         if (Style *style = style_named(doc.data, name))
             for (const auto &[key, value] : fields) set_style_field(*style, key, value);
+    return {};
+}
+
+} // namespace
+
+EditorDoc open_editor(Data data, const std::vector<StylePatch> &style_patch, const std::optional<FilterConfig> &filter,
+                      std::vector<FontReplacement> fonts, ScriptEdits edits) {
+    EditorDoc doc;
+    doc.file = std::move(data);
+    edits.stripped = as_set(std::move(edits.stripped));
+    if (!remake(doc, edits, style_patch)) {
+        // a resample that cannot be done: the track without it (the edits of single lines always can)
+        edits.resample.reset();
+        (void)remake(doc, edits, style_patch);
+    }
     if (filter) {
         doc.filter = *filter;
         doc.filter.forced_include = as_set(std::move(doc.filter.forced_include));
@@ -306,6 +406,73 @@ EditorDoc open_editor(Data data, const std::vector<StylePatch> &style_patch, con
     }
     doc.fonts = std::move(fonts);
     return doc;
+}
+
+Result<void> resample_script(EditorDoc &doc, Size size) {
+    if (size.first < 1 || size.first > 9999 || size.second < 1 || size.second > 9999)
+        return std::unexpected(step_refused("a resample is to a width and a height from 1 to 9999"));
+    // the changed style values, scaled as the script is from the size it has now (the Python editor's resample of
+    // the track as it stands)
+    Data now = doc.data;
+    std::vector<std::string> log;
+    if (auto done = apply_rescale(now, size, log); !done) return std::unexpected(step_refused(done.error().text));
+    std::vector<StylePatch> changed = style_changes(doc);
+    for (auto &[name, fields] : changed)
+        if (const Style *scaled = style_named(now.styles, name)) {
+            const Fields all = style_fields(*scaled);
+            for (auto &[key, value] : fields)
+                for (const auto &[other, scaled_value] : all)
+                    if (other == key) value = scaled_value;
+        }
+    ScriptEdits edits = doc.edits;
+    edits.resample = script_size(doc.file) == size ? std::nullopt : std::optional<Size>(size);
+    if (auto made = remake(doc, std::move(edits), changed); !made)
+        return std::unexpected(step_refused(made.error().text));
+    return {};
+}
+
+size_t strip_tags(EditorDoc &doc, const std::vector<int64_t> &lines) {
+    ScriptEdits edits = doc.edits;
+    size_t changed = 0;
+    for (const int64_t line : lines) {
+        if (line < 0 || static_cast<size_t>(line) >= doc.data.events.size() || among(edits.stripped, line)) continue;
+        const std::string &text = doc.data.events[static_cast<size_t>(line)].text;
+        if (strip_style_tags(text) == text) continue;
+        edits.stripped.push_back(line);
+        ++changed;
+    }
+    if (changed == 0) return 0;
+    edits.stripped = as_set(std::move(edits.stripped));
+    return remake(doc, std::move(edits), style_changes(doc)) ? changed : 0;
+}
+
+size_t restore_tags(EditorDoc &doc, const std::vector<int64_t> &lines) {
+    ScriptEdits edits = doc.edits;
+    const size_t before = edits.stripped.size();
+    std::erase_if(edits.stripped, [&](int64_t line) { return among(lines, line); });
+    const size_t restored = before - edits.stripped.size();
+    if (restored == 0) return 0;
+    return remake(doc, std::move(edits), style_changes(doc)) ? restored : 0;
+}
+
+bool set_line_style(EditorDoc &doc, int64_t line, const std::string &style) {
+    if (line < 0 || static_cast<size_t>(line) >= doc.data.events.size() || !style_named(doc.data.styles, style))
+        return false;
+    if (doc.data.events[static_cast<size_t>(line)].style == style) return true;
+    ScriptEdits edits = doc.edits;
+    std::erase_if(edits.styles, [&](const auto &one) { return one.first == line; });
+    // (the style the file has for the line: no edit at all)
+    if (doc.file.events[static_cast<size_t>(line)].style != style) {
+        edits.styles.emplace_back(line, style);
+        std::sort(edits.styles.begin(), edits.styles.end());
+    }
+    return static_cast<bool>(remake(doc, std::move(edits), style_changes(doc)));
+}
+
+StripSaid strip_tags_said(size_t selected, size_t changed) {
+    if (selected == 0) return {"No lines selected. Select lines in the Events table first.", false};
+    if (changed == 0) return {"No lines with style tags in selection.", false};
+    return {std::format("✓ Stripped tags from {} line(s).", changed), true};
 }
 
 std::optional<StyleForm> style_form(const Style &style) {
@@ -849,7 +1016,82 @@ Result<void> apply_editor_step(EditorDoc &doc, std::string_view step_json) {
             clear_forced(doc, line);
         return {};
     }
+    if (kind == "resample") {
+        if (!value.is_array() || value.size() != 2 || !value[0].is_number_integer() || !value[1].is_number_integer())
+            return std::unexpected(step_refused("\"resample\" takes a width and a height"));
+        return resample_script(doc, {value[0].get<int64_t>(), value[1].get<int64_t>()});
+    }
+    if (kind == "strip-tags" || kind == "restore-tags") {
+        if (!value.is_array())
+            return std::unexpected(step_refused(std::format("\"{}\" takes a list of lines' numbers", kind)));
+        std::vector<int64_t> lines;
+        for (const Json &line : value) {
+            if (!line.is_number_integer())
+                return std::unexpected(step_refused(std::format("\"{}\" takes a list of lines' numbers", kind)));
+            lines.push_back(line.get<int64_t>());
+        }
+        // (lines that have nothing to lose, or to get back, are no error: the window says how many had)
+        if (kind == "strip-tags")
+            strip_tags(doc, lines);
+        else
+            restore_tags(doc, lines);
+        return {};
+    }
+    if (kind == "line-style") {
+        if (!value.is_array() || value.size() != 2 || !value[0].is_number_integer() || !value[1].is_string())
+            return std::unexpected(step_refused("\"line-style\" takes a line's number and a style's name"));
+        if (!set_line_style(doc, value[0].get<int64_t>(), value[1].get<std::string>()))
+            return std::unexpected(step_refused(
+                std::format("line {} cannot have the style {}: the track has no such line or no such style",
+                            value[0].get<int64_t>(), value[1].get<std::string>())));
+        return {};
+    }
     return std::unexpected(step_refused(std::format("{} is no editor step", kind)));
+}
+
+std::string script_edits_json(const ScriptEdits &edits) {
+    if (edits.empty()) return {};
+    Json out = Json::object();
+    if (edits.resample) out["resample"] = Json::array({edits.resample->first, edits.resample->second});
+    if (!edits.stripped.empty()) out["stripped_lines"] = edits.stripped;
+    if (!edits.styles.empty()) {
+        Json styles = Json::object();
+        for (const auto &[line, style] : edits.styles) styles[std::to_string(line)] = style;
+        out["line_styles"] = std::move(styles);
+    }
+    return out.dump();
+}
+
+Result<ScriptEdits> script_edits_of(std::string_view json) {
+    const auto value = parsed(json);
+    if (!value || !(value->is_null() || value->is_object()))
+        return fail(Msg::StyleEditsRefused, "script edits that are no JSON object");
+    ScriptEdits edits;
+    if (value->is_null()) return edits;
+    const Json &v = *value;
+    if (v.contains("resample") && !v["resample"].is_null()) {
+        const Json &size = v["resample"];
+        if (!size.is_array() || size.size() != 2 || !size[0].is_number_integer() || !size[1].is_number_integer() ||
+            size[0].get<int64_t>() < 1 || size[1].get<int64_t>() < 1)
+            return fail(Msg::StyleEditsRefused, "a resample that is no width and height");
+        edits.resample = Size{size[0].get<int64_t>(), size[1].get<int64_t>()};
+    }
+    if (v.contains("stripped_lines") && v["stripped_lines"].is_array()) {
+        for (const Json &line : v["stripped_lines"])
+            if (line.is_number_integer()) edits.stripped.push_back(line.get<int64_t>());
+        edits.stripped = as_set(std::move(edits.stripped));
+    }
+    if (v.contains("line_styles") && v["line_styles"].is_object()) {
+        for (const auto &[line, style] : v["line_styles"].items()) {
+            int64_t number = 0;
+            const auto [end, error] = std::from_chars(line.data(), line.data() + line.size(), number);
+            if (error != std::errc() || end != line.data() + line.size() || !style.is_string()) continue;
+            std::erase_if(edits.styles, [&](const auto &one) { return one.first == number; });
+            edits.styles.emplace_back(number, style.get<std::string>());
+        }
+        std::sort(edits.styles.begin(), edits.styles.end());
+    }
+    return edits;
 }
 
 Result<void> apply_editor_steps(EditorDoc &doc, std::string_view steps_json) {
