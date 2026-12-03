@@ -406,6 +406,26 @@ window is 8d.
 The maintainer's order: get everything else ported and working together
 first, so the rewrite is nearly whole, then come back to these.
 
+- **mpv as the style editor's player** (maintainer, 2026-12-03: "wait on
+  that and just leave it for now, we'll come back to it later once we
+  have everything ported and rewritten"). The idea: the editor's preview
+  is a video player, and mpv (its library, drawn into the window through
+  OpenGL) would give it sound, smooth playback and a player's own
+  handling of colours; the Python app tried mpv for it once and went to
+  PyAV after trouble. What is known: mpv 0.40 and its runtime library
+  are on the machine (the development files are not: `libmpv-dev`); the
+  session is Wayland, so it has to be the render interface, not a window
+  handed over; mpv works in times, not frame numbers (a frame is reached
+  by its time from our index; one frame on is exact, one frame back is a
+  precise seek); the machine's mpv decodes with the machine's FFmpeg,
+  not the fork. Not known, to be tried in a small window outside the
+  repository before anything is decided: that it embeds and plays with
+  sound here; that a seek to a frame's time shows exactly that frame
+  (against our frame reader); that stepping is exact; that a style
+  change shows without a file being written. Until then the preview is
+  the frame reader with libass (part 8c), without sound, as the Python
+  preview is. (Aegisub, for what it is worth, is ffms2 with libass too,
+  with an audio player of its own.)
 - **A script's "YCbCr Matrix" in the preview** (found in the set-up's
   part 8c, 2026-12-03). A player converts a script's colours when the
   script says they were chosen on video of another matrix than the one
