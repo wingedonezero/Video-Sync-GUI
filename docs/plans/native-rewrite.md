@@ -1537,17 +1537,8 @@ a mistake or a doubtful choice. None is changed without a decision.
     row that is none). A signs track is no longer marked "to be
     configured" once it has one, also an empty one; its row still says
     "Needs Config" while the filter names no style.
-151. **A signs track is never checked against its source.** The queue's
-    check compares the source's styles with the list the row carries of
-    the styles it had (`original_style_list`), brings the list up to
-    date when styles are only gone, and warns when there are new ones;
-    it also says which of the filter's styles the source has not. But
-    nothing in the Python app ever writes that list (the set-up window
-    saves it as it finds it: empty), and without it the whole check,
-    the part about the filter's own styles included, is passed over.
-    Ported as it is: `check_layout` does all of it for a row that has
-    the list. For the maintainer: writing the list when a signs track's
-    filter is set would make the check run.
+151. (Was: a signs track is never checked against its source. Fixed
+    here on the maintainer's word, 2026-12-03: see "Fixed here".)
 152. **The check of style changes counts a style as there only when a
     line uses it**: changes for a style the file defines and no line
     uses are reported as "missing styles". For an OCR row the styles
@@ -1710,10 +1701,37 @@ happen": every batch's files are named 1.mkv, 2.mkv, ... or s1e1, ...).
   same job. Everything else a layout file holds is still the Python
   app's (`tests/test_layouts.py` compares the files without the id).
 
+**A signs track was never checked against the track it is made of**
+(found 2026-12-02 reading the queue's code, confirmed by a run of its
+check on a row as the set-up window makes one; maintainer, 2026-12-03:
+the signs track "is a phantom track until it's created for real, so the
+check really doesn't do anything different than the original one because
+it'd have to check the non generated one even if that main track it's
+made from isn't merged").
+
+- **What the Python app does.** The queue's check of a signs track
+  compares the styles of the track it is made of with the list the row
+  carries of the styles that track had when the filter was set up
+  (`original_style_list`): styles that are only gone bring the list up
+  to date, new styles are a warning, and the filter's own styles that
+  the track has not are named. But nothing in the app writes that list:
+  the set-up window saves it as it finds it, empty, and with an empty
+  list the check is passed over whole. A layout with a signs track
+  pasted onto an episode whose styles are named otherwise gives no
+  warning, and that episode's signs track comes out without its lines.
+- **Here.** When a signs track's filter is set (the editor's OK:
+  `set_style_edits`), the styles that the lines of its source track use
+  are written to the row. The check then runs as the Python code has it,
+  against the source track taken out of the job's file, whether or not
+  that track is itself in the output: when the layout is saved or
+  pasted, and when the jobs are listed
+  (`test_a_signs_track_is_checked_against_the_track_it_is_made_of`: two
+  episodes, the layout of the first pasted onto the second).
+
 **The style editor opened a second time on a row lost the first visit's
 style changes** (found 2026-12-02 reading the code, confirmed by a run:
-`reopened` in `tests/data/editor_rules.json`; to be confirmed by the
-maintainer).
+`reopened` in `tests/data/editor_rules.json`; put to the maintainer
+2026-12-02; no answer on it yet).
 
 - **What the Python app does.** At OK the editor saves its result over
   the file it was given, and the set-up window gives it that same file

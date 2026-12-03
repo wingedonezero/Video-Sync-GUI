@@ -20,7 +20,10 @@ files, and the "Configured ⚠️" mark in the window.
 Not the Python app's, on purpose (the plan, "Fixed here"): the editor
 opened a second time on a row keeps the first visit's style changes. The
 Python editor saves over the file it is then given again and takes that as
-the file's own: "reopened" shows what it hands back."""
+the file's own: "reopened" shows what it hands back. And a signs track
+keeps the styles its source has when its filter is set, so that the queue's
+check of it runs: the Python app never writes that list, and never checks
+a signs track."""
 
 import json
 import os
@@ -41,6 +44,8 @@ REFERENCE = json.loads(DATA.read_text(encoding="utf-8"))
 FORMS, SESSIONS, REOPENED, ROWS, PASTES, CHECKS, MEDIA_CHECKS = (REFERENCE[k] for k in ("forms", "sessions", "reopened", "rows", "pastes", "checks", "media_checks"))
 
 NO_SUCH_ROW, NOT_FOR_TYPE, STEP_REFUSED, EDITS_REFUSED = 578, 579, 595, 596
+# the styles the lines of edit_media's full.ass use, once it is a track of a Matroska file (sorted as Python sorts)
+USED_IN_FULL = sorted(["Default", "Signs", "OP Romaji", "Ünïcödé 字幕", "Missing Style"])
 
 
 @pytest.fixture(scope="module")
@@ -164,8 +169,8 @@ def test_a_layout_is_checked_as_the_python_queue_checks_it(native, index):
         assert got["saved_lists"] == [row.get("original_style_list", []) for row in want["saved"]]
 
 
-def test_a_signs_track_as_the_window_makes_it_is_not_checked():
-    """Python behaviour kept: the styles a signs track's source had are never written down, so its check has nothing to compare with."""
+def test_a_signs_track_as_the_python_window_makes_it_is_not_checked():
+    """What Python does (fixed here): the styles a signs track's source had are never written down, so its check has nothing to compare with."""
     made = next(case for case in CHECKS if case["name"] == "a signs track as the set-up window makes it")
     assert made["layout"]["enhanced_layout"][0]["filter_config"]["filter_styles"] == ["Signs", "Gone"] and made["issues"] == []
 
@@ -229,6 +234,7 @@ def test_a_rows_steps_are_saved_and_the_editor_opens_with_them_again(media, conf
     after = signs.one("layout")["layout"]["enhanced_layout"][2]
     assert after["filter_config"] == {"filter_mode": "include", "filter_styles": ["Signs", "OP Romaji"], "forced_include": [], "forced_exclude": [0]}
     assert "needs_configuration" not in after and after["is_generated"] is True
+    assert after["original_style_list"] == USED_IN_FULL  # the styles its source's lines use now: what the check compares with later
     assert signs.one("layout")["issues"] == []
 
 
@@ -288,9 +294,11 @@ def test_style_edits_through_the_set_up_steps_and_the_checks(media, config, tmp_
     signs = [{"add": ["Source 1", 0]}, {"signs": ["Source 2", 1]}, {"style-edits": [1, {"filter_config": {"filter_mode": "include", "filter_styles": ["Signs", "Gone"],
                                                                                                              "forced_include": [], "forced_exclude": []}}]}]
     made = vsg(config, *temp, "--steps", str(write(tmp_path / "signs.json", signs)), "setup", *sources)
-    assert made.one("layout")["issues"] == []  # no list, no check (Python behaviour kept)
+    # the filter set on a signs track writes the source's styles down, so the check runs at once: "Gone" is no style of it
+    assert [stripped(i) for i in made.one("layout")["issues"]] == ["Generated: '…': Filter styles not found in target file: Gone - Generated track may not filter any events"]
     file = Path(made.one("layout")["file"])
     held = json.loads(file.read_text(encoding="utf-8"))
+    assert held["enhanced_layout"][1]["original_style_list"] == USED_IN_FULL
     held["enhanced_layout"][1]["original_style_list"] = ["Default", "Signs"]
     file.write_text(json.dumps(held, indent=2, ensure_ascii=False), encoding="utf-8")
     want = next(case for case in MEDIA_CHECKS if case["name"] == "a signs track whose source has new styles")
@@ -302,6 +310,50 @@ def test_style_edits_through_the_set_up_steps_and_the_checks(media, config, tmp_
     file.write_text(json.dumps(held, indent=2, ensure_ascii=False), encoding="utf-8")
     assert vsg(config, *temp, "layout-states", *sources).one("layout_states")["jobs"][0]["issues"] == []
     assert json.loads(file.read_text(encoding="utf-8"))["enhanced_layout"][1]["original_style_list"] == sorted(["Default", "Signs", "OP Romaji", "Ünïcödé 字幕", "Missing Style"])
+
+
+def test_a_signs_track_is_checked_against_the_track_it_is_made_of(media, config, tmp_path):
+    """Fixed here (maintainer, 2026-12-03): a signs track is a mark until the job makes it, so its check is the source
+    track's, whether or not that track is itself in the output. Episode 1 is set up with a signs track alone; the layout
+    is pasted onto episode 2, whose subtitle track names the style "Sign" and has one more."""
+    other = edit_media.FULL_ASS.replace("Signs", "Sign").replace("Style: Unused,", "Style: Episode Title,").replace(
+        "Dialogue: 0,0:00:18.00,0:00:19.00,Default,", "Dialogue: 0,0:00:18.00,0:00:19.00,Episode Title,")
+    assert "Style: Sign," in other and ",Episode Title,," in other
+    parts = media / "parts"
+    (tmp_path / "other.ass").write_bytes(other.encode("utf-8"))
+    for folder in ("BD", "DVD"):
+        (tmp_path / folder).mkdir()
+    for episode in ("Ep 1.mkv", "Ep 2.mkv"):
+        os.link(media / "plain.mkv", tmp_path / "BD" / episode)
+    os.link(media / "subs.mkv", tmp_path / "DVD" / "Ep 1.mkv")
+    # episode 2: the same tracks, track for track, with the other script
+    made = subprocess.run(["mkvmerge", "-q", "-o", str(tmp_path / "DVD" / "Ep 2.mkv"), str(parts / "video.mkv"), "--language", "0:eng", str(tmp_path / "other.ass"),
+                           "--language", "0:ger", str(parts / "old.ssa"), "--language", "0:fre", str(parts / "plain.srt"), "--language", "0:jpn", str(parts / "web.vtt")],
+                          capture_output=True, text=True)
+    assert made.returncode in (0, 1), made.stdout
+    temp = ["--set", f"paths.temp_root={tmp_path / 'work'}"]
+    sources = [str(tmp_path / "BD"), str(tmp_path / "DVD")]
+    # only the signs track is taken: the track it is made of is not in the output
+    first = vsg(config, *temp, "--job", "1", "--steps", str(write(tmp_path / "setup.json", [{"add": ["Source 1", 0]}, {"signs": ["Source 2", 1]}])), "setup", *sources)
+    assert first.status == "ok", first.events[-3:]
+    assert [(r["source"], r["type"], r.get("is_generated", False)) for r in first.one("layout")["layout"]["enhanced_layout"]] == [("Source 1", "video", False),
+                                                                                                                              ("Source 2", "subtitles", True)]
+    signs = vsg(config, *temp, "--job", "1", "--row", "1", "--steps", str(write(tmp_path / "signs.json", [{"filter-mode": "include"}, {"filter-styles": ["Signs"]}])),
+                "edit-row", *sources)
+    assert signs.status == "ok", signs.events[-3:]
+    assert signs.one("layout")["issues"] == [] and signs.one("layout")["layout"]["enhanced_layout"][1]["original_style_list"] == USED_IN_FULL
+    pasted = vsg(config, *temp, "--from", "1", "layout-paste", *sources)
+    assert pasted.status == "ok", pasted.events[-3:]
+    want = ["Generated: '…': Filter styles not found in target file: Signs - Generated track may not filter any events",
+            "Generated: '…': Style set mismatch (Missing: Signs; Extra: Episode Title, Sign)"]
+    assert [stripped(i) for i in pasted.one("layout")["issues"]] == want
+    states = vsg(config, *temp, "layout-states", *sources).one("layout_states")["jobs"]
+    assert [(job["name"], [stripped(i) for i in job["issues"]]) for job in states] == [("Ep 1.mkv", []), ("Ep 2.mkv", want)]
+    # the filter set again on episode 2 itself: its own styles are written down, and it fits
+    again = vsg(config, *temp, "--job", "2", "--row", "1", "--steps", str(write(tmp_path / "again.json", [{"filter-styles": ["Sign"]}])), "edit-row", *sources)
+    assert again.one("layout")["issues"] == []
+    assert again.one("layout")["layout"]["enhanced_layout"][1]["original_style_list"] == sorted(["Default", "Sign", "OP Romaji", "Ünïcödé 字幕", "Missing Style", "Episode Title"])
+    assert vsg(config, *temp, "layout-states", *sources).one("layout_states")["jobs"][1]["issues"] == []
 
 
 def test_the_window_marks_a_job_whose_layout_no_longer_fits(media, tmp_path):

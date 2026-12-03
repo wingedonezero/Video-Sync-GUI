@@ -241,11 +241,18 @@ Result<EditRequest> edit_request(const Setup &setup, size_t row);
 // holds it (JSON; empty for none).
 struct StyleEdits {
     JsonText style_patch, font_replacements, filter_config;
+    // The styles the track's lines use, as the editor had them (empty: not
+    // known). A signs track keeps them with its filter: they are what the
+    // queue's check compares the source's styles with later (another
+    // episode the layout is pasted onto, a file that was changed).
+    std::vector<std::string> styles_in_use;
 };
 // OK: the style changes and the font replacements are the row's from now
 // on (none: the row has none); a filter is the row's when there is one
 // (none leaves the row's as it is), and a signs track is then no longer
-// marked as still to be configured. A subtitle row only.
+// marked as still to be configured, and carries the styles its source has
+// now (the Python app never writes that list, so its check of a signs track
+// never runs: the plan, "Fixed here"). A subtitle row only.
 Result<void> set_style_edits(Setup &setup, size_t row, const StyleEdits &edits);
 // "Copy Style Edits": the row's style changes and font replacements, kept
 // in the set-up. The answer is what the window says; a row that has

@@ -353,7 +353,9 @@ Result<void> set_style_edits(Setup &setup, size_t row, const StyleEdits &edits) 
     item.font_replacements = fonts ? fonts->dump() : JsonText();
     if (filter) {
         item.filter_config = filter->dump();
-        // a signs track is no longer marked as still to be configured
+        // a signs track is no longer marked as still to be configured, and keeps the styles its source has now
+        if (item.is_generated && !edits.styles_in_use.empty())
+            item.original_style_list = sorted_names(edits.styles_in_use);
         if (item.is_generated) {
             if (auto extra = record_of(item.extra); extra && extra->contains("needs_configuration")) {
                 extra->erase("needs_configuration");
@@ -1010,8 +1012,17 @@ Result<void> apply_step(Setup &setup, std::string_view step_json, const StepTool
         const auto text_at = [&](const char *key) {
             return to[1].contains(key) && !to[1][key].is_null() ? to[1][key].dump() : JsonText();
         };
-        return set_style_edits(setup, *row,
-                               {text_at("style_patch"), text_at("font_replacements"), text_at("filter_config")});
+        StyleEdits edits{text_at("style_patch"), text_at("font_replacements"), text_at("filter_config"), {}};
+        // (a signs track: the styles of the track it is made of, read where the tools are)
+        if (*row < setup.rows.size() && setup.rows[*row].is_generated && tools.styles) {
+            const LayoutItem &item = setup.rows[*row];
+            edits.styles_in_use =
+                tools
+                    .styles(item.original_path,
+                            item.source == "External" ? std::nullopt : std::optional<int64_t>(item.id))
+                    .used;
+        }
+        return set_style_edits(setup, *row, edits);
     }
     if (what == "copy-style-edits" || what == "paste-style-edits") {
         const auto row = row_of(to);

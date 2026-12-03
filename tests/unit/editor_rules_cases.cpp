@@ -161,7 +161,7 @@ int run_editor_rules_cases(const char *path) {
         setup.rows.push_back(item_of(c["before"]));
         if (c["accepted"].get<bool>()) {
             const auto done = jobs::set_style_edits(
-                setup, 0, {c["style_patch"].dump(), c["font_replacements"].dump(), c["filter_config"].dump()});
+                setup, 0, {c["style_patch"].dump(), c["font_replacements"].dump(), c["filter_config"].dump(), {}});
             if (!done) {
                 out["rows"].push_back({{"error", done.error().text}});
                 continue;

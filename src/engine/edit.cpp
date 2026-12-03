@@ -220,10 +220,10 @@ Status Engine::edit_row_sources(const std::vector<std::string> &paths, int64_t n
         return failed(ready.error());
     }
     // OK: the editor's result onto the row, and the layout saved
-    if (auto put =
-            jobs::set_style_edits(*setup, row, {ready->style_patch, ready->font_replacements, ready->filter_config});
-        !put)
-        return failed(put.error());
+    // (with the styles the track's lines use: a signs track keeps them, for the queue's check)
+    jobs::StyleEdits edits{ready->style_patch, ready->font_replacements, ready->filter_config, {}};
+    for (const auto &[name, count] : ready->doc.data.style_counts()) edits.styles_in_use.push_back(name);
+    if (auto put = jobs::set_style_edits(*setup, row, edits); !put) return failed(put.error());
     const bool saved = save_setup(*job, *setup);
     ready->saved = saved;
     send(std::move(*ready));
