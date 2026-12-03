@@ -118,6 +118,11 @@ class Engine {
     Status layout_remove_sources(const std::vector<std::string> &paths);
     // from, onto: jobs of the batch counted from 1; onto empty: every other job.
     Status layout_paste_sources(const std::vector<std::string> &paths, int64_t from, const std::vector<int64_t> &onto);
+    // Subtitle files that are in no source, to be taken into a set-up: each
+    // is looked at with ffprobe; one with a subtitle stream is a track
+    // ("External", track 0 of its file), one without is a warning. An
+    // EventExternalSubtitles.
+    Status external_subtitles(const std::vector<std::string> &files);
     // The saved track names (jobs/track_names.h), kept beside the settings file:
     // "list" (all, sorted as they are shown), "find" (those that hold the
     // text first), "add" (first), "rename" (first to second), "remove"

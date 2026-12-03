@@ -119,8 +119,9 @@ src/jobs/    which files make a job (a file: one job; a folder: a batch,
              job's layout (its id, its file, the check that two jobs'
              tracks are the same, a paste onto another job) and the rules
              of its set-up (which tracks go into the output and what is
-             ticked on each, a track's settings, a source's settings; the
-             steps of a set-up as a file), the saved track names
+             ticked on each, a track's settings, a source's settings,
+             subtitle files that are in no source, signs tracks; the steps
+             of a set-up as a file), the saved track names
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
              source separation with it, the descriptors of pictures for

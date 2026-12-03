@@ -44,6 +44,8 @@ class EngineHost : public QObject {
                         const std::vector<size_t> &onto);
     // the saved track names: the list, or a name added, renamed, removed
     void runTrackNames(const QString &action, const QString &first, const QString &second);
+    // subtitle files that are in no source, looked at to be taken into a set-up
+    void runExternalSubtitles(const QStringList &files);
 
   public Q_SLOTS:
     void start(); // reads the settings; ready() when the engine can take commands

@@ -159,6 +159,9 @@ class MainWindow : public QMainWindow {
     std::optional<vsg::EventJobs> foundJobs_;
     std::optional<vsg::EventSetup> openedSetup_; // the set-up asked for, until its window opens
     bool setupAsked_ = false;                    // a set-up was asked of the engine and has not come yet
+    // subtitle files asked of the engine for the open set-up: how many, and those it found to be such
+    int externalAsked_ = 0;
+    std::vector<vsg::media::ListedTrack> externalFound_;
     // a job's layout, copied to be pasted onto others of its batch; and the copy or paste the engine is at
     std::optional<vsg::jobs::LayoutData> copied_;
     QString copiedFrom_;

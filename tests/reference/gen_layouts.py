@@ -32,6 +32,12 @@ analyze_media.py, with the programs of dist/debug first on PATH).
                controls are set as a user sets them, OK.
   track_names  vsg_core/track_names.py: the saved names' list built up and
                changed, the file after each step, the search, files as found
+  externals    the window's "Add External Subtitle(s)..." on made subtitle
+               files (looked at with the ffprobe of dist/debug): the track it
+               lists for each, or what it says; with ffprobe's own answer.
+               In the set-ups the steps "external", "sync-to" and "signs" are
+               the window's own: the file added, the row's "Sync to" list,
+               "Create Signs Track..." on a text subtitle track.
   source_settings  Python's source settings window (SourceSettingsDialog):
                the audio tracks it offers for a source and what it opens
                with. In the set-ups a "source-settings" step is that window
@@ -55,6 +61,8 @@ the native answer is another:
 
 import copy
 import json
+import subprocess
+import types
 import os
 import random
 import shutil
@@ -79,8 +87,13 @@ from vsg_qt.track_names_dialog import TrackNamesDialog  # noqa: E402
 from vsg_qt.track_settings_dialog import TrackSettingsDialog  # noqa: E402
 from vsg_qt.track_widget import ui as track_widget_ui  # noqa: E402
 from vsg_core.track_names import TrackNamesManager  # noqa: E402
+from vsg_core.models.settings import AppSettings  # noqa: E402
 
 WORK = ROOT / "build" / "reference-work" / "layouts"
+# Subtitle files that are in no source, for the window's "Add External Subtitle(s)...": made by make_subs().
+SUBS = WORK / "subs"
+# ours first, as the native app runs its own ffprobe (the window looks at an external subtitle file with it)
+os.environ["PATH"] = str(ROOT / "dist" / "debug") + os.pathsep + os.environ["PATH"]
 APP = QApplication.instance() or QApplication([])
 RNG = random.Random(20261202)
 
@@ -218,6 +231,54 @@ class DrivenSettings(track_widget_ui.TrackSettingsDialog):
 track_widget_ui.TrackSettingsDialog = DrivenSettings  # the row opens this one
 
 
+# The window's settings (it makes a tool runner of them to look at an external subtitle file), and what it says.
+CONFIG = types.SimpleNamespace(settings=AppSettings())
+SAID: list[str] = []
+
+ASS_TEXT = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 640
+PlayResY: 480
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,28,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,Hello.
+"""
+SUB_FILES = {
+    "a.srt": "1\n00:00:01,000 --> 00:00:03,000\nHello.\n",
+    "b.ass": ASS_TEXT,
+    "Näme with spaces.srt": "1\n00:00:01,000 --> 00:00:02,000\nSecond file.\n",
+    "c.vtt": "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello.\n",
+    "old.ssa": "[Script Info]\nScriptType: v4.00\n\n[V4 Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, TertiaryColour, "
+               "BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, AlphaLevel, Encoding\n"
+               "Style: Default,Arial,20,16777215,65535,65535,0,0,0,1,1,1,2,10,10,10,0,1\n\n[Events]\n"
+               "Format: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: Marked=0,0:00:01.00,0:00:03.00,Default,,0,0,0,,Hi.\n",
+    "empty.srt": "",
+    "notes.txt": "These are notes, not subtitles.\n" * 20,
+}
+
+
+def make_subs() -> None:
+    SUBS.mkdir(parents=True)
+    for name, text in SUB_FILES.items():
+        (SUBS / name).write_text(text, encoding="utf-8")
+
+
+def sub(name: str) -> str:
+    return str(SUBS / name)
+
+
+def ffprobe_says(file: str) -> str:
+    """What ffprobe prints for the question the window asks of an external subtitle file ("" when it fails)."""
+    done = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "s:0", "-show_entries",
+                           "stream=codec_name,codec_long_name,codec_type:stream_tags=language", "-of", "json", file], capture_output=True, text=True)
+    return done.stdout if done.returncode == 0 else ""
+
+
 class DrivenSource(source_settings_module.SourceSettingsDialog):
     """The source settings window with a user's hands on it: it sets what `pending` names instead of waiting."""
 
@@ -276,7 +337,8 @@ def widgets_of(dialog: ManualSelectionDialog) -> list:
 def shown(dialog: ManualSelectionDialog) -> list:
     """The rows as the window shows them: which track, and the three boxes."""
     return [[w.track_data.get("source"), w.track_type, w.track_data.get("id"), w.cb_default.isChecked(),
-             w.cb_forced.isChecked() if w.track_type == "subtitles" else False, w.cb_name.isChecked()] for w in widgets_of(dialog)]
+             w.cb_forced.isChecked() if w.track_type == "subtitles" else False, w.cb_name.isChecked(),
+             None if w.sync_to_combo.isHidden() else w.sync_to_combo.currentData(), bool(w.track_data.get("is_generated"))] for w in widgets_of(dialog)]
 
 
 def default_click_is_as_native(dialog: ManualSelectionDialog, row: int) -> bool:
@@ -303,10 +365,41 @@ def do_step(dialog: ManualSelectionDialog, step: dict) -> bool:
     if what == "add":
         source, tid = to
         lst = dialog.source_lists.get(source)
-        item = next((lst.item(i) for i in range(lst.count()) if lst.item(i).data(Qt.ItemDataRole.UserRole)["id"] == tid), None) if lst else None
+        if source == "External":  # a file of the external list, by its place there (each is track 0 of its own file)
+            item = dialog.external_list.item(tid) if 0 <= tid < dialog.external_list.count() else None
+        else:
+            item = next((lst.item(i) for i in range(lst.count()) if lst.item(i).data(Qt.ItemDataRole.UserRole)["id"] == tid), None) if lst else None
         if item is None or not (item.flags() & Qt.ItemFlag.ItemIsEnabled):
             return False
         dialog._on_double_clicked_source(item)
+    elif what == "external":
+        # "Add External Subtitle(s)...": the file picked, the window looks at it with ffprobe and lists it (or says why not)
+        before = dialog.external_list.count()
+        dialog_ui.QFileDialog.getOpenFileNames = staticmethod(lambda *a, **k: ([to], ""))
+        dialog._add_external_subtitles()
+        if dialog.external_list.count() == before:
+            return False
+    elif what == "sync-to":
+        row, source = to
+        if not 0 <= row < len(rows) or rows[row].sync_to_combo.isHidden():
+            return False  # the list is shown for an external subtitle only
+        index = rows[row].sync_to_combo.findData(source)
+        if index < 0:
+            return False
+        rows[row].sync_to_combo.setCurrentIndex(index)
+    elif what == "signs":
+        source, tid = to
+        if source == "External":
+            item = dialog.external_list.item(tid) if 0 <= tid < dialog.external_list.count() else None
+        else:
+            lst = dialog.source_lists.get(source)
+            item = next((lst.item(i) for i in range(lst.count()) if lst.item(i).data(Qt.ItemDataRole.UserRole)["id"] == tid), None) if lst else None
+        track = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+        # the menu has "Create Signs Track..." for a text subtitle track only (SourceList._show_context_menu)
+        if track is None or track.get("type") != "subtitles" or track.get("codec_id", "").upper() not in ("S_TEXT/UTF8", "S_TEXT/ASS", "S_TEXT/SSA"):
+            return False
+        dialog_ui.QMessageBox.information = staticmethod(lambda *a, **k: None)  # (the window tells of it in a message box)
+        dialog._create_generated_track(track)
     elif what in ("default", "forced", "name", "remove"):
         if not 0 <= to < len(rows):
             return False
@@ -377,7 +470,7 @@ def run_setup(manager: JobLayoutManager, name: str, info: dict, steps: list, sav
     manager.delete_layout(job_id)
     logic = JobQueueLogic.__new__(JobQueueLogic)
     previous = logic._convert_enhanced_to_dialog_format(copy.deepcopy(saved["enhanced_layout"])) if saved else []
-    dialog = ManualSelectionDialog(copy.deepcopy(info), config=None, log_callback=lambda message: None, previous_layout=previous,
+    dialog = ManualSelectionDialog(copy.deepcopy(info), config=CONFIG, log_callback=SAID.append, previous_layout=previous,
                                    previous_attachment_sources=saved.get("attachment_sources", []) if saved else [],
                                    previous_source_settings=copy.deepcopy(saved.get("source_settings", {})) if saved else {},
                                    previous_chapter_source=saved.get("chapter_source", "Source 1") if saved else "Source 1")
@@ -419,7 +512,7 @@ def every(info: dict) -> list:
 def random_steps(info: dict, count: int) -> list:
     """Steps picked at random, each one that the Python window does as a click plainly means (the others are python_defects)."""
     PROBES.clear()
-    dialog = ManualSelectionDialog(copy.deepcopy(info), config=None, log_callback=lambda message: None)
+    dialog = ManualSelectionDialog(copy.deepcopy(info), config=CONFIG, log_callback=SAID.append)
     dialog.show()
     APP.processEvents()
     steps = []
@@ -427,7 +520,16 @@ def random_steps(info: dict, count: int) -> list:
     for _ in range(count):
         rows = widgets_of(dialog)
         kind = RNG.choice(["add"] * 5 + ["default", "default", "forced", "forced", "name", "move", "move", "remove", "options", "attachments", "source-settings"])
-        if kind == "add" and takeable:
+        externals = dialog.external_list.count()
+        if kind == "add" and RNG.random() < 0.08:
+            step = {"external": sub(RNG.choice(list(SUB_FILES)))}
+        elif kind == "add" and externals and RNG.random() < 0.25:
+            step = {"add": ["External", RNG.randrange(externals + 1)]}
+        elif kind == "add" and RNG.random() < 0.12:
+            step = {"signs": RNG.choice(takeable + ([["External", RNG.randrange(externals)]] if externals else []))}
+        elif kind == "name" and rows and RNG.random() < 0.4:
+            step = {"sync-to": [RNG.randrange(len(rows)), RNG.choice(list(info) + ["Source 9"])]}
+        elif kind == "add" and takeable:
             step = {"add": RNG.choice(takeable)}
         elif kind in ("default", "forced", "name", "remove") and rows:
             row = RNG.randrange(len(rows))
@@ -573,6 +675,33 @@ def setup_cases(manager: JobLayoutManager) -> list[dict]:
         {"source-settings": {"source": "Source 2", "reset": True}}, {"source-settings": {"source": "Source 3", "reset": True, "correlation_source_track": 0}},
         {"clear-source-settings": "Source 1"}, {"clear-source-settings": "Source 1"}, {"clear-source-settings": "Source 2"}])
 
+    # ---- subtitle files that are in no source; tracks made of another's lines ----
+    case("external subtitles: files added and taken", base, every(base) + [
+        {"external": sub("a.srt")}, {"external": sub("b.ass")}, {"external": sub("Näme with spaces.srt")}, {"external": sub("old.ssa")},
+        {"add": ["External", 0]}, {"add": ["External", 1]}, {"add": ["External", 1]}, {"add": ["External", 2]}, {"add": ["External", 3]},
+        {"sync-to": [10, "Source 2"]}, {"sync-to": [11, "Source 3"]}, {"sync-to": [11, "Source 1"]}, {"sync-to": [12, "Source 2"]},
+        {"default": 9}, {"forced": 12}, {"name": 10}, {"move": [9, -1]}])
+    case("external subtitles: what cannot be done", base, every(base) + [
+        {"external": sub("notes.txt")}, {"external": sub("empty.srt")}, {"external": sub("missing.srt")}, {"add": ["External", 0]},
+        {"external": sub("a.srt")}, {"add": ["External", 1]}, {"add": ["External", -1]}, {"add": ["External", 0]},
+        {"sync-to": [3, "Source 2"]}, {"sync-to": [1, "Source 2"]}, {"sync-to": [9, "Source 9"]}, {"sync-to": [30, "Source 2"]}])
+    case("external subtitles: a file of another kind (WebVTT)", base, [{"external": sub("c.vtt")}, {"add": ["External", 0]}, {"add": ["Source 1", 1]}])
+    case("external subtitles: their track settings", base, every(base) + [
+        {"external": sub("a.srt")}, {"external": sub("b.ass")}, {"add": ["External", 0]}, {"add": ["External", 1]},
+        {"options": [9, {"convert_to_ass": True, "custom_lang": "eng", "custom_name": "Extra"}]}, {"options": [10, {"rescale": True, "size_multiplier": 1.2}]},
+        {"options": [10, {"convert_to_ass": True}]}, {"options": [9, {"perform_ocr": True}]}])
+    case("only an external subtitle taken", base, [{"external": sub("b.ass")}, {"add": ["External", 0]}])
+    case("signs tracks", base, every(base) + [
+        {"signs": ["Source 1", 3]}, {"signs": ["Source 1", 4]}, {"signs": ["Source 1", 3]},
+        {"default": 9}, {"forced": 10}, {"name": 9}, {"options": [9, {"rescale": True, "custom_name": "Signs"}]}, {"move": [11, -1]}])
+    case("signs tracks: what cannot be done", base, every(base) + [
+        {"signs": ["Source 1", 1]}, {"signs": ["Source 1", 0]}, {"signs": ["Source 2", 2]}, {"signs": ["Source 2", 3]}, {"signs": ["Source 1", 9]},
+        {"signs": ["Source 7", 0]}, {"signs": ["External", 0]}])
+    case("a signs track of an external subtitle", base, every(base) + [
+        {"external": sub("b.ass")}, {"external": sub("c.vtt")}, {"signs": ["External", 0]}, {"signs": ["External", 1]}, {"add": ["External", 0]},
+        {"sync-to": [9, "Source 2"]}, {"sync-to": [10, "Source 3"]}])
+    case("a signs track without the track it is made of", base, [{"add": ["Source 1", 1]}, {"signs": ["Source 1", 3]}])
+
     empty_source = info_of(("Source 1", [("video", "V_MPEG4/ISO/AVC"), ("audio", "A_AC3", "jpn")]), ("Source 2", []))
     case("a source with no track", empty_source, every(empty_source) + [{"attachments": ["Source 2"]}, {"chapters": "Source 2"}])
     many = info_of(*[(f"Source {n}", [("audio", "A_AC3", "eng"), ("subtitles", "S_TEXT/ASS", "eng")]) for n in (1, 2, 10, 3)])
@@ -673,6 +802,14 @@ def setup_cases(manager: JobLayoutManager) -> list[dict]:
         del saved["attachment_sources"], saved["source_settings"], saved["chapter_source"]
     case("reopened: a file with only what a layout must hold", base, [], saved=edited(lean), probes=good)
 
+    # what the window saved with external subtitles and signs tracks in it, opened again
+    for name in ("external subtitles: files added and taken", "signs tracks", "a signs track of an external subtitle",
+                 "a signs track without the track it is made of"):
+        saved = next(c for c in cases if c["name"] == name)["file"]
+        case(f"reopened: {name}", base, [], saved=saved, probes=good)
+        case(f"reopened and gone on with: {name}", base, [{"signs": ["Source 1", 4]}, {"external": sub("a.srt")}, {"add": ["External", 0]}, {"name": 1}],
+             saved=saved, probes=good)
+
     for n in range(25):
         info = random_info(RNG.randint(1, 3))
         first = run_setup(manager, "", info, random_steps(info, RNG.randint(6, 30)))["file"]
@@ -695,7 +832,7 @@ def defect_cases() -> list[dict]:
 
     def run(name: str, steps: list, act) -> None:
         PROBES.clear()
-        dialog = ManualSelectionDialog(copy.deepcopy(base), config=None, log_callback=lambda message: None)
+        dialog = ManualSelectionDialog(copy.deepcopy(base), config=CONFIG, log_callback=SAID.append)
         dialog.show()
         APP.processEvents()
         for step in every(base):
@@ -781,6 +918,8 @@ def paste_cases(manager: JobLayoutManager, setups: list[dict]) -> list[dict]:
     external = copy.deepcopy(full)
     external["enhanced_layout"].append(dict(EXTERNAL_ROW))
     paste("an external subtitle keeps its file", external, base)
+    for name in ("external subtitles: files added and taken", "signs tracks", "a signs track of an external subtitle"):
+        paste(f"{name}, pasted", by_name[name]["file"], base)
     lean = copy.deepcopy(full)
     del lean["source_settings"], lean["chapter_source"]
     paste("a copied layout without source settings and chapter source", lean, base)
@@ -931,6 +1070,21 @@ def source_settings_cases() -> list[dict]:
     return out
 
 
+def external_cases() -> list[dict]:
+    """Every made file handed to the window's "Add External Subtitle(s)...": the track it lists for it, or what it says."""
+    out = []
+    for name in [*SUB_FILES, "missing.srt"]:
+        SAID.clear()
+        dialog = ManualSelectionDialog(info_of(*BASE), config=CONFIG, log_callback=SAID.append)
+        dialog_ui.QFileDialog.getOpenFileNames = staticmethod(lambda *a, _f=sub(name), **k: ([_f], ""))
+        dialog._add_external_subtitles()
+        listed = [dialog.external_list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(dialog.external_list.count())]
+        out.append({"file": sub(name), "ffprobe": ffprobe_says(sub(name)), "track": listed[0] if listed else None,
+                    "said": [line for line in SAID if line.startswith(("[WARN]", "[ERROR]"))], "group_shown": not dialog.ext_group.isHidden()})
+        dialog.deleteLater()
+    return out
+
+
 def track_names_cases() -> dict:
     """vsg_core/track_names.py on a list that is built up and changed, the file after each step; the window's search; files as they may be found."""
     folder = WORK / "names"
@@ -985,7 +1139,6 @@ def media_cases(manager: JobLayoutManager) -> list[dict]:
     from vsg_core.models.settings import AppSettings
 
     # ours first, as the native app runs its own ffprobe
-    os.environ["PATH"] = str(ROOT / "dist" / "debug") + os.pathsep + os.environ["PATH"]
     media = WORK / "media"
     analyze_media.build(media, ROOT / "dist" / "debug" / "ffmpeg")
     runner = CommandRunner(AppSettings(), lambda message: None)
@@ -1006,14 +1159,16 @@ def media_cases(manager: JobLayoutManager) -> list[dict]:
 def main() -> None:
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True)
+    make_subs()
     manager = JobLayoutManager(str(WORK), log_callback=lambda message: None)
     setups = setup_cases(manager)
     data = {"job_ids": job_id_cases(manager), "signatures": signature_cases(manager), "setups": setups, "python_defects": defect_cases(),
             "pastes": paste_cases(manager, setups), "refusals": refusal_cases(setups), "chapters": chapter_cases(), "media": media_cases(manager),
             "track_settings": track_settings_cases(), "track_names": track_names_cases(),
-            "source_settings": source_settings_cases()}
+            "source_settings": source_settings_cases(), "externals": external_cases()}
     out = ROOT / "tests" / "data" / "layouts.json"
-    out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    # (the made subtitle files' folder is this machine's: written as {SUBS})
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=1).replace(str(SUBS), "{SUBS}") + "\n", encoding="utf-8")
     saved = sum(1 for c in setups if c["file"] is not None)
     print(f"{out}: {len(data['job_ids'])} job ids, {len(data['signatures'])} signatures, {len(setups)} set-ups ({saved} saved), "
           f"{len(data['pastes'])} pastes ({sum(1 for p in data['pastes'] if p['compatible'])} done), {len(data['refusals'])} files read, "

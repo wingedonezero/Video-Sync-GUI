@@ -11,8 +11,10 @@
 //
 // A row's "Settings..." opens the track's settings (TrackSettingsDialog), a
 // right click on a source its correlation settings (SourceSettingsDialog).
-// What opens other windows that are not built yet (the style editor,
-// external subtitles, signs tracks) is here already, switched off.
+// "Add External Subtitle(s)..." lists subtitle files that are in no source
+// (the engine looks at them), and a text subtitle track's menu makes a signs
+// track of it. What opens the style editor, which is not built yet, is here
+// already, switched off: a signs track's styles are chosen there.
 
 #ifndef VSG_GUI_SETUPDIALOG_H
 #define VSG_GUI_SETUPDIALOG_H
@@ -44,6 +46,9 @@ class SetupDialog : public QDialog {
     const vsg::jobs::Job &job() const { return job_; }
     const vsg::jobs::Setup &setup() const { return setup_; }
 
+    // The subtitle files the engine found to be such, of those asked for: listed to be taken.
+    void addExternal(const std::vector<vsg::media::ListedTrack> &tracks, int asked);
+
     // While the engine saves the layout the window cannot be sent again.
     void setBusy(bool busy);
 
@@ -54,6 +59,8 @@ class SetupDialog : public QDialog {
   Q_SIGNALS:
     // OK was pressed: the set-up is to be saved as the job's layout.
     void saveRequested();
+    // "Add External Subtitle(s)...": these files are to be looked at (the answer comes to addExternal)
+    void externalRequested(const QStringList &files);
 
   protected:
     void keyPressEvent(QKeyEvent *event) override;
@@ -77,6 +84,9 @@ class SetupDialog : public QDialog {
     void attachmentsClicked();
     void chaptersPicked(int index);
     void openTrackSettings(int row);
+    void fillExternal();
+    void makeSigns(const QString &source, qlonglong id);            // "Create Signs Track..."
+    QMenu *trackMenu(const QString &source, QListWidgetItem *item); // a listed track's own menu (none for most)
 
     vsg::jobs::Job job_;
     vsg::jobs::Setup setup_;
@@ -87,6 +97,8 @@ class SetupDialog : public QDialog {
     QList<QGroupBox *> sourceBoxes_;
     QHash<QString, QListWidget *> sourceLists_;
     QPushButton *addExternal_ = nullptr;
+    QGroupBox *externalBox_ = nullptr; // shown once a file was added
+    QListWidget *externalList_ = nullptr;
     QListWidget *rows_ = nullptr;
     QList<Row *> rowWidgets_;
     QHash<QString, QCheckBox *> attachments_;

@@ -96,6 +96,12 @@ void EngineHost::runTrackNames(const QString &action, const QString &first, cons
     engine_->track_names(action.toStdString(), first.toStdString(), second.toStdString());
 }
 
+void EngineHost::runExternalSubtitles(const QStringList &files) {
+    std::vector<std::string> paths;
+    for (const QString &file : files) paths.push_back(file.toStdString());
+    engine_->external_subtitles(paths);
+}
+
 void EngineHost::storeSetting(const QString &name, const QString &value) {
     engine_->store_setting(name.toStdString(), value.toStdString());
 }

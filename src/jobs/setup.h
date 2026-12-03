@@ -16,7 +16,9 @@
 #ifndef VSG_JOBS_SETUP_H
 #define VSG_JOBS_SETUP_H
 
+#include <atomic>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -24,6 +26,7 @@
 
 #include "base/error.h"
 #include "jobs/layout.h"
+#include "media/run_tool.h"
 
 namespace vsg::jobs {
 
@@ -82,6 +85,8 @@ struct Setup {
     std::string chapter_source = "Source 1";
     std::vector<ChapterChoice> chapter_choices; // every source in the window's order, then "None"
     std::vector<SourceSettings> source_settings;
+    // subtitle files that are in no source, added to be taken ("External"); each is its own track, numbered 0
+    std::vector<media::ListedTrack> external;
     bool from_saved = false; // the rows are a saved layout's
 };
 
@@ -92,7 +97,39 @@ struct Setup {
 Setup open_setup(TrackInfo tracks, const LayoutData *saved, std::vector<ChapterChoice> chapter_choices);
 
 // What a user does. A row is counted from 0.
+// A source's track by its id; for "External" the number is the file's place
+// among the files added (each of them is track 0 of its own file).
 Result<void> add_track(Setup &setup, std::string_view source, int64_t id);
+
+// ---- subtitle files that are in no source (the Python window's "Add
+// External Subtitle(s)...": _add_external_subtitles) ----
+
+// A subtitle file as a track to take, from what ffprobe says of its first
+// subtitle stream (-select_streams s:0 -show_entries
+// stream=codec_name,codec_long_name,codec_type:stream_tags=language -of
+// json; empty: ffprobe failed or said nothing). Refused, with the Python
+// app's words, when the file has no subtitle stream.
+Result<media::ListedTrack> external_track(const std::string &file, std::string_view ffprobe_json);
+// The same, ffprobe run on the file.
+Result<media::ListedTrack> probe_external_subtitle(const std::string &file, const std::string &ffprobe,
+                                                   const media::ToolLogOptions &log,
+                                                   const std::atomic<bool> *cancel = nullptr);
+// The file among those to take from (the same file twice is two entries).
+void add_external(Setup &setup, media::ListedTrack track);
+// The sources an external subtitle can be timed to: what is shown, and the
+// source. "Default (Source 1)" first.
+std::vector<std::pair<std::string, std::string>> sync_to_choices(const Setup &setup);
+// A row's "Sync to Source": for an external subtitle only.
+Result<void> set_sync_to(Setup &setup, size_t row, std::string_view source);
+
+// ---- a track made of another's lines ("Create Signs Track...") ----
+
+// A second row for a text subtitle track (SRT, ASS, SSA), marked as made of
+// it and as still to be configured: which of its styles it keeps is chosen
+// in the style editor. Same numbering as add_track.
+Result<void> add_generated_track(Setup &setup, std::string_view source, int64_t id);
+// Can a signs track be made of such a track: a text subtitle track (SRT, ASS, SSA).
+bool can_make_signs(std::string_view type, std::string_view codec_id);
 Result<void> click_default(Setup &setup, size_t row);    // tick: the only Default of its type; untick: none
 Result<void> click_forced(Setup &setup, size_t row);     // subtitles; tick: the only Forced
 Result<void> click_name(Setup &setup, size_t row);       // keep the track's name
@@ -194,10 +231,17 @@ Result<LayoutData> finish(const Setup &setup, const Job &job);
 //                                   the source's settings window opened, these
 //                                   changed ("reset": true first presses Reset), OK
 //   {"clear-source-settings": "Source 2"}
+//   {"external": "/subs/extra.srt"}  a subtitle file added to take from
+//   {"add": ["External", 0]}         ... and taken: the first file added
+//   {"sync-to": [5, "Source 2"]}     row 5, an external subtitle, timed to Source 2
+//   {"signs": ["Source 1", 3]}       a signs track made of that text subtitle track
 // One step, and all of a file's in order: the first that is refused ends it
 // (its number, from 1, is in the error's text).
-Result<void> apply_step(Setup &setup, std::string_view step_json);
-Result<void> apply_steps(Setup &setup, std::string_view steps_json);
+// probe: a subtitle file looked at (probe_external_subtitle with the tools
+// in use), for the step that adds one; without it that step is refused.
+using ExternalProbe = std::function<Result<media::ListedTrack>(const std::string &file)>;
+Result<void> apply_step(Setup &setup, std::string_view step_json, const ExternalProbe &probe = nullptr);
+Result<void> apply_steps(Setup &setup, std::string_view steps_json, const ExternalProbe &probe = nullptr);
 
 } // namespace vsg::jobs
 

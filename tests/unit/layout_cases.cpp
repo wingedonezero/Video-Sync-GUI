@@ -100,8 +100,12 @@ json signatures_json(const jobs::TrackSignature &t, const jobs::StructureSignatu
 json shown(const std::vector<jobs::LayoutItem> &rows) {
     json out = json::array();
     for (const jobs::LayoutItem &r : rows)
-        out.push_back(
-            {r.source, r.type, r.id, r.is_default, r.type == "subtitles" && r.is_forced_display, r.apply_track_name});
+        // (and, for an external subtitle, the source its "Sync to" list stands on; whether the row is a generated
+        // track)
+        out.push_back({r.source, r.type, r.id, r.is_default, r.type == "subtitles" && r.is_forced_display,
+                       r.apply_track_name,
+                       r.type == "subtitles" && r.source == "External" ? json(r.sync_to.value_or("Source 1")) : json(),
+                       r.is_generated});
     return out;
 }
 
@@ -146,6 +150,14 @@ jobs::Setup opened(const json &c, const jobs::Job &job) {
     return jobs::open_setup(std::move(tracks), saved ? &*saved : nullptr, std::move(choices));
 }
 
+// A subtitle file looked at: ffprobe's own answer for it is in the reference (the test runs no tool).
+const json *g_externals = nullptr;
+Result<media::ListedTrack> looked_at(const std::string &file) {
+    for (const json &e : *g_externals)
+        if (e["file"].get<std::string>() == file) return jobs::external_track(file, e["ffprobe"].get<std::string>());
+    return jobs::external_track(file, "");
+}
+
 json run_setup(const json &c, const std::string &folder) {
     const jobs::Job job = job_of(c["sources"]);
     jobs::Setup setup = opened(c, job);
@@ -162,7 +174,7 @@ json run_setup(const json &c, const std::string &folder) {
     json refused = json::array(), codes = json::array();
     size_t index = 0;
     for (const json &step : c["steps"]) {
-        if (const auto done = jobs::apply_step(setup, step.dump()); !done) {
+        if (const auto done = jobs::apply_step(setup, step.dump(), looked_at); !done) {
             refused.push_back(index);
             codes.push_back(static_cast<int>(done.error().code));
         }
@@ -199,6 +211,24 @@ json run_paste(const json &c, const std::string &folder) {
 int run_layout_cases(const char *path, const char *folder) {
     const json data = json::parse(read_file(path));
     json out;
+    g_externals = &data["externals"];
+
+    // a subtitle file that is in no source, as a track to take: from ffprobe's answer for it
+    out["externals"] = json::array();
+    for (const json &c : data["externals"]) {
+        const auto track = jobs::external_track(c["file"].get<std::string>(), c["ffprobe"].get<std::string>());
+        if (track)
+            out["externals"].push_back({{"track",
+                                         {{"source", track->source},
+                                          {"original_path", track->original_path},
+                                          {"id", track->id},
+                                          {"type", track->type},
+                                          {"codec_id", track->codec_id},
+                                          {"lang", track->lang},
+                                          {"name", track->name}}}});
+        else
+            out["externals"].push_back({{"said", track.error().text}, {"code", static_cast<int>(track.error().code)}});
+    }
 
     out["job_ids"] = json::array();
     for (const json &c : data["job_ids"]) out["job_ids"].push_back(jobs::job_id(job_of(c["sources"])));

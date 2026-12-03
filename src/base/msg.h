@@ -91,6 +91,7 @@ enum class Msg : int {
     TrackNameRefused = 585,     // a saved name was not added, renamed or removed (empty, there already, not there)
     TrackSettingRefused = 586,  // a track setting its kind of track cannot have, or a language the list has not
     SourceSettingRefused = 587, // a source setting the source cannot have (a track it has not, separation for Source 1)
+    ExternalSubtitleRefused = 588, // a file added as an external subtitle has no subtitle stream ffprobe can name
 
     // 600: audio
     AudioPlanInvalid = 600,

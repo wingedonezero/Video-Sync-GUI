@@ -146,6 +146,12 @@ struct EventLayoutStates {
     std::vector<One> jobs;
 };
 
+// Subtitle files that are in no source, looked at to be taken into a
+// set-up: those that have a subtitle stream.               (JSON "external_subtitles")
+struct EventExternalSubtitles {
+    std::vector<media::ListedTrack> tracks;
+};
+
 // The saved track names, sorted as they are shown; as they stand, or after
 // one was added, renamed or removed.                          (JSON "track_names")
 struct EventTrackNames {
@@ -394,10 +400,10 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
-                 EventJobStarted, EventJobFinished, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames,
-                 EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff,
-                 EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable,
-                 EventToolOutput, EventResult>;
+                 EventExternalSubtitles, EventJobStarted, EventJobFinished, EventExtracted, EventAttachments,
+                 EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded,
+                 EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
+                 EventVideoComparison, EventFrameTable, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

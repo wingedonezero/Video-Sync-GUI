@@ -39,7 +39,7 @@ REFERENCE = json.loads(DATA.read_text(encoding="utf-8"))
 SETUPS, PASTES = REFERENCE["setups"], REFERENCE["pastes"]
 
 REFUSED, UNREADABLE, INCOMPATIBLE = 571, 570, 573
-VIDEO_BLOCKED, NO_SUCH_TRACK, NO_SUCH_ROW, NOT_FOR_TYPE, STEP_UNKNOWN, EMPTY, SETTING_REFUSED, SOURCE_REFUSED = 576, 577, 578, 579, 580, 581, 586, 587
+VIDEO_BLOCKED, NO_SUCH_TRACK, NO_SUCH_ROW, NOT_FOR_TYPE, STEP_UNKNOWN, EMPTY, SETTING_REFUSED, SOURCE_REFUSED, EXTERNAL_REFUSED = 576, 577, 578, 579, 580, 581, 586, 587, 588
 
 
 @pytest.fixture(scope="module")
@@ -63,19 +63,20 @@ def file_of(saved: dict) -> dict:
 
 def test_the_reference_is_whole():
     assert len(REFERENCE["job_ids"]) == 14 and len(REFERENCE["signatures"]) == 36
-    assert len(SETUPS) == 142 and sum(1 for c in SETUPS if c["file"] is not None) == 138
-    assert sum(len(c["steps"]) for c in SETUPS) == 1109
+    assert len(SETUPS) == 158 and sum(1 for c in SETUPS if c["file"] is not None) == 153
+    assert sum(len(c["steps"]) for c in SETUPS) == 1259
     assert sum(1 for c in SETUPS for step in c["steps"] if "options" in step) >= 120
     assert sum(1 for c in SETUPS for step in c["steps"] if "source-settings" in step or "clear-source-settings" in step) >= 80
+    assert sum(1 for c in SETUPS for step in c["steps"] if set(step) & {"external", "sync-to", "signs"}) >= 80
     kinds = {}
     for case in SETUPS:
         for step in case["steps"]:
             kinds[next(iter(step))] = kinds.get(next(iter(step)), 0) + 1
     assert set(kinds) == {"add", "default", "forced", "name", "move", "remove", "options", "attachments", "chapters", "source-settings",
-                          "clear-source-settings"}
+                          "clear-source-settings", "external", "sync-to", "signs"}
     assert sum(1 for c in SETUPS if c["saved"] is not None) >= 30
     assert sum(len(c["refused"]) for c in SETUPS) >= 20
-    assert len(PASTES) == 45 and sum(1 for p in PASTES if p["compatible"]) == 26
+    assert len(PASTES) == 51 and sum(1 for p in PASTES if p["compatible"]) == 36
     assert len(REFERENCE["refusals"]) == 33
     assert len(REFERENCE["chapters"]["probes"]) == 35 and len(REFERENCE["chapters"]["checks"]) == 256
 
@@ -152,6 +153,13 @@ def test_a_step_that_cannot_be_done_says_why(native):
     assert by_name["track settings: what a kind of track cannot have"]["refused_codes"] == [SETTING_REFUSED] * 18
     assert by_name["track settings on every kind of row, all at once"]["refused_codes"] == [SETTING_REFUSED] * 9
     assert by_name["track settings: what each kind of track can have"]["refused_codes"] == []
+    # external subtitles: a file that is none (three), a place in the list that is not there (three); "Sync to" on a row
+    # that is no external subtitle (two), to a source the job has not, on a row that is not there
+    assert by_name["external subtitles: what cannot be done"]["refused_codes"] == [EXTERNAL_REFUSED] * 3 + [NO_SUCH_TRACK] * 3 + [
+        NOT_FOR_TYPE] * 2 + [STEP_UNKNOWN, NO_SUCH_ROW]
+    # a signs track is made of a text subtitle track
+    assert by_name["signs tracks: what cannot be done"]["refused_codes"] == [NOT_FOR_TYPE] * 4 + [NO_SUCH_TRACK] * 3
+    assert by_name["signs tracks"]["refused_codes"] == [] and by_name["external subtitles: files added and taken"]["refused_codes"] == []
     # a source's settings: a track the source has not, what is another kind of source's, nothing to clear, no such source
     assert by_name["source settings: what a source cannot have"]["refused_codes"] == [SOURCE_REFUSED] * 9 + [STEP_UNKNOWN]
     # (cleared a second time, and cleared after Reset had left nothing)
@@ -213,6 +221,21 @@ def test_the_track_settings_offer_what_the_python_window_offers(native):
     assert len(by) == 108 and by["audio", "A_DTS"]["to_flac"] and not by["audio", "A_AC3"]["to_flac"] and not by["audio", "A_FLAC"]["to_flac"]
     assert by["subtitles", "S_HDMV/PGS"]["ocr"] and by["subtitles", "S_TEXT/UTF8"]["to_ass"] and by["subtitles", "S_TEXT/ASS"]["sync_exclusions"]
     assert not any(by["video", "V_MPEG4/ISO/AVC"].values())
+
+
+def test_a_subtitle_file_is_taken_as_the_python_window_takes_it(native):
+    """From ffprobe's own answer for each made file (kept in the reference): the track the window lists, or what it says."""
+    want, got = REFERENCE["externals"], native["externals"]
+    assert len(want) == 8 and sum(1 for w in want if w["track"]) == 5
+    for w, g in zip(want, got, strict=True):
+        if w["track"]:
+            assert g == {"track": w["track"]}, w["file"]
+        else:
+            assert g == {"said": w["said"][0], "code": EXTERNAL_REFUSED}, w["file"]
+    by = {Path(w["file"]).name: w for w in want}
+    assert by["old.ssa"]["track"]["codec_id"] == "S_TEXT/ASS" and by["c.vtt"]["track"]["codec_id"] == "S_WEBVTT"
+    assert by["Näme with spaces.srt"]["track"]["name"] == "Näme with spaces"
+    assert {w["said"][0].split(" in ")[0] for w in want if not w["track"]} == {"[WARN] ffprobe found no subtitle stream", "[WARN] No subtitle streams found"}
 
 
 def test_a_sources_settings_offer_what_the_python_window_offers(native):

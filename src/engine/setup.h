@@ -12,8 +12,11 @@
 
 namespace vsg::setup {
 
+using jobs::add_external;          // a subtitle file that is in no source, among those to take from
+using jobs::add_generated_track;   // a signs track: a second row made of a text subtitle track
 using jobs::add_track;             // a source's track as a new last row
 using jobs::available_sources;     // the sources in the order they are listed in
+using jobs::can_make_signs;        // ... of which tracks one can be made
 using jobs::clear_source_settings; // "Clear Source Settings"
 using jobs::click_default;         // a click on a row's Default
 using jobs::click_forced;          // a click on a subtitle row's Forced
@@ -26,9 +29,11 @@ using jobs::remove_row;
 using jobs::set_attachments;
 using jobs::set_chapter_source;
 using jobs::set_source_settings;   // a source's settings: the window's values
+using jobs::set_sync_to;           // an external subtitle row timed to a source
 using jobs::set_track_settings;    // a row's track settings: the window's values onto the row
 using jobs::source_settings_of;    // ... what the window opens with
 using jobs::source_settings_offer; // ... the source's audio tracks to choose from
+using jobs::sync_to_choices;       // ... the sources it can be timed to
 using jobs::track_settings_of;     // ... what the window opens with
 using jobs::track_settings_offer;  // ... what it shows for a kind of track
 

@@ -384,6 +384,10 @@ void MainWindow::onEvent(const vsg::Event &event) {
         if (layout->what == "shown") return; // a layout read to be copied: the log says so in a line of its own
         // (a saved or pasted one: its line in the log, below)
     }
+    if (const auto *external = std::get_if<vsg::EventExternalSubtitles>(&event)) {
+        externalFound_ = external->tracks; // the set-up window lists them, once the command has ended
+        return;
+    }
     if (const auto *names = std::get_if<vsg::EventTrackNames>(&event)) {
         QStringList all;
         for (const std::string &name : names->names) all.append(text(name));
@@ -421,6 +425,8 @@ void MainWindow::onEvent(const vsg::Event &event) {
         if (result->command == "jobs") jobsDone(result->status);
         if (result->command == "settings" && gatheringSettings_) settingsListed(result->status);
         if (result->command == "set") settingsStored(result->status);
+        if (result->command == "external-subtitles" && setupDialog_)
+            setupDialog_->addExternal(std::exchange(externalFound_, {}), std::exchange(externalAsked_, 0));
         if (result->command == "setup") setupArrived(result->status);
         if (result->command == "setup-save") setupSaved(result->status);
         const QString lastError = errors_.isEmpty() ? QString() : errors_.last();
@@ -661,6 +667,10 @@ void MainWindow::setupArrived(vsg::Status status) {
     if (status != vsg::Status::Ok || !opened) return;
     setupDialog_ = new SetupDialog(opened->job, opened->setup, namesLink_, this);
     setupDialog_->setAttribute(Qt::WA_DeleteOnClose);
+    connect(setupDialog_, &SetupDialog::externalRequested, this, [this](const QStringList &files) {
+        externalAsked_ = count(files);
+        ask([host = host_, files] { host->runExternalSubtitles(files); });
+    });
     connect(setupDialog_, &SetupDialog::saveRequested, this, [this] {
         setupDialog_->setBusy(true);
         ask([host = host_, job = setupDialog_->job(), setup = setupDialog_->setup()] {

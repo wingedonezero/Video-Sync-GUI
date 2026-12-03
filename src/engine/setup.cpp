@@ -154,7 +154,11 @@ Status Engine::setup_sources(const std::vector<std::string> &paths, int64_t numb
         log_msg(Msg::SetupStepUnknown, LogLevel::Error, "the steps file cannot be read: {}", steps_path);
         return finish("setup", Status::Failed);
     }
-    if (auto done = jobs::apply_steps(*setup, text); !done) {
+    // (a step that adds a subtitle file has it looked at here, where the tools are)
+    const jobs::ExternalProbe probe = [this](const std::string &file) {
+        return jobs::probe_external_subtitle(file, tool_path("ffprobe", true), tool_log_options(), &cancel_);
+    };
+    if (auto done = jobs::apply_steps(*setup, text, probe); !done) {
         log_error(done.error());
         return finish("setup", Status::Failed);
     }
@@ -281,6 +285,21 @@ Status Engine::layout_paste(const jobs::LayoutData &copied, const QueueEntry &en
     }
     log_text(LogLevel::Info, "Successfully pasted layout to {} job(s).", pasted);
     return finish("layout-paste", Status::Ok);
+}
+
+Status Engine::external_subtitles(const std::vector<std::string> &files) {
+    begin();
+    EventExternalSubtitles found;
+    for (const std::string &file : files) {
+        if (cancel_.load()) return finish("external-subtitles", Status::Cancelled);
+        auto track = jobs::probe_external_subtitle(file, tool_path("ffprobe", true), tool_log_options(), &cancel_);
+        if (track)
+            found.tracks.push_back(std::move(*track));
+        else
+            log_line({LogLevel::Warning, track.error().code, {}, track.error().text, false});
+    }
+    send(found);
+    return finish("external-subtitles", Status::Ok);
 }
 
 Status Engine::track_names(const std::string &action, const std::string &first, const std::string &second) {

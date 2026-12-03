@@ -62,6 +62,10 @@ commands:
   layout-remove <source 1> [<source 2> ...]
                              the layouts of the jobs these sources give, removed
   layout-clear               every layout removed
+  external-subtitles <file> [<file> ...]
+                             subtitle files that are in no source, as a set-up can take them:
+                             each one's codec and language (ffprobe); one without a subtitle
+                             stream is a warning
   track-names [add <name> | rename <old> <new> | remove <name> | find <text>]
                              the saved track names (offered for a subtitle track's custom name):
                              the list, or one added, renamed or removed, or those that hold a text
@@ -794,6 +798,7 @@ json to_json(const vsg::EventSetup &e) {
             {"sources", sources_json(e.job)},
             {"listed", vsg::setup::available_sources(s.tracks)},
             {"tracks", std::move(tracks)},
+            {"external", track_list_json(s.external)},
             {"rows", json::parse(vsg::setup::rows_text(s.rows))},
             {"attachment_sources", s.attachment_sources},
             {"chapter_source", s.chapter_source},
@@ -815,6 +820,10 @@ json to_json(const vsg::EventLayoutStates &e) {
     for (const vsg::EventLayoutStates::One &job : e.jobs)
         jobs.push_back({{"job_id", job.job_id}, {"name", job.name}, {"configured", job.configured}});
     return {{"event", "layout_states"}, {"jobs", std::move(jobs)}};
+}
+
+json to_json(const vsg::EventExternalSubtitles &e) {
+    return {{"event", "external_subtitles"}, {"tracks", track_list_json(e.tracks)}};
 }
 
 json to_json(const vsg::EventTrackNames &e) {
@@ -918,6 +927,7 @@ const Command kCommands[] = {
     {"layout-paste", 1, 64, "layout-paste takes the folders of Source 1 and the other sources, with --from <n>"},
     {"layout-remove", 1, 64, "layout-remove takes Source 1 and the other sources"},
     {"layout-clear", 0, 0, "layout-clear takes no arguments"},
+    {"external-subtitles", 1, 400, "external-subtitles takes one or more subtitle files"},
     {"track-names", 0, 3, "track-names takes nothing, or add <name>, rename <old> <new>, remove <name> or find <text>"},
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
@@ -1164,6 +1174,7 @@ int main(int argc, char **argv) {
     if (command == "layout-states") status = engine.layout_states_sources(args);
     if (command == "layout-remove") status = engine.layout_remove_sources(args);
     if (command == "layout-clear") status = engine.layout_clear();
+    if (command == "external-subtitles") status = engine.external_subtitles(args);
     if (command == "track-names") {
         const std::string action = args.empty() ? "list" : args[0];
         const size_t wanted = action == "list" ? args.size() : action == "rename" ? 3 : 2;

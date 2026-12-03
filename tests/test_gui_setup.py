@@ -95,7 +95,8 @@ def test_a_double_click_opens_the_set_up_with_the_jobs_tracks(media, tmp_path):
                                                                                          listed["chapter_choices"] if c["source"] == s)
                                                                                     for s in ("Source 2", "Source 3")], "None (no chapters)"]
     assert [c["enabled"] for c in setup["chapter_choices"]] == [True, False, False, True]
-    assert setup["add_external"] is False and setup["ok"] is True  # (external subtitles: not built yet)
+    assert setup["add_external"] is True and setup["ok"] is True  # (external subtitles: tests/test_gui_external.py)
+    assert setup["external"] == {"shown": False, "files": []}
     assert (tmp_path / "setup.png").stat().st_size > 5000
     assert "Set-up of ref_two_tracks.mkv: 7 track(s) in 3 source(s)" in opened["log"]
 

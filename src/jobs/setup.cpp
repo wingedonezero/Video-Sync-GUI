@@ -198,7 +198,124 @@ Setup open_setup(TrackInfo tracks, const LayoutData *saved, std::vector<ChapterC
     return setup;
 }
 
+namespace {
+
+// A track to take: a source's by its id, an external file's by its place among the files added.
+const media::ListedTrack *track_of(const Setup &setup, std::string_view source, int64_t id) {
+    if (source == "External")
+        return id >= 0 && static_cast<size_t>(id) < setup.external.size() ? &setup.external[static_cast<size_t>(id)]
+                                                                          : nullptr;
+    for (const auto &[name, list] : setup.tracks) {
+        if (name != source) continue;
+        for (const media::ListedTrack &t : list)
+            if (t.id == id) return &t;
+    }
+    return nullptr;
+}
+
+} // namespace
+
+Result<media::ListedTrack> external_track(const std::string &file, std::string_view ffprobe_json) {
+    const std::string name = py::path_name(file);
+    if (ffprobe_json.empty())
+        return fail(Msg::ExternalSubtitleRefused, std::format("[WARN] ffprobe found no subtitle stream in {}", name));
+    const nlohmann::json root = nlohmann::json::parse(ffprobe_json, nullptr, false);
+    if (root.is_discarded() || !root.is_object())
+        return fail(Msg::ExternalSubtitleRefused,
+                    std::format("[ERROR] Failed to process external file {}: ffprobe's answer is not JSON", file));
+    const auto streams = root.find("streams");
+    if (streams == root.end() || !streams->is_array() || streams->empty() || !streams->front().is_object())
+        return fail(Msg::ExternalSubtitleRefused, std::format("[WARN] No subtitle streams found in {}", name));
+    const nlohmann::json &info = streams->front();
+    const auto text_of = [&](const nlohmann::json &object, const char *key) -> std::optional<std::string> {
+        const auto it = object.find(key);
+        return it != object.end() && it->is_string() ? std::optional<std::string>(it->get<std::string>())
+                                                     : std::nullopt;
+    };
+    const std::optional<std::string> kind = text_of(info, "codec_type");
+    if (kind != "subtitle")
+        return fail(Msg::ExternalSubtitleRefused,
+                    std::format("[WARN] {} stream is not a subtitle (got: {})", name, kind.value_or("None")));
+    const std::optional<std::string> codec = text_of(info, "codec_name");
+    media::ListedTrack track;
+    track.source = "External";
+    track.original_path = file;
+    track.id = 0;
+    track.type = "subtitles";
+    track.codec_id = codec == "subrip"              ? "S_TEXT/UTF8"
+                     : codec == "ssa"               ? "S_TEXT/SSA"
+                     : codec == "ass"               ? "S_TEXT/ASS"
+                     : codec == "hdmv_pgs_subtitle" ? "S_HDMV/PGS"
+                                                    : "S_" + py::upper_ascii(codec.value_or("UNKNOWN"));
+    track.lang = "und";
+    if (const auto tags = info.find("tags"); tags != info.end() && tags->is_object())
+        track.lang = text_of(*tags, "language").value_or("und");
+    track.name = py::path_stem(file);
+    return track;
+}
+
+Result<media::ListedTrack> probe_external_subtitle(const std::string &file, const std::string &ffprobe,
+                                                   const media::ToolLogOptions &log, const std::atomic<bool> *cancel) {
+    const auto printed =
+        media::run_tool({ffprobe, "-v", "error", "-select_streams", "s:0", "-show_entries",
+                         "stream=codec_name,codec_long_name,codec_type:stream_tags=language", "-of", "json", file},
+                        log, cancel);
+    return external_track(file, printed ? std::string_view(*printed) : std::string_view());
+}
+
+void add_external(Setup &setup, media::ListedTrack track) {
+    setup.external.push_back(std::move(track));
+}
+
+std::vector<std::pair<std::string, std::string>> sync_to_choices(const Setup &setup) {
+    std::vector<std::pair<std::string, std::string>> out = {{"Default (Source 1)", "Source 1"}};
+    for (const std::string &source : available_sources(setup.tracks))
+        if (source != "Source 1") out.emplace_back(source, source);
+    return out;
+}
+
+Result<void> set_sync_to(Setup &setup, size_t row, std::string_view source) {
+    if (row >= setup.rows.size()) return no_row(setup, row);
+    LayoutItem &item = setup.rows[row];
+    if (item.type != "subtitles" || item.source != "External")
+        return fail(Msg::SetupNotForType,
+                    std::format("row {} is no external subtitle: only such a one is timed to a source of choice", row));
+    const auto choices = sync_to_choices(setup);
+    if (std::none_of(choices.begin(), choices.end(), [&](const auto &c) { return c.second == source; }))
+        return fail(Msg::SetupStepUnknown, std::format("sync-to: the job has no source {}", source));
+    item.sync_to = std::string(source);
+    return {};
+}
+
+bool can_make_signs(std::string_view type, std::string_view codec_id) {
+    const std::string codec = py::upper_ascii(codec_id);
+    return type == "subtitles" && (codec == "S_TEXT/UTF8" || codec == "S_TEXT/ASS" || codec == "S_TEXT/SSA");
+}
+
+Result<void> add_generated_track(Setup &setup, std::string_view source, int64_t id) {
+    const media::ListedTrack *track = track_of(setup, source, id);
+    if (!track) return fail(Msg::SetupNoSuchTrack, std::format("{} has no track {}", source, id));
+    if (!can_make_signs(track->type, track->codec_id))
+        return fail(Msg::SetupNotForType,
+                    std::format("a signs track is made of a text subtitle track (SRT, ASS, SSA): {} track {} is {} {}",
+                                source, id, track->type, track->codec_id));
+    LayoutItem row = item_of(*track);
+    row.is_generated = true;
+    row.source_track_id = track->id;
+    row.extra = R"({"needs_configuration":true})"; // which styles it keeps is still to be chosen (the style editor)
+    setup.rows.push_back(std::move(row));
+    return {};
+}
+
 Result<void> add_track(Setup &setup, std::string_view source, int64_t id) {
+    if (source == "External") {
+        const media::ListedTrack *track = track_of(setup, source, id);
+        if (!track)
+            return fail(Msg::SetupNoSuchTrack,
+                        std::format("there is no external subtitle file {} (there are {})", id, setup.external.size()));
+        setup.rows.push_back(item_of(*track));
+        return {};
+    }
     for (const auto &[name, list] : setup.tracks) {
         if (name != source) continue;
         for (const media::ListedTrack &t : list) {
@@ -489,7 +606,7 @@ Result<size_t> row_of(const Json &value) {
 
 } // namespace
 
-Result<void> apply_step(Setup &setup, std::string_view step_json) {
+Result<void> apply_step(Setup &setup, std::string_view step_json, const ExternalProbe &probe) {
     const Json step = Json::parse(step_json, nullptr, false);
     if (step.is_discarded() || !step.is_object() || step.size() != 1)
         return bad_step("a step is an object with one name: what is done, and to what");
@@ -607,6 +724,26 @@ Result<void> apply_step(Setup &setup, std::string_view step_json) {
                         std::format("{}: the reference track is Source 1's to choose", source));
         return set_source_settings(setup, std::move(settings));
     }
+    if (what == "external") {
+        if (!to.is_string()) return bad_step("external takes a subtitle file's path");
+        if (!probe) return bad_step("external: a file can only be looked at where the tools are (the engine's set-up)");
+        auto track = probe(to.get<std::string>());
+        if (!track) return std::unexpected(track.error());
+        add_external(setup, std::move(*track));
+        return {};
+    }
+    if (what == "sync-to") {
+        if (!to.is_array() || to.size() != 2 || !to[1].is_string())
+            return bad_step("sync-to takes a row and a source: [5, \"Source 2\"]");
+        const auto row = row_of(to[0]);
+        if (!row) return std::unexpected(row.error());
+        return set_sync_to(setup, *row, to[1].get<std::string>());
+    }
+    if (what == "signs") {
+        if (!to.is_array() || to.size() != 2 || !to[0].is_string() || !to[1].is_number_integer())
+            return bad_step("signs takes a source's name and a text subtitle track's id: [\"Source 1\", 3]");
+        return add_generated_track(setup, to[0].get<std::string>(), to[1].get<int64_t>());
+    }
     if (what == "clear-source-settings") {
         if (!to.is_string()) return bad_step("clear-source-settings takes a source's name");
         if (!source_settings_offer(setup, to.get<std::string>()))
@@ -619,14 +756,14 @@ Result<void> apply_step(Setup &setup, std::string_view step_json) {
     return bad_step(std::format("{} is not a step there is", what));
 }
 
-Result<void> apply_steps(Setup &setup, std::string_view steps_json) {
+Result<void> apply_steps(Setup &setup, std::string_view steps_json, const ExternalProbe &probe) {
     const Json root = Json::parse(steps_json, nullptr, false);
     if (root.is_discarded() || !root.is_object() || !root.contains("steps") || !root["steps"].is_array())
         return bad_step("the steps file is not a JSON object with a list named steps");
     size_t number = 0;
     for (const Json &step : root["steps"]) {
         ++number;
-        if (auto done = apply_step(setup, step.dump()); !done)
+        if (auto done = apply_step(setup, step.dump(), probe); !done)
             return fail(done.error().code, std::format("step {}: {}", number, done.error().text));
     }
     return {};

@@ -8,6 +8,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -65,7 +66,8 @@ qsizetype namesIn(const std::string &jsonText) {
 // set on it (as the Python window's row: the track, the marks, the
 // options); the bottom line has the boxes and the buttons.
 struct SetupDialog::Row : QWidget {
-    QLabel *summary, *badges, *options;
+    QLabel *summary, *badges, *options, *syncLabel;
+    QComboBox *syncTo; // an external subtitle: the source it is timed to
     QCheckBox *isDefault, *forced, *name;
     QPushButton *style, *settings;
 
@@ -92,6 +94,10 @@ struct SetupDialog::Row : QWidget {
         top->addWidget(options);
         auto *bottom = new QHBoxLayout;
         bottom->addStretch();
+        syncLabel = new QLabel(SetupDialog::tr("Sync to Source:"), this);
+        syncTo = new QComboBox(this);
+        bottom->addWidget(syncLabel);
+        bottom->addWidget(syncTo);
         bottom->addWidget(isDefault);
         bottom->addWidget(forced);
         bottom->addWidget(name);
@@ -107,10 +113,11 @@ struct SetupDialog::Row : QWidget {
         const bool subs = t.type == "subtitles", audio = t.type == "audio";
         const QString lang =
             !t.custom_lang.empty() && t.custom_lang != t.lang ? QStringLiteral(" → ") + text(t.custom_lang) : QString();
-        QString line = QStringLiteral("[%1] [%2-%3] %4%5")
-                           .arg(text(t.source), letter(t.type))
-                           .arg(t.id)
-                           .arg(text(t.description.empty() ? t.codec_id : t.description), lang);
+        // (a subtitle file that is in no source has no description: its file's name stands for it)
+        const QString what = t.source == "External" ? fileName(t.original_path)
+                                                    : text(t.description.empty() ? t.codec_id : t.description);
+        QString line =
+            QStringLiteral("[%1] [%2-%3] %4%5").arg(text(t.source), letter(t.type)).arg(t.id).arg(what, lang);
         if (t.is_generated)
             line += SetupDialog::tr(" [Generated from %1 Track %2]")
                         .arg(text(t.source),
@@ -124,7 +131,17 @@ struct SetupDialog::Row : QWidget {
             if (s.source == t.source && audio && t.source != "Source 1" && !s.is_default()) ofSource = &s;
 
         QStringList marks;
-        if (t.is_generated) marks << SetupDialog::tr("🔗 Generated");
+        // a generated track's filter: which styles it keeps (chosen in the style editor; until then it needs
+        // configuring)
+        const QJsonObject filter = QJsonDocument::fromJson(QByteArray::fromStdString(t.filter_config)).object();
+        const QJsonArray filterStyles = filter.value(QStringLiteral("filter_styles")).toArray();
+        const bool needsConfig = QJsonDocument::fromJson(QByteArray::fromStdString(t.extra))
+                                     .object()
+                                     .value(QStringLiteral("needs_configuration"))
+                                     .toBool() ||
+                                 filterStyles.isEmpty();
+        if (t.is_generated)
+            marks << (needsConfig ? SetupDialog::tr("🔗 Generated ⚠️ Needs Config") : SetupDialog::tr("🔗 Generated"));
         if (ofSource) marks << SetupDialog::tr("🎯 Correlation Settings");
         if (t.is_default) marks << SetupDialog::tr("Default");
         if (subs && t.is_forced_display) marks << SetupDialog::tr("Forced");
@@ -149,6 +166,17 @@ struct SetupDialog::Row : QWidget {
             parts << QStringLiteral("🎯 ") + how.join(QStringLiteral(", "));
         }
         if (audio && t.convert_to_flac) parts << QStringLiteral("→FLAC");
+        if (t.is_generated) {
+            QStringList styles;
+            for (int i = 0; i < filterStyles.size() && i < 3; ++i) styles << filterStyles.at(i).toString();
+            QString list = styles.join(QStringLiteral(", "));
+            if (filterStyles.size() > 3) list += SetupDialog::tr(", +%1 more").arg(filterStyles.size() - 3);
+            parts << (filter.value(QStringLiteral("filter_mode")).toString(QStringLiteral("exclude")) ==
+                              QLatin1String("exclude")
+                          ? SetupDialog::tr("Excluding: %1")
+                          : SetupDialog::tr("Including: %1"))
+                         .arg(list);
+        }
         if (subs) {
             if (t.perform_ocr) parts << QStringLiteral("OCR");
             if (t.convert_to_ass) parts << QStringLiteral("→ASS");
@@ -158,6 +186,16 @@ struct SetupDialog::Row : QWidget {
         }
         options->setText(parts.isEmpty() ? QString() : QStringLiteral("└ ⚙ ") + parts.join(QStringLiteral(", ")));
 
+        // "Sync to Source": for an external subtitle only
+        const bool external = subs && t.source == "External";
+        syncLabel->setVisible(external);
+        syncTo->setVisible(external);
+        syncTo->clear();
+        if (external) {
+            for (const auto &[label, source] : vsg::setup::sync_to_choices(setup))
+                syncTo->addItem(text(label), text(source));
+            syncTo->setCurrentIndex(qMax(0, syncTo->findData(text(t.sync_to.value_or("Source 1")))));
+        }
         isDefault->setChecked(t.is_default);
         forced->setVisible(subs);
         forced->setChecked(subs && t.is_forced_display);
@@ -211,11 +249,37 @@ SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, TrackNamesL
         sourceLists_.insert(text(source), list);
         sources->addWidget(box);
     }
+    // subtitle files that are in no source: listed here once one was added
+    externalBox_ = new QGroupBox(tr("External Subtitles"), inside);
+    externalList_ = new QListWidget(externalBox_);
+    externalList_->setSelectionMode(QAbstractItemView::SingleSelection);
+    (new QVBoxLayout(externalBox_))->addWidget(externalList_);
+    externalBox_->setVisible(false);
+    connect(externalList_, &QListWidget::itemDoubleClicked, this,
+            [this](QListWidgetItem *item) { addFrom(QStringLiteral("External"), item); });
+    sourceLists_.insert(QStringLiteral("External"), externalList_);
+    sources->addWidget(externalBox_);
+    // a listed track's own menu: "Create Signs Track..." for a text subtitle track
+    for (auto it = sourceLists_.begin(); it != sourceLists_.end(); ++it) {
+        QListWidget *list = it.value();
+        list->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(list, &QWidget::customContextMenuRequested, this, [this, list, source = it.key()](const QPoint &pos) {
+            if (QMenu *menu = trackMenu(source, list->itemAt(pos))) {
+                menu->exec(list->mapToGlobal(pos));
+                menu->deleteLater();
+            }
+        });
+    }
     sources->addStretch(1);
     scroll->setWidget(inside);
     addExternal_ = new QPushButton(tr("Add External Subtitle(s)..."), left);
     addExternal_->setObjectName(QStringLiteral("add-external"));
-    later(addExternal_);
+    connect(addExternal_, &QPushButton::clicked, this, [this] {
+        const QStringList files =
+            QFileDialog::getOpenFileNames(this, tr("Select External Subtitle Files"), QString(),
+                                          tr("Subtitle Files (*.srt *.ass *.ssa *.sup);;All Files (*)"));
+        if (!files.isEmpty()) Q_EMIT externalRequested(files);
+    });
     leftLayout->addWidget(scroll);
     leftLayout->addWidget(addExternal_);
     panes->addWidget(left, 1);
@@ -305,10 +369,52 @@ void SetupDialog::fillSources() {
             auto *item = new QListWidgetItem(
                 QStringLiteral("[%1-%2] %3").arg(letter(t.type)).arg(t.id).arg(text(t.description)), shown);
             item->setData(Qt::UserRole, static_cast<qlonglong>(t.id));
+            item->setData(Qt::UserRole + 1, vsg::setup::can_make_signs(t.type, t.codec_id));
             if (vsg::setup::is_blocked_video(t.type, t.source))
                 switchOff(item, tr("Video from other sources is disabled.\nOnly Source 1 video is allowed."));
         }
     }
+}
+
+void SetupDialog::fillExternal() {
+    externalList_->clear();
+    for (int i = 0; i < count(setup_.external); ++i) {
+        const vsg::media::ListedTrack &t = setup_.external[static_cast<size_t>(i)];
+        // (the Python window's line for such a file is empty but for "[S-0]": here it says which file)
+        auto *item = new QListWidgetItem(QStringLiteral("[%1-%2] %3  (%4, %5)")
+                                             .arg(letter(t.type))
+                                             .arg(t.id)
+                                             .arg(fileName(t.original_path), text(t.codec_id), text(t.lang)),
+                                         externalList_);
+        item->setToolTip(text(t.original_path));
+        item->setData(Qt::UserRole, static_cast<qlonglong>(i)); // its place among the files: each is track 0 of its own
+        item->setData(Qt::UserRole + 1, vsg::setup::can_make_signs(t.type, t.codec_id));
+    }
+    externalBox_->setVisible(!setup_.external.empty());
+}
+
+void SetupDialog::addExternal(const std::vector<vsg::media::ListedTrack> &tracks, int asked) {
+    for (const vsg::media::ListedTrack &track : tracks) vsg::setup::add_external(setup_, track);
+    fillExternal();
+    if (count(tracks) < asked)
+        say(tr("%1 of %2 file(s) have no subtitle stream and were not added: see the log.")
+                .arg(asked - count(tracks))
+                .arg(asked),
+            true);
+}
+
+QMenu *SetupDialog::trackMenu(const QString &source, QListWidgetItem *item) {
+    if (!item || !item->data(Qt::UserRole + 1).toBool()) return nullptr; // (only a text subtitle track has one)
+    auto *menu = new QMenu(this);
+    connect(menu->addAction(tr("Create Signs Track...")), &QAction::triggered, this,
+            [this, source, id = item->data(Qt::UserRole).toLongLong()] { makeSigns(source, id); });
+    return menu;
+}
+
+void SetupDialog::makeSigns(const QString &source, qlonglong id) {
+    const auto done = vsg::setup::add_generated_track(setup_, source.toStdString(), id);
+    if (done) say(tr("✅ Generated track created. Use Style Editor to configure filtering."), false);
+    after(done, count(setup_.rows) - 1);
 }
 
 void SetupDialog::fillRows(int current) {
@@ -326,6 +432,11 @@ void SetupDialog::fillRows(int current) {
         connect(row->name, &QCheckBox::clicked, this,
                 [this, i] { after(vsg::setup::click_name(setup_, static_cast<size_t>(i)), i); });
         connect(row->settings, &QPushButton::clicked, this, [this, i] { openTrackSettings(i); });
+        connect(row->syncTo, &QComboBox::activated, this, [this, i, row](int index) {
+            after(vsg::setup::set_sync_to(setup_, static_cast<size_t>(i),
+                                          row->syncTo->itemData(index).toString().toStdString()),
+                  i);
+        });
         item->setSizeHint(QSize(0, row->sizeHint().height())); // the list's width, the row's own height
         rows_->setItemWidget(item, row);
         rowWidgets_.append(row);
@@ -542,6 +653,42 @@ bool SetupDialog::testStep(const QJsonObject &step) {
         }
         return false;
     }
+    if (what == QLatin1String("setup-external")) {
+        // "Add External Subtitle(s)..." with these files picked
+        QStringList files;
+        const QJsonArray paths = step.value(QStringLiteral("paths")).toArray();
+        for (const QJsonValue &path : paths) files.append(path.toString());
+        if (files.isEmpty()) return false;
+        Q_EMIT externalRequested(files);
+        return true;
+    }
+    if (what == QLatin1String("setup-signs")) {
+        // "Create Signs Track..." in a listed track's menu; a track that has no such entry takes none
+        const QString source = step.value(QStringLiteral("source")).toString();
+        QListWidget *list = sourceLists_.value(source);
+        if (!list) return false;
+        for (int i = 0; i < list->count(); ++i) {
+            if (list->item(i)->data(Qt::UserRole).toLongLong() != step.value(QStringLiteral("id")).toInteger(-1))
+                continue;
+            if (QMenu *menu = trackMenu(source, list->item(i))) {
+                menu->actions().first()->trigger();
+                menu->deleteLater();
+            }
+            return true;
+        }
+        return false;
+    }
+    if (what == QLatin1String("setup-sync")) {
+        // a row's "Sync to Source" list; one that is not shown takes no choice
+        if (!rowThere) return false;
+        QComboBox *list = rowWidgets_[row]->syncTo;
+        if (list->isHidden()) return true;
+        const int index = list->findData(step.value(QStringLiteral("source")).toString());
+        if (index < 0) return false;
+        list->setCurrentIndex(index);
+        Q_EMIT list->activated(index);
+        return true;
+    }
     if (what == QLatin1String("setup-click")) {
         if (!rowThere) return false;
         const QString box = step.value(QStringLiteral("box")).toString();
@@ -643,7 +790,8 @@ QJsonObject SetupDialog::state() const {
         QJsonArray tracks;
         for (int i = 0; i < list->count(); ++i)
             tracks.append(QJsonObject{{QStringLiteral("text"), list->item(i)->text()},
-                                      {QStringLiteral("enabled"), bool(list->item(i)->flags() & Qt::ItemIsEnabled)}});
+                                      {QStringLiteral("enabled"), bool(list->item(i)->flags() & Qt::ItemIsEnabled)},
+                                      {QStringLiteral("signs"), list->item(i)->data(Qt::UserRole + 1).toBool()}});
         // (the source's menu, as a right click on it would show it)
         QMenu *menu = const_cast<SetupDialog *>(this)->sourceMenu(box->objectName().mid(7));
         QJsonArray entries;
@@ -655,6 +803,13 @@ QJsonObject SetupDialog::state() const {
                                    {QStringLiteral("tracks"), tracks},
                                    {QStringLiteral("menu"), entries}});
     }
+    QJsonArray externalFiles;
+    for (int i = 0; i < externalList_->count(); ++i)
+        externalFiles.append(
+            QJsonObject{{QStringLiteral("text"), externalList_->item(i)->text()},
+                        {QStringLiteral("signs"), externalList_->item(i)->data(Qt::UserRole + 1).toBool()}});
+    const QJsonObject external{{QStringLiteral("shown"), !externalBox_->isHidden()},
+                               {QStringLiteral("files"), externalFiles}};
     QJsonArray rows;
     for (const Row *row : rowWidgets_) {
         rows.append(QJsonObject{
@@ -664,6 +819,8 @@ QJsonObject SetupDialog::state() const {
             {QStringLiteral("default"), row->isDefault->isChecked()},
             {QStringLiteral("forced"), row->forced->isHidden() ? QJsonValue() : QJsonValue(row->forced->isChecked())},
             {QStringLiteral("name"), row->name->isChecked()},
+            {QStringLiteral("sync_to"),
+             row->syncTo->isHidden() ? QJsonValue() : QJsonValue(row->syncTo->currentData().toString())},
             {QStringLiteral("style_editor"),
              row->style->isHidden() ? QJsonValue() : QJsonValue(row->style->isEnabled())},
             {QStringLiteral("settings"), row->settings->isEnabled()}});
@@ -686,5 +843,6 @@ QJsonObject SetupDialog::state() const {
             {QStringLiteral("chapters"), chapters_->currentText()},
             {QStringLiteral("chapter_choices"), choices},
             {QStringLiteral("add_external"), addExternal_->isEnabled()},
+            {QStringLiteral("external"), external},
             {QStringLiteral("ok"), ok_->isEnabled()}};
 }

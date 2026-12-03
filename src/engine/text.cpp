@@ -183,6 +183,10 @@ std::string text_of(const EventSetup &e) {
                     jobs::is_blocked_video(t.type, t.source) ? "   (video is taken from Source 1 only)" : "");
         }
     }
+    if (!s.external.empty()) out += "\n  External Subtitles:";
+    for (size_t i = 0; i < s.external.size(); ++i)
+        out += std::format("\n    {}. {} ({}) {}", i, s.external[i].codec_id, s.external[i].lang,
+                           s.external[i].original_path);
     out += std::format("\n  output: {} track(s)", s.rows.size());
     for (size_t i = 0; i < s.rows.size(); ++i) out += std::format("\n    {}. {}", i, row_text(s.rows[i]));
     out += std::format("\n  attachments from: {}", joined(s.attachment_sources));
@@ -212,6 +216,13 @@ std::string text_of(const EventLayoutStates &e) {
     std::string out = std::format("{} job(s):", e.jobs.size());
     for (const EventLayoutStates::One &job : e.jobs)
         out += std::format("\n  {}: {}", job.name, job.configured ? "Configured" : "Needs Configuration");
+    return out;
+}
+
+std::string text_of(const EventExternalSubtitles &e) {
+    std::string out = std::format("{} external subtitle file(s):", e.tracks.size());
+    for (const media::ListedTrack &t : e.tracks)
+        out += std::format("\n  {} ({}) {}", t.codec_id, t.lang, t.original_path);
     return out;
 }
 

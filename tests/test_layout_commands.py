@@ -71,7 +71,9 @@ def label_of(choice: dict) -> str:
 
 
 def shown(rows: list) -> list:
-    return [[r["source"], r["type"], r["id"], r["is_default"], r["type"] == "subtitles" and r["is_forced_display"], r["apply_track_name"]] for r in rows]
+    # (and, for an external subtitle, the source its "Sync to" list stands on; whether the row is a generated track)
+    return [[r["source"], r["type"], r["id"], r["is_default"], r["type"] == "subtitles" and r["is_forced_display"], r["apply_track_name"],
+             (r["sync_to"] or "Source 1") if r["type"] == "subtitles" and r["source"] == "External" else None, r["is_generated"]] for r in rows]
 
 
 def in_place(value, media: Path):
