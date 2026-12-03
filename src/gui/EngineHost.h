@@ -48,7 +48,9 @@ class EngineHost : public QObject {
     void runExternalSubtitles(const QStringList &files);
     // the style editor: a row's track made ready (in the folder of this set-up window's visit), that folder removed,
     // and the preview that stays open while the editor is
-    void runEditRow(const vsg::jobs::Setup &setup, size_t row, const std::string &session);
+    // ocrAnswers: saved answers of the OCR model to read from (a test's; empty: the model is asked)
+    void runEditRow(const vsg::jobs::Setup &setup, size_t row, const std::string &session,
+                    const std::string &ocrAnswers = {});
     void runEditClose(const std::string &session);
     void runPreviewOpen(const QString &video, const QString &fonts);
     void runPreviewShow(const QString &script, bool withScript, const QStringList &fontFiles, bool withFonts,

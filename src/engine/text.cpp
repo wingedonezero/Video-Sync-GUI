@@ -236,7 +236,8 @@ std::string text_of(const EventExternalSubtitles &e) {
 std::string text_of(const EventEditTrack &e) {
     std::string out = e.track ? std::format("track {} of {} made ready for the style editor:", *e.track, e.file)
                               : std::format("{} made ready for the style editor:", e.file);
-    out += std::format("\n  read from: {}{}", e.edit_file, e.converted ? " (SubRip, made into ASS)" : "");
+    out += std::format("\n  read from: {}{}{}", e.edit_file, e.converted ? " (SubRip, made into ASS)" : "",
+                       e.ocr ? " (an image track, read by OCR)" : "");
     if (!e.video.empty()) out += std::format("\n  the preview plays: {}", e.video);
     out += std::format("\n  fonts: {} in {}{}", e.fonts.size(), e.fonts_folder, e.kept ? "" : " (removed again)");
     for (const std::string &font : e.fonts) out += "\n    " + font;

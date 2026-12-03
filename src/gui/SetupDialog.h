@@ -52,6 +52,8 @@ class SetupDialog : public QDialog {
     // are pasted onto the row. Or it could not be: why.
     void trackReady(const vsg::EventEditTrack &track);
     void trackFailed(const QString &why);
+    // ... or it is still being made: how far (an image track read by OCR)
+    void trackProgress(const QString &task, double done);
     // a row's track was asked for at least once: its files are in the visit's folder
     bool editedSomething() const { return editedSomething_; }
 
@@ -76,6 +78,8 @@ class SetupDialog : public QDialog {
     // "Style Editor...", or a paste of style edits: the row's track is to be made ready (the answer comes to
     // trackReady or trackFailed)
     void editRequested(int row);
+    // "Stop": what is being made ready is to be given up
+    void stopRequested();
 
   protected:
     void keyPressEvent(QKeyEvent *event) override;
@@ -116,6 +120,7 @@ class SetupDialog : public QDialog {
     bool filling_ = false;
 
     QLabel *info_ = nullptr;
+    QPushButton *stop_ = nullptr; // "Stop", while a track is made ready for the editor
     QList<QGroupBox *> sourceBoxes_;
     QHash<QString, QListWidget *> sourceLists_;
     QPushButton *addExternal_ = nullptr;

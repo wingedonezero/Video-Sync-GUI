@@ -77,8 +77,10 @@ commands:
                              SubRip made into ASS, the file's fonts taken out; what the editor
                              opens with: the lines, the styles, the script its preview draws.
                              --steps <file>: steps done in the editor (a style's controls set,
-                             Reset, font replacements, the filter: a JSON object with a list
-                             "steps"); the answer then has the editor's three records
+                             Reset, font replacements, the filter, a resample, tags stripped,
+                             a line's style: a JSON object with a list "steps"); the answer
+                             then has the editor's records. --ocr: the file is an image track
+                             (VobSub, PGS), read by OCR first (--lang, --answers as for ocr)
                              --folder <folder> to take things out to and keep; without it a
                              folder under the work folder, removed again
   edit-row <source 1> [<source 2> ...]
@@ -87,7 +89,9 @@ commands:
                              track, which video the preview plays, or why the editor does not
                              open for that row (--job <n> among several; --folder). With
                              --steps <file> the steps are done in the editor, its result is
-                             put on the row as OK does, and the layout is saved
+                             put on the row as OK does, and the layout is saved. An image
+                             track with OCR ticked is read by OCR first, in the track's
+                             language (--answers <file>: the model's saved answers)
   track-names [add <name> | rename <old> <new> | remove <name> | find <text>]
                              the saved track names (offered for a subtitle track's custom name):
                              the list, or one added, renamed or removed, or those that hold a text
@@ -960,6 +964,7 @@ json to_json(const vsg::EventEditTrack &e) {
             {"kept", e.kept},
             {"edit_file", e.edit_file},
             {"converted", e.converted},
+            {"ocr", e.ocr},
             {"fonts_folder", e.fonts_folder},
             {"fonts", e.fonts},
             {"styles", std::move(styles)},
@@ -1161,6 +1166,7 @@ int main(int argc, char **argv) {
     std::string steps_path;
     int64_t job_number = 0, paste_from = 0;
     std::optional<int64_t> edit_row;
+    bool edit_ocr = false;
     vsg::Engine::SubFrame sub_frame;
     std::string edit_folder;
     std::vector<int64_t> paste_onto;
@@ -1270,6 +1276,8 @@ int main(int argc, char **argv) {
             const char *v = value("--fonts");
             if (!v) return 2;
             sub_frame.fonts_folder = v;
+        } else if (arg == "--ocr") {
+            edit_ocr = true;
         } else if (arg == "--report-folder") {
             const char *v = value("--report-folder");
             if (!v) return 2;
@@ -1386,7 +1394,14 @@ int main(int argc, char **argv) {
             track = vsg::py::to_int(args[1]);
             if (!track || *track < 0) return usage_error(known->usage);
         }
-        vsg::Engine::EditTrack work{args[0], track, {}, edit_folder, {}, {}, {}, {}, {}};
+        vsg::Engine::EditTrack work;
+        work.file = args[0];
+        work.track = track;
+        work.folder = edit_folder;
+        // --ocr: an image track, read by OCR first (--lang, --answers as for ocr)
+        work.ocr = edit_ocr;
+        work.ocr_language = ocr_work.language;
+        work.ocr_answers = ocr_work.answers_in;
         if (!steps_path.empty()) {
             // steps done in the editor once the track is open (the same steps a row's --steps takes)
             std::ifstream in(steps_path, std::ios::binary);
@@ -1397,7 +1412,8 @@ int main(int argc, char **argv) {
     }
     if (command == "edit-row") {
         if (!edit_row) return usage_error(known->usage);
-        status = engine.edit_row_sources(args, job_number, static_cast<size_t>(*edit_row), edit_folder, steps_path);
+        status = engine.edit_row_sources(args, job_number, static_cast<size_t>(*edit_row), edit_folder, steps_path,
+                                         ocr_work.answers_in);
     }
     if (command == "track-names") {
         const std::string action = args.empty() ? "list" : args[0];

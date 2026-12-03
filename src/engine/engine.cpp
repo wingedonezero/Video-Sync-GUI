@@ -1228,17 +1228,11 @@ Status Engine::frame_table(const std::string &path, const std::string &index_fol
     return finish("frame-table", Status::Ok);
 }
 
-Status Engine::ocr(const Ocr &work) {
-    begin();
-    const auto failed = [&](const Error &error) {
-        log_error(error);
-        return finish("ocr", error.code == Msg::OcrCancelled ? Status::Cancelled : Status::Failed);
-    };
+Result<ocr::TrackOutcome> Engine::ocr_track(const Ocr &work, bool no_files, OcrRun &run) {
     const auto progress = [&](const std::string &message, double done) {
         log_text(LogLevel::Info, "[OCR] {} ({}%)", message, static_cast<int>(done * 100));
         send(EventProgress{"ocr", done});
     };
-    const auto began = std::chrono::steady_clock::now();
 
     // which file is read: the index of a DVD track (given itself or by its .sub), or a Blu-ray track
     const std::string name = py::path_name(work.input);
@@ -1247,9 +1241,9 @@ Status Engine::ocr(const Ocr &work) {
     if (ending == ".sub") {
         input = py::path_with_suffix(work.input, ".idx");
         if (::access(input.c_str(), R_OK) != 0)
-            return failed({Msg::OcrTrackFailed, "[OCR] ERROR: IDX file not found: " + input});
+            return std::unexpected(Error{Msg::OcrTrackFailed, "[OCR] ERROR: IDX file not found: " + input});
     } else if (ending != ".idx" && ending != ".sup") {
-        return failed({Msg::OcrTrackFailed, "[OCR] Skipping " + name + ": Unsupported format."});
+        return std::unexpected(Error{Msg::OcrTrackFailed, "[OCR] Skipping " + name + ": Unsupported format."});
     }
     const std::string folder = std::filesystem::path(work.input).parent_path().string();
     const std::string logs_folder = !work.logs_folder.empty() ? work.logs_folder : folder.empty() ? "." : folder;
@@ -1265,7 +1259,7 @@ Status Engine::ocr(const Ocr &work) {
     if (!parsed.success()) { // an error, or a track without a subtitle: the Python app words both this way
         std::string all;
         for (const std::string &error : parsed.errors) all += (all.empty() ? "" : "; ") + error;
-        return failed({Msg::OcrTrackFailed, "[OCR] ERROR: Failed to parse: " + all});
+        return std::unexpected(Error{Msg::OcrTrackFailed, "[OCR] ERROR: Failed to parse: " + all});
     }
 
     // when the run began, as the report's and the debug folder's names carry it
@@ -1298,8 +1292,9 @@ Status Engine::ocr(const Ocr &work) {
                 settings_.get_bool("ocr.pgs_keep_pos_colors")};
     job.font_size_ratio = settings_.get_number("ocr.font_size_ratio");
     job.font_name = settings_.get_text("ocr.font_name");
-    job.generate_report = settings_.get_bool("ocr.generate_report");
-    job.debug_output = settings_.get_bool("ocr.debug_output");
+    // (for the style editor nothing is written: no report, no debug folder)
+    job.generate_report = !no_files && settings_.get_bool("ocr.generate_report");
+    job.debug_output = !no_files && settings_.get_bool("ocr.debug_output");
     job.save_object_crops = settings_.get_bool("ocr.pgs_save_object_crops");
 
     // the model: the GPU worker kept running for the track, or saved answers in its place
@@ -1309,7 +1304,7 @@ Status Engine::ocr(const Ocr &work) {
     double load_seconds = 0;
     if (!work.answers_in.empty()) {
         auto loaded = ocr::load_answers(work.answers_in);
-        if (!loaded) return failed(loaded.error());
+        if (!loaded) return std::unexpected(loaded.error());
         saved = std::move(*loaded);
         job.replay = &saved;
         log_text(LogLevel::Info, "[OCR] Reading from saved answers ({}): the model is not started",
@@ -1319,15 +1314,15 @@ Status Engine::ocr(const Ocr &work) {
         if (model_dir.empty()) model_dir = folders.ocr_model;
         const std::string model = model_dir + "/model.safetensors", tokenizer = model_dir + "/tokenizer.json";
         if (::access(model.c_str(), R_OK) != 0 || ::access(tokenizer.c_str(), R_OK) != 0)
-            return failed(
-                {Msg::OcrModelMissing,
-                 "[OCR] ERROR: the OCR model (model.safetensors, tokenizer.json) was not found in: " + model_dir});
+            return std::unexpected(
+                Error{Msg::OcrModelMissing,
+                      "[OCR] ERROR: the OCR model (model.safetensors, tokenizer.json) was not found in: " + model_dir});
         progress("Loading model: " + engine_name, 0.10);
         size_t largest = 0;
         for (const subtitles::ImageSubtitle &subtitle : parsed.subtitles)
             largest = std::max(largest, static_cast<size_t>(subtitle.width) * static_cast<size_t>(subtitle.height) * 4);
         auto frames = SharedBlock::create(largest, "vsg-ocr-frames");
-        if (!frames) return failed(frames.error());
+        if (!frames) return std::unexpected(frames.error());
         frames_block.emplace(std::move(*frames));
         const std::string request = nlohmann::json{{"model", model},
                                                    {"tokenizer", tokenizer},
@@ -1336,13 +1331,13 @@ Status Engine::ocr(const Ocr &work) {
                                                    {"memory_share", settings_.get_number("gpu.memory_share")}}
                                         .dump();
         auto block = SharedBlock::create(request.size(), "vsg-ocr-request");
-        if (!block) return failed(block.error());
+        if (!block) return std::unexpected(block.error());
         std::memcpy(block->bytes().data(), request.data(), request.size());
         request_block.emplace(std::move(*block));
         std::string ready;
         auto started = GpuSession::start({"ocr-session", request_block->path()},
                                          static_cast<int>(settings_.get_int("gpu.device")), cancel_, &ready);
-        if (!started) return failed(started.error());
+        if (!started) return std::unexpected(started.error());
         session = std::move(*started);
         const nlohmann::json first = nlohmann::json::parse(ready, nullptr, /*allow_exceptions=*/false);
         if (first.is_object()) load_seconds = first.value("load_seconds", 0.0);
@@ -1376,14 +1371,36 @@ Status Engine::ocr(const Ocr &work) {
     Result<ocr::TrackOutcome> outcome = ocr::run_track(parsed, job, recogniser, callbacks);
     if (session) {
         const Result<void> ended = session->finish();
-        if (outcome && !ended) return failed(ended.error());
+        if (outcome && !ended) return std::unexpected(ended.error());
     }
     if (!outcome) {
-        if (outcome.error().code == Msg::OcrCancelled || cancel_.load()) return finish("ocr", Status::Cancelled);
-        return failed({outcome.error().code, "[OCR] ERROR: " + outcome.error().text});
+        if (outcome.error().code == Msg::OcrCancelled || cancel_.load())
+            return std::unexpected(Error{Msg::OcrCancelled, "stopped"});
+        return std::unexpected(Error{outcome.error().code, "[OCR] ERROR: " + outcome.error().text});
     }
     if (outcome->track.events.empty())
-        return failed({Msg::OcrTrackFailed, "[OCR] ERROR: OCR returned no subtitle data"});
+        return std::unexpected(Error{Msg::OcrTrackFailed, "[OCR] ERROR: OCR returned no subtitle data"});
+
+    run.input = input;
+    run.format = py::lower_ascii(parsed.format);
+    run.load_seconds = load_seconds;
+    run.replayed = job.replay != nullptr;
+    return std::move(*outcome);
+}
+
+Status Engine::ocr(const Ocr &work) {
+    begin();
+    const auto failed = [&](const Error &error) {
+        log_error(error);
+        return finish("ocr", Status::Failed);
+    };
+    const auto began = std::chrono::steady_clock::now();
+    OcrRun run;
+    Result<ocr::TrackOutcome> outcome = ocr_track(work, false, run);
+    if (!outcome) {
+        if (outcome.error().code == Msg::OcrCancelled) return finish("ocr", Status::Cancelled);
+        return failed(outcome.error());
+    }
 
     if (!work.output.empty())
         if (const auto written = subtitles::write_file(outcome->track, work.output); !written)
@@ -1406,8 +1423,8 @@ Status Engine::ocr(const Ocr &work) {
     }
 
     EventOcr event;
-    event.input = input;
-    event.format = py::lower_ascii(parsed.format);
+    event.input = run.input;
+    event.format = run.format;
     event.output = work.output;
     event.json_out = work.json_out;
     event.report_path = outcome->report_path;
@@ -1422,8 +1439,8 @@ Status Engine::ocr(const Ocr &work) {
     event.total_fixes = outcome->total_fixes;
     event.unknown_words = outcome->unknown_words;
     event.seconds = took;
-    event.model_load_seconds = load_seconds;
-    event.replayed = job.replay != nullptr;
+    event.model_load_seconds = run.load_seconds;
+    event.replayed = run.replayed;
     send(event);
     return finish("ocr", Status::Ok);
 }

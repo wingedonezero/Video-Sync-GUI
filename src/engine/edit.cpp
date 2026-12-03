@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -29,6 +30,7 @@
 #include "media/subtitle_draw.h"
 #include "mux/extract.h"
 #include "ocr/png.h"
+#include "ocr/track.h"
 #include "subtitles/editor.h"
 #include "subtitles/files.h"
 
@@ -86,6 +88,39 @@ Result<EventEditTrack> Engine::ready_track(const EditTrack &work) {
             return fail(Msg::EditTrackFailed,
                         std::format("{} has no track {} to take out", py::path_name(work.file), *work.track));
         out.edit_file = extracted->front().path;
+    }
+    if (work.ocr) {
+        // an image track: read by OCR, once for this folder (the text is kept there, with the track taken out;
+        // never beside a file of the user's)
+        const std::string read = py::path_join(place, py::path_name(out.edit_file) + ".ocr.ass");
+        if (!fs::exists(read, ec)) {
+            Ocr reading;
+            reading.input = out.edit_file;
+            reading.language = work.ocr_language;
+            reading.answers_in = work.ocr_answers;
+            OcrRun run;
+            const auto began = std::chrono::steady_clock::now();
+            auto outcome = ocr_track(reading, true, run);
+            if (!outcome) {
+                // (a stopped reading comes here too: who asked for the track sees that it was stopped)
+                return fail(
+                    Msg::EditTrackFailed,
+                    std::format("Preview OCR failed to process the subtitle.\n\nDetails: {}", outcome.error().text));
+            }
+            const std::string part = py::path_join(place, py::path_name(out.edit_file) + ".ocr.part.ass");
+            if (const auto written = subtitles::write_file(outcome->track, part); !written)
+                return fail(Msg::EditTrackFailed,
+                            std::format("the text OCR read could not be kept: {}", written.error().text));
+            fs::rename(part, read, ec);
+            if (ec)
+                return fail(Msg::EditTrackFailed, std::format("the text OCR read could not be kept: {}", ec.message()));
+            log_text(LogLevel::Info, "[OCR] Successfully processed {} subtitles in {:.1f}s", outcome->subtitle_count,
+                     std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
+        } else {
+            log_text(LogLevel::Info, "[Style Editor] Using existing OCR preview");
+        }
+        out.edit_file = read;
+        out.ocr = true;
     }
     auto data = subtitles::read_file(out.edit_file);
     if (!data)
@@ -189,29 +224,37 @@ Status Engine::edit_track(const EditTrack &work) {
 Result<Engine::EditTrack> Engine::edit_work_of(const jobs::Setup &setup, size_t row, const std::string &folder) {
     const auto request = jobs::edit_request(setup, row);
     if (!request) return std::unexpected(request.error());
-    if (request->ocr_first)
-        return fail(
-            Msg::EditTrackRefused,
-            std::format(
-                "row {} is an image track with OCR ticked: the OCR run before the style editor is not built yet", row));
     const jobs::LayoutItem &item = setup.rows[row];
-    return EditTrack{request->file,    request->track,         request->video,     folder,
-                     item.style_patch, item.font_replacements, item.filter_config, {},
-                     item.script_edits};
+    EditTrack work;
+    work.file = request->file;
+    work.track = request->track;
+    work.video = request->video;
+    work.folder = folder;
+    work.style_patch = item.style_patch;
+    work.font_replacements = item.font_replacements;
+    work.filter_config = item.filter_config;
+    work.script_edits = item.script_edits;
+    // an image track with OCR ticked: read as the job reads it, in the track's own language
+    work.ocr = request->ocr_first;
+    if (!item.lang.empty()) work.ocr_language = item.lang;
+    return work;
 }
 
-Status Engine::edit_row(const jobs::Setup &setup, size_t row, const std::string &folder) {
+Status Engine::edit_row(const jobs::Setup &setup, size_t row, const std::string &folder,
+                        const std::string &ocr_answers) {
     begin();
     auto work = edit_work_of(setup, row, folder);
     if (!work) {
         log_error(work.error());
         return finish("edit-track", Status::Failed);
     }
+    work->ocr_answers = ocr_answers;
     return edit_ready(std::move(*work));
 }
 
 Status Engine::edit_row_sources(const std::vector<std::string> &paths, int64_t number, size_t row,
-                                const std::string &folder, const std::string &steps_path) {
+                                const std::string &folder, const std::string &steps_path,
+                                const std::string &ocr_answers) {
     begin();
     const auto failed = [&](const Error &error) {
         log_error(error);
@@ -223,6 +266,7 @@ Status Engine::edit_row_sources(const std::vector<std::string> &paths, int64_t n
     if (!setup) return failed(setup.error());
     auto work = edit_work_of(*setup, row, folder);
     if (!work) return failed(work.error());
+    work->ocr_answers = ocr_answers;
     if (steps_path.empty()) return edit_ready(std::move(*work));
 
     std::ifstream in(steps_path, std::ios::binary);

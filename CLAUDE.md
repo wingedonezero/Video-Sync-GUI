@@ -69,7 +69,8 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              work folder) and its first step, the analysis, which follows
              the source settings of the job's set-up (later: the other
              steps), a job's set-up and its layout as commands, a subtitle
-             row's track made ready for the style editor (taken out once,
+             row's track made ready for the style editor (an image track
+             read by OCR first, as the job will read it; taken out once,
              then held in memory), the editor's preview kept open for one
              picture after another, the fonts of the user's fonts folder
 src/media/   probing, the tool runner (text, and output streamed in pieces),

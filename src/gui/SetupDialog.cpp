@@ -206,9 +206,21 @@ SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, TrackNamesL
     setMinimumSize(1200, 700);
 
     auto *root = new QVBoxLayout(this);
+    // what the window says, and "Stop" beside it while a track is made ready
+    auto *said = new QHBoxLayout;
     info_ = new QLabel(this);
     info_->setVisible(false);
-    root->addWidget(info_, 0, Qt::AlignCenter);
+    stop_ = new QPushButton(tr("Stop"), this);
+    stop_->setVisible(false);
+    connect(stop_, &QPushButton::clicked, this, [this] {
+        stop_->setEnabled(false);
+        Q_EMIT stopRequested();
+    });
+    said->addStretch();
+    said->addWidget(info_);
+    said->addWidget(stop_);
+    said->addStretch();
+    root->addLayout(said);
 
     auto *panes = new QHBoxLayout;
 
@@ -347,6 +359,13 @@ SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, TrackNamesL
 
 void SetupDialog::setBusy(bool busy) {
     ok_->setEnabled(!busy);
+    stop_->setVisible(busy);
+    stop_->setEnabled(busy);
+}
+
+void SetupDialog::trackProgress(const QString &task, double done) {
+    if (awaitedRow_ < 0 || task != QLatin1String("ocr")) return;
+    say(tr("Reading the track with OCR… %1%").arg(static_cast<int>(done * 100)), false);
 }
 
 void SetupDialog::say(const QString &line, bool problem) {
@@ -808,6 +827,11 @@ bool SetupDialog::testStep(const QJsonObject &step) {
         // the row's "Style Editor..." button
         if (!rowThere || rowWidgets_[row]->style->isHidden() || !rowWidgets_[row]->style->isEnabled()) return false;
         rowWidgets_[row]->style->click();
+        // (a test: "Stop" pressed that long after)
+        if (const int after = step.value(QStringLiteral("stop_after_ms")).toInt(-1); after >= 0)
+            QTimer::singleShot(after, this, [this] {
+                if (stop_->isVisible() && stop_->isEnabled()) stop_->click();
+            });
         return true;
     }
     if (what == QLatin1String("setup-settings")) {
@@ -904,5 +928,6 @@ QJsonObject SetupDialog::state() const {
             {QStringLiteral("chapter_choices"), choices},
             {QStringLiteral("add_external"), addExternal_->isEnabled()},
             {QStringLiteral("external"), external},
+            {QStringLiteral("stop"), stop_->isVisible()},
             {QStringLiteral("ok"), ok_->isEnabled()}};
 }

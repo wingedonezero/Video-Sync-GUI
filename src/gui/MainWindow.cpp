@@ -468,6 +468,8 @@ void MainWindow::onEvent(const vsg::Event &event) {
     }
     if (const auto *progress = std::get_if<vsg::EventProgress>(&event)) {
         statusBar()->showMessage(tr("Working: %1 (%2%)").arg(text(progress->task)).arg(int(progress->done * 100)));
+        // (an image track being read for the style editor: the set-up window says how far it is)
+        if (setupDialog_) setupDialog_->trackProgress(text(progress->task), progress->done);
         return;
     }
 
@@ -513,7 +515,7 @@ void MainWindow::onEvent(const vsg::Event &event) {
             if (result->status == vsg::Status::Ok && ready)
                 setupDialog_->trackReady(*ready);
             else
-                setupDialog_->trackFailed(lastError);
+                setupDialog_->trackFailed(result->status == vsg::Status::Cancelled ? tr("Stopped.") : lastError);
         }
         if (result->command == "layout") layoutCopied(result->status);
         if (result->command == "layout-paste") layoutPasted(result->status, lastError);
@@ -759,10 +761,12 @@ void MainWindow::setupArrived(vsg::Status status) {
     static int visits = 0;
     editSession_ = std::format("window_{}_{}", QCoreApplication::applicationPid(), ++visits);
     connect(setupDialog_, &SetupDialog::editRequested, this, [this](int row) {
-        ask([host = host_, setup = setupDialog_->setup(), row, session = editSession_] {
-            host->runEditRow(setup, static_cast<size_t>(row), session);
+        ask([host = host_, setup = setupDialog_->setup(), row, session = editSession_, answers = ocrAnswers_] {
+            host->runEditRow(setup, static_cast<size_t>(row), session, answers);
         });
     });
+    // "Stop" while a track is made ready (an image track's OCR takes its time)
+    connect(setupDialog_, &SetupDialog::stopRequested, this, [this] { host_->cancel(); });
     connect(setupDialog_, &QDialog::finished, this, [this, dialog = setupDialog_.data()] {
         if (dialog->editedSomething())
             askPreview([host = host_, session = editSession_] { host->runEditClose(session); });
@@ -1328,6 +1332,11 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
     if (what == QLatin1String("cancel")) {
         if (!addDialog_) return false;
         addDialog_->reject();
+        return true;
+    }
+    if (what == QLatin1String("ocr-answers")) {
+        // the OCR model's saved answers, for the style editor's OCR run of the rows opened from now on
+        ocrAnswers_ = step.value(QStringLiteral("file")).toString().toStdString();
         return true;
     }
     if (what.startsWith(QLatin1String("favorites-")))

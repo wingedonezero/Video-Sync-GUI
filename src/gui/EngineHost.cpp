@@ -102,8 +102,9 @@ void EngineHost::runExternalSubtitles(const QStringList &files) {
     engine_->external_subtitles(paths);
 }
 
-void EngineHost::runEditRow(const vsg::jobs::Setup &setup, size_t row, const std::string &session) {
-    engine_->edit_row(setup, row, engine_->edit_session_folder(session));
+void EngineHost::runEditRow(const vsg::jobs::Setup &setup, size_t row, const std::string &session,
+                            const std::string &ocrAnswers) {
+    engine_->edit_row(setup, row, engine_->edit_session_folder(session), ocrAnswers);
 }
 
 void EngineHost::runEditClose(const std::string &session) {

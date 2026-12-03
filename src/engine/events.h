@@ -168,6 +168,7 @@ struct EventEditTrack {
     bool kept = false;              // the folder was named by the caller and is still there
     std::string edit_file;          // the file the track was read from: taken out of `file`, or `file`
     bool converted = false;         // SubRip made into ASS (in memory: no file is written)
+    bool ocr = false;               // an image track read by OCR: edit_file is the text it gave
     std::string fonts_folder;       // the source's fonts, for the preview (an empty folder: none)
     std::vector<std::string> fonts; // their file names, sorted
     subtitles::EditorDoc doc;       // the track, as the editor holds it: with the row's records, and the steps done

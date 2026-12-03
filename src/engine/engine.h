@@ -24,6 +24,10 @@
 
 namespace vsg {
 
+namespace ocr {
+struct TrackOutcome; // ocr/track.h: what a track read by OCR comes to
+}
+
 struct EngineOptions {
     std::string config_path;       // empty: .config/vsg.toml next to the programs
     std::vector<std::string> sets; // "group.key=value", for this run only
@@ -145,6 +149,15 @@ class Engine {
         // The script edits of an earlier visit (a resample, lines without
         // their tags, lines given another style), as a layout holds them.
         std::string script_edits;
+        // An image track (VobSub, PGS): it is read by OCR first, as the job
+        // will read it (the ocr settings, the track's language; neither a
+        // report nor a debug folder is written), once for a folder: the text
+        // is kept beside the track taken out and read from there the next
+        // time. ocr_answers: saved answers of the model to read from instead
+        // of asking it (ocr's --answers).
+        bool ocr = false;
+        std::string ocr_language = "eng";
+        std::string ocr_answers;
     };
     Status edit_track(const EditTrack &work);
     // The same for a row of a set-up (jobs::edit_request says which file,
@@ -153,9 +166,13 @@ class Engine {
     // subtitle file that is in no source is not in a set-up opened again).
     // With a steps file the steps are done in the editor, its result is put
     // on the row as OK does, and the job's layout is saved.
-    Status edit_row(const jobs::Setup &setup, size_t row, const std::string &folder);
+    // An image track with OCR ticked is read by OCR first (EditTrack::ocr),
+    // in the track's own language; ocr_answers: saved answers of the model
+    // to read from instead of asking it.
+    Status edit_row(const jobs::Setup &setup, size_t row, const std::string &folder,
+                    const std::string &ocr_answers = {});
     Status edit_row_sources(const std::vector<std::string> &paths, int64_t job, size_t row, const std::string &folder,
-                            const std::string &steps_path = {});
+                            const std::string &steps_path = {}, const std::string &ocr_answers = {});
     // Where the style editor's files go: "style_editor" under the work folder.
     std::string edit_folder() const;
     // The saved track names (jobs/track_names.h), kept beside the settings file:
@@ -372,6 +389,14 @@ class Engine {
     // the style editor (engine/edit.cpp)
     Result<EventEditTrack> ready_track(const EditTrack &work);
     Result<EventEditTrack> edit_made(EditTrack work);
+    // An image subtitle track read into text (what `ocr` does before it writes anything). no_files: neither
+    // the report nor the debug folder is written (the style editor's run). Stopped: OcrCancelled.
+    struct OcrRun {
+        std::string input, format; // the file read, "vobsub" or "pgs"
+        double load_seconds = 0;
+        bool replayed = false;
+    };
+    Result<ocr::TrackOutcome> ocr_track(const Ocr &work, bool no_files, OcrRun &run);
     Status edit_ready(EditTrack work);
     Result<EditTrack> edit_work_of(const jobs::Setup &setup, size_t row, const std::string &folder);
     // a track's styles, the track taken out of its file for it (jobs::TrackStylesProbe)

@@ -205,6 +205,7 @@ class MainWindow : public QMainWindow {
     QJsonArray testSteps_;
     qsizetype testAt_ = 0;
     bool testing_ = false, testScheduled_ = false;
+    std::string ocrAnswers_; // a test's saved answers of the OCR model, for the style editor's OCR run
 };
 
 #endif
