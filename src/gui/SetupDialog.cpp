@@ -1,5 +1,6 @@
 #include "SetupDialog.h"
 
+#include "SourceSettingsDialog.h"
 #include "TrackNamesDialog.h"
 #include "TrackSettingsDialog.h"
 
@@ -71,6 +72,10 @@ struct SetupDialog::Row : QWidget {
     explicit Row(QWidget *parent) : QWidget(parent) {
         summary = new QLabel(this);
         summary->setStyleSheet(QStringLiteral("font-weight: bold;"));
+        // A row is as wide as the list, whatever its text: a long description is cut short (its tip has all of it)
+        // rather than pushing the row's boxes and buttons out of sight.
+        summary->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        summary->setMinimumWidth(0);
         badges = new QLabel(this);
         badges->setStyleSheet(QStringLiteral("color: #E0A800; font-weight: bold;"));
         options = new QLabel(this);
@@ -111,6 +116,7 @@ struct SetupDialog::Row : QWidget {
                         .arg(text(t.source),
                              t.source_track_id ? QString::number(*t.source_track_id) : QStringLiteral("N/A"));
         summary->setText(line);
+        summary->setToolTip(line);
 
         // what is set for the row's source (another source than Source 1: which of its tracks is measured)
         const vsg::jobs::SourceSettings *ofSource = nullptr;
@@ -194,15 +200,12 @@ SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, TrackNamesL
         (new QVBoxLayout(box))->addWidget(list);
         connect(list, &QListWidget::itemDoubleClicked, this,
                 [this, name = text(source)](QListWidgetItem *item) { addFrom(name, item); });
-        // a source's own settings (which of its audio tracks is correlated): their window is not built yet
+        // a source's own settings (which of its audio tracks is correlated, source separation): a right click on it
         box->setContextMenuPolicy(Qt::CustomContextMenu);
-        connect(box, &QWidget::customContextMenuRequested, this, [this, box](const QPoint &pos) {
-            QMenu menu(this);
-            QAction *configure = menu.addAction(tr("Configure Correlation Settings..."));
-            configure->setEnabled(false);
-            configure->setToolTip(tr("Not built yet"));
-            menu.setToolTipsVisible(true);
-            menu.exec(box->mapToGlobal(pos));
+        connect(box, &QWidget::customContextMenuRequested, this, [this, box, name = text(source)](const QPoint &pos) {
+            QMenu *menu = sourceMenu(name);
+            menu->exec(box->mapToGlobal(pos));
+            menu->deleteLater();
         });
         sourceBoxes_.append(box);
         sourceLists_.insert(text(source), list);
@@ -227,6 +230,7 @@ SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, TrackNamesL
     rows_->setDragDropMode(QAbstractItemView::InternalMove);
     rows_->setDefaultDropAction(Qt::MoveAction);
     rows_->setContextMenuPolicy(Qt::CustomContextMenu);
+    rows_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     (new QVBoxLayout(output))->addWidget(rows_);
     connect(rows_, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
         const int row = rows_->row(rows_->itemAt(pos));
@@ -322,7 +326,7 @@ void SetupDialog::fillRows(int current) {
         connect(row->name, &QCheckBox::clicked, this,
                 [this, i] { after(vsg::setup::click_name(setup_, static_cast<size_t>(i)), i); });
         connect(row->settings, &QPushButton::clicked, this, [this, i] { openTrackSettings(i); });
-        item->setSizeHint(row->sizeHint());
+        item->setSizeHint(QSize(0, row->sizeHint().height())); // the list's width, the row's own height
         rows_->setItemWidget(item, row);
         rowWidgets_.append(row);
     }
@@ -444,6 +448,41 @@ QMenu *SetupDialog::rowMenu(int row) {
     return menu;
 }
 
+QMenu *SetupDialog::sourceMenu(const QString &source) {
+    // (a source has settings when something other than "Auto" and "no separation" is kept for it)
+    bool modified = false;
+    for (const vsg::jobs::SourceSettings &kept : setup_.source_settings)
+        modified = modified || (text(kept.source) == source && !kept.is_default());
+    auto *menu = new QMenu(this);
+    connect(menu->addAction(modified ? tr("Configure Correlation Settings... (Modified)")
+                                     : tr("Configure Correlation Settings...")),
+            &QAction::triggered, this, [this, source] { openSourceSettings(source); });
+    if (modified) {
+        menu->addSeparator();
+        connect(menu->addAction(tr("Clear Source Settings")), &QAction::triggered, this, [this, source] {
+            if (vsg::setup::clear_source_settings(setup_, source.toStdString()))
+                say(tr("Correlation settings cleared for %1.").arg(source), false);
+            fillRows(rows_->currentRow());
+        });
+    }
+    return menu;
+}
+
+void SetupDialog::openSourceSettings(const QString &source) {
+    const auto offer = vsg::setup::source_settings_offer(setup_, source.toStdString());
+    if (!offer) return;
+    auto *dialog = new SourceSettingsDialog(*offer, vsg::setup::source_settings_of(setup_, source.toStdString()), this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    // OK: the window's values kept for the source, by the engine's rule; the rows of its audio tracks say so
+    connect(dialog, &QDialog::accepted, this, [this, dialog, source] {
+        const vsg::jobs::SourceSettings values = dialog->values();
+        const auto done = vsg::setup::set_source_settings(setup_, values);
+        if (done && !values.is_default()) say(tr("Correlation settings configured for %1.").arg(source), false);
+        after(done, rows_->currentRow());
+    });
+    dialog->open();
+}
+
 void SetupDialog::openTrackSettings(int row) {
     if (row < 0 || row >= count(setup_.rows)) return;
     auto *dialog = new TrackSettingsDialog(setup_.rows[static_cast<size_t>(row)], names_, this);
@@ -548,6 +587,22 @@ bool SetupDialog::testStep(const QJsonObject &step) {
         menu->deleteLater();
         return found;
     }
+    if (what == QLatin1String("setup-source-menu")) {
+        // an entry of a source's menu (a right click on the source), by its text
+        const QString source = step.value(QStringLiteral("source")).toString();
+        if (!sourceLists_.contains(source)) return false;
+        QMenu *menu = sourceMenu(source);
+        bool found = false;
+        const QList<QAction *> actions = menu->actions();
+        for (QAction *action : actions) {
+            if (action->text() != step.value(QStringLiteral("text")).toString()) continue;
+            found = true;
+            action->trigger();
+            break;
+        }
+        menu->deleteLater();
+        return found;
+    }
     if (what == QLatin1String("setup-settings")) {
         // the row's "Settings..." button
         if (!rowThere) return false;
@@ -589,7 +644,16 @@ QJsonObject SetupDialog::state() const {
         for (int i = 0; i < list->count(); ++i)
             tracks.append(QJsonObject{{QStringLiteral("text"), list->item(i)->text()},
                                       {QStringLiteral("enabled"), bool(list->item(i)->flags() & Qt::ItemIsEnabled)}});
-        sources.append(QJsonObject{{QStringLiteral("title"), box->title()}, {QStringLiteral("tracks"), tracks}});
+        // (the source's menu, as a right click on it would show it)
+        QMenu *menu = const_cast<SetupDialog *>(this)->sourceMenu(box->objectName().mid(7));
+        QJsonArray entries;
+        const QList<QAction *> actions = menu->actions();
+        for (const QAction *action : actions)
+            if (!action->isSeparator()) entries.append(action->text());
+        delete menu;
+        sources.append(QJsonObject{{QStringLiteral("title"), box->title()},
+                                   {QStringLiteral("tracks"), tracks},
+                                   {QStringLiteral("menu"), entries}});
     }
     QJsonArray rows;
     for (const Row *row : rowWidgets_) {

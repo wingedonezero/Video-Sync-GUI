@@ -275,8 +275,10 @@ class Engine {
     Status finish(const std::string &command, Status status);
     // Source separation of the two tracks of a pair, in place: both, or
     // (when either fails, which is logged) neither. Returns whether it was done.
+    // kept: Source 1's separated audio from an earlier pair of the same job (used when it is there, filled when it is
+    // not)
     bool separate_pair(std::vector<float> &ref, std::vector<float> &tgt, int64_t rate, const std::string &target,
-                       const std::string &model_name, const std::string &role);
+                       const std::string &model_name, const std::string &role, std::vector<float> *kept = nullptr);
     Result<std::vector<float>> separate_track(std::span<const float> pcm, int64_t rate, const std::string &target,
                                               const std::string &folder, const std::string &weights);
 
@@ -289,6 +291,8 @@ class Engine {
         int64_t tgt_stream = 0;
         std::string role;
         bool separate = false;
+        // a job's analysis: Source 1's separated audio, kept for the job's next source (it is the same for each)
+        std::vector<float> *separated_ref = nullptr;
         // a job's analysis: the lines the Python app's step writes around the decode and the run
         bool step_lines = false;
         // called once the results' diagnosis is logged, before a delay is chosen from them

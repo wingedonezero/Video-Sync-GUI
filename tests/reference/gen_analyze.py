@@ -62,8 +62,10 @@ def main() -> None:
         lines: list[str] = []
         job = JobPipeline(settings, lines.append, lambda value: None)
         sources = {f"Source {i + 1}": str(MEDIA / file) for i, file in enumerate(files)}
-        result = job.run_job(sources=sources, and_merge=False, output_dir_str=str(WORK / "out" / name.replace(" ", "_")))
-        cases.append({"name": name, "files": files, "settings": changed,
+        source_settings = analyze_media.SOURCE_SETTINGS.get(name)
+        result = job.run_job(sources=sources, and_merge=False, output_dir_str=str(WORK / "out" / name.replace(" ", "_")),
+                             source_settings=source_settings)
+        cases.append({"name": name, "files": files, "settings": changed, "source_settings": source_settings,
                       "log": [line.replace(str(MEDIA), "{MEDIA}").replace(str(WORK), "{WORK}") for line in lines],
                       "result": {"status": result.status, "name": result.name, "delays": result.delays, "error": result.error,
                                  "stepping_sources": result.stepping_sources, "stepping_detected_disabled": result.stepping_detected_disabled,

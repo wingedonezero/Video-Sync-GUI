@@ -10,7 +10,8 @@ is known. The audio is stored as PCM, so what is decoded is the samples
 written here.
 
 build(folder, ffmpeg, mkvmerge) makes them all; CASES says which sources and
-settings each case runs with.
+settings each case runs with, SOURCE_SETTINGS what a case's job is told of
+its sources.
 """
 
 import subprocess
@@ -123,7 +124,26 @@ CASES: list[tuple[str, list[str], dict[str, str]]] = [
     ("stability is not looked at", ["ref.mkv", "later.mkv"], {"analysis.sync_stability_enabled": "false"}),
     ("a source that is no media file", ["ref.mkv", "no_media.mkv", "later.mkv"], {}),
     ("Source 1 is no media file", ["no_media.mkv", "later.mkv"], {}),
+    # with what a job's set-up says of its sources (SOURCE_SETTINGS below)
+    ("a reference track and the sources' tracks chosen for the job", ["ref_two_tracks.mkv", "two_tracks.mkv", "other.mkv"], {}),
+    ("a source's track chosen, Source 1's by its language", ["ref_two_tracks.mkv", "two_tracks.mkv"], {"analysis.lang_source1": "eng"}),
+    ("a source's track chosen that it has not", ["ref.mkv", "two_tracks.mkv"], {}),
+    ("a reference track chosen that Source 1 has not", ["ref.mkv", "later.mkv"], {}),
+    ("source separation asked for a source, with no separation mode set", ["ref.mkv", "later.mkv", "earlier.mkv"], {}),
 ]
+
+# What the job's set-up says of its sources, for the cases that have it: which audio track of a source is measured
+# (its place among the source's audio tracks), and whether the two are separated first.
+SOURCE_SETTINGS: dict[str, dict[str, dict]] = {
+    # Source 1's second track ("two", 40 ms into the file) against the second of Source 2 (it, 300 ms later) and the only one of Source 3 (it)
+    "a reference track and the sources' tracks chosen for the job": {"Source 1": {"correlation_ref_track": 1},
+                                                                     "Source 2": {"correlation_source_track": 1, "use_source_separation": False},
+                                                                     "Source 3": {"correlation_source_track": 0, "use_source_separation": False}},
+    "a source's track chosen, Source 1's by its language": {"Source 2": {"correlation_source_track": 1, "use_source_separation": False}},
+    "a source's track chosen that it has not": {"Source 2": {"correlation_source_track": 5, "use_source_separation": False}},
+    "a reference track chosen that Source 1 has not": {"Source 1": {"correlation_ref_track": 3}},
+    "source separation asked for a source, with no separation mode set": {"Source 3": {"correlation_source_track": None, "use_source_separation": True}},
+}
 
 # The Python app's name of a native setting used above.
 PYTHON_NAMES = {

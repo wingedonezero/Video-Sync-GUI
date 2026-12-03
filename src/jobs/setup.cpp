@@ -370,14 +370,80 @@ Result<void> set_chapter_source(Setup &setup, std::string_view source) {
                 std::format("chapters cannot be taken from {}: the job has no such source", source));
 }
 
-void set_source_settings(Setup &setup, SourceSettings settings) {
-    // what is not a setting of that kind of source is not kept
-    if (settings.source == "Source 1") {
-        settings.correlation_source_track.reset();
-        settings.use_source_separation = false;
-    } else {
-        settings.correlation_ref_track.reset();
+std::optional<SourceSettingsOffer> source_settings_offer(const Setup &setup, std::string_view source) {
+    for (const auto &[name, list] : setup.tracks) {
+        if (name != source) continue;
+        SourceSettingsOffer offer;
+        offer.source = name;
+        offer.is_source1 = name == "Source 1";
+        offer.separation = !offer.is_source1;
+        offer.tracks.push_back({std::nullopt, "Auto (Language Fallback)"});
+        int64_t index = 0;
+        for (const media::ListedTrack &t : list) {
+            if (t.type != "audio") continue;
+            std::string label;
+            if (!t.description.empty()) {
+                label = std::format("Track {}: {}", index, t.description);
+            } else {
+                // a track with nothing said of it: put together from what is known
+                label = std::format("Track {}", index);
+                if (!t.lang.empty() && t.lang != "und") label += std::format(" [{}]", py::upper_ascii(t.lang));
+                if (!t.name.empty()) label += std::format(" \"{}\"", t.name);
+                if (t.audio_channels && *t.audio_channels != 0) label += std::format(" ({}ch)", *t.audio_channels);
+                if (!t.codec_id.empty()) {
+                    // the codec without its "A_" and what follows a slash ("A_PCM/INT/LIT" is "PCM")
+                    std::string codec = t.codec_id;
+                    for (size_t at = codec.find("A_"); at != std::string::npos; at = codec.find("A_", at))
+                        codec.erase(at, 2);
+                    label += std::format(" - {}", codec.substr(0, codec.find('/')));
+                }
+            }
+            offer.tracks.push_back({index++, std::move(label)});
+        }
+        return offer;
     }
+    return std::nullopt;
+}
+
+SourceSettings source_settings_of(const Setup &setup, std::string_view source) {
+    SourceSettings out;
+    out.source = std::string(source);
+    const auto offer = source_settings_offer(setup, source);
+    const auto offered = [&](const std::optional<int64_t> &index) {
+        return index && offer &&
+               std::any_of(offer->tracks.begin(), offer->tracks.end(),
+                           [&](const SourceTrackChoice &c) { return c.index == index; });
+    };
+    for (const SourceSettings &kept : setup.source_settings) {
+        if (kept.source != source) continue;
+        if (source == "Source 1") {
+            if (offered(kept.correlation_ref_track)) out.correlation_ref_track = kept.correlation_ref_track;
+        } else {
+            if (offered(kept.correlation_source_track)) out.correlation_source_track = kept.correlation_source_track;
+            out.use_source_separation = kept.use_source_separation;
+        }
+    }
+    return out;
+}
+
+Result<void> set_source_settings(Setup &setup, SourceSettings settings) {
+    const auto offer = source_settings_offer(setup, settings.source);
+    if (!offer)
+        return fail(Msg::SetupStepUnknown, std::format("source-settings: the job has no source {}", settings.source));
+    const auto refused = [&](std::string_view why) {
+        return fail(Msg::SourceSettingRefused, std::format("{}: {}", settings.source, why));
+    };
+    if (offer->is_source1 && (settings.correlation_source_track || settings.use_source_separation))
+        return refused(
+            "Source 1 has a reference track to choose; a track to measure and source separation are another source's");
+    if (!offer->is_source1 && settings.correlation_ref_track)
+        return refused("the reference track is Source 1's to choose");
+    const std::optional<int64_t> &track =
+        offer->is_source1 ? settings.correlation_ref_track : settings.correlation_source_track;
+    if (track && std::none_of(offer->tracks.begin(), offer->tracks.end(),
+                              [&](const SourceTrackChoice &c) { return c.index == track; }))
+        return refused(std::format("it has no audio track {} (it has {})", *track, offer->tracks.size() - 1));
+
     const auto it = std::find_if(setup.source_settings.begin(), setup.source_settings.end(),
                                  [&](const SourceSettings &s) { return s.source == settings.source; });
     if (settings.is_default()) {
@@ -387,6 +453,15 @@ void set_source_settings(Setup &setup, SourceSettings settings) {
     } else {
         setup.source_settings.push_back(std::move(settings));
     }
+    return {};
+}
+
+bool clear_source_settings(Setup &setup, std::string_view source) {
+    // (an entry that sets nothing, as a file may hold one, is nothing to clear: the menu does not offer it)
+    bool had = false;
+    for (const SourceSettings &s : setup.source_settings) had = had || (s.source == source && !s.is_default());
+    if (had) std::erase_if(setup.source_settings, [&](const SourceSettings &s) { return s.source == source; });
+    return had;
 }
 
 Result<LayoutData> finish(const Setup &setup, const Job &job) {
@@ -498,10 +573,18 @@ Result<void> apply_step(Setup &setup, std::string_view step_json) {
     if (what == "source-settings") {
         if (!to.is_object() || !to.contains("source") || !to["source"].is_string())
             return bad_step("source-settings takes an object with the source's name");
-        SourceSettings settings;
+        // as in the window: it opens with the source's settings, these are changed, OK
+        const std::string source = to["source"].get<std::string>();
+        if (!source_settings_offer(setup, source))
+            return bad_step(std::format("source-settings: the job has no source {}", source));
+        SourceSettings settings = source_settings_of(setup, source);
+        if (to.contains("reset") && to["reset"].is_boolean() && to["reset"].get<bool>()) {
+            settings = SourceSettings{};
+            settings.source = source;
+        }
         for (const auto &[name, value] : to.items()) {
-            if (name == "source")
-                settings.source = value.get<std::string>();
+            if (name == "source" || name == "reset")
+                continue;
             else if (name == "correlation_ref_track" && (value.is_null() || value.is_number_integer()))
                 settings.correlation_ref_track =
                     value.is_null() ? std::nullopt : std::optional<int64_t>(value.get<int64_t>());
@@ -514,10 +597,23 @@ Result<void> apply_step(Setup &setup, std::string_view step_json) {
                 return bad_step(std::format(
                     "source-settings: {} is not a setting of a source, or its value is not of its kind", name));
         }
-        if (std::find_if(setup.tracks.begin(), setup.tracks.end(),
-                         [&](const auto &s) { return s.first == settings.source; }) == setup.tracks.end())
-            return bad_step(std::format("source-settings: the job has no source {}", settings.source));
-        set_source_settings(setup, std::move(settings));
+        // (a setting named for the other kind of source is refused even when it is given as nothing: the window has no
+        // control for it)
+        if (source == "Source 1" && (to.contains("correlation_source_track") || to.contains("use_source_separation")))
+            return fail(Msg::SourceSettingRefused,
+                        "Source 1: a track to measure and source separation are another source's");
+        if (source != "Source 1" && to.contains("correlation_ref_track"))
+            return fail(Msg::SourceSettingRefused,
+                        std::format("{}: the reference track is Source 1's to choose", source));
+        return set_source_settings(setup, std::move(settings));
+    }
+    if (what == "clear-source-settings") {
+        if (!to.is_string()) return bad_step("clear-source-settings takes a source's name");
+        if (!source_settings_offer(setup, to.get<std::string>()))
+            return bad_step(std::format("clear-source-settings: the job has no source {}", to.get<std::string>()));
+        // (the menu entry is there only for a source that has settings)
+        if (!clear_source_settings(setup, to.get<std::string>()))
+            return fail(Msg::SourceSettingRefused, std::format("{} has no settings to clear", to.get<std::string>()));
         return {};
     }
     return bad_step(std::format("{} is not a step there is", what));

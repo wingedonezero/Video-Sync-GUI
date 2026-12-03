@@ -627,7 +627,7 @@ Result<std::vector<float>> Engine::separate_track(std::span<const float> pcm, in
 // apply_source_separation in the Python app: both tracks, or neither.
 // Separated audio cannot be compared with audio as it was.
 bool Engine::separate_pair(std::vector<float> &ref, std::vector<float> &tgt, int64_t rate, const std::string &target,
-                           const std::string &model_name, const std::string &role) {
+                           const std::string &model_name, const std::string &role, std::vector<float> *kept) {
     const auto say = [](std::string text) { log_line({LogLevel::Info, Msg::None, {}, std::move(text), false}); };
     say(std::format("[SOURCE SEPARATION] Mode: {}", target));
     say(std::format("[SOURCE SEPARATION] Model: {}", model_name));
@@ -640,15 +640,24 @@ bool Engine::separate_pair(std::vector<float> &ref, std::vector<float> &tgt, int
         return false;
     };
 
-    say("[SOURCE SEPARATION] Processing reference audio (Source 1)...");
     const auto model = analysis::find_separation_model(folder, model_name);
-    if (!model) return gave_up(model.error(), "Reference");
-    auto ref_out = separate_track(ref, rate, target, folder, model->weights);
-    if (!ref_out) return gave_up(ref_out.error(), "Reference");
+    Result<std::vector<float>> ref_out = std::vector<float>();
+    if (kept && !kept->empty()) {
+        // Source 1 is the same for every source of a job: separated once
+        say("[SOURCE SEPARATION] Reusing separated Source 1 audio from this job");
+        if (!model) return gave_up(model.error(), "Target");
+        ref_out = *kept;
+    } else {
+        say("[SOURCE SEPARATION] Processing reference audio (Source 1)...");
+        if (!model) return gave_up(model.error(), "Reference");
+        ref_out = separate_track(ref, rate, target, folder, model->weights);
+        if (!ref_out) return gave_up(ref_out.error(), "Reference");
+    }
     say(std::format("[SOURCE SEPARATION] Processing target audio ({})...", role));
     auto tgt_out = separate_track(tgt, rate, target, folder, model->weights);
     if (!tgt_out) return gave_up(tgt_out.error(), "Target");
     say("[SOURCE SEPARATION] Both sources processed successfully");
+    if (kept && kept->empty()) *kept = *ref_out;
     ref = std::move(*ref_out);
     tgt = std::move(*tgt_out);
     return true;
@@ -730,8 +739,8 @@ Status Engine::correlate_pair(const PairWork &work, std::optional<EventCorrelati
     if (source_separated) {
         separation = EventCorrelation::Separation{separation_mode,
                                                   settings_.get_text("analysis.source_separation_model"), false};
-        separation->applied =
-            separate_pair(ref->samples, tgt->samples, rate, separation_target, separation->model, role);
+        separation->applied = separate_pair(ref->samples, tgt->samples, rate, separation_target, separation->model,
+                                            role, work.separated_ref);
         if (cancel_.load()) return Status::Cancelled;
     }
 

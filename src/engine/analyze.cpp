@@ -301,6 +301,22 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
     const std::string &source1 = job.sources.front().path;
     const std::string mkvmerge = tool_path("mkvmerge", false);
     const std::vector<analysis::LayoutItem> layout; // no tracks are chosen for a job that is only analysed
+    // What the job's set-up says of its sources, when it has one: which audio track of a source is measured, and
+    // whether the two are separated first (jobs/setup.h; the Python job is handed these with its layout).
+    std::vector<jobs::SourceSettings> source_settings;
+    if (auto saved = jobs::load_layout(layouts_folder(), jobs::job_id(job)); saved && *saved) {
+        source_settings = (*saved)->source_settings;
+    } else if (!saved) {
+        log_line({LogLevel::Warning, saved.error().code, {}, saved.error().text, false});
+    }
+    const auto settings_of = [&](const std::string &source) {
+        for (const jobs::SourceSettings &one : source_settings)
+            if (one.source == source) return one;
+        return jobs::SourceSettings{};
+    };
+    const std::optional<int64_t> correlation_ref_track = settings_of("Source 1").correlation_ref_track;
+    std::map<std::pair<std::string, int64_t>, std::vector<float>>
+        separated_refs; // Source 1 separated, by file and track
 
     // ---- Part 1: is a global shift required? ----
     const std::string sync_mode = settings_.get_text("analysis.sync_mode");
@@ -353,7 +369,8 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
         std::vector<media::MkvTrack> audio;
         for (const media::MkvTrack &track : info1->tracks)
             if (track.type == "audio") audio.push_back(track);
-        analysis::TrackChoice choice = analysis::select_audio_track(audio, lang_source1, std::nullopt, "Source 1");
+        analysis::TrackChoice choice =
+            analysis::select_audio_track(audio, lang_source1, correlation_ref_track, "Source 1");
         log_notes(choice.log);
         if (choice.track) {
             source1_audio_delay = container->audio_delay(choice.track->track_id);
@@ -401,7 +418,23 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
         }
 
         // ---- by the audio ----
-        const bool separated = false; // a source is separated when its own settings ask for it: not built yet
+        const jobs::SourceSettings own = settings_of(key);
+        // the reference track chosen for the job, said again for every source
+        if (correlation_ref_track && info1) {
+            std::vector<media::MkvTrack> audio1;
+            for (const media::MkvTrack &track : info1->tracks)
+                if (track.type == "audio") audio1.push_back(track);
+            if (*correlation_ref_track >= 0 && static_cast<size_t>(*correlation_ref_track) < audio1.size())
+                say(std::format("[Source 1] Selected (explicit): {}",
+                                analysis::format_track_details(audio1[static_cast<size_t>(*correlation_ref_track)],
+                                                               static_cast<size_t>(*correlation_ref_track))));
+            else
+                say(std::format("[Source 1] WARNING: Invalid track index {}, using previously selected track",
+                                *correlation_ref_track));
+        }
+        // separated when the source's own settings ask for it, and a separation mode is set
+        const bool separated =
+            settings_.get_text("analysis.source_separation_mode") != "none" && own.use_source_separation;
         const std::string delay_mode = settings_.get_text(separated ? "analysis.delay_selection_mode_source_separated"
                                                                     : "analysis.delay_selection_mode");
         say(separated ? "[Analysis Config] Source separation enabled - using:"
@@ -426,7 +459,9 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
                     key);
             continue;
         }
-        analysis::TrackChoice target = analysis::select_audio_track(audio, lang_others, std::nullopt, key);
+        // the track the source's settings name, or the one of the analysis language
+        analysis::TrackChoice target = analysis::select_audio_track(
+            audio, own.correlation_source_track ? std::string() : lang_others, own.correlation_source_track, key);
         log_notes(target.log);
         if (!target.track) {
             log_msg(Msg::AnalysisSourceSkipped, LogLevel::Warning,
@@ -434,18 +469,27 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
             continue;
         }
 
-        // the streams to decode: Source 1's by its language, the other source's the one just chosen
+        // the streams to decode: Source 1's the one chosen for the job (taken as given, as in the Python app: one
+        // the file has not fails at the decode) or the one of its language; the other source's the one just chosen
         const std::optional<std::string> ref_lang = analysis::normalize_lang(lang_source1);
-        const auto ref_stream = info1 ? analysis::audio_stream_for(*info1, ref_lang.value_or("")) : std::nullopt;
+        std::optional<int64_t> ref_index = correlation_ref_track;
+        if (ref_index) {
+            say(std::format("Using explicit reference track index: {}", *ref_index));
+        } else if (const auto found =
+                       info1 ? analysis::audio_stream_for(*info1, ref_lang.value_or("")) : std::nullopt) {
+            ref_index = static_cast<int64_t>(found->first);
+        }
         say(std::format("Using explicit target track index: {}", target.track->track_index));
-        if (!ref_stream) return failed(Msg::JobFailed, "Could not locate required audio streams for correlation.");
-        say(std::format("Selected streams: REF (lang='{}', index={}), {} (explicit track {}, index={})",
-                        ref_lang.value_or("first"), ref_stream->first, py::upper_ascii(key), target.track->track_index,
-                        target.track->track_index));
+        if (!ref_index) return failed(Msg::JobFailed, "Could not locate required audio streams for correlation.");
+        say(std::format("Selected streams: REF ({}, index={}), {} (explicit track {}, index={})",
+                        correlation_ref_track ? std::format("explicit track {}", *correlation_ref_track)
+                                              : std::format("lang='{}'", ref_lang.value_or("first")),
+                        *ref_index, py::upper_ascii(key), target.track->track_index, target.track->track_index));
 
         PairWork work;
         work.ref_path = source1;
-        work.ref_stream = static_cast<int64_t>(ref_stream->first);
+        work.ref_stream = *ref_index;
+        work.separated_ref = &separated_refs[{source1, *ref_index}];
         work.tgt_path = file;
         work.tgt_stream = static_cast<int64_t>(target.track->track_index);
         work.role = key;

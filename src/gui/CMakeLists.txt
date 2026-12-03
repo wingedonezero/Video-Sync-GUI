@@ -25,6 +25,7 @@ add_executable(vsg-gui
     SettingsDialog.cpp SettingsDialog.h
     SettingsLayout.cpp SettingsLayout.h
     SetupDialog.cpp SetupDialog.h
+    SourceSettingsDialog.cpp SourceSettingsDialog.h
     TrackSettingsDialog.cpp TrackSettingsDialog.h
     TrackNamesDialog.cpp TrackNamesDialog.h
     EngineHost.cpp EngineHost.h)

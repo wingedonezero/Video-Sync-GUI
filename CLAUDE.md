@@ -59,12 +59,14 @@ src/cli/     command line          -+ and events
              (Configured, copy and paste inside a batch); the settings window,
              laid out as the Python app's options window; a job's set-up
              window, laid out as its "Manual Track Selection", with a
-             track's settings and the saved track names)
+             track's settings, a source's settings and the saved track
+             names)
 src/engine/  commands, events, the GPU worker's launcher (for one task, or
              kept running for a task that takes many requests), a queue of
              jobs worked through, a job's shell (its folder, its log, its
-             work folder) and its first step, the analysis (later: the
-             other steps), a job's set-up and its layout as commands
+             work folder) and its first step, the analysis, which follows
+             the source settings of the job's set-up (later: the other
+             steps), a job's set-up and its layout as commands
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing, a video's frame index (ffms2), its
              pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
@@ -117,8 +119,8 @@ src/jobs/    which files make a job (a file: one job; a folder: a batch,
              job's layout (its id, its file, the check that two jobs'
              tracks are the same, a paste onto another job) and the rules
              of its set-up (which tracks go into the output and what is
-             ticked on each, a track's settings; the steps of a set-up as
-             a file), the saved track names
+             ticked on each, a track's settings, a source's settings; the
+             steps of a set-up as a file), the saved track names
 src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
              source separation with it, the descriptors of pictures for

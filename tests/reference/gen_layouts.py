@@ -32,6 +32,10 @@ analyze_media.py, with the programs of dist/debug first on PATH).
                controls are set as a user sets them, OK.
   track_names  vsg_core/track_names.py: the saved names' list built up and
                changed, the file after each step, the search, files as found
+  source_settings  Python's source settings window (SourceSettingsDialog):
+               the audio tracks it offers for a source and what it opens
+               with. In the set-ups a "source-settings" step is that window
+               itself, opened by the set-up window as its menu opens it.
 
 What a user cannot do in the Python window is not done here: a click on a
 box that is not shown (Forced on an audio row), a double click on a track
@@ -70,6 +74,7 @@ from vsg_core.job_layouts.validation import LayoutValidator  # noqa: E402
 from vsg_qt.job_queue_dialog.logic import JobQueueLogic  # noqa: E402
 from vsg_qt.manual_selection_dialog import ManualSelectionDialog  # noqa: E402
 from vsg_qt.manual_selection_dialog import ui as dialog_ui  # noqa: E402
+import vsg_qt.source_settings_dialog as source_settings_module  # noqa: E402
 from vsg_qt.track_names_dialog import TrackNamesDialog  # noqa: E402
 from vsg_qt.track_settings_dialog import TrackSettingsDialog  # noqa: E402
 from vsg_qt.track_widget import ui as track_widget_ui  # noqa: E402
@@ -213,6 +218,42 @@ class DrivenSettings(track_widget_ui.TrackSettingsDialog):
 track_widget_ui.TrackSettingsDialog = DrivenSettings  # the row opens this one
 
 
+class DrivenSource(source_settings_module.SourceSettingsDialog):
+    """The source settings window with a user's hands on it: it sets what `pending` names instead of waiting."""
+
+    pending: dict = {}
+    done = False
+
+    def exec(self) -> int:
+        wanted = DrivenSource.pending
+        own, other = ("correlation_ref_track", "correlation_source_track") if self.is_source1 else ("correlation_source_track", "correlation_ref_track")
+        if other in wanted or (self.is_source1 and "use_source_separation" in wanted):
+            return 0  # the window has no control for it
+        if wanted.get("reset"):
+            self._reset_to_defaults()
+        if own in wanted:
+            combo = self.source_track_combo
+            index = next((i for i in range(combo.count()) if combo.itemData(i) == wanted[own]), -1)
+            if index < 0:
+                return 0
+            combo.setCurrentIndex(index)
+        if "use_source_separation" in wanted:
+            self.use_separation_cb.setChecked(wanted["use_source_separation"])
+        DrivenSource.done = True
+        return 1
+
+
+source_settings_module.SourceSettingsDialog = DrivenSource  # the set-up window opens this one
+
+
+def source_has_settings(dialog: ManualSelectionDialog, source: str) -> bool:
+    """As the source's menu decides whether to offer "Clear Source Settings" (_show_source_context_menu)."""
+    current = dialog.source_settings.get(source, {})
+    if source == "Source 1":
+        return current.get("correlation_ref_track") is not None
+    return bool(current.get("correlation_source_track") is not None or current.get("use_source_separation"))
+
+
 def allowed_options(w) -> list[str]:
     """The settings a user can change in the track settings of a row."""
     codec = (w.codec_id or "").upper()
@@ -310,17 +351,16 @@ def do_step(dialog: ManualSelectionDialog, step: dict) -> bool:
         source = to["source"]
         if source not in dialog.track_info:
             return False
-        # what SourceSettingsDialog.get_settings gives, and what the window then keeps of it
-        if source == "Source 1":
-            settings = {"correlation_ref_track": to.get("correlation_ref_track")}
-            plain = settings["correlation_ref_track"] is None
-        else:
-            settings = {"correlation_source_track": to.get("correlation_source_track"), "use_source_separation": to.get("use_source_separation", False)}
-            plain = settings["correlation_source_track"] is None and not settings["use_source_separation"]
-        if plain:
-            dialog.source_settings.pop(source, None)
-        else:
-            dialog.source_settings[source] = settings
+        # "Configure Correlation Settings..." on the source: Python's own source settings window opens, its controls
+        # are set as a user sets them, OK; then the set-up window keeps the answer (_open_source_settings_dialog)
+        DrivenSource.pending, DrivenSource.done = to, False
+        dialog._open_source_settings_dialog(source)
+        if not DrivenSource.done:
+            return False  # a track the source has not, or a control the window has not for this kind of source
+    elif what == "clear-source-settings":
+        if to not in dialog.track_info or not source_has_settings(dialog, to):
+            return False  # the menu has "Clear Source Settings" only for a source that has settings
+        dialog._clear_source_settings(to)
     else:
         raise AssertionError(what)
     APP.processEvents()
@@ -413,10 +453,17 @@ def random_steps(info: dict, count: int) -> list:
             step = {"attachments": RNG.sample(list(info), RNG.randint(0, len(info)))}
         elif kind == "source-settings":
             source = RNG.choice(list(info))
-            if source == "Source 1":
-                step = {"source-settings": {"source": source, "correlation_ref_track": RNG.choice([None, 0, 1, 2])}}
+            audio = sum(1 for t in info[source] if t["type"] == "audio")
+            # mostly a track the source has; now and then one it has not
+            track = RNG.choice([None, *range(audio), *range(audio)] + ([audio] if RNG.random() < 0.15 else []))
+            if RNG.random() < 0.15:
+                step = {"clear-source-settings": source}
+            elif source == "Source 1":
+                step = {"source-settings": {"source": source, "correlation_ref_track": track}}
             else:
-                step = {"source-settings": {"source": source, "correlation_source_track": RNG.choice([None, 0, 1]), "use_source_separation": RNG.random() < 0.5}}
+                step = {"source-settings": {"source": source, **({"correlation_source_track": track} if RNG.random() < 0.8 else {}),
+                                            **({"use_source_separation": RNG.random() < 0.5} if RNG.random() < 0.8 else {}),
+                                            **({"reset": True} if RNG.random() < 0.1 else {})}}
         else:
             continue
         do_step(dialog, step)
@@ -498,8 +545,8 @@ def setup_cases(manager: JobLayoutManager) -> list[dict]:
          probes={**good, s["Source 2"]: {**GOOD, "codec_name": "mpeg2video", "width": 720, "height": 480}})
     case("chapters: Source 1 has no video to look at", base, every(base) + [{"chapters": "Source 2"}], probes={s["Source 2"]: GOOD, s["Source 3"]: GOOD})
     case("source settings", base, every(base) + [
-        {"source-settings": {"source": "Source 1", "correlation_ref_track": 2}},
-        {"source-settings": {"source": "Source 2", "correlation_source_track": 1, "use_source_separation": True}},
+        {"source-settings": {"source": "Source 1", "correlation_ref_track": 1}},
+        {"source-settings": {"source": "Source 2", "correlation_source_track": 0, "use_source_separation": True}},
         {"source-settings": {"source": "Source 3", "correlation_source_track": None, "use_source_separation": True}}])
     case("source settings set back to none", base, every(base) + [
         {"source-settings": {"source": "Source 1", "correlation_ref_track": 1}}, {"source-settings": {"source": "Source 1", "correlation_ref_track": None}},
@@ -507,6 +554,24 @@ def setup_cases(manager: JobLayoutManager) -> list[dict]:
         {"source-settings": {"source": "Source 2", "correlation_source_track": None, "use_source_separation": False}},
         {"source-settings": {"source": "Source 3", "correlation_source_track": 0}}])
     case("source settings of a source the job has not", base, every(base) + [{"source-settings": {"source": "Source 5", "correlation_source_track": 0}}])
+    # (Source 1 has two audio tracks, 0 and 1; Source 2 and Source 3 one each)
+    case("source settings: what a source cannot have", base, every(base) + [
+        {"source-settings": {"source": "Source 1", "correlation_ref_track": 2}}, {"source-settings": {"source": "Source 1", "correlation_ref_track": -1}},
+        {"source-settings": {"source": "Source 2", "correlation_source_track": 1}}, {"source-settings": {"source": "Source 3", "correlation_source_track": 9,
+                                                                                                            "use_source_separation": True}},
+        {"source-settings": {"source": "Source 1", "use_source_separation": True}}, {"source-settings": {"source": "Source 1", "correlation_source_track": 0}},
+        {"source-settings": {"source": "Source 2", "correlation_ref_track": 0}}, {"source-settings": {"source": "Source 2", "correlation_ref_track": None}},
+        {"clear-source-settings": "Source 1"}, {"clear-source-settings": "Source 9"}])
+    case("source settings: one thing changed, the other left", base, every(base) + [
+        {"source-settings": {"source": "Source 2", "correlation_source_track": 0}}, {"source-settings": {"source": "Source 2", "use_source_separation": True}},
+        {"source-settings": {"source": "Source 3", "use_source_separation": True}}, {"source-settings": {"source": "Source 3", "correlation_source_track": 0}},
+        {"source-settings": {"source": "Source 3", "use_source_separation": False}}])
+    case("source settings: Reset, and cleared from the menu", base, every(base) + [
+        {"source-settings": {"source": "Source 1", "correlation_ref_track": 1}}, {"source-settings": {"source": "Source 2", "correlation_source_track": 0,
+                                                                                                         "use_source_separation": True}},
+        {"source-settings": {"source": "Source 3", "use_source_separation": True}},
+        {"source-settings": {"source": "Source 2", "reset": True}}, {"source-settings": {"source": "Source 3", "reset": True, "correlation_source_track": 0}},
+        {"clear-source-settings": "Source 1"}, {"clear-source-settings": "Source 1"}, {"clear-source-settings": "Source 2"}])
 
     empty_source = info_of(("Source 1", [("video", "V_MPEG4/ISO/AVC"), ("audio", "A_AC3", "jpn")]), ("Source 2", []))
     case("a source with no track", empty_source, every(empty_source) + [{"attachments": ["Source 2"]}, {"chapters": "Source 2"}])
@@ -524,7 +589,7 @@ def setup_cases(manager: JobLayoutManager) -> list[dict]:
         {"options": [3, {"rescale": True, "size_multiplier": 1.25, "custom_name": "Dialogue"}]}, {"options": [4, {"convert_to_ass": True}]},
         {"options": [2, {"convert_to_flac": True, "custom_lang": "eng"}]}, {"options": [6, {"perform_ocr": True}]},
         {"move": [7, -1]}, {"attachments": ["Source 1", "Source 2"]}, {"chapters": "Source 2"},
-        {"source-settings": {"source": "Source 2", "correlation_source_track": 1, "use_source_separation": True}}], probes=good)["file"]
+        {"source-settings": {"source": "Source 2", "correlation_source_track": 0, "use_source_separation": True}}], probes=good)["file"]
     case("reopened as it is", base, [], saved=full, probes=good)
     case("reopened and changed", base, [{"remove": 0}, {"default": 0}, {"forced": 2}, {"forced": 3}, {"add": ["Source 1", 0]}, {"move": [8, -1]},
                                         {"attachments": ["Source 3"]}, {"chapters": "None"}], saved=full, probes=good)
@@ -570,6 +635,14 @@ def setup_cases(manager: JobLayoutManager) -> list[dict]:
         {"options": [1, {"custom_name": "one"}]}, {"options": [3, {"custom_name": "three"}]}, {"options": [2, {"custom_name": ""}]},
         {"options": [4, {"rescale": True}]}], saved=edited(odd_settings), probes=good)
     case("reopened: settings a window does not give, left alone", base, [], saved=edited(odd_settings), probes=good)
+
+    def odd_source_settings(rows, saved):
+        saved["source_settings"] = {"Source 1": {"correlation_ref_track": 7}, "Source 2": {"correlation_source_track": 4, "use_source_separation": True},
+                                    "Source 3": {"correlation_source_track": None, "use_source_separation": False}}
+    case("reopened: source settings for tracks the sources have not, left alone", base, [], saved=edited(odd_source_settings), probes=good)
+    case("reopened: source settings for tracks the sources have not, their windows opened and OK pressed", base, [
+        {"source-settings": {"source": "Source 1"}}, {"source-settings": {"source": "Source 2"}}, {"clear-source-settings": "Source 3"}],
+        saved=edited(odd_source_settings), probes=good)
 
     def kept_extras(rows, saved):
         rows[3].update(user_modified_path="/tmp/edited.ass", style_patch={"Default": {"fontsize": 48.5, "bold": True, "primarycolor": "&H00FFFFFF"}},
@@ -827,6 +900,37 @@ def track_settings_cases() -> dict:
     return {"languages": languages, "offers": offers}
 
 
+def source_settings_cases() -> list[dict]:
+    """What Python's source settings window offers for a source's audio tracks, and what it opens with."""
+    def bare(source: str, index: int, **facts) -> dict:
+        # a track nothing is said of (no description): the window puts its line together from what is known
+        return {"source": source, "original_path": "/x.mkv", "id": index + 1, "type": "audio", "codec_id": facts.get("codec_id", ""),
+                "lang": facts.get("lang", "und"), "name": facts.get("name", ""), "audio_channels": facts.get("audio_channels", ""), "description": ""}
+
+    base = info_of(*BASE)
+    named = {"Source 1": [track("Source 1", 0, "video", "V_X"), bare("Source 1", 0, lang="jpn", name="Main", audio_channels=6, codec_id="A_PCM/INT/LIT"),
+                          bare("Source 1", 1), bare("Source 1", 2, lang="und", codec_id="A_AC3"), bare("Source 1", 3, lang="eng", audio_channels=2),
+                          bare("Source 1", 4, name='a "quoted" name', codec_id="A_DTS"), bare("Source 1", 5, codec_id="XA_YA_Z/A_W"),
+                          bare("Source 1", 6, lang="", name="", audio_channels=0, codec_id="A_")],
+             "Source 2": [track("Source 2", 0, "subtitles", "S_TEXT/ASS")], "Source 3": []}
+    out = []
+    for info, source, current in [
+            (base, "Source 1", None), (base, "Source 2", None), (base, "Source 3", None),
+            (base, "Source 1", {"correlation_ref_track": 1}), (base, "Source 1", {"correlation_ref_track": 2}), (base, "Source 1", {"correlation_ref_track": -1}),
+            (base, "Source 2", {"correlation_source_track": 0, "use_source_separation": True}), (base, "Source 2", {"correlation_source_track": 3}),
+            (base, "Source 2", {"use_source_separation": True}), (base, "Source 3", {"correlation_source_track": None, "use_source_separation": False}),
+            (named, "Source 1", {"correlation_ref_track": 6}), (named, "Source 2", None), (named, "Source 3", {"correlation_source_track": 0})]:
+        audio = [t for t in info[source] if t["type"] == "audio"]
+        window = source_settings_module.SourceSettingsDialog.__mro__[1](source_key=source, source_audio_tracks=audio, source1_audio_tracks=[],
+                                                                       current_settings=current)
+        combo = window.source_track_combo
+        out.append({"tracks": pairs(info), "source": source, "current": current, "title": window.windowTitle(),
+                    "choices": [[combo.itemText(i), combo.itemData(i)] for i in range(combo.count())],
+                    "separation": hasattr(window, "use_separation_cb"),
+                    "opened": {"track": combo.currentData(), "separation": window.use_separation_cb.isChecked() if hasattr(window, "use_separation_cb") else False}})
+    return out
+
+
 def track_names_cases() -> dict:
     """vsg_core/track_names.py on a list that is built up and changed, the file after each step; the window's search; files as they may be found."""
     folder = WORK / "names"
@@ -865,7 +969,7 @@ MEDIA_CASES = [
     # name, the files of Source 1, 2, ..., the steps (after every track is taken)
     ("three sources", ["ref.mkv", "later.mkv", "two_tracks.mkv"],
      [{"default": 3}, {"name": 1}, {"options": [2, {"convert_to_flac": True}]}, {"move": [4, -1]}, {"attachments": ["Source 1", "Source 3"]},
-      {"chapters": "Source 2"}, {"source-settings": {"source": "Source 3", "correlation_source_track": 2, "use_source_separation": True}}]),
+      {"chapters": "Source 2"}, {"source-settings": {"source": "Source 3", "correlation_source_track": 1, "use_source_separation": True}}]),
     ("a source without pictures", ["ref.mkv", "audio_only.mka"], [{"chapters": "Source 2"}, {"attachments": ["Source 2"]}]),
     ("a source that is no media file", ["ref.mkv", "no_media.mkv"], [{"chapters": "Source 2"}]),
     ("the reference without sound", ["no_audio.mkv", "later.mkv"], [{"chapters": "None"}]),
@@ -906,7 +1010,8 @@ def main() -> None:
     setups = setup_cases(manager)
     data = {"job_ids": job_id_cases(manager), "signatures": signature_cases(manager), "setups": setups, "python_defects": defect_cases(),
             "pastes": paste_cases(manager, setups), "refusals": refusal_cases(setups), "chapters": chapter_cases(), "media": media_cases(manager),
-            "track_settings": track_settings_cases(), "track_names": track_names_cases()}
+            "track_settings": track_settings_cases(), "track_names": track_names_cases(),
+            "source_settings": source_settings_cases()}
     out = ROOT / "tests" / "data" / "layouts.json"
     out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     saved = sum(1 for c in setups if c["file"] is not None)

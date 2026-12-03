@@ -140,8 +140,37 @@ Result<void> set_track_settings(Setup &setup, size_t row, const TrackSettings &v
 // The sources attachments are taken from: those of the job, in its order.
 void set_attachments(Setup &setup, const std::vector<std::string> &sources);
 Result<void> set_chapter_source(Setup &setup, std::string_view source);
-// A source's settings; one with nothing set takes the source's entry away.
-void set_source_settings(Setup &setup, SourceSettings settings);
+
+// ---- a source's settings (the Python app's source settings window:
+// vsg_qt/source_settings_dialog, and what the set-up window does with its
+// answer): which of the source's audio tracks is correlated, and for
+// another source than Source 1 whether both are separated first ----
+
+// An audio track of the source to choose: its place among the source's
+// audio tracks (0 for the first; none: by the analysis language, "Auto"),
+// and what is shown for it.
+struct SourceTrackChoice {
+    std::optional<int64_t> index;
+    std::string label;
+};
+struct SourceSettingsOffer {
+    std::string source;
+    bool is_source1 = false;               // Source 1: the track is the reference for every comparison
+    std::vector<SourceTrackChoice> tracks; // "Auto (Language Fallback)" first
+    bool separation = false;               // source separation is offered: not for Source 1
+};
+// Empty when the job has no such source.
+std::optional<SourceSettingsOffer> source_settings_offer(const Setup &setup, std::string_view source);
+// What the window opens with: the source's settings, a track that is not
+// among the source's audio tracks shown as "Auto".
+SourceSettings source_settings_of(const Setup &setup, std::string_view source);
+// OK: a source's settings; one with nothing set takes the source's entry
+// away. Refused for a source the job has not, a track that is not one of
+// the source's audio tracks, or what is another kind of source's (source
+// separation for Source 1).
+Result<void> set_source_settings(Setup &setup, SourceSettings settings);
+// "Clear Source Settings"; whether there was anything to clear.
+bool clear_source_settings(Setup &setup, std::string_view source);
 
 // The layout of the set-up for the job. A set-up with no row is not one.
 Result<LayoutData> finish(const Setup &setup, const Job &job);
@@ -162,6 +191,9 @@ Result<LayoutData> finish(const Setup &setup, const Job &job);
 //   {"chapters": "Source 2"}        the source of the chapters, or "None"
 //   {"source-settings": {"source": "Source 2", "correlation_source_track": 1,
 //                        "use_source_separation": true}}
+//                                   the source's settings window opened, these
+//                                   changed ("reset": true first presses Reset), OK
+//   {"clear-source-settings": "Source 2"}
 // One step, and all of a file's in order: the first that is refused ends it
 // (its number, from 1, is in the error's text).
 Result<void> apply_step(Setup &setup, std::string_view step_json);

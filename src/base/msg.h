@@ -89,8 +89,8 @@ enum class Msg : int {
     TrackNamesUnreadable = 583, // the saved track names' file cannot be read or is not a list of names
     TrackNamesSaveFailed = 584, // the saved track names could not be written
     TrackNameRefused = 585,     // a saved name was not added, renamed or removed (empty, there already, not there)
-    TrackSettingRefused =
-        586, // a track setting that this kind of track cannot have, or a language the list does not offer
+    TrackSettingRefused = 586,  // a track setting its kind of track cannot have, or a language the list has not
+    SourceSettingRefused = 587, // a source setting the source cannot have (a track it has not, separation for Source 1)
 
     // 600: audio
     AudioPlanInvalid = 600,

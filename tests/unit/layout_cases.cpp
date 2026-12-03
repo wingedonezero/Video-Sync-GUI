@@ -276,6 +276,64 @@ int run_layout_cases(const char *path, const char *folder) {
     }
     out["track_settings"] = {{"languages", languages}, {"offers", offers}};
 
+    // a source's settings: the audio tracks its window offers, and what it opens with
+    json source_settings = json::array();
+    for (const json &c : data["source_settings"]) {
+        jobs::Setup setup;
+        setup.tracks = tracks_of(c["tracks"]);
+        const std::string source = c["source"];
+        if (c["current"].is_object()) {
+            jobs::SourceSettings kept;
+            kept.source = source;
+            const json &current = c["current"];
+            if (current.contains("correlation_ref_track") && current["correlation_ref_track"].is_number_integer())
+                kept.correlation_ref_track = current["correlation_ref_track"].get<int64_t>();
+            if (current.contains("correlation_source_track") && current["correlation_source_track"].is_number_integer())
+                kept.correlation_source_track = current["correlation_source_track"].get<int64_t>();
+            if (current.contains("use_source_separation"))
+                kept.use_source_separation = current["use_source_separation"].get<bool>();
+            setup.source_settings.push_back(kept);
+        }
+        const auto offer = jobs::source_settings_offer(setup, source);
+        const jobs::SourceSettings opened_with = jobs::source_settings_of(setup, source);
+        json choices = json::array();
+        if (offer)
+            for (const jobs::SourceTrackChoice &choice : offer->tracks)
+                choices.push_back({choice.label, choice.index ? json(*choice.index) : json()});
+        const std::optional<int64_t> &track =
+            source == "Source 1" ? opened_with.correlation_ref_track : opened_with.correlation_source_track;
+        source_settings.push_back(
+            {{"choices", choices},
+             {"separation", offer && offer->separation},
+             {"opened",
+              {{"track", track ? json(*track) : json()}, {"separation", opened_with.use_source_separation}}}});
+    }
+    out["source_settings"] = source_settings;
+    // the rule itself, asked as a window's OK asks it: what a source cannot have is refused whoever asks
+    {
+        jobs::Setup setup;
+        setup.tracks = tracks_of(data["source_settings"][0]["tracks"]);
+        const auto code = [&](jobs::SourceSettings settings) {
+            const auto done = jobs::set_source_settings(setup, std::move(settings));
+            return done ? 0 : static_cast<int>(done.error().code);
+        };
+        const auto of = [](const char *source, std::optional<int64_t> ref, std::optional<int64_t> track,
+                           bool separation) {
+            jobs::SourceSettings settings;
+            settings.source = source;
+            settings.correlation_ref_track = ref;
+            settings.correlation_source_track = track;
+            settings.use_source_separation = separation;
+            return settings;
+        };
+        out["source_settings_direct"] = {
+            code(of("Source 1", 1, std::nullopt, false)),  code(of("Source 1", std::nullopt, std::nullopt, true)),
+            code(of("Source 1", std::nullopt, 0, false)),  code(of("Source 1", 2, std::nullopt, false)),
+            code(of("Source 2", 0, std::nullopt, false)),  code(of("Source 2", std::nullopt, 0, true)),
+            code(of("Source 2", std::nullopt, 1, false)),  code(of("Source 9", std::nullopt, std::nullopt, true)),
+            static_cast<int>(setup.source_settings.size())};
+    }
+
     // the saved track names: the list built up and changed, the file after each step; the search; files as found
     const std::string names_file = jobs::track_names_file(std::string(folder) + "/names");
     std::vector<std::string> names;

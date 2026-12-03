@@ -76,9 +76,9 @@ def lines_of(messages: list[str]) -> list[str]:
 
 def test_the_reference_is_whole():
     by_name = {c["name"]: c for c in CASES}
-    assert len(CASES) == 23 and [c["name"] for c in CASES] == [name for name, _, _ in analyze_media.CASES]
+    assert len(CASES) == 28 and [c["name"] for c in CASES] == [name for name, _, _ in analyze_media.CASES]
     statuses = [c["result"]["status"] for c in CASES]
-    assert statuses.count("Analyzed") == 19 and statuses.count("Failed") == 4
+    assert statuses.count("Analyzed") == 23 and statuses.count("Failed") == 5
     # how steady the delays were: a steady source, one that wobbles by 2.5 ms, a stepped one, and the check switched off
     steady = {c["name"]: [(s["source"], s["variance_detected"], s.get("is_stepping")) for s in c["result"]["sync_stability"]] for c in CASES}
     assert steady["one source later"] == [("Source 2", False, False)]
@@ -95,6 +95,13 @@ def test_the_reference_is_whole():
     assert by_name["delays in steps, correction off"]["result"]["stepping_detected_disabled"] == ["Source 2"]
     assert by_name["delays in steps, correction on"]["result"]["stepping_sources"] == ["Source 2"]
     assert by_name["Source 1 only"]["result"]["delays"] == {}
+    # with what a job's set-up says of its sources: the second tracks (300 ms apart, and the 40 of Source 1's), a track
+    # that is not there
+    chosen = by_name["a reference track and the sources' tracks chosen for the job"]
+    assert chosen["result"]["delays"] == {"Source 2": -260, "Source 3": 40, "Source 1": 0} and len(chosen["source_settings"]) == 3
+    assert by_name["a source's track chosen that it has not"]["result"]["delays"]["Source 2"] == -100  # its first track, then
+    assert by_name["a reference track chosen that Source 1 has not"]["result"]["status"] == "Failed"
+    assert sum(1 for c in CASES if c["source_settings"]) == 5 and NOT_OFFERED <= set(by_name)
     # the Python app's own answer to a language in two letters is a failed job
     assert by_name["a language in two letters"]["result"]["status"] == "Failed" and set(FIXED) | set(FIXED.values()) <= set(by_name)
     text = "\n".join(line for c in CASES for line in c["log"])
@@ -105,9 +112,35 @@ def test_the_reference_is_whole():
         assert said in text, said
 
 
+# The cases whose source settings name a track the source has not: a set-up cannot be given those (the window offers
+# only the tracks there are), but a layout file may hold them; they are written into the file.
+NOT_OFFERED = {"a source's track chosen that it has not", "a reference track chosen that Source 1 has not"}
+
+
+def set_up(work: Path, sources: list, source_settings: dict, by_steps: bool) -> None:
+    """The job's set-up saved with what it says of its sources, as a job that is run has it."""
+    steps = [{"add": ["Source 1", 0]}]
+    if by_steps:
+        steps += [{"source-settings": {"source": source, **settings}} for source, settings in source_settings.items()]
+    (work / "steps.json").write_text(json.dumps({"steps": steps}), encoding="utf-8")
+    done = subprocess.run([str(VSG), "--json", "--config", str(work / "vsg.toml"), "--set", f"paths.temp_root={work / 'temp'}", "--steps",
+                           str(work / "steps.json"), "setup", *[str(s) for s in sources]], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stdout[-2000:]
+    (saved,) = [json.loads(line) for line in done.stdout.split("\n") if line.strip() and json.loads(line)["event"] == "layout"]
+    file = Path(saved["file"])
+    held = json.loads(file.read_text(encoding="utf-8"))
+    if by_steps:
+        assert held["source_settings"] == source_settings
+    else:
+        held["source_settings"] = source_settings
+        file.write_text(json.dumps(held, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
 @needs_gpu
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["name"])
 def test_the_job_logs_and_finds_what_the_python_job_does(media, tmp_path, case):
+    if case.get("source_settings"):
+        set_up(tmp_path, [media / file for file in case["files"]], case["source_settings"], case["name"] not in NOT_OFFERED)
     code, events = run(tmp_path, [media / file for file in case["files"]], case["settings"])
     answer = next(c for c in CASES if c["name"] == FIXED.get(case["name"], case["name"]))
     want = answer["result"]
@@ -248,3 +281,30 @@ def test_the_correlate_command_refuses_the_method_of_pictures(tmp_path):
     events = [json.loads(line) for line in done.stdout.split("\n") if line.strip()]
     assert done.returncode != 0 and events[-1] == {"event": "result", "command": "correlate", "status": "failed"}
     assert "videodiff command" in events[-2]["text"]
+
+
+@needs_gpu
+def test_a_source_whose_settings_ask_for_separation_is_measured_that_way(media, tmp_path):
+    """With a separation mode set, the source whose own settings ask for it is measured with the method and the delay
+    mode for separated sources, and the others as usual. (No model is given here: the separation says so and the audio
+    is used as it is; that the separation itself is the Python app's is tests/test_gpu_separate.py.)"""
+    sources = [media / "ref.mkv", media / "later.mkv", media / "earlier.mkv"]
+    set_up(tmp_path, sources, {"Source 2": {"correlation_source_track": None, "use_source_separation": True}}, True)
+    code, events = run(tmp_path, sources, {"analysis.source_separation_mode": "instrumental",
+                                           "analysis.source_separation_model_dir": str(tmp_path / "no models"),
+                                           "analysis.delay_selection_mode_source_separated": "Average"})
+    texts = [e["text"] for e in events if e["event"] == "log"]
+    second, third = texts.index("[Analyzing Source 2]"), texts.index("[Analyzing Source 3]")
+    assert texts[second + 1:second + 4] == ["[Analysis Config] Source separation enabled - using:",
+                                            "  Correlation: " + next(e for e in run_settings(tmp_path) if e["name"] == "analysis.correlation_method_source_separated")["value"],
+                                            "  Delay Mode: Average"]
+    assert "[SOURCE SEPARATION] Applying to Source 1 vs Source 2 comparison" in texts[second:third]
+    assert any("separation failed, using original audio for both" in t for t in texts[second:third])
+    assert texts[third + 1] == "[Analysis Config] Standard mode - using:" and not any("[SOURCE SEPARATION]" in t for t in texts[third:])
+    (finished,) = [e for e in events if e["event"] == "job_finished"]
+    assert code == 0 and {d["source"]: d["delay_ms"] for d in finished["delays"]} == {"Source 2": -250, "Source 3": 80, "Source 1": 0}
+
+
+def run_settings(work: Path) -> list[dict]:
+    done = subprocess.run([str(VSG), "--json", "--config", str(work / "vsg.toml"), "settings"], capture_output=True, text=True, timeout=60)
+    return [json.loads(line) for line in done.stdout.split("\n") if line.strip() and json.loads(line)["event"] == "setting"]

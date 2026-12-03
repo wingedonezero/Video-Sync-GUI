@@ -36,6 +36,7 @@
 #include "AddJobDialog.h"
 #include "SettingsDialog.h"
 #include "SetupDialog.h"
+#include "SourceSettingsDialog.h"
 #include "TrackNamesDialog.h"
 #include "TrackSettingsDialog.h"
 #include "engine/text.h"
@@ -1207,6 +1208,8 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         return TrackNamesDialog::current() && TrackNamesDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("track-")))
         return TrackSettingsDialog::current() && TrackSettingsDialog::current()->testStep(step);
+    if (what.startsWith(QLatin1String("source-")))
+        return SourceSettingsDialog::current() && SourceSettingsDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("setup-"))) return setupDialog_ && setupDialog_->testStep(step);
     if (what == QLatin1String("set-value")) {
         return settingsDialog_ && settingsDialog_->setValue(step.value(QStringLiteral("name")).toString(),
@@ -1304,6 +1307,7 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
                          : of == QLatin1String("settings") ? static_cast<QWidget *>(settingsDialog_.data())
                          : of == QLatin1String("setup")    ? static_cast<QWidget *>(setupDialog_.data())
                          : of == QLatin1String("track")    ? static_cast<QWidget *>(TrackSettingsDialog::current())
+                         : of == QLatin1String("source")   ? static_cast<QWidget *>(SourceSettingsDialog::current())
                          : of == QLatin1String("names")    ? static_cast<QWidget *>(TrackNamesDialog::current())
                                                            : this;
         return shown && shown->grab().save(step.value(QStringLiteral("file")).toString());
@@ -1352,6 +1356,9 @@ QJsonObject MainWindow::state() const {
             {QStringLiteral("track_settings"), TrackSettingsDialog::current()
                                                    ? QJsonValue(TrackSettingsDialog::current()->state())
                                                    : QJsonValue(QJsonValue::Null)},
+            {QStringLiteral("source_settings"), SourceSettingsDialog::current()
+                                                    ? QJsonValue(SourceSettingsDialog::current()->state())
+                                                    : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("track_names"), TrackNamesDialog::current()
                                                 ? QJsonValue(TrackNamesDialog::current()->state())
                                                 : QJsonValue(QJsonValue::Null)},

@@ -39,7 +39,7 @@ REFERENCE = json.loads(DATA.read_text(encoding="utf-8"))
 SETUPS, PASTES = REFERENCE["setups"], REFERENCE["pastes"]
 
 REFUSED, UNREADABLE, INCOMPATIBLE = 571, 570, 573
-VIDEO_BLOCKED, NO_SUCH_TRACK, NO_SUCH_ROW, NOT_FOR_TYPE, STEP_UNKNOWN, EMPTY, SETTING_REFUSED = 576, 577, 578, 579, 580, 581, 586
+VIDEO_BLOCKED, NO_SUCH_TRACK, NO_SUCH_ROW, NOT_FOR_TYPE, STEP_UNKNOWN, EMPTY, SETTING_REFUSED, SOURCE_REFUSED = 576, 577, 578, 579, 580, 581, 586, 587
 
 
 @pytest.fixture(scope="module")
@@ -63,17 +63,19 @@ def file_of(saved: dict) -> dict:
 
 def test_the_reference_is_whole():
     assert len(REFERENCE["job_ids"]) == 14 and len(REFERENCE["signatures"]) == 36
-    assert len(SETUPS) == 137 and sum(1 for c in SETUPS if c["file"] is not None) == 128
-    assert sum(len(c["steps"]) for c in SETUPS) == 1008
+    assert len(SETUPS) == 142 and sum(1 for c in SETUPS if c["file"] is not None) == 138
+    assert sum(len(c["steps"]) for c in SETUPS) == 1109
     assert sum(1 for c in SETUPS for step in c["steps"] if "options" in step) >= 120
+    assert sum(1 for c in SETUPS for step in c["steps"] if "source-settings" in step or "clear-source-settings" in step) >= 80
     kinds = {}
     for case in SETUPS:
         for step in case["steps"]:
             kinds[next(iter(step))] = kinds.get(next(iter(step)), 0) + 1
-    assert set(kinds) == {"add", "default", "forced", "name", "move", "remove", "options", "attachments", "chapters", "source-settings"}
+    assert set(kinds) == {"add", "default", "forced", "name", "move", "remove", "options", "attachments", "chapters", "source-settings",
+                          "clear-source-settings"}
     assert sum(1 for c in SETUPS if c["saved"] is not None) >= 30
     assert sum(len(c["refused"]) for c in SETUPS) >= 20
-    assert len(PASTES) == 50 and sum(1 for p in PASTES if p["compatible"]) == 34
+    assert len(PASTES) == 45 and sum(1 for p in PASTES if p["compatible"]) == 26
     assert len(REFERENCE["refusals"]) == 33
     assert len(REFERENCE["chapters"]["probes"]) == 35 and len(REFERENCE["chapters"]["checks"]) == 256
 
@@ -150,6 +152,10 @@ def test_a_step_that_cannot_be_done_says_why(native):
     assert by_name["track settings: what a kind of track cannot have"]["refused_codes"] == [SETTING_REFUSED] * 18
     assert by_name["track settings on every kind of row, all at once"]["refused_codes"] == [SETTING_REFUSED] * 9
     assert by_name["track settings: what each kind of track can have"]["refused_codes"] == []
+    # a source's settings: a track the source has not, what is another kind of source's, nothing to clear, no such source
+    assert by_name["source settings: what a source cannot have"]["refused_codes"] == [SOURCE_REFUSED] * 9 + [STEP_UNKNOWN]
+    # (cleared a second time, and cleared after Reset had left nothing)
+    assert by_name["source settings: Reset, and cleared from the menu"]["refused_codes"] == [SOURCE_REFUSED] * 2
 
 
 def test_what_the_python_window_does_wrong_is_not_done(native):
@@ -207,6 +213,20 @@ def test_the_track_settings_offer_what_the_python_window_offers(native):
     assert len(by) == 108 and by["audio", "A_DTS"]["to_flac"] and not by["audio", "A_AC3"]["to_flac"] and not by["audio", "A_FLAC"]["to_flac"]
     assert by["subtitles", "S_HDMV/PGS"]["ocr"] and by["subtitles", "S_TEXT/UTF8"]["to_ass"] and by["subtitles", "S_TEXT/ASS"]["sync_exclusions"]
     assert not any(by["video", "V_MPEG4/ISO/AVC"].values())
+
+
+def test_a_sources_settings_offer_what_the_python_window_offers(native):
+    want, got = REFERENCE["source_settings"], native["source_settings"]
+    assert len(want) == 13
+    for w, g in zip(want, got, strict=True):
+        assert g == {"choices": w["choices"], "separation": w["separation"], "opened": w["opened"]}, (w["source"], w["current"])
+    # a track with nothing said of it is put together from what is known; one the source has not opens as "Auto"
+    labels = [c[0] for c in want[10]["choices"]]
+    assert labels[1] == 'Track 0 [JPN] "Main" (6ch) - PCM' and labels[2] == "Track 1" and "Track 5 - XY" in labels[6]
+    assert want[4]["current"] == {"correlation_ref_track": 2} and want[4]["opened"]["track"] is None
+    assert [w["title"] for w in want[:3]] == [f"Source {n} Correlation Settings" for n in (1, 2, 3)]
+    # the rule asked directly, as a window's OK asks it (Source 1 has two audio tracks, Source 2 one): kept, or refused
+    assert native["source_settings_direct"] == [0, SOURCE_REFUSED, SOURCE_REFUSED, SOURCE_REFUSED, SOURCE_REFUSED, 0, SOURCE_REFUSED, STEP_UNKNOWN, 2]
 
 
 def test_the_saved_track_names_are_kept_as_python_keeps_them(native):

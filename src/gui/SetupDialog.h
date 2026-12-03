@@ -9,10 +9,10 @@
 // the other rows. What it shows is always that set-up. OK hands it back to
 // be saved as the job's layout.
 //
-// A row's "Settings..." opens the track's settings (TrackSettingsDialog).
-// What opens other windows that are not built yet (the style editor, a
-// source's correlation settings, external subtitles, signs tracks) is here
-// already, switched off.
+// A row's "Settings..." opens the track's settings (TrackSettingsDialog), a
+// right click on a source its correlation settings (SourceSettingsDialog).
+// What opens other windows that are not built yet (the style editor,
+// external subtitles, signs tracks) is here already, switched off.
 
 #ifndef VSG_GUI_SETUPDIALOG_H
 #define VSG_GUI_SETUPDIALOG_H
@@ -72,6 +72,8 @@ class SetupDialog : public QDialog {
     void removeCurrent();
     void rowsDragged(int from, int to);
     QMenu *rowMenu(int row);
+    QMenu *sourceMenu(const QString &source); // a source's own menu: its correlation settings
+    void openSourceSettings(const QString &source);
     void attachmentsClicked();
     void chaptersPicked(int index);
     void openTrackSettings(int row);
