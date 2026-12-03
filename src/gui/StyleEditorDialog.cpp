@@ -13,13 +13,16 @@
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPainter>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QScrollArea>
 #include <QShortcut>
 #include <QSlider>
 #include <QSpinBox>
 #include <QSplitter>
+#include <QStackedWidget>
 #include <QStandardItemModel>
 #include <QTableWidget>
 #include <QTimer>
@@ -111,9 +114,12 @@ StyleEditorDialog::StyleEditorDialog(const vsg::EventEditTrack &track, PreviewLi
     layout->addWidget(buttons);
 
     fillTable();
+    table_->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(table_, &QTableWidget::customContextMenuRequested, this, [this](const QPoint &at) { lineMenu(at); });
     for (const vsg::editor::EditorStyle &style : view_.styles) style_->addItem(text(style.style.name));
     if (style_->count() > 0) pickStyle(style_->itemText(0));
     fillForm();
+    fillFilter();
 
     connect(link_, &PreviewLink::opened, this, &StyleEditorDialog::previewOpened);
     connect(link_, &PreviewLink::shown, this, &StyleEditorDialog::pictureArrived);
@@ -175,13 +181,13 @@ void StyleEditorDialog::buildStyles(QWidget *into) {
     auto *layout = new QVBoxLayout(into);
     layout->setContentsMargins(0, 0, 0, 0);
 
-    // the panel: Styles; the other two come with their parts
+    // the panel: Styles, Filtering; Fonts comes with its part
     auto *panelRow = new QHBoxLayout;
     panelRow->addWidget(new QLabel(tr("Panel:"), into));
     panel_ = new QComboBox(into);
     panel_->addItems({tr("Styles"), tr("Filtering"), tr("Fonts")});
     if (auto *model = qobject_cast<QStandardItemModel *>(panel_->model()))
-        for (int later = 1; later < panel_->count(); ++later) {
+        for (int later = 2; later < panel_->count(); ++later) {
             model->item(later)->setEnabled(false);
             model->item(later)->setToolTip(tr("Not built yet"));
         }
@@ -288,7 +294,13 @@ void StyleEditorDialog::buildStyles(QWidget *into) {
     column->addWidget(form_);
     column->addStretch();
     scroll->setWidget(page);
-    layout->addWidget(scroll, 1);
+    pages_ = new QStackedWidget(into);
+    pages_->addWidget(scroll);
+    pages_->addWidget(buildFiltering());
+    layout->addWidget(pages_, 1);
+    connect(panel_, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (index >= 0 && index < pages_->count()) pages_->setCurrentIndex(index);
+    });
 
     connect(style_, &QComboBox::currentTextChanged, this, [this](const QString &name) {
         if (!filling_) pickStyle(name);
@@ -416,19 +428,199 @@ void StyleEditorDialog::lineSelected(int row) {
     warning_->setVisible(vsg::editor::has_override_block(words));
     if (warning_->isVisible())
         warning_->setText(tr("⚠️ This line contains inline style tags. Style edits may not be visible."));
+    // ... and in the filter's list, in bold
+    for (auto it = ticks_.begin(); it != ticks_.end(); ++it)
+        it.value()->setStyleSheet(it.key() == text(line.style) ? QStringLiteral("font-weight: bold;") : QString());
     // the lines that are on screen with it
-    const bool dark = palette().color(QPalette::Base).lightness() < 128;
-    for (const int was : std::as_const(highlighted_))
-        for (int column = 0; column < C_COUNT; ++column)
-            if (column != C_CPS) table_->item(was, column)->setBackground(QBrush());
     highlighted_.clear();
-    for (const int64_t other : vsg::editor::overlapping_lines(doc_.data, row)) {
+    for (const int64_t other : vsg::editor::overlapping_lines(doc_.data, row))
         highlighted_.append(static_cast<int>(other));
-        for (int column = 0; column < C_COUNT; ++column)
-            if (column != C_CPS)
-                table_->item(static_cast<int>(other), column)
-                    ->setBackground(dark ? QColor(80, 80, 50) : QColor(255, 243, 176));
+    paintRows();
+}
+
+void StyleEditorDialog::paintRows() {
+    const bool dark = palette().color(QPalette::Base).lightness() < 128;
+    // what the filter drops, and which of those look like signs or songs: shown when their boxes are ticked
+    dimmed_.clear();
+    flagged_.clear();
+    if (previewFilter_->isChecked()) {
+        const std::vector<int64_t> kept = vsg::editor::kept_lines(doc_);
+        for (int row = 0; row < table_->rowCount(); ++row)
+            if (!std::binary_search(kept.begin(), kept.end(), static_cast<int64_t>(row))) dimmed_.append(row);
     }
+    if (flagEffects_->isChecked())
+        for (const int64_t line : vsg::editor::flagged_lines(doc_)) flagged_.append(static_cast<int>(line));
+    for (int row = 0; row < table_->rowCount(); ++row) {
+        // a line on screen with the one picked is marked first; else one the filter drops is greyed
+        const QBrush colour = highlighted_.contains(row) ? QBrush(dark ? QColor(80, 80, 50) : QColor(255, 243, 176))
+                              : dimmed_.contains(row)    ? QBrush(dark ? QColor(60, 60, 60) : QColor(214, 214, 214))
+                                                         : QBrush();
+        for (int column = 0; column < C_COUNT; ++column)
+            if (column != C_CPS) table_->item(row, column)->setBackground(colour);
+        const bool flag = flagged_.contains(row);
+        table_->item(row, C_NUMBER)->setText(flag ? QStringLiteral("⚠️ %1").arg(row + 1) : QString::number(row + 1));
+        table_->item(row, C_NUMBER)
+            ->setToolTip(flag ? tr("This excluded line has positioning/effect tags.\nIt may be a sign or karaoke "
+                                   "incorrectly styled.\nRight-click to force include if needed.")
+                              : QString());
+    }
+    const qsizetype found = vsg::editor::flagged_lines(doc_).size();
+    found_->setText(flagEffects_->isChecked() && found > 0 ? tr("(%1 found)").arg(found) : QString());
+    nextFlagged_->setEnabled(flagEffects_->isChecked() && found > 0);
+}
+
+// ---------------------------------------------------------------- the Filtering panel
+
+QWidget *StyleEditorDialog::buildFiltering() {
+    auto *scroll = new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    auto *page = new QWidget(scroll);
+    auto *column = new QVBoxLayout(page);
+
+    auto *about = new QLabel(tr("Configure which styles to include or exclude when generating filtered tracks.\n"
+                                "Use 'Include' mode for tracks like 'signs only' or 'songs only'.\n"
+                                "Use 'Exclude' mode to remove specific styles."),
+                             page);
+    about->setWordWrap(true);
+    column->addWidget(about);
+
+    auto *mode = new QGroupBox(tr("Filter Mode"), page);
+    auto *modeRows = new QVBoxLayout(mode);
+    include_ = new QRadioButton(tr("Include selected styles (keep only these)"), mode);
+    exclude_ = new QRadioButton(tr("Exclude selected styles (remove these)"), mode);
+    modeRows->addWidget(include_);
+    modeRows->addWidget(exclude_);
+    column->addWidget(mode);
+
+    auto *styles = new QGroupBox(tr("Styles"), page);
+    auto *styleRows = new QVBoxLayout(styles);
+    auto *all = new QPushButton(tr("Select All"), styles);
+    all->setObjectName(QStringLiteral("filter-all"));
+    auto *none = new QPushButton(tr("Select None"), styles);
+    none->setObjectName(QStringLiteral("filter-none"));
+    auto *both = new QHBoxLayout;
+    both->addWidget(all);
+    both->addWidget(none);
+    both->addStretch();
+    styleRows->addLayout(both);
+    styleBoxes_ = new QVBoxLayout;
+    styleBoxes_->setSpacing(4);
+    styleRows->addLayout(styleBoxes_);
+    for (const vsg::editor::EditorStyle &style : view_.styles) {
+        const QString name = text(style.style.name);
+        auto *box = new QCheckBox(tr("%1 (%2 lines)").arg(name).arg(style.lines), styles);
+        styleBoxes_->addWidget(box);
+        ticks_.insert(name, box);
+        tickOrder_.append(name);
+        connect(box, &QCheckBox::toggled, this, [this] { tickedChanged(); });
+    }
+    column->addWidget(styles);
+
+    auto *shown = new QFrame(page);
+    shown->setFrameShape(QFrame::StyledPanel);
+    auto *shownRows = new QVBoxLayout(shown);
+    previewFilter_ = new QCheckBox(tr("Preview filter in events table"), shown);
+    previewFilter_->setToolTip(tr("Dim events that would be filtered out"));
+    shownRows->addWidget(previewFilter_);
+    auto *flagRow = new QHBoxLayout;
+    flagEffects_ = new QCheckBox(tr("Flag excluded lines with effects"), shown);
+    flagEffects_->setToolTip(tr("Show ⚠️ on excluded lines that have positioning, karaoke, or other effect tags.\n"
+                                "These may be signs/songs incorrectly styled as dialogue."));
+    found_ = new QLabel(shown);
+    found_->setStyleSheet(QStringLiteral("color: #ff9900; font-weight: bold;"));
+    nextFlagged_ = new QPushButton(tr("Next ▶"), shown);
+    nextFlagged_->setToolTip(tr("Jump to next flagged line"));
+    nextFlagged_->setEnabled(false);
+    flagRow->addWidget(flagEffects_);
+    flagRow->addWidget(found_);
+    flagRow->addWidget(nextFlagged_);
+    flagRow->addStretch();
+    shownRows->addLayout(flagRow);
+    column->addWidget(shown);
+
+    said_ = new QLabel(page);
+    said_->setStyleSheet(QStringLiteral("color: gray;"));
+    column->addWidget(said_);
+    column->addStretch();
+    scroll->setWidget(page);
+
+    connect(include_, &QRadioButton::toggled, this, [this](bool on) {
+        if (!filling_)
+            doFilterStep({{QStringLiteral("filter-mode"), on ? QStringLiteral("include") : QStringLiteral("exclude")}});
+    });
+    connect(all, &QPushButton::clicked, this,
+            [this] { doFilterStep({{QStringLiteral("filter-styles"), QJsonArray::fromStringList(tickOrder_)}}); });
+    connect(none, &QPushButton::clicked, this,
+            [this] { doFilterStep({{QStringLiteral("filter-styles"), QJsonArray()}}); });
+    connect(previewFilter_, &QCheckBox::toggled, this, [this] { paintRows(); });
+    connect(flagEffects_, &QCheckBox::toggled, this, [this] { paintRows(); });
+    connect(nextFlagged_, &QPushButton::clicked, this, [this] { nextFlagged(); });
+    return scroll;
+}
+
+void StyleEditorDialog::tickedChanged() {
+    if (filling_) return;
+    QJsonArray ticked;
+    for (const QString &name : std::as_const(tickOrder_))
+        if (ticks_[name]->isChecked()) ticked.append(name);
+    doFilterStep({{QStringLiteral("filter-styles"), ticked}});
+}
+
+void StyleEditorDialog::doFilterStep(const QJsonObject &step) {
+    const auto done =
+        vsg::editor::apply_editor_step(doc_, QJsonDocument(step).toJson(QJsonDocument::Compact).toStdString());
+    if (!done) say(text(done.error().text));
+    fillFilter();
+}
+
+void StyleEditorDialog::fillFilter() {
+    filling_ = true;
+    (doc_.filter.mode == "include" ? include_ : exclude_)->setChecked(true);
+    for (auto it = ticks_.begin(); it != ticks_.end(); ++it)
+        it.value()->setChecked(std::find(doc_.filter.styles.begin(), doc_.filter.styles.end(),
+                                         it.key().toStdString()) != doc_.filter.styles.end());
+    filling_ = false;
+    said_->setText(text(vsg::editor::filter_said(doc_)));
+    paintRows();
+}
+
+QMenu *StyleEditorDialog::lineMenuOf(int row) {
+    auto *menu = new QMenu(this);
+    connect(menu->addAction(tr("Force include (keep)")), &QAction::triggered, this,
+            [this, row] { doFilterStep({{QStringLiteral("force-include"), row}}); });
+    connect(menu->addAction(tr("Force exclude (remove)")), &QAction::triggered, this,
+            [this, row] { doFilterStep({{QStringLiteral("force-exclude"), row}}); });
+    connect(menu->addAction(tr("Clear filter override")), &QAction::triggered, this,
+            [this, row] { doFilterStep({{QStringLiteral("clear-forced"), row}}); });
+    menu->addSeparator();
+    QAction *change = menu->addAction(tr("Change style..."));
+    change->setEnabled(false); // comes with its part
+    return menu;
+}
+
+void StyleEditorDialog::lineMenu(const QPoint &at) {
+    const int row = table_->indexAt(at).row();
+    if (row < 0) return;
+    table_->selectRow(row);
+    QMenu *menu = lineMenuOf(row);
+    menu->exec(table_->viewport()->mapToGlobal(at));
+    menu->deleteLater();
+}
+
+void StyleEditorDialog::nextFlagged() {
+    std::vector<int64_t> flagged;
+    for (const int row : std::as_const(flagged_)) flagged.push_back(row);
+    const QList<QTableWidgetItem *> picked = table_->selectedItems();
+    const int64_t next = vsg::editor::next_flagged(flagged, picked.isEmpty() ? -1 : picked.first()->row());
+    if (next < 0) return;
+    table_->selectRow(static_cast<int>(next));
+    table_->scrollToItem(table_->item(static_cast<int>(next), C_NUMBER));
+}
+
+void StyleEditorDialog::showPanel(const QString &name) {
+    const int index = panel_->findText(name);
+    if (index >= 0 && index < pages_->count()) panel_->setCurrentIndex(index);
 }
 
 void StyleEditorDialog::say(const QString &words) {
@@ -606,6 +798,60 @@ bool StyleEditorDialog::testStep(const QJsonObject &step) {
         }
         return true;
     }
+    if (what == QLatin1String("editor-panel")) {
+        const int index = panel_->findText(step.value(QStringLiteral("name")).toString());
+        const auto *model = qobject_cast<QStandardItemModel *>(panel_->model());
+        if (index < 0 || !model || !model->item(index)->isEnabled()) return false;
+        panel_->setCurrentIndex(index);
+        return true;
+    }
+    if (what == QLatin1String("editor-filter-mode")) {
+        (step.value(QStringLiteral("mode")).toString() == QLatin1String("include") ? include_ : exclude_)->click();
+        return true;
+    }
+    if (what == QLatin1String("editor-filter-style")) {
+        QCheckBox *box = ticks_.value(step.value(QStringLiteral("style")).toString());
+        if (!box) return false;
+        box->setChecked(step.value(QStringLiteral("on")).toBool(true));
+        return true;
+    }
+    if (what == QLatin1String("editor-filter-all") || what == QLatin1String("editor-filter-none")) {
+        auto *button = pages_->findChild<QPushButton *>(
+            what == QLatin1String("editor-filter-all") ? QStringLiteral("filter-all") : QStringLiteral("filter-none"));
+        if (!button) return false;
+        button->click();
+        return true;
+    }
+    if (what == QLatin1String("editor-filter-preview")) {
+        previewFilter_->setChecked(step.value(QStringLiteral("on")).toBool(true));
+        return true;
+    }
+    if (what == QLatin1String("editor-filter-flag")) {
+        flagEffects_->setChecked(step.value(QStringLiteral("on")).toBool(true));
+        return true;
+    }
+    if (what == QLatin1String("editor-next-flagged")) {
+        if (!nextFlagged_->isEnabled()) return false;
+        nextFlagged_->click();
+        return true;
+    }
+    if (what == QLatin1String("editor-line-menu")) {
+        // an entry of a line's own menu, by its text; one that is off does nothing
+        const int line = step.value(QStringLiteral("line")).toInt(-1);
+        if (line < 0 || line >= table_->rowCount()) return false;
+        table_->selectRow(line);
+        QMenu *menu = lineMenuOf(line);
+        bool found = false;
+        const QList<QAction *> entries = menu->actions();
+        for (QAction *entry : entries) {
+            if (entry->text() != step.value(QStringLiteral("text")).toString()) continue;
+            found = true;
+            entry->trigger();
+            break;
+        }
+        menu->deleteLater();
+        return found;
+    }
     if (what == QLatin1String("editor-reset")) {
         if (!reset_->isEnabled()) return false;
         reset_->click();
@@ -661,6 +907,35 @@ QJsonObject StyleEditorDialog::state() const {
         for (int i = 0; i < panel_->count(); ++i)
             panels.append(QJsonObject{{QStringLiteral("name"), panel_->itemText(i)},
                                       {QStringLiteral("enabled"), model->item(i)->isEnabled()}});
+    QJsonArray ticks, dimmed, flagged, numbers;
+    for (const QString &name : tickOrder_)
+        ticks.append(QJsonObject{{QStringLiteral("label"), ticks_[name]->text()},
+                                 {QStringLiteral("on"), ticks_[name]->isChecked()},
+                                 {QStringLiteral("bold"), !ticks_[name]->styleSheet().isEmpty()}});
+    for (const int row : dimmed_) dimmed.append(row);
+    for (const int row : flagged_) flagged.append(row);
+    QJsonArray marks; // each row as it is coloured: on screen with the picked line, dropped by the filter, or neither
+    const bool darkTheme = palette().color(QPalette::Base).lightness() < 128;
+    for (int row = 0; row < table_->rowCount(); ++row) {
+        numbers.append(table_->item(row, C_NUMBER)->text());
+        const QBrush colour = table_->item(row, C_STYLE)->background();
+        marks.append(colour.style() == Qt::NoBrush ? QString()
+                     : colour.color() == (darkTheme ? QColor(80, 80, 50) : QColor(255, 243, 176))
+                         ? QStringLiteral("overlap")
+                         : QStringLiteral("dropped"));
+    }
+    const QJsonObject filter{
+        {QStringLiteral("mode"), include_->isChecked() ? QStringLiteral("include") : QStringLiteral("exclude")},
+        {QStringLiteral("styles"), ticks},
+        {QStringLiteral("preview"), previewFilter_->isChecked()},
+        {QStringLiteral("flag"), flagEffects_->isChecked()},
+        {QStringLiteral("found"), found_->text()},
+        {QStringLiteral("next"), nextFlagged_->isEnabled()},
+        {QStringLiteral("said"), said_->text()},
+        {QStringLiteral("dimmed"), dimmed},
+        {QStringLiteral("flagged"), flagged},
+        {QStringLiteral("numbers"), numbers},
+        {QStringLiteral("marks"), marks}};
     QJsonObject form;
     if (form_->isEnabled()) {
         form = {{QStringLiteral("fontname"), fontName_->text()},
@@ -687,6 +962,8 @@ QJsonObject StyleEditorDialog::state() const {
         {QStringLiteral("first_line"), first},
         {QStringLiteral("line"), picked.isEmpty() ? -1 : picked.first()->row()},
         {QStringLiteral("overlapping"), highlighted},
+        {QStringLiteral("panel"), panel_->currentText()},
+        {QStringLiteral("filter"), filter},
         {QStringLiteral("warning"), warning_->isVisible() ? warning_->text() : QString()},
         {QStringLiteral("note"), note_->isVisible() ? note_->text() : QString()},
         {QStringLiteral("frame"), frame_},

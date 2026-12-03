@@ -100,8 +100,9 @@ class SetupDialog : public QDialog {
     void chaptersPicked(int index);
     void openTrackSettings(int row);
     void fillExternal();
-    void makeSigns(const QString &source, qlonglong id);            // "Create Signs Track..."
-    void askForTrack(int row, bool toPaste);                        // "Style Editor...", "Paste Style Edits"
+    void makeSigns(const QString &source, qlonglong id); // "Create Signs Track..."
+    // "Style Editor...", "Edit Generated Track..." (the editor opens on its Filtering panel), "Paste Style Edits"
+    void askForTrack(int row, bool toPaste, bool forFilter = false);
     QMenu *trackMenu(const QString &source, QListWidgetItem *item); // a listed track's own menu (none for most)
 
     vsg::jobs::Job job_;
@@ -110,6 +111,7 @@ class SetupDialog : public QDialog {
     PreviewLink *preview_ = nullptr;
     int awaitedRow_ = -1; // the row whose track was asked for
     bool awaitedToPaste_ = false;
+    bool awaitedForFilter_ = false;
     bool editedSomething_ = false;
     bool filling_ = false;
 

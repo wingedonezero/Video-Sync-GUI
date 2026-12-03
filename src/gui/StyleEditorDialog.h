@@ -1,7 +1,13 @@
 // The style editor: a subtitle track with a preview of the video, the
 // track's lines, and its styles to change. Laid out as the Python app's
-// "Subtitle Editor": the video on the left, a panel on the right (Styles;
-// Filtering and Fonts are not built yet), the lines below.
+// "Subtitle Editor": the video on the left, a panel on the right (Styles,
+// Filtering; Fonts is not built yet), the lines below.
+//
+// The Filtering panel is where a track made of another's lines (a signs
+// track) is told which lines it keeps: the styles ticked are kept alone
+// (include) or left out (exclude), and a line's own menu in the table
+// forces it in or out. The table can show what the filter drops, and mark
+// the dropped lines that look like signs or songs.
 //
 // The window holds the document the engine gave it (Engine::edit_row: an
 // EventEditTrack) and changes it only through the engine's rules
@@ -34,10 +40,14 @@ class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
+class QMenu;
 class QPushButton;
+class QRadioButton;
 class QSlider;
 class QSpinBox;
+class QStackedWidget;
 class QTableWidget;
+class QVBoxLayout;
 
 // What joins the editor's preview to the engine: the window asks through
 // it, the main window sends the question on and hands back the engine's
@@ -82,6 +92,8 @@ class StyleEditorDialog : public QDialog {
 
     // The document as it is now: what OK hands back.
     const vsg::editor::EditorDoc &doc() const { return doc_; }
+    // The panel shown: "Styles", "Filtering".
+    void showPanel(const QString &name);
 
     // the one that is open, for the tests
     static StyleEditorDialog *current() { return current_; }
@@ -96,6 +108,16 @@ class StyleEditorDialog : public QDialog {
   private:
     void buildVideo(QWidget *into);
     void buildStyles(QWidget *into);
+    QWidget *buildFiltering();
+    // a change of the filter: a step of the editor, done by the rule (the script stays as it is)
+    void doFilterStep(const QJsonObject &step);
+    void fillFilter();
+    void tickedChanged();
+    void lineMenu(const QPoint &at);
+    QMenu *lineMenuOf(int row); // a line's own menu: forced in, forced out, left to its style
+    void nextFlagged();
+    // every row's colour and number, from what is picked, what the filter keeps and what is flagged
+    void paintRows();
     void fillTable();
     void fillForm();
     void pickStyle(const QString &name);
@@ -155,8 +177,20 @@ class StyleEditorDialog : public QDialog {
     QHash<QString, QCheckBox *> switches_;
     QHash<QString, QSpinBox *> margins_;
 
+    // the Filtering panel
+    QStackedWidget *pages_ = nullptr;
+    QRadioButton *include_ = nullptr, *exclude_ = nullptr;
+    QVBoxLayout *styleBoxes_ = nullptr;
+    QHash<QString, QCheckBox *> ticks_;
+    QStringList tickOrder_;
+    QCheckBox *previewFilter_ = nullptr, *flagEffects_ = nullptr;
+    QLabel *found_ = nullptr, *said_ = nullptr;
+    QPushButton *nextFlagged_ = nullptr;
+
     QTableWidget *table_ = nullptr;
-    QList<int> highlighted_;
+    QList<int> highlighted_; // the lines on screen with the one picked
+    QList<int> dimmed_;      // the lines the filter drops, when the table shows it
+    QList<int> flagged_;     // the dropped lines with effect tags, when they are flagged
 
     static QPointer<StyleEditorDialog> current_;
 };

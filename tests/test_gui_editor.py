@@ -112,7 +112,8 @@ def test_the_editor_opens_on_a_rows_track(media, tmp_path):
     form = editor["form"]
     assert (form["fontname"], form["fontsize"], form["bold"], form["italic"], form["outline"], form["shadow"]) == ("Open Sans Semibold", 52.5, True, False, 2.4, 1)
     assert (form["marginl"], form["marginr"], form["marginv"], form["primarycolor"], form["backcolor"]) == (60, 60, 45, "#FFFFFFFF", "#7F000000")
-    assert editor["panels"] == [{"name": "Styles", "enabled": True}, {"name": "Filtering", "enabled": False}, {"name": "Fonts", "enabled": False}]
+    assert editor["panel"] == "Styles"
+    assert editor["panels"] == [{"name": "Styles", "enabled": True}, {"name": "Filtering", "enabled": True}, {"name": "Fonts", "enabled": False}]
     # the preview: the first frame, as the command draws it
     assert (editor["frame"], editor["frames"], editor["picture"]) == (0, FRAMES, {"width": WIDTH, "height": HEIGHT})
     assert editor["time"] == "0:00:00.00 / 0:00:01.95   Frame 0 / 47" and editor["playing"] is False and editor["play"] == "Play"
@@ -241,6 +242,96 @@ def test_style_edits_are_copied_and_pasted_from_a_rows_menu(media, tmp_path):
     assert [row["badges"] for row in pasted["setup"]["rows"]] == ["", "Styled", "Styled"]
     rows = vsg(work / "vsg.toml", *temp(work), "layout", *sources(media)).one("layout")["layout"]["enhanced_layout"]
     assert rows[1]["style_patch"] == {"Default": {"fontsize": 30.0}, "Signs": {"bold": -1}} and rows[2]["style_patch"] == {"Default": {"fontsize": 30.0}}
+
+
+SIGNS = {"do": "setup-signs", "source": "Source 2", "id": 1}
+EDIT_SIGNS = {"do": "setup-menu", "row": 1, "text": "Edit Generated Track..."}
+
+
+def filter_of(state: dict) -> dict:
+    return state["style_editor"]["filter"]
+
+
+def test_the_filtering_panel_is_where_a_signs_track_is_set_up(media, tmp_path):
+    steps = [{"filter-mode": "include"}, {"filter-styles": ["Signs"]}, {"filter-styles": ["Signs", "OP Romaji"]}]
+    work = tmp_path / "w"
+    made, opened_on, ticked, saved = window(work, [
+        *opened(media), dict(SIGNS), dict(STATE), dict(EDIT_SIGNS), dict(STATE), {"do": "editor-filter-mode", "mode": "include"},
+        {"do": "editor-filter-style", "style": "Signs"}, {"do": "editor-filter-style", "style": "OP Romaji"}, dict(STATE), {"do": "editor-ok"}, dict(STATE),
+        {"do": "setup-ok"}])
+    assert made["setup"]["rows"][1]["badges"] == "🔗 Generated ⚠️ Needs Config"
+    # "Edit Generated Track..." opens the editor on its Filtering panel, on the track the signs track is made of
+    event, _ = by_command(media, tmp_path / "c", [], "--frame", "0")
+    editor = opened_on["style_editor"]
+    assert editor["panel"] == "Filtering" and editor["lines"] == 17
+    assert editor["panels"] == [{"name": "Styles", "enabled": True}, {"name": "Filtering", "enabled": True}, {"name": "Fonts", "enabled": False}]
+    assert filter_of(opened_on)["mode"] == "exclude"
+    assert [t["label"] for t in filter_of(opened_on)["styles"]] == [f"{s['name']} ({s['lines']} lines)" for s in event["styles"]]
+    assert not any(t["on"] for t in filter_of(opened_on)["styles"])
+    assert filter_of(opened_on)["said"] == event["filter_said"] == "Result: 16 events kept, 0 events removed (total: 16)"
+    # the mode and the ticks are the engine's steps: the count line is the command's
+    after, _ = by_command(media, tmp_path / "d", steps, "--frame", "0")
+    assert filter_of(ticked)["mode"] == "include" and [t["on"] for t in filter_of(ticked)["styles"]] == [False, True, True, False, False]
+    assert filter_of(ticked)["said"] == after["filter_said"] == "Result: 3 events included, 13 events removed (total: 16)"
+    # OK: the row is configured, and says what it keeps
+    row = saved["setup"]["rows"][1]
+    assert saved["style_editor"] is None and row["badges"] == "🔗 Generated" and row["options"] == "└ ⚙ Including: Signs, OP Romaji"
+    held = vsg(work / "vsg.toml", *temp(work), "layout", *sources(media)).one("layout")["layout"]["enhanced_layout"][1]
+    assert held["filter_config"] == after["filter_config"] and held["is_generated"] is True and "needs_configuration" not in held
+    # ... and the styles its source's lines use now, for the queue's check later
+    assert held["original_style_list"] == sorted(["Default", "Signs", "OP Romaji", "Ünïcödé 字幕", "Missing Style"])
+
+
+def test_the_table_shows_what_the_filter_drops_and_flags_what_looks_like_a_sign(media, tmp_path):
+    steps = [{"filter-mode": "include"}, {"filter-styles": ["Default"]}]
+    plain, shown, first, second, third, forced, excluded, cleared, off = window(tmp_path / "w", [
+        *opened(media), dict(SIGNS), dict(EDIT_SIGNS), {"do": "editor-filter-mode", "mode": "include"}, {"do": "editor-filter-style", "style": "Default"}, dict(STATE),
+        {"do": "editor-filter-preview"}, {"do": "editor-filter-flag"}, dict(STATE),
+        {"do": "editor-next-flagged"}, dict(STATE), {"do": "editor-next-flagged"}, dict(STATE), {"do": "editor-next-flagged"}, dict(STATE),
+        {"do": "editor-line-menu", "line": 3, "text": "Force include (keep)"}, dict(STATE),
+        {"do": "editor-line-menu", "line": 1, "text": "Force exclude (remove)"}, dict(STATE),
+        {"do": "editor-line-menu", "line": 3, "text": "Clear filter override"}, {"do": "editor-line-menu", "line": 1, "text": "Clear filter override"}, dict(STATE),
+        {"do": "editor-filter-preview", "on": False}, {"do": "editor-filter-flag", "on": False}, dict(STATE)])
+    event, _ = by_command(media, tmp_path / "c", steps, "--frame", "0")
+    dropped = [line for line in range(17) if line not in event["kept_lines"]]
+    # nothing is shown of the filter until its boxes are ticked
+    assert (filter_of(plain)["dimmed"], filter_of(plain)["flagged"], filter_of(plain)["found"], filter_of(plain)["next"]) == ([], [], "", False)
+    assert filter_of(plain)["numbers"] == [str(n + 1) for n in range(17)]
+    # the lines the filter drops are greyed; those of them with effect tags get the mark, and are counted
+    assert filter_of(shown)["dimmed"] == dropped == [3, 4, 5, 6, 14]
+    assert filter_of(shown)["flagged"] == event["flagged_lines"] == [3, 5] and filter_of(shown)["found"] == "(2 found)" and filter_of(shown)["next"] is True
+    assert filter_of(shown)["numbers"] == [f"⚠️ {n + 1}" if n in (3, 5) else str(n + 1) for n in range(17)]
+    # "Next": the first flagged line, the next one, and from the last the first again
+    assert [state["style_editor"]["line"] for state in (first, second, third)] == [3, 5, 3]
+    assert first["style_editor"]["frame"] == FRAMES - 1 and [t["bold"] for t in filter_of(first)["styles"]] == [False, True, False, False, False]
+    # a row's colour: a line on screen with the picked one is marked as that, also when the filter drops it; the other dropped lines are greyed
+    assert first["style_editor"]["overlapping"] == [1, 2, 4]
+    assert filter_of(first)["marks"] == ["", "overlap", "overlap", "dropped", "overlap", "dropped", "dropped", *[""] * 7, "dropped", "", ""]
+    assert filter_of(plain)["marks"] == [""] * 17
+    # a line's own menu: forced in, it is kept whatever its style; forced out, it is dropped
+    assert (filter_of(forced)["dimmed"], filter_of(forced)["flagged"], filter_of(forced)["found"]) == ([4, 5, 6, 14], [5], "(1 found)")
+    assert filter_of(forced)["said"] == "Result: 12 events included, 4 events removed (total: 16)"
+    assert filter_of(excluded)["dimmed"] == [1, 4, 5, 6, 14] and filter_of(excluded)["said"] == "Result: 11 events included, 5 events removed (total: 16)"
+    assert (filter_of(cleared)["dimmed"], filter_of(cleared)["flagged"]) == (dropped, [3, 5])
+    assert (filter_of(off)["dimmed"], filter_of(off)["flagged"], filter_of(off)["found"], filter_of(off)["next"]) == ([], [], "", False)
+    assert filter_of(off)["numbers"] == [str(n + 1) for n in range(17)]
+
+
+def test_select_all_select_none_and_a_filter_that_is_opened_again(media, tmp_path):
+    work = tmp_path / "w"
+    everything, nothing, again, by_button = window(work, [
+        *opened(media), dict(SIGNS), dict(EDIT_SIGNS), {"do": "editor-filter-all"}, dict(STATE), {"do": "editor-filter-none"}, dict(STATE),
+        {"do": "editor-filter-mode", "mode": "include"}, {"do": "editor-filter-style", "style": "Signs"}, {"do": "editor-line-menu", "line": 0, "text": "Force exclude (remove)"},
+        {"do": "editor-line-menu", "line": 7, "text": "Force include (keep)"}, {"do": "editor-ok"},
+        # opened again: the filter is as it was left; by the row's button the editor is on its Styles panel
+        dict(EDIT_SIGNS), dict(STATE), {"do": "editor-cancel"}, {"do": "setup-style", "row": 1}, dict(STATE)])
+    assert all(t["on"] for t in filter_of(everything)["styles"]) and filter_of(everything)["said"] == "Result: 1 events kept, 15 events removed (total: 16)"
+    assert not any(t["on"] for t in filter_of(nothing)["styles"]) and filter_of(nothing)["said"] == "Result: 16 events kept, 0 events removed (total: 16)"
+    assert again["style_editor"]["panel"] == "Filtering" and filter_of(again)["mode"] == "include"
+    assert [t["on"] for t in filter_of(again)["styles"]] == [False, True, False, False, False]
+    assert filter_of(again)["said"] == "Result: 3 events included, 13 events removed (total: 16)"  # two of Signs, and the line forced in
+    assert by_button["style_editor"]["panel"] == "Styles" and filter_of(by_button)["mode"] == "include"
+    assert again["setup"]["rows"][1]["options"] == "└ ⚙ Including: Signs"
 
 
 def test_a_source_without_pictures_and_a_track_that_cannot_be_read(media, tmp_path):

@@ -26,7 +26,11 @@ using subtitles::apply_editor_step;      // one thing done in the editor (a JSON
 using subtitles::editor_time;            // a time as the window shows it
 using subtitles::editor_view;            // the table and the lists of a document's track
 using subtitles::filter_config_json;     // the three records the editor hands back at OK ...
+using subtitles::filter_said;            // the filter's count line
+using subtitles::flagged_lines;          // the lines the filter drops that hold an effect tag
 using subtitles::font_replacements_json; // ...
+using subtitles::kept_lines;             // the lines the filter keeps
+using subtitles::next_flagged;           // "Next": the flagged line after the one picked
 using subtitles::overlapping_lines;      // the lines on screen together with a line
 using subtitles::style_changes;          // the values that are not the file's
 using subtitles::style_form;             // a style in the controls

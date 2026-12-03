@@ -519,11 +519,6 @@ QMenu *SetupDialog::rowMenu(int row) {
     const bool subs = t.type == "subtitles";
     auto *menu = new QMenu(this);
     menu->setToolTipsVisible(true);
-    auto notYet = [&](const QString &name) {
-        QAction *action = menu->addAction(name);
-        action->setEnabled(false);
-        action->setToolTip(tr("Not built yet"));
-    };
     connect(menu->addAction(tr("Move Up")), &QAction::triggered, this, [this, row] {
         rows_->setCurrentRow(row);
         moveCurrent(-1);
@@ -534,7 +529,9 @@ QMenu *SetupDialog::rowMenu(int row) {
     });
     menu->addSeparator();
     if (t.is_generated) {
-        notYet(tr("Edit Generated Track..."));
+        // which lines a signs track keeps: the editor, on its Filtering panel
+        connect(menu->addAction(tr("Edit Generated Track...")), &QAction::triggered, this,
+                [this, row] { askForTrack(row, false, true); });
         menu->addSeparator();
     }
     // a row's style changes and font replacements, to another subtitle row
@@ -609,7 +606,7 @@ void SetupDialog::openTrackSettings(int row) {
     dialog->open();
 }
 
-void SetupDialog::askForTrack(int row, bool toPaste) {
+void SetupDialog::askForTrack(int row, bool toPaste, bool forFilter) {
     if (row < 0 || row >= count(setup_.rows) || awaitedRow_ >= 0) return;
     // what the editor does not open for is said at once, by the rule (an image track without OCR, ...)
     if (const auto request = vsg::setup::edit_request(setup_, static_cast<size_t>(row)); !request) {
@@ -618,6 +615,7 @@ void SetupDialog::askForTrack(int row, bool toPaste) {
     }
     awaitedRow_ = row;
     awaitedToPaste_ = toPaste;
+    awaitedForFilter_ = forFilter;
     editedSomething_ = true;
     setBusy(true);
     say(tr("Taking the track out of its file…"), false);
@@ -646,6 +644,7 @@ void SetupDialog::trackReady(const vsg::EventEditTrack &track) {
     }
     auto *editor = new StyleEditorDialog(track, preview_, this);
     editor->setAttribute(Qt::WA_DeleteOnClose);
+    if (awaitedForFilter_) editor->showPanel(tr("Filtering"));
     // OK: what the editor hands back onto the row, by the engine's rule; the row is then drawn from the set-up again
     connect(editor, &QDialog::accepted, this, [this, editor, row] {
         const vsg::editor::EditorDoc &doc = editor->doc();
