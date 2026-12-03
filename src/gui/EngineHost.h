@@ -46,6 +46,13 @@ class EngineHost : public QObject {
     void runTrackNames(const QString &action, const QString &first, const QString &second);
     // subtitle files that are in no source, looked at to be taken into a set-up
     void runExternalSubtitles(const QStringList &files);
+    // the style editor: a row's track made ready (in the folder of this set-up window's visit), that folder removed,
+    // and the preview that stays open while the editor is
+    void runEditRow(const vsg::jobs::Setup &setup, size_t row, const std::string &session);
+    void runEditClose(const std::string &session);
+    void runPreviewOpen(const QString &video, const QString &fonts);
+    void runPreviewShow(const QString &script, bool withScript, qlonglong frame, bool played);
+    void runPreviewClose();
 
   public Q_SLOTS:
     void start(); // reads the settings; ready() when the engine can take commands

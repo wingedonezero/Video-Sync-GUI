@@ -60,7 +60,8 @@ src/cli/     command line          -+ and events
              laid out as the Python app's options window; a job's set-up
              window, laid out as its "Manual Track Selection", with a
              track's settings, a source's settings and the saved track
-             names)
+             names; the style editor: a preview that plays and steps by
+             frames, the track's lines, the Styles tab)
 src/engine/  commands, events, the GPU worker's launcher (for one task, or
              kept running for a task that takes many requests), a queue of
              jobs worked through, a job's shell (its folder, its log, its
@@ -68,7 +69,8 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              the source settings of the job's set-up (later: the other
              steps), a job's set-up and its layout as commands, a subtitle
              row's track made ready for the style editor (taken out once,
-             then held in memory)
+             then held in memory), the editor's preview kept open for one
+             picture after another
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing, a video's frame index (ffms2), its
              pictures as RGB (ffms2, then zimg as VapourSynth's resize calls

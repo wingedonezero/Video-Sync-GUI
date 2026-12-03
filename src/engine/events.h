@@ -413,6 +413,24 @@ struct EventSubtitleFrame {
     int pieces = 0; // how many pieces of subtitle were drawn (0: none is shown then)
 };
 
+// The style editor's preview, opened on a video: its frames. (JSON "preview")
+struct EventPreview {
+    std::string video, index_file;
+    bool built = false; // the video's frames were indexed now (no index was there)
+    int64_t frames = 0;
+    int width = 0, height = 0;
+    std::vector<int64_t> times_ms; // every frame's time, in whole milliseconds
+};
+
+// One picture of the preview: a frame with the script drawn on it.
+//                                                             (JSON "preview_frame")
+struct EventPreviewFrame {
+    int64_t frame = 0, time_ms = 0;
+    int width = 0, height = 0;
+    int pieces = 0;           // how many pieces of subtitle were drawn
+    std::vector<uint8_t> rgb; // red, green, blue of every pixel, row after row from the top
+};
+
 // The real time of every frame of a video.                    (JSON "frame_table")
 struct EventFrameTable {
     std::string path;
@@ -439,13 +457,14 @@ struct EventResult {
     Status status = Status::Ok;
 };
 
-using Event = std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions,
-                           EventTracks, EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout,
-                           EventLayoutStates, EventTrackNames, EventExternalSubtitles, EventEditTrack, EventJobStarted,
-                           EventJobFinished, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames,
-                           EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation,
-                           EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
-                           EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventToolOutput, EventResult>;
+using Event =
+    std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
+                 EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
+                 EventExternalSubtitles, EventEditTrack, EventJobStarted, EventJobFinished, EventExtracted,
+                 EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish,
+                 EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles,
+                 EventVideoProperties, EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventPreview,
+                 EventPreviewFrame, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

@@ -1,6 +1,7 @@
 #include "SetupDialog.h"
 
 #include "SourceSettingsDialog.h"
+#include "StyleEditorDialog.h"
 #include "TrackNamesDialog.h"
 #include "TrackSettingsDialog.h"
 
@@ -49,12 +50,6 @@ void switchOff(QListWidgetItem *item, const QString &why) {
     item->setToolTip(why);
 }
 
-// what is not built yet: there, and off
-void later(QWidget *widget) {
-    widget->setEnabled(false);
-    widget->setToolTip(SetupDialog::tr("Not built yet"));
-}
-
 // how many names a JSON object's text holds (a row's font replacements)
 qsizetype namesIn(const std::string &jsonText) {
     return QJsonDocument::fromJson(QByteArray::fromStdString(jsonText)).object().size();
@@ -86,7 +81,6 @@ struct SetupDialog::Row : QWidget {
         name = new QCheckBox(SetupDialog::tr("Set Name"), this);
         style = new QPushButton(SetupDialog::tr("Style Editor..."), this);
         settings = new QPushButton(SetupDialog::tr("Settings..."), this);
-        later(style);
 
         auto *top = new QHBoxLayout;
         top->addWidget(summary, 1);
@@ -204,8 +198,9 @@ struct SetupDialog::Row : QWidget {
     }
 };
 
-SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, TrackNamesLink *names, QWidget *parent)
-    : QDialog(parent), job_(std::move(job)), setup_(std::move(setup)), names_(names) {
+SetupDialog::SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, TrackNamesLink *names, PreviewLink *preview,
+                         QWidget *parent)
+    : QDialog(parent), job_(std::move(job)), setup_(std::move(setup)), names_(names), preview_(preview) {
     setWindowTitle(tr("Manual Track Selection"));
     setMinimumSize(1200, 700);
 
@@ -432,6 +427,7 @@ void SetupDialog::fillRows(int current) {
         connect(row->name, &QCheckBox::clicked, this,
                 [this, i] { after(vsg::setup::click_name(setup_, static_cast<size_t>(i)), i); });
         connect(row->settings, &QPushButton::clicked, this, [this, i] { openTrackSettings(i); });
+        connect(row->style, &QPushButton::clicked, this, [this, i] { askForTrack(i, false); });
         connect(row->syncTo, &QComboBox::activated, this, [this, i, row](int index) {
             after(vsg::setup::set_sync_to(setup_, static_cast<size_t>(i),
                                           row->syncTo->itemData(index).toString().toStdString()),
@@ -541,8 +537,16 @@ QMenu *SetupDialog::rowMenu(int row) {
         notYet(tr("Edit Generated Track..."));
         menu->addSeparator();
     }
-    notYet(tr("✂️ Copy Style Edits"));
-    notYet(tr("📋 Paste Style Edits"));
+    // a row's style changes and font replacements, to another subtitle row
+    QAction *copy = menu->addAction(tr("✂️ Copy Style Edits"));
+    copy->setEnabled(subs && (!t.style_patch.empty() || !t.font_replacements.empty()));
+    connect(copy, &QAction::triggered, this, [this, row] {
+        const auto copied = vsg::setup::copy_style_edits(setup_, static_cast<size_t>(row));
+        say(text(copied ? *copied : copied.error().text), !copied);
+    });
+    QAction *paste = menu->addAction(tr("📋 Paste Style Edits"));
+    paste->setEnabled(subs && setup_.style_clip.has_value());
+    connect(paste, &QAction::triggered, this, [this, row] { askForTrack(row, true); });
     menu->addSeparator();
     connect(menu->addAction(tr("Make Default")), &QAction::triggered, this, [this, row] {
         if (!setup_.rows[static_cast<size_t>(row)].is_default)
@@ -603,6 +607,56 @@ void SetupDialog::openTrackSettings(int row) {
         after(vsg::setup::set_track_settings(setup_, static_cast<size_t>(row), dialog->values()), row);
     });
     dialog->open();
+}
+
+void SetupDialog::askForTrack(int row, bool toPaste) {
+    if (row < 0 || row >= count(setup_.rows) || awaitedRow_ >= 0) return;
+    // what the editor does not open for is said at once, by the rule (an image track without OCR, ...)
+    if (const auto request = vsg::setup::edit_request(setup_, static_cast<size_t>(row)); !request) {
+        say(text(request.error().text), true);
+        return;
+    }
+    awaitedRow_ = row;
+    awaitedToPaste_ = toPaste;
+    editedSomething_ = true;
+    setBusy(true);
+    say(tr("Taking the track out of its file…"), false);
+    Q_EMIT editRequested(row);
+}
+
+void SetupDialog::trackFailed(const QString &why) {
+    awaitedRow_ = -1;
+    setBusy(false);
+    say(why.isEmpty() ? tr("Failed to prepare the subtitle file.") : why, true);
+}
+
+void SetupDialog::trackReady(const vsg::EventEditTrack &track) {
+    const int row = std::exchange(awaitedRow_, -1);
+    setBusy(false);
+    say(QString(), false);
+    if (row < 0 || row >= count(setup_.rows)) return;
+    if (awaitedToPaste_) {
+        // the copied edits onto the row, for the styles its track has
+        std::vector<std::string> styles;
+        for (const vsg::editor::EditorStyle &style : track.view.styles) styles.push_back(style.style.name);
+        const auto pasted = vsg::setup::paste_style_edits(setup_, static_cast<size_t>(row), styles);
+        fillRows(row);
+        say(text(pasted ? pasted->said : pasted.error().text), !pasted);
+        return;
+    }
+    auto *editor = new StyleEditorDialog(track, preview_, this);
+    editor->setAttribute(Qt::WA_DeleteOnClose);
+    // OK: what the editor hands back onto the row, by the engine's rule; the row is then drawn from the set-up again
+    connect(editor, &QDialog::accepted, this, [this, editor, row] {
+        const vsg::editor::EditorDoc &doc = editor->doc();
+        after(
+            vsg::setup::set_style_edits(setup_, static_cast<size_t>(row),
+                                        {vsg::editor::style_patch_json(vsg::editor::style_changes(doc)),
+                                         vsg::editor::font_replacements_json(doc.fonts),
+                                         vsg::editor::filter_config_json(doc.filter), vsg::editor::styles_in_use(doc)}),
+            row);
+    });
+    editor->open();
 }
 
 void SetupDialog::attachmentsClicked() {
@@ -749,6 +803,12 @@ bool SetupDialog::testStep(const QJsonObject &step) {
         }
         menu->deleteLater();
         return found;
+    }
+    if (what == QLatin1String("setup-style")) {
+        // the row's "Style Editor..." button
+        if (!rowThere || rowWidgets_[row]->style->isHidden() || !rowWidgets_[row]->style->isEnabled()) return false;
+        rowWidgets_[row]->style->click();
+        return true;
     }
     if (what == QLatin1String("setup-settings")) {
         // the row's "Settings..." button

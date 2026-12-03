@@ -13,8 +13,11 @@
 // right click on a source its correlation settings (SourceSettingsDialog).
 // "Add External Subtitle(s)..." lists subtitle files that are in no source
 // (the engine looks at them), and a text subtitle track's menu makes a signs
-// track of it. What opens the style editor, which is not built yet, is here
-// already, switched off: a signs track's styles are chosen there.
+// track of it. A subtitle row's "Style Editor..." asks for the row's track
+// to be made ready (the engine takes it out of its file), opens the editor
+// on it (StyleEditorDialog) and puts what the editor hands back on the row;
+// "Copy Style Edits" and "Paste Style Edits" in a row's menu carry them to
+// another row (a paste asks for the row's track too: for its styles).
 
 #ifndef VSG_GUI_SETUPDIALOG_H
 #define VSG_GUI_SETUPDIALOG_H
@@ -34,6 +37,7 @@ class QListWidget;
 class QListWidgetItem;
 class QMenu;
 class QPushButton;
+class PreviewLink;
 class TrackNamesLink;
 
 class SetupDialog : public QDialog {
@@ -41,7 +45,15 @@ class SetupDialog : public QDialog {
 
   public:
     // names: the saved track names, for a subtitle track's settings
-    SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, TrackNamesLink *names, QWidget *parent = nullptr);
+    // preview: the style editor's pictures, asked of the engine
+    SetupDialog(vsg::jobs::Job job, vsg::jobs::Setup setup, TrackNamesLink *names, PreviewLink *preview,
+                QWidget *parent = nullptr);
+    // A row's track was made ready (asked for by editRequested): the editor opens on it, or the copied style edits
+    // are pasted onto the row. Or it could not be: why.
+    void trackReady(const vsg::EventEditTrack &track);
+    void trackFailed(const QString &why);
+    // a row's track was asked for at least once: its files are in the visit's folder
+    bool editedSomething() const { return editedSomething_; }
 
     const vsg::jobs::Job &job() const { return job_; }
     const vsg::jobs::Setup &setup() const { return setup_; }
@@ -61,6 +73,9 @@ class SetupDialog : public QDialog {
     void saveRequested();
     // "Add External Subtitle(s)...": these files are to be looked at (the answer comes to addExternal)
     void externalRequested(const QStringList &files);
+    // "Style Editor...", or a paste of style edits: the row's track is to be made ready (the answer comes to
+    // trackReady or trackFailed)
+    void editRequested(int row);
 
   protected:
     void keyPressEvent(QKeyEvent *event) override;
@@ -86,11 +101,16 @@ class SetupDialog : public QDialog {
     void openTrackSettings(int row);
     void fillExternal();
     void makeSigns(const QString &source, qlonglong id);            // "Create Signs Track..."
+    void askForTrack(int row, bool toPaste);                        // "Style Editor...", "Paste Style Edits"
     QMenu *trackMenu(const QString &source, QListWidgetItem *item); // a listed track's own menu (none for most)
 
     vsg::jobs::Job job_;
     vsg::jobs::Setup setup_;
     TrackNamesLink *names_ = nullptr;
+    PreviewLink *preview_ = nullptr;
+    int awaitedRow_ = -1; // the row whose track was asked for
+    bool awaitedToPaste_ = false;
+    bool editedSomething_ = false;
     bool filling_ = false;
 
     QLabel *info_ = nullptr;

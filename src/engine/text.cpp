@@ -487,6 +487,15 @@ std::string text_of(const EventVideoComparison &e) {
     return out;
 }
 
+std::string text_of(const EventPreview &e) {
+    return std::format("preview of {}: {} frames, {} by {}{}", e.video, e.frames, e.width, e.height,
+                       e.built ? " (its frames were indexed now)" : "");
+}
+
+std::string text_of(const EventPreviewFrame &e) {
+    return std::format("preview: frame {} at {} ms, {} piece(s)", e.frame, e.time_ms, e.pieces);
+}
+
 std::string text_of(const EventSubtitleFrame &e) {
     return std::format("frame {} of {} ({} by {}, at {} ms) with {} drawn on it: {} piece(s)\n  written to {}", e.frame,
                        e.frames, e.width, e.height, e.time_ms, e.subtitles, e.pieces, e.out);

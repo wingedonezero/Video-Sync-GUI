@@ -1,0 +1,164 @@
+// The style editor: a subtitle track with a preview of the video, the
+// track's lines, and its styles to change. Laid out as the Python app's
+// "Subtitle Editor": the video on the left, a panel on the right (Styles;
+// Filtering and Fonts are not built yet), the lines below.
+//
+// The window holds the document the engine gave it (Engine::edit_row: an
+// EventEditTrack) and changes it only through the engine's rules
+// (engine/editor.h): a control that is changed is a step of the editor,
+// done by the rule; what the controls and the table show is always the
+// document's. The preview's pictures are the engine's (Engine::
+// preview_open, preview_show), asked for through a PreviewLink; nothing is
+// written to a file. OK hands the document back, for its three records to
+// be put on the set-up's row.
+//
+// The preview is a player in times, as subtitles are: Play, a slider, the
+// time. One frame back and one frame on are buttons of their own. A click
+// on a line shows the first frame the line is on. No sound.
+
+#ifndef VSG_GUI_STYLEEDITORDIALOG_H
+#define VSG_GUI_STYLEEDITORDIALOG_H
+
+#include <QDialog>
+#include <QElapsedTimer>
+#include <QHash>
+#include <QImage>
+#include <QJsonObject>
+#include <QPointer>
+
+#include "EngineHost.h"
+#include "engine/editor.h"
+
+class QCheckBox;
+class QComboBox;
+class QDoubleSpinBox;
+class QLabel;
+class QLineEdit;
+class QPushButton;
+class QSlider;
+class QSpinBox;
+class QTableWidget;
+
+// What joins the editor's preview to the engine: the window asks through
+// it, the main window sends the question on and hands back the engine's
+// answers.
+class PreviewLink : public QObject {
+    Q_OBJECT
+
+  public:
+    using QObject::QObject;
+
+  Q_SIGNALS:
+    void openAsked(const QString &video, const QString &fonts);
+    // script: the script to draw from now on, when withScript
+    void showAsked(const QString &script, bool withScript, qlonglong frame, bool played);
+    void closeAsked();
+    void opened(const vsg::EventPreview &preview);
+    void shown(const vsg::EventPreviewFrame &frame);
+    void failed(const QString &why);
+};
+
+// The preview's picture, as large as it fits, its shape kept.
+class PictureView : public QWidget {
+    Q_OBJECT
+
+  public:
+    using QWidget::QWidget;
+    void setPicture(QImage picture);
+    const QImage &picture() const { return picture_; }
+
+  protected:
+    void paintEvent(QPaintEvent *event) override;
+
+  private:
+    QImage picture_;
+};
+
+class StyleEditorDialog : public QDialog {
+    Q_OBJECT
+
+  public:
+    StyleEditorDialog(const vsg::EventEditTrack &track, PreviewLink *link, QWidget *parent = nullptr);
+
+    // The document as it is now: what OK hands back.
+    const vsg::editor::EditorDoc &doc() const { return doc_; }
+
+    // the one that is open, for the tests
+    static StyleEditorDialog *current() { return current_; }
+    // a picture is awaited, or the video is playing: a test's next step waits for it
+    bool busy() const { return opening_ || awaiting_ || playing_; }
+    bool testStep(const QJsonObject &step);
+    QJsonObject state() const;
+
+  protected:
+    void done(int result) override;
+
+  private:
+    void buildVideo(QWidget *into);
+    void buildStyles(QWidget *into);
+    void fillTable();
+    void fillForm();
+    void pickStyle(const QString &name);
+    // a control was changed by the user: a step of the editor, done by the rule
+    void setControl(const QString &key, const QJsonValue &value);
+    void doStep(const QJsonObject &step);
+    void pickColour(const QString &key);
+    void lineSelected(int row);
+    void say(const QString &text);
+
+    void previewOpened(const vsg::EventPreview &preview);
+    void pictureArrived(const vsg::EventPreviewFrame &frame);
+    void previewFailed(const QString &why);
+    // a frame is asked for (the latest asked for wins while one is awaited)
+    void show(qlonglong frame, bool played);
+    void send();
+    void step(int by);
+    void togglePlay();
+    void playOn();
+    void stopPlaying();
+    void showPlace();
+
+    vsg::editor::EditorDoc doc_;
+    vsg::editor::EditorView view_;
+    PreviewLink *link_ = nullptr;
+    QString video_, fonts_;
+
+    // the preview
+    std::vector<int64_t> times_;
+    qlonglong frame_ = 0;       // the frame that is shown
+    bool opening_ = true;       // the video is being opened
+    bool awaiting_ = false;     // a picture was asked for and has not come
+    bool wanted_ = false;       // another was asked for meanwhile:
+    qlonglong wantedFrame_ = 0; //   this frame
+    bool wantedPlayed_ = false; //   played to, or gone to
+    bool scriptChanged_ = true; // the engine has not been given the script as it is now
+    bool playing_ = false;
+    qlonglong pictures_ = 0; // how many pictures have come (the tests count them)
+    QElapsedTimer playClock_;
+    qint64 playFromMs_ = 0;
+
+    PictureView *picture_ = nullptr;
+    QPushButton *play_ = nullptr, *back_ = nullptr, *on_ = nullptr;
+    QSlider *slider_ = nullptr;
+    QLabel *time_ = nullptr, *note_ = nullptr;
+
+    // the Styles panel
+    bool filling_ = false;
+    QComboBox *panel_ = nullptr, *style_ = nullptr;
+    QPushButton *reset_ = nullptr;
+    QLabel *warning_ = nullptr;
+    QWidget *form_ = nullptr;
+    QLineEdit *fontName_ = nullptr;
+    QDoubleSpinBox *fontSize_ = nullptr, *outline_ = nullptr, *shadow_ = nullptr;
+    QHash<QString, QPushButton *> colours_;
+    QHash<QString, QString> colourValues_;
+    QHash<QString, QCheckBox *> switches_;
+    QHash<QString, QSpinBox *> margins_;
+
+    QTableWidget *table_ = nullptr;
+    QList<int> highlighted_;
+
+    static QPointer<StyleEditorDialog> current_;
+};
+
+#endif

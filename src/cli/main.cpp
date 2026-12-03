@@ -577,6 +577,17 @@ json to_json(const vsg::EventVideoComparison &e) {
             {"warnings", r.warnings},           {"detection_confidence", r.detection_confidence}};
 }
 
+json to_json(const vsg::EventPreview &e) {
+    return {{"event", "preview"}, {"video", e.video}, {"index_file", e.index_file}, {"built", e.built},
+            {"frames", e.frames}, {"width", e.width}, {"height", e.height},         {"times_ms", e.times_ms}};
+}
+
+json to_json(const vsg::EventPreviewFrame &e) {
+    // (the picture itself is the window's: here what it is of)
+    return {{"event", "preview_frame"}, {"frame", e.frame},   {"time_ms", e.time_ms}, {"width", e.width},
+            {"height", e.height},       {"pieces", e.pieces}, {"bytes", e.rgb.size()}};
+}
+
 json to_json(const vsg::EventSubtitleFrame &e) {
     return {{"event", "subtitle_frame"},  {"video", e.video},   {"subtitles", e.subtitles}, {"out", e.out},
             {"index_file", e.index_file}, {"frame", e.frame},   {"frames", e.frames},       {"time_ms", e.time_ms},

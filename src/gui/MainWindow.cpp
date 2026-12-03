@@ -2,6 +2,7 @@
 
 #include <csignal>
 #include <cstdio>
+#include <format>
 #include <set>
 #include <utility>
 
@@ -37,6 +38,7 @@
 #include "SettingsDialog.h"
 #include "SetupDialog.h"
 #include "SourceSettingsDialog.h"
+#include "StyleEditorDialog.h"
 #include "TrackNamesDialog.h"
 #include "TrackSettingsDialog.h"
 #include "engine/text.h"
@@ -188,6 +190,18 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
         if (selected.size() == 1) openSetup(placeOf(selected.first()));
     });
     // the saved track names: a window asks, the engine answers, every window that shows them hears
+    previewLink_ = new PreviewLink(this);
+    connect(previewLink_, &PreviewLink::openAsked, this, [this](const QString &video, const QString &fonts) {
+        askPreview([host = host_, video, fonts] { host->runPreviewOpen(video, fonts); });
+    });
+    connect(previewLink_, &PreviewLink::showAsked, this,
+            [this](const QString &script, bool withScript, qlonglong frame, bool played) {
+                askPreview([host = host_, script, withScript, frame, played] {
+                    host->runPreviewShow(script, withScript, frame, played);
+                });
+            });
+    connect(previewLink_, &PreviewLink::closeAsked, this,
+            [this] { askPreview([host = host_] { host->runPreviewClose(); }); });
     namesLink_ = new TrackNamesLink(this);
     connect(namesLink_, &TrackNamesLink::asked, this,
             [this](const QString &action, const QString &first, const QString &second) {
@@ -284,6 +298,11 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     if (ready_ && !start_.smokeTest) {
         if (running_) host_->cancel();
         QMetaObject::invokeMethod(host_, [host = host_] { host->runLayoutClear(); }, Qt::BlockingQueuedConnection);
+        // ... and what an open set-up window's style editor took out of the files
+        if (setupDialog_ && setupDialog_->editedSomething())
+            QMetaObject::invokeMethod(
+                host_, [host = host_, session = editSession_] { host->runEditClose(session); },
+                Qt::BlockingQueuedConnection);
     }
     event->accept();
 }
@@ -328,6 +347,11 @@ void MainWindow::onReady(int width, int height) {
 }
 
 // ---------------------------------------------------------------- engine
+
+template <class Call> void MainWindow::askPreview(Call call) {
+    ++previewPending_;
+    QMetaObject::invokeMethod(host_, std::move(call), Qt::QueuedConnection);
+}
 
 template <class Call> void MainWindow::ask(Call call) {
     ++pending_;
@@ -384,6 +408,23 @@ void MainWindow::onEvent(const vsg::Event &event) {
         if (layout->what == "shown") return; // a layout read to be copied: the log says so in a line of its own
         // (a saved or pasted one: its line in the log, below)
     }
+    if (const auto *track = std::get_if<vsg::EventEditTrack>(&event)) {
+        readyTrack_ = *track; // the set-up window opens the editor on it, once the command has ended
+        appendLine(tr("Track made ready for the style editor: %1 line(s), %2 style(s), %3 font(s)")
+                       .arg(track->view.lines.size())
+                       .arg(track->view.styles.size())
+                       .arg(track->fonts.size()),
+                   vsg::LogLevel::Info);
+        return;
+    }
+    if (const auto *preview = std::get_if<vsg::EventPreview>(&event)) {
+        Q_EMIT previewLink_->opened(*preview);
+        // (the line in the log, below)
+    }
+    if (const auto *picture = std::get_if<vsg::EventPreviewFrame>(&event)) {
+        Q_EMIT previewLink_->shown(*picture); // the editor shows it
+        return;
+    }
     if (const auto *external = std::get_if<vsg::EventExternalSubtitles>(&event)) {
         externalFound_ = external->tracks; // the set-up window lists them, once the command has ended
         return;
@@ -418,6 +459,19 @@ void MainWindow::onEvent(const vsg::Event &event) {
         if (level == vsg::LogLevel::Error) errors_.append(text(log->line.text));
     }
 
+    if (const auto *result = std::get_if<vsg::EventResult>(&event);
+        result && (result->command.starts_with("preview-") || result->command == "edit-close")) {
+        // the style editor's own commands: not the window's "Working…", and no line unless one failed
+        if (previewPending_ > 0) --previewPending_;
+        if (result->status != vsg::Status::Ok) {
+            if (!line.empty()) appendLine(text(line), vsg::LogLevel::Error);
+            if (result->command != "edit-close")
+                Q_EMIT previewLink_->failed(errors_.isEmpty() ? text(line) : errors_.last());
+        }
+        errors_.clear();
+        if (testing_) scheduleTest();
+        return;
+    }
     if (const auto *result = std::get_if<vsg::EventResult>(&event)) {
         if (result->status != vsg::Status::Ok) level = vsg::LogLevel::Error;
         if (!line.empty()) appendLine(text(line), level);
@@ -433,6 +487,13 @@ void MainWindow::onEvent(const vsg::Event &event) {
         errors_.clear();
         updateStatus();
         // (after the status line was set to "Ready": these say how the copy or the paste went)
+        if (result->command == "edit-track" && setupDialog_) {
+            const std::optional<vsg::EventEditTrack> ready = std::exchange(readyTrack_, std::nullopt);
+            if (result->status == vsg::Status::Ok && ready)
+                setupDialog_->trackReady(*ready);
+            else
+                setupDialog_->trackFailed(lastError);
+        }
         if (result->command == "layout") layoutCopied(result->status);
         if (result->command == "layout-paste") layoutPasted(result->status, lastError);
         if (result->command == "analyze") queueDone(result->status);
@@ -671,8 +732,20 @@ void MainWindow::setupArrived(vsg::Status status) {
     const std::optional<vsg::EventSetup> opened = std::exchange(openedSetup_, std::nullopt);
     setupAsked_ = false;
     if (status != vsg::Status::Ok || !opened) return;
-    setupDialog_ = new SetupDialog(opened->job, opened->setup, namesLink_, this);
+    setupDialog_ = new SetupDialog(opened->job, opened->setup, namesLink_, previewLink_, this);
     setupDialog_->setAttribute(Qt::WA_DeleteOnClose);
+    // the style editor's files of this visit: one folder, by a name of its own, gone when the window closes
+    static int visits = 0;
+    editSession_ = std::format("window_{}_{}", QCoreApplication::applicationPid(), ++visits);
+    connect(setupDialog_, &SetupDialog::editRequested, this, [this](int row) {
+        ask([host = host_, setup = setupDialog_->setup(), row, session = editSession_] {
+            host->runEditRow(setup, static_cast<size_t>(row), session);
+        });
+    });
+    connect(setupDialog_, &QDialog::finished, this, [this, dialog = setupDialog_.data()] {
+        if (dialog->editedSomething())
+            askPreview([host = host_, session = editSession_] { host->runEditClose(session); });
+    });
     connect(setupDialog_, &SetupDialog::externalRequested, this, [this](const QStringList &files) {
         externalAsked_ = count(files);
         ask([host = host_, files] { host->runExternalSubtitles(files); });
@@ -1172,7 +1245,12 @@ void MainWindow::scheduleTest() {
 
 void MainWindow::runTestStep() {
     testScheduled_ = false;
-    if (pending_ > 0) return; // the engine is at work: its result brings us back here
+    if (pending_ > 0 || previewPending_ > 0) return; // the engine is at work: its result brings us back here
+    if (StyleEditorDialog::current() && StyleEditorDialog::current()->busy()) {
+        // the editor's video is playing, between two pictures: looked at again in a moment
+        QTimer::singleShot(20, this, [this] { scheduleTest(); });
+        return;
+    }
     if (testAt_ >= testSteps_.size()) {
         QApplication::exit(0);
         return;
@@ -1238,6 +1316,8 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
     if (what.startsWith(QLatin1String("source-")))
         return SourceSettingsDialog::current() && SourceSettingsDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("setup-"))) return setupDialog_ && setupDialog_->testStep(step);
+    if (what.startsWith(QLatin1String("editor-")))
+        return StyleEditorDialog::current() && StyleEditorDialog::current()->testStep(step);
     if (what == QLatin1String("set-value")) {
         return settingsDialog_ && settingsDialog_->setValue(step.value(QStringLiteral("name")).toString(),
                                                             step.value(QStringLiteral("value")).toString());
@@ -1336,6 +1416,7 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
                          : of == QLatin1String("track")    ? static_cast<QWidget *>(TrackSettingsDialog::current())
                          : of == QLatin1String("source")   ? static_cast<QWidget *>(SourceSettingsDialog::current())
                          : of == QLatin1String("names")    ? static_cast<QWidget *>(TrackNamesDialog::current())
+                         : of == QLatin1String("editor")   ? static_cast<QWidget *>(StyleEditorDialog::current())
                                                            : this;
         return shown && shown->grab().save(step.value(QStringLiteral("file")).toString());
     }
@@ -1390,6 +1471,9 @@ QJsonObject MainWindow::state() const {
             {QStringLiteral("track_names"), TrackNamesDialog::current()
                                                 ? QJsonValue(TrackNamesDialog::current()->state())
                                                 : QJsonValue(QJsonValue::Null)},
+            {QStringLiteral("style_editor"), StyleEditorDialog::current()
+                                                 ? QJsonValue(StyleEditorDialog::current()->state())
+                                                 : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("actions"), QJsonObject{{QStringLiteral("configure"), configure_->isEnabled()},
                                                     {QStringLiteral("copy_layout"), copyLayout_->isEnabled()},
                                                     {QStringLiteral("paste_layout"), pasteLayout_->isEnabled()}}},

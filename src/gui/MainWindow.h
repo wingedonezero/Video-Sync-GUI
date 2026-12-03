@@ -32,6 +32,7 @@
 class AddJobDialog;
 class SettingsDialog;
 class SetupDialog;
+class PreviewLink;
 class TrackNamesLink;
 class QAction;
 class QCloseEvent;
@@ -153,7 +154,13 @@ class MainWindow : public QMainWindow {
     QThread engineThread_;
     EngineHost *host_ = nullptr; // lives in engineThread_
     bool ready_ = false;
-    int pending_ = 0;    // commands sent to the engine and not ended yet
+    int pending_ = 0; // commands sent to the engine and not ended yet
+    // ... and those of the style editor's preview, which are many and quick: they do not make the window "Working…"
+    int previewPending_ = 0;
+    PreviewLink *previewLink_ = nullptr;            // the editor's pictures, between its window and the engine
+    std::optional<vsg::EventEditTrack> readyTrack_; // a row's track made ready, until its command has ended
+    std::string editSession_;                       // the folder name of the open set-up window's style editor files
+    template <class Call> void askPreview(Call call);
     QStringList errors_; // the error lines of the command at work
     // the settings window: the engine's list being gathered for it
     bool gatheringSettings_ = false;

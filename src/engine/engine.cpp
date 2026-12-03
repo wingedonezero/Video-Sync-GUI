@@ -99,6 +99,13 @@ Status Engine::finish(const std::string &command, Status status) {
     return status;
 }
 
+Status Engine::finish_quiet(const std::string &command, Status status) {
+    if (status != Status::Ok || cancel_.load()) return finish(command, status);
+    send(EventResult{command, status});
+    log_in_command(false);
+    return status;
+}
+
 void Engine::cancel() {
     cancel_.store(true);
 }

@@ -1,0 +1,703 @@
+#include "StyleEditorDialog.h"
+
+#include <QCheckBox>
+#include <QColorDialog>
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QDoubleSpinBox>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPainter>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QShortcut>
+#include <QSlider>
+#include <QSpinBox>
+#include <QSplitter>
+#include <QStandardItemModel>
+#include <QTableWidget>
+#include <QTimer>
+#include <QVBoxLayout>
+
+namespace {
+
+QString text(const std::string &s) {
+    return QString::fromStdString(s);
+}
+
+enum Column { C_NUMBER, C_LAYER, C_START, C_END, C_CPS, C_STYLE, C_ACTOR, C_TEXT, C_COUNT };
+
+// the four colours of a style: the control's name in an editor step, and its label
+const QList<QPair<QString, const char *>> kColours = {{QStringLiteral("primarycolor"), "Primary:"},
+                                                      {QStringLiteral("secondarycolor"), "Secondary:"},
+                                                      {QStringLiteral("outlinecolor"), "Outline:"},
+                                                      {QStringLiteral("backcolor"), "Shadow:"}};
+const QList<QPair<QString, const char *>> kSwitches = {{QStringLiteral("bold"), "Bold:"},
+                                                       {QStringLiteral("italic"), "Italic:"},
+                                                       {QStringLiteral("underline"), "Underline:"},
+                                                       {QStringLiteral("strikeout"), "Strikeout:"}};
+const QList<QPair<QString, const char *>> kMargins = {{QStringLiteral("marginl"), "Left:"},
+                                                      {QStringLiteral("marginr"), "Right:"},
+                                                      {QStringLiteral("marginv"), "Vertical:"}};
+
+void notYet(QWidget *widget) {
+    widget->setEnabled(false);
+    widget->setToolTip(StyleEditorDialog::tr("Not built yet"));
+}
+
+} // namespace
+
+QPointer<StyleEditorDialog> StyleEditorDialog::current_;
+
+void PictureView::setPicture(QImage picture) {
+    picture_ = std::move(picture);
+    update();
+}
+
+void PictureView::paintEvent(QPaintEvent *) {
+    QPainter painter(this);
+    painter.fillRect(rect(), Qt::black);
+    if (picture_.isNull()) return;
+    const QSize fitted = picture_.size().scaled(size(), Qt::KeepAspectRatio);
+    const QRect place((width() - fitted.width()) / 2, (height() - fitted.height()) / 2, fitted.width(),
+                      fitted.height());
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    painter.drawImage(place, picture_);
+}
+
+StyleEditorDialog::StyleEditorDialog(const vsg::EventEditTrack &track, PreviewLink *link, QWidget *parent)
+    : QDialog(parent), doc_(track.doc), view_(track.view), link_(link), video_(text(track.video)),
+      fonts_(text(track.fonts_folder)) {
+    current_ = this;
+    setWindowTitle(tr("Subtitle Editor"));
+    resize(1200, 800);
+
+    auto *layout = new QVBoxLayout(this);
+    auto *whole = new QSplitter(Qt::Vertical, this);
+    auto *top = new QSplitter(Qt::Horizontal, whole);
+    auto *video = new QWidget(top);
+    buildVideo(video);
+    auto *side = new QWidget(top);
+    buildStyles(side);
+    top->setSizes({500, 500});
+
+    table_ = new QTableWidget(whole);
+    table_->setColumnCount(C_COUNT);
+    table_->setHorizontalHeaderLabels(
+        {tr("#"), tr("L"), tr("Start"), tr("End"), tr("CPS"), tr("Style"), tr("Actor"), tr("Text")});
+    table_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table_->setSelectionMode(QAbstractItemView::SingleSelection);
+    table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table_->verticalHeader()->setVisible(false);
+    for (int column = 0; column < C_TEXT; ++column)
+        table_->horizontalHeader()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
+    table_->horizontalHeader()->setSectionResizeMode(C_TEXT, QHeaderView::Stretch);
+    connect(table_, &QTableWidget::itemSelectionChanged, this, [this] {
+        const QList<QTableWidgetItem *> picked = table_->selectedItems();
+        if (!picked.isEmpty()) lineSelected(picked.first()->row());
+    });
+    whole->setSizes({600, 400});
+    layout->addWidget(whole, 1);
+
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    layout->addWidget(buttons);
+
+    fillTable();
+    for (const vsg::editor::EditorStyle &style : view_.styles) style_->addItem(text(style.style.name));
+    if (style_->count() > 0) pickStyle(style_->itemText(0));
+    fillForm();
+
+    connect(link_, &PreviewLink::opened, this, &StyleEditorDialog::previewOpened);
+    connect(link_, &PreviewLink::shown, this, &StyleEditorDialog::pictureArrived);
+    connect(link_, &PreviewLink::failed, this, &StyleEditorDialog::previewFailed);
+    showPlace();
+    // the video is opened once the window is up (its frames are indexed first when they never were)
+    QTimer::singleShot(0, this, [this] { Q_EMIT link_->openAsked(video_, fonts_); });
+}
+
+void StyleEditorDialog::buildVideo(QWidget *into) {
+    auto *layout = new QVBoxLayout(into);
+    layout->setContentsMargins(0, 0, 0, 0);
+    picture_ = new PictureView(into);
+    picture_->setMinimumSize(320, 180);
+    layout->addWidget(picture_, 1);
+
+    auto *controls = new QHBoxLayout;
+    play_ = new QPushButton(tr("Play"), into);
+    play_->setObjectName(QStringLiteral("editor-play"));
+    play_->setFixedWidth(60);
+    back_ = new QPushButton(tr("◀"), into);
+    back_->setObjectName(QStringLiteral("editor-back"));
+    back_->setToolTip(tr("One frame back (Ctrl+Left)"));
+    back_->setFixedWidth(32);
+    on_ = new QPushButton(tr("▶"), into);
+    on_->setObjectName(QStringLiteral("editor-on"));
+    on_->setToolTip(tr("One frame on (Ctrl+Right)"));
+    on_->setFixedWidth(32);
+    slider_ = new QSlider(Qt::Horizontal, into);
+    slider_->setRange(0, 0);
+    time_ = new QLabel(into);
+    time_->setStyleSheet(QStringLiteral("font-family: monospace;"));
+    controls->addWidget(play_);
+    controls->addWidget(back_);
+    controls->addWidget(on_);
+    controls->addWidget(slider_, 1);
+    controls->addWidget(time_);
+    layout->addLayout(controls);
+    note_ = new QLabel(tr("Reading the video… (its frames are indexed the first time, which takes a while)"), into);
+    note_->setWordWrap(true);
+    layout->addWidget(note_);
+
+    connect(play_, &QPushButton::clicked, this, [this] { togglePlay(); });
+    connect(back_, &QPushButton::clicked, this, [this] { step(-1); });
+    connect(on_, &QPushButton::clicked, this, [this] { step(1); });
+    connect(new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Left), this), &QShortcut::activated, this,
+            [this] { step(-1); });
+    connect(new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Right), this), &QShortcut::activated, this,
+            [this] { step(1); });
+    // the slider moved by hand (not by the video playing): that frame
+    connect(slider_, &QSlider::valueChanged, this, [this](int value) {
+        if (filling_) return;
+        stopPlaying();
+        show(value, false);
+    });
+}
+
+void StyleEditorDialog::buildStyles(QWidget *into) {
+    auto *layout = new QVBoxLayout(into);
+    layout->setContentsMargins(0, 0, 0, 0);
+
+    // the panel: Styles; the other two come with their parts
+    auto *panelRow = new QHBoxLayout;
+    panelRow->addWidget(new QLabel(tr("Panel:"), into));
+    panel_ = new QComboBox(into);
+    panel_->addItems({tr("Styles"), tr("Filtering"), tr("Fonts")});
+    if (auto *model = qobject_cast<QStandardItemModel *>(panel_->model()))
+        for (int later = 1; later < panel_->count(); ++later) {
+            model->item(later)->setEnabled(false);
+            model->item(later)->setToolTip(tr("Not built yet"));
+        }
+    panelRow->addWidget(panel_, 1);
+    layout->addLayout(panelRow);
+
+    auto *scroll = new QScrollArea(into);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    auto *page = new QWidget(scroll);
+    auto *column = new QVBoxLayout(page);
+
+    auto *pick = new QHBoxLayout;
+    pick->addWidget(new QLabel(tr("Style:"), page));
+    style_ = new QComboBox(page);
+    pick->addWidget(style_, 1);
+    reset_ = new QPushButton(tr("Reset"), page);
+    reset_->setToolTip(tr("Reset style to original values"));
+    pick->addWidget(reset_);
+    column->addLayout(pick);
+
+    auto *actions = new QHBoxLayout;
+    auto *resample = new QPushButton(tr("Resample..."), page);
+    auto *strip = new QPushButton(tr("Strip Tags"), page);
+    notYet(resample);
+    notYet(strip);
+    actions->addWidget(resample);
+    actions->addWidget(strip);
+    actions->addStretch();
+    column->addLayout(actions);
+
+    warning_ = new QLabel(page);
+    warning_->setStyleSheet(QStringLiteral("color: #E0A800; font-weight: bold;"));
+    warning_->setWordWrap(true);
+    warning_->setVisible(false);
+    column->addWidget(warning_);
+
+    form_ = new QWidget(page);
+    auto *groups = new QVBoxLayout(form_);
+    groups->setContentsMargins(0, 0, 0, 0);
+
+    auto *font = new QGroupBox(tr("Font"), form_);
+    auto *fontRows = new QFormLayout(font);
+    fontName_ = new QLineEdit(font);
+    fontSize_ = new QDoubleSpinBox(font);
+    fontSize_->setRange(1, 500);
+    fontRows->addRow(tr("Name:"), fontName_);
+    fontRows->addRow(tr("Size:"), fontSize_);
+    groups->addWidget(font);
+
+    auto *colours = new QGroupBox(tr("Colors"), form_);
+    auto *colourRows = new QFormLayout(colours);
+    for (const auto &[key, label] : kColours) {
+        auto *row = new QWidget(colours);
+        auto *rowLayout = new QHBoxLayout(row);
+        rowLayout->setContentsMargins(0, 0, 0, 0);
+        auto *button = new QPushButton(tr("Pick..."), row);
+        auto *save = new QPushButton(QStringLiteral("☆"), row);
+        auto *load = new QPushButton(QStringLiteral("▼"), row);
+        save->setFixedSize(28, 28);
+        load->setFixedSize(28, 28);
+        notYet(save); // the favourite colours come with their part
+        notYet(load);
+        rowLayout->addWidget(button, 1);
+        rowLayout->addWidget(save);
+        rowLayout->addWidget(load);
+        colourRows->addRow(tr(label), row);
+        colours_.insert(key, button);
+        connect(button, &QPushButton::clicked, this, [this, name = key] { pickColour(name); });
+    }
+    groups->addWidget(colours);
+
+    auto *switches = new QGroupBox(tr("Text Style"), form_);
+    auto *switchRows = new QFormLayout(switches);
+    for (const auto &[key, label] : kSwitches) {
+        auto *box = new QCheckBox(switches);
+        switchRows->addRow(tr(label), box);
+        switches_.insert(key, box);
+        connect(box, &QCheckBox::toggled, this, [this, name = key](bool on) { setControl(name, on); });
+    }
+    groups->addWidget(switches);
+
+    auto *border = new QGroupBox(tr("Border"), form_);
+    auto *borderRows = new QFormLayout(border);
+    outline_ = new QDoubleSpinBox(border);
+    outline_->setRange(0, 20);
+    shadow_ = new QDoubleSpinBox(border);
+    shadow_->setRange(0, 20);
+    borderRows->addRow(tr("Outline:"), outline_);
+    borderRows->addRow(tr("Shadow:"), shadow_);
+    groups->addWidget(border);
+
+    auto *margins = new QGroupBox(tr("Margins"), form_);
+    auto *marginRows = new QFormLayout(margins);
+    for (const auto &[key, label] : kMargins) {
+        auto *spin = new QSpinBox(margins);
+        spin->setRange(0, 9999);
+        marginRows->addRow(tr(label), spin);
+        margins_.insert(key, spin);
+        connect(spin, &QSpinBox::valueChanged, this, [this, name = key](int value) { setControl(name, value); });
+    }
+    groups->addWidget(margins);
+
+    column->addWidget(form_);
+    column->addStretch();
+    scroll->setWidget(page);
+    layout->addWidget(scroll, 1);
+
+    connect(style_, &QComboBox::currentTextChanged, this, [this](const QString &name) {
+        if (!filling_) pickStyle(name);
+    });
+    connect(reset_, &QPushButton::clicked, this, [this] {
+        if (style_->currentIndex() >= 0) doStep({{QStringLiteral("reset"), style_->currentText()}});
+    });
+    // a name typed and confirmed (Enter, or the field left)
+    connect(fontName_, &QLineEdit::editingFinished, this,
+            [this] { setControl(QStringLiteral("fontname"), fontName_->text()); });
+    connect(fontSize_, &QDoubleSpinBox::valueChanged, this,
+            [this](double value) { setControl(QStringLiteral("fontsize"), value); });
+    connect(outline_, &QDoubleSpinBox::valueChanged, this,
+            [this](double value) { setControl(QStringLiteral("outline"), value); });
+    connect(shadow_, &QDoubleSpinBox::valueChanged, this,
+            [this](double value) { setControl(QStringLiteral("shadow"), value); });
+}
+
+void StyleEditorDialog::fillTable() {
+    filling_ = true;
+    table_->setRowCount(static_cast<int>(view_.lines.size()));
+    for (int row = 0; row < table_->rowCount(); ++row) {
+        const vsg::editor::EditorLine &line = view_.lines[static_cast<size_t>(row)];
+        const QStringList cells = {QString::number(line.number),
+                                   QString::number(line.layer),
+                                   text(line.start),
+                                   text(line.end),
+                                   text(line.cps.text),
+                                   text(line.style),
+                                   text(line.actor),
+                                   text(line.text)};
+        for (int column = 0; column < C_COUNT; ++column) {
+            auto *item = new QTableWidgetItem(cells[column]);
+            if (column < C_STYLE) item->setTextAlignment(Qt::AlignCenter);
+            if (line.comment) item->setForeground(QColor(128, 128, 128));
+            table_->setItem(row, column, item);
+        }
+        table_->item(row, C_CPS)->setBackground(QColor(line.cps.red, line.cps.green, line.cps.blue));
+        table_->item(row, C_CPS)->setForeground(QColor(Qt::black));
+        table_->item(row, C_CPS)->setToolTip(text(line.cps.tip));
+    }
+    filling_ = false;
+}
+
+void StyleEditorDialog::pickStyle(const QString &name) {
+    filling_ = true;
+    style_->setCurrentText(name);
+    filling_ = false;
+    fillForm();
+}
+
+void StyleEditorDialog::fillForm() {
+    const std::string name = style_->currentText().toStdString();
+    const vsg::subtitles::Style *style = nullptr;
+    for (const vsg::subtitles::Style &one : doc_.data.styles)
+        if (one.name == name) style = &one;
+    const auto form = style ? vsg::editor::style_form(*style) : std::nullopt;
+    form_->setEnabled(form.has_value());
+    reset_->setEnabled(form.has_value());
+    if (style && !form)
+        say(tr("The style %1 has a colour that is no number: it cannot be edited here.").arg(text(name)));
+    if (!form) return;
+    filling_ = true;
+    fontName_->setText(text(form->fontname));
+    fontSize_->setValue(form->fontsize);
+    outline_->setValue(form->outline);
+    shadow_->setValue(form->shadow);
+    switches_[QStringLiteral("bold")]->setChecked(form->bold);
+    switches_[QStringLiteral("italic")]->setChecked(form->italic);
+    switches_[QStringLiteral("underline")]->setChecked(form->underline);
+    switches_[QStringLiteral("strikeout")]->setChecked(form->strikeout);
+    margins_[QStringLiteral("marginl")]->setValue(static_cast<int>(form->margin_l));
+    margins_[QStringLiteral("marginr")]->setValue(static_cast<int>(form->margin_r));
+    margins_[QStringLiteral("marginv")]->setValue(static_cast<int>(form->margin_v));
+    const QHash<QString, QString> held = {{QStringLiteral("primarycolor"), text(form->primary)},
+                                          {QStringLiteral("secondarycolor"), text(form->secondary)},
+                                          {QStringLiteral("outlinecolor"), text(form->outline_color)},
+                                          {QStringLiteral("backcolor"), text(form->back)}};
+    for (auto it = held.begin(); it != held.end(); ++it) {
+        colourValues_[it.key()] = it.value();
+        // the button in the colour, without how see-through it is (as the Python tab shows it)
+        // (its words in black or white, whichever is read on it)
+        const QColor colour(it.value());
+        colours_[it.key()]->setStyleSheet(QStringLiteral("background-color: %1; color: %2;")
+                                              .arg(colour.name(QColor::HexRgb), colour.lightness() < 128
+                                                                                    ? QStringLiteral("white")
+                                                                                    : QStringLiteral("black")));
+    }
+    filling_ = false;
+}
+
+void StyleEditorDialog::setControl(const QString &key, const QJsonValue &value) {
+    if (filling_ || style_->currentIndex() < 0) return;
+    doStep({{QStringLiteral("style"), QJsonArray{style_->currentText(), QJsonObject{{key, value}}}}});
+}
+
+void StyleEditorDialog::doStep(const QJsonObject &step) {
+    const auto done =
+        vsg::editor::apply_editor_step(doc_, QJsonDocument(step).toJson(QJsonDocument::Compact).toStdString());
+    if (!done) say(text(done.error().text));
+    // what the controls hold is the document's again (a size above what its box takes is what the box made of it)
+    fillForm();
+    scriptChanged_ = true;
+    show(frame_, false);
+}
+
+void StyleEditorDialog::pickColour(const QString &key) {
+    const QColor picked = QColorDialog::getColor(QColor(colourValues_.value(key, QStringLiteral("#FFFFFFFF"))), this,
+                                                 tr("Select Color"), QColorDialog::ShowAlphaChannel);
+    if (picked.isValid()) setControl(key, picked.name(QColor::HexArgb));
+}
+
+void StyleEditorDialog::lineSelected(int row) {
+    if (filling_ || row < 0 || row >= static_cast<int>(view_.lines.size())) return;
+    const vsg::editor::EditorLine &line = view_.lines[static_cast<size_t>(row)];
+    // the first frame the line is on
+    if (!opening_ && !times_.empty()) {
+        stopPlaying();
+        show(vsg::editor::first_frame_from(times_, static_cast<int64_t>(line.start_ms)), false);
+    }
+    // its style in the panel
+    if (style_->findText(text(line.style)) >= 0 && style_->currentText() != text(line.style))
+        pickStyle(text(line.style));
+    const std::string &words = doc_.data.events[static_cast<size_t>(row)].text;
+    warning_->setVisible(vsg::editor::has_override_block(words));
+    if (warning_->isVisible())
+        warning_->setText(tr("⚠️ This line contains inline style tags. Style edits may not be visible."));
+    // the lines that are on screen with it
+    const bool dark = palette().color(QPalette::Base).lightness() < 128;
+    for (const int was : std::as_const(highlighted_))
+        for (int column = 0; column < C_COUNT; ++column)
+            if (column != C_CPS) table_->item(was, column)->setBackground(QBrush());
+    highlighted_.clear();
+    for (const int64_t other : vsg::editor::overlapping_lines(doc_.data, row)) {
+        highlighted_.append(static_cast<int>(other));
+        for (int column = 0; column < C_COUNT; ++column)
+            if (column != C_CPS)
+                table_->item(static_cast<int>(other), column)
+                    ->setBackground(dark ? QColor(80, 80, 50) : QColor(255, 243, 176));
+    }
+}
+
+void StyleEditorDialog::say(const QString &words) {
+    note_->setText(words);
+    note_->setVisible(!words.isEmpty());
+}
+
+// ---------------------------------------------------------------- the preview
+
+void StyleEditorDialog::previewOpened(const vsg::EventPreview &preview) {
+    opening_ = false;
+    times_ = preview.times_ms;
+    say(QString());
+    filling_ = true;
+    slider_->setRange(0, static_cast<int>(std::max<int64_t>(preview.frames - 1, 0)));
+    filling_ = false;
+    frame_ = 0;
+    scriptChanged_ = true;
+    show(0, false);
+}
+
+void StyleEditorDialog::previewFailed(const QString &why) {
+    opening_ = false;
+    awaiting_ = false;
+    wanted_ = false;
+    stopPlaying();
+    say(tr("No picture: %1").arg(why));
+    showPlace();
+}
+
+void StyleEditorDialog::show(qlonglong frame, bool played) {
+    if (opening_ || times_.empty()) return;
+    wanted_ = true;
+    wantedFrame_ = std::clamp<qlonglong>(frame, 0, static_cast<qlonglong>(times_.size()) - 1);
+    wantedPlayed_ = played;
+    if (!awaiting_) send();
+}
+
+void StyleEditorDialog::send() {
+    wanted_ = false;
+    std::string script;
+    const bool withScript = scriptChanged_;
+    if (withScript) {
+        const auto made = vsg::editor::script_of(doc_);
+        if (!made) {
+            say(text(made.error().text));
+            return;
+        }
+        script = *made;
+        scriptChanged_ = false;
+    }
+    awaiting_ = true;
+    Q_EMIT link_->showAsked(QString::fromStdString(script), withScript, wantedFrame_, wantedPlayed_ && !withScript);
+}
+
+void StyleEditorDialog::pictureArrived(const vsg::EventPreviewFrame &frame) {
+    awaiting_ = false;
+    ++pictures_;
+    frame_ = frame.frame;
+    picture_->setPicture(QImage(frame.rgb.data(), frame.width, frame.height, frame.width * 3, QImage::Format_RGB888)
+                             .copy()); // (the bytes are the event's: the picture keeps its own)
+    showPlace();
+    if (wanted_)
+        send();
+    else if (playing_)
+        playOn();
+}
+
+void StyleEditorDialog::showPlace() {
+    const qlonglong last = static_cast<qlonglong>(times_.size()) - 1;
+    filling_ = true;
+    slider_->setValue(static_cast<int>(frame_));
+    filling_ = false;
+    const bool there = !opening_ && last >= 0;
+    for (QWidget *control : {static_cast<QWidget *>(play_), static_cast<QWidget *>(back_), static_cast<QWidget *>(on_),
+                             static_cast<QWidget *>(slider_)})
+        control->setEnabled(there);
+    if (!there) {
+        time_->setText(QStringLiteral("0:00:00.00 / 0:00:00.00"));
+        return;
+    }
+    time_->setText(tr("%1 / %2   Frame %3 / %4")
+                       .arg(text(vsg::editor::editor_time(static_cast<double>(times_[static_cast<size_t>(frame_)]))),
+                            text(vsg::editor::editor_time(static_cast<double>(times_.back()))))
+                       .arg(frame_)
+                       .arg(last));
+}
+
+void StyleEditorDialog::step(int by) {
+    stopPlaying();
+    // one frame on is played to (a line keeps its place, as when the video runs); one back is gone to
+    show(frame_ + by, by > 0);
+}
+
+void StyleEditorDialog::togglePlay() {
+    if (playing_) {
+        stopPlaying();
+        return;
+    }
+    if (opening_ || times_.empty()) return;
+    playing_ = true;
+    play_->setText(tr("Pause"));
+    // from the last frame: from the start again
+    const bool atEnd = frame_ >= static_cast<qlonglong>(times_.size()) - 1;
+    playFromMs_ = atEnd ? times_.front() : times_[static_cast<size_t>(frame_)];
+    playClock_.restart();
+    if (atEnd)
+        show(0, false);
+    else
+        playOn();
+}
+
+void StyleEditorDialog::playOn() {
+    if (!playing_ || awaiting_) return;
+    const qlonglong last = static_cast<qlonglong>(times_.size()) - 1;
+    if (frame_ >= last) {
+        stopPlaying();
+        return;
+    }
+    // the frame that is due by the clock: the next one, or one further on when pictures come slower than the video runs
+    const qint64 now = playFromMs_ + playClock_.elapsed();
+    const qlonglong due = vsg::editor::frame_shown_at(times_, now);
+    if (due <= frame_) {
+        QTimer::singleShot(static_cast<int>(std::max<qint64>(1, times_[static_cast<size_t>(frame_ + 1)] - now)), this,
+                           [this] { playOn(); });
+        return;
+    }
+    show(due, true);
+}
+
+void StyleEditorDialog::stopPlaying() {
+    if (!playing_) return;
+    playing_ = false;
+    play_->setText(tr("Play"));
+}
+
+void StyleEditorDialog::done(int result) {
+    stopPlaying();
+    Q_EMIT link_->closeAsked();
+    QDialog::done(result);
+}
+
+// ---------------------------------------------------------------- the tests
+
+bool StyleEditorDialog::testStep(const QJsonObject &step) {
+    const QString what = step.value(QStringLiteral("do")).toString();
+    if (what == QLatin1String("editor-pick")) {
+        const QString name = step.value(QStringLiteral("style")).toString();
+        if (style_->findText(name) < 0) return false;
+        style_->setCurrentText(name);
+        return true;
+    }
+    if (what == QLatin1String("editor-set")) {
+        // a control changed as by hand
+        const QString key = step.value(QStringLiteral("key")).toString();
+        const QJsonValue value = step.value(QStringLiteral("value"));
+        if (!form_->isEnabled()) return false;
+        if (key == QLatin1String("fontname")) {
+            fontName_->setText(value.toString());
+            Q_EMIT fontName_->editingFinished();
+        } else if (key == QLatin1String("fontsize")) {
+            fontSize_->setValue(value.toDouble());
+        } else if (key == QLatin1String("outline")) {
+            outline_->setValue(value.toDouble());
+        } else if (key == QLatin1String("shadow")) {
+            shadow_->setValue(value.toDouble());
+        } else if (switches_.contains(key)) {
+            switches_[key]->setChecked(value.toBool());
+        } else if (margins_.contains(key)) {
+            margins_[key]->setValue(value.toInt());
+        } else if (colours_.contains(key)) {
+            setControl(key, value.toString()); // the colour window, closed with OK
+        } else {
+            return false;
+        }
+        return true;
+    }
+    if (what == QLatin1String("editor-reset")) {
+        if (!reset_->isEnabled()) return false;
+        reset_->click();
+        return true;
+    }
+    if (what == QLatin1String("editor-line")) {
+        const int line = step.value(QStringLiteral("line")).toInt(-1);
+        if (line < 0 || line >= table_->rowCount()) return false;
+        table_->selectRow(line);
+        return true;
+    }
+    if (what == QLatin1String("editor-seek")) {
+        if (!slider_->isEnabled()) return false;
+        slider_->setValue(step.value(QStringLiteral("frame")).toInt());
+        return true;
+    }
+    if (what == QLatin1String("editor-step")) {
+        QPushButton *button = step.value(QStringLiteral("by")).toInt() < 0 ? back_ : on_;
+        if (!button->isEnabled()) return false;
+        button->click();
+        return true;
+    }
+    if (what == QLatin1String("editor-play")) {
+        if (!play_->isEnabled()) return false;
+        play_->click();
+        return true;
+    }
+    if (what == QLatin1String("editor-play-for")) {
+        // played for so long, then paused (a video too long to be played to its end)
+        if (!play_->isEnabled() || playing_) return false;
+        play_->click();
+        QTimer::singleShot(step.value(QStringLiteral("ms")).toInt(1000), this, [this] { stopPlaying(); });
+        return true;
+    }
+    if (what == QLatin1String("editor-picture"))
+        return !picture_->picture().isNull() && picture_->picture().save(step.value(QStringLiteral("file")).toString());
+    if (what == QLatin1String("editor-ok")) {
+        accept();
+        return true;
+    }
+    if (what == QLatin1String("editor-cancel")) {
+        reject();
+        return true;
+    }
+    return false;
+}
+
+QJsonObject StyleEditorDialog::state() const {
+    QJsonArray styles, highlighted, panels;
+    for (int i = 0; i < style_->count(); ++i) styles.append(style_->itemText(i));
+    for (const int row : highlighted_) highlighted.append(row);
+    if (const auto *model = qobject_cast<QStandardItemModel *>(panel_->model()))
+        for (int i = 0; i < panel_->count(); ++i)
+            panels.append(QJsonObject{{QStringLiteral("name"), panel_->itemText(i)},
+                                      {QStringLiteral("enabled"), model->item(i)->isEnabled()}});
+    QJsonObject form;
+    if (form_->isEnabled()) {
+        form = {{QStringLiteral("fontname"), fontName_->text()},
+                {QStringLiteral("fontsize"), fontSize_->value()},
+                {QStringLiteral("outline"), outline_->value()},
+                {QStringLiteral("shadow"), shadow_->value()}};
+        for (auto it = switches_.begin(); it != switches_.end(); ++it) form.insert(it.key(), it.value()->isChecked());
+        for (auto it = margins_.begin(); it != margins_.end(); ++it) form.insert(it.key(), it.value()->value());
+        for (auto it = colourValues_.begin(); it != colourValues_.end(); ++it) form.insert(it.key(), it.value());
+    }
+    QJsonArray first;
+    if (table_->rowCount() > 0)
+        for (int column = 0; column < C_COUNT; ++column) first.append(table_->item(0, column)->text());
+    const QList<QTableWidgetItem *> picked = table_->selectedItems();
+    const QImage &shown = picture_->picture();
+    return {
+        {QStringLiteral("title"), windowTitle()},
+        {QStringLiteral("ready"), !opening_},
+        {QStringLiteral("styles"), styles},
+        {QStringLiteral("style"), style_->currentText()},
+        {QStringLiteral("form"), form_->isEnabled() ? QJsonValue(form) : QJsonValue(QJsonValue::Null)},
+        {QStringLiteral("panels"), panels},
+        {QStringLiteral("lines"), table_->rowCount()},
+        {QStringLiteral("first_line"), first},
+        {QStringLiteral("line"), picked.isEmpty() ? -1 : picked.first()->row()},
+        {QStringLiteral("overlapping"), highlighted},
+        {QStringLiteral("warning"), warning_->isVisible() ? warning_->text() : QString()},
+        {QStringLiteral("note"), note_->isVisible() ? note_->text() : QString()},
+        {QStringLiteral("frame"), frame_},
+        {QStringLiteral("frames"), static_cast<qlonglong>(times_.size())},
+        {QStringLiteral("time"), time_->text()},
+        {QStringLiteral("playing"), playing_},
+        {QStringLiteral("pictures"), pictures_},
+        {QStringLiteral("time_ms"), times_.empty() ? 0 : static_cast<qlonglong>(times_[static_cast<size_t>(frame_)])},
+        {QStringLiteral("play"), play_->text()},
+        {QStringLiteral("picture"), shown.isNull()
+                                        ? QJsonValue(QJsonValue::Null)
+                                        : QJsonValue(QJsonObject{{QStringLiteral("width"), shown.width()},
+                                                                 {QStringLiteral("height"), shown.height()}})}};
+}

@@ -107,7 +107,7 @@ def test_subtitle_files_are_added_taken_and_timed_to_a_source(files, tmp_path):
     rows = taken["setup"]["rows"]
     assert [r["summary"] for r in rows[2:]] == ["[External] [S-0] a.srt", "[External] [S-0] b.ass", "[External] [S-0] b.ass"]  # (the same file twice)
     assert [r["sync_to"] for r in rows] == [None, None, "Source 1", "Source 1", "Source 1"]
-    assert all(r["forced"] is False and r["style_editor"] is False for r in rows[2:])
+    assert all(r["forced"] is False and r["style_editor"] is True for r in rows[2:])  # (the style editor is for every subtitle row)
     assert [r["sync_to"] for r in timed["setup"]["rows"]] == [None, None, "Source 1", "Source 2", "Source 1"] and timed["setup"]["rows"][2]["forced"] is True
     assert saved["setup"] is None and saved["tree"][0]["cells"][1] == "Configured"
     assert (tmp_path / "external.png").stat().st_size > 5000
@@ -152,7 +152,7 @@ def test_a_signs_track_is_made_of_a_text_subtitle_track(files, tmp_path):
     row = made["setup"]["rows"][3]
     assert made["setup"]["info"] == CREATED and made["setup"]["current_row"] == 3
     assert row["summary"].startswith("[Source 1] [S-2] ") and row["summary"].endswith(" [Generated from Source 1 Track 2]")
-    assert row["badges"] == NEEDS_CONFIG and row["options"] == "└ ⚙ Excluding: " and row["style_editor"] is False
+    assert row["badges"] == NEEDS_CONFIG and row["options"] == "└ ⚙ Excluding: " and row["style_editor"] is True
     rows = more["setup"]["rows"]
     assert len(rows) == 6 and [r["badges"] for r in rows[3:]] == [NEEDS_CONFIG + " | Default", NEEDS_CONFIG, NEEDS_CONFIG]
     assert rows[4]["summary"].endswith(" [Generated from Source 1 Track 3]") and rows[5]["summary"] == "[External] [S-0] b.ass [Generated from External Track 0]"

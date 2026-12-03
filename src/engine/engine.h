@@ -260,6 +260,35 @@ class Engine {
     // Where the videos' frame indexes are kept: "vs_indexes" under the work
     // folder, as in the Python app.
     std::string index_folder() const;
+
+    // The style editor's preview, kept open while its window is: a video's
+    // frames with a script drawn on them, one after another, without the
+    // video being opened anew for each (engine/preview.cpp). One at a time:
+    // opening another closes the one before.
+    //   preview_open: the video opened (indexed first when it has no index
+    //     yet, which takes a while), an EventPreview.
+    //   preview_show: one frame, an EventPreviewFrame. script: the script
+    //     drawn from now on (given with the first frame, and whenever it
+    //     was changed). played: the frame is played to from the one shown
+    //     before (the frames between are laid out in turn, so a line keeps
+    //     the place it has); else it is gone to directly, laid out afresh.
+    //   preview_close: the video let go of.
+    struct PreviewOpen {
+        std::string video, fonts_folder;
+    };
+    struct PreviewShow {
+        std::optional<std::string> script;
+        int64_t frame = 0;
+        bool played = false;
+    };
+    Status preview_open(const PreviewOpen &work);
+    Status preview_show(const PreviewShow &work);
+    Status preview_close();
+    // The folder a set-up window's style editor takes things out to: one
+    // under edit_folder() by that name; and that folder removed, when the
+    // window closes.
+    std::string edit_session_folder(const std::string &name) const;
+    Status edit_close(const std::string &name);
     // Video-verified sync's measurement: how far the source video's pictures
     // are from the target's, in whole frames, as a delay for the source's
     // subtitles. Frames of both are read (their indexes kept in
@@ -339,6 +368,11 @@ class Engine {
     mux::ExtractTools extract_tools() const;
     void send(const Event &event) const;
     Status finish(const std::string &command, Status status);
+    // The same without the app log's line when all went well: for a command that is one of many alike (a preview's
+    // frame).
+    Status finish_quiet(const std::string &command, Status status);
+    struct Preview;
+    std::shared_ptr<Preview> preview_;
     // Source separation of the two tracks of a pair, in place: both, or
     // (when either fails, which is logged) neither. Returns whether it was done.
     // kept: Source 1's separated audio from an earlier pair of the same job (used when it is there, filled when it is

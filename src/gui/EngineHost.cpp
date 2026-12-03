@@ -102,6 +102,27 @@ void EngineHost::runExternalSubtitles(const QStringList &files) {
     engine_->external_subtitles(paths);
 }
 
+void EngineHost::runEditRow(const vsg::jobs::Setup &setup, size_t row, const std::string &session) {
+    engine_->edit_row(setup, row, engine_->edit_session_folder(session));
+}
+
+void EngineHost::runEditClose(const std::string &session) {
+    engine_->edit_close(session);
+}
+
+void EngineHost::runPreviewOpen(const QString &video, const QString &fonts) {
+    engine_->preview_open({video.toStdString(), fonts.toStdString()});
+}
+
+void EngineHost::runPreviewShow(const QString &script, bool withScript, qlonglong frame, bool played) {
+    engine_->preview_show(
+        {withScript ? std::optional<std::string>(script.toStdString()) : std::nullopt, frame, played});
+}
+
+void EngineHost::runPreviewClose() {
+    engine_->preview_close();
+}
+
 void EngineHost::storeSetting(const QString &name, const QString &value) {
     engine_->store_setting(name.toStdString(), value.toStdString());
 }
