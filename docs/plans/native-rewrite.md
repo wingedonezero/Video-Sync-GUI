@@ -452,6 +452,150 @@ drawing on a made file, and where and in what colour the text is.
 8c and 8d are the large ones. 8a to 8c have nothing to click; the first
 window is 8d.
 
+### The job after the analysis: what there is to build (2026-12-03)
+
+Asked for by the maintainer on 2026-12-03 ("Yes, the job's steps"), with
+the set-up and the style editor done. This is the breakdown put to him
+before any of it is built; nothing below is built yet.
+
+**How it was read.** The Python job after the analysis is about 16,000
+lines (`pipeline.py`, `orchestrator/`, `pipeline_components/`,
+`extraction/`, `chapters/`, `mux/`, `subtitles/track_processor.py`,
+`subtitles/ocr/wrapper.py`, `postprocess/` with 29 auditors, `audit/`,
+`reporting/`, the worker and the controller). A first pass over all of it
+gave the map below; each part reads its own code in full again before it
+is ported, so a line here is a pointer, not a finding to build on.
+
+**The Python job, in order** (`JobPipeline.run_job`, `Orchestrator.run`):
+
+1. Source 1 is required; the output folder is made; the job's log is
+   opened; the tools are looked for (ffmpeg, ffprobe, mkvmerge,
+   mkvextract, mkvpropedit; videodiff if there).
+2. A work folder `orch_<name>_<seconds>` under the temp folder; what the
+   style editor left in `style_editor` is removed; an audit trail file
+   is started in the work folder.
+3. Analysis, then a check of it (a delay for every other source, none
+   above an hour). An "Analyze Only" run stops here.
+4. Extraction, then a check (every row of the layout has its file).
+5. Audio processing, then a check (each audio row has one result; a
+   FLAC row has its `.flac`).
+6. Subtitles, then a check (an OCR row ends as text, a "convert to ASS"
+   row as ASS).
+7. Chapters. A failure only warns; the job goes on without chapters.
+8. Attachments. The same.
+9. The merge plan becomes mkvmerge's options; a check that every file
+   they name is there.
+10. `mkvmerge @opts.json` writes `temp_<name>` in the work folder; the
+    file is moved to `<output folder>/<Source 1's file name>` (or first
+    run through the "normalize timestamps" step when that is on and the
+    video does not start at 0).
+11. The final audit (29 checks of the output against what was planned).
+12. The work folder is removed, whatever happened; the result goes back
+    to the window (status, delays, the audit's issues, what was
+    converted to FLAC, skipped or failed, the stepping lists).
+
+A failure in 3 to 6 or 9 ends the job as Failed. Stop is only looked at
+between two jobs.
+
+**What each step does, and what is native of it already**
+
+| Step | What it does (Python) | Native today | Missing |
+|---|---|---|---|
+| Extraction (`extract_step.py`, `extraction/tracks.py`) | Video rows not from Source 1 are dropped; every source's container delays and video aspect ratio are read; the picked tracks are taken out (one mkvextract per source; A_MS/ACM through ffmpeg); a subtitle file from outside is copied in; a signs track gets a copy of the track it is made of; each row of the layout becomes a plan item with what was ticked on it | `mux::extract_tracks`, `extract_attachments` (`vsg extract`, `vsg attachments`), `media` container delays (`vsg tracks`) | the step: rows into plan items, the copies, the aspect ratios, the check |
+| Audio processing (`audio_processing_step.py`, 1,006 lines) | Each audio row takes one route: **corrected** (a stepped source with a verified edit list), **FLAC** (asked for, or already FLAC, and the track can be: lossless, not object-based, at most 8 channels), **passthrough** (cut in its own codec by whole frames, delay left to mkvmerge as a remainder) or **untouched**. The delay is baked in to the sample for FLAC. The end can be trimmed to the video's end. A failed encode falls back to passthrough and is recorded | all the leaves: the edit plan, the sample arithmetic, the packet rules, dialogue normalisation, Ogg Opus, the passthrough cut, the FLAC finisher (`vsg audio-delay`, `audio-frames`, `audio-opus`, `audio-cut`, `audio-finish`) | the step: which route, whether a track can be FLAC, the delay each route gets, the video's end, the cut file checked against mkvmerge, the lists of what was done. The corrected route waits for stepping correction (order of work, 8) |
+| Subtitles (`subtitles_step.py`, `track_processor.py`, `ocr/wrapper.py`, the sync dispatcher) | Video-verified mode: once per source, the frame matching (or the audio delay when the video is MPEG-2 or interlaced). Then per row: OCR for an image row (the image track is kept beside the text as "Original", the default OCR font is put in); a row that needs nothing is passed through as it is; a text row is loaded, filtered (signs track), moved for stepping, synced, clamped to the video's end, given its fonts, its style changes, the Rescale tick, the size multiplier, and written with its rounding; an image row without OCR is moved in the app (PGS, VobSub) | the leaves: files, sync by time and by frames, the frame grid and rounding, the style operations, the filter, clamping, the audits, PGS and VobSub moves, video properties, the frame matcher (`vsg video-verify`), OCR (`vsg ocr`), the editor's `apply_script_edits` | the step and its glue: one track's whole way as one call, the dispatcher (which delay, which reference, the cached match per source), the per-source pass with its gate, the OCR wrapper (the kept original, the font), the image rows' delay and frame mapping. **And the script edits** (resample, stripped tags, a line's style), which the Python job has not: see "For the job's subtitle step" in the style editor's part |
+| Chapters (`chapters_step.py`, `chapters/process.py`, `keyframes.py`) | Chapters from Source 1 or from another source that passes the check; that source's times moved by its offset (the first chapter pinned to 0); snapped to keyframes (previous or nearest, within a threshold); moved by the global shift; sorted, doubles dropped, each end set to the next start; renamed "Chapter NN" if asked; written as XML | which source may give the chapters (`mux/chapter_source`) | everything else. No chapter XML is read or written anywhere natively |
+| Attachments (`attachments_step.py`) | The fonts of the sources picked for attachments are taken out; the font files the rows' font replacements name are copied in (this is also how the OCR font gets attached) | `extract_attachments` | the step |
+| Merge (`mux_step.py`, `options_builder.py`, `output_writer.py`) | The plan into mkvmerge's options (ported), written as `opts.json`, mkvmerge run, the file moved to its place | the options (`vsg mux-options`) | the plan made from the steps' results, the run, the check, the move, the "Merged" result |
+| After the merge (`finalizer.py`) | Only with "normalize timestamps" on and a video that starts after 0: the file is copied through ffmpeg, the chapters put back with mkvpropedit, the tags stripped if asked. Both settings are off by default | nothing | all of it |
+| Final audit (`final_auditor.py`, 29 auditors, about 5,600 lines) | The output read back (mkvmerge -J, ffprobe) and held against the plan: flags, order, names, languages, codecs, channels, the FLAC rows, the audio's sync and end, the passthrough cuts (optionally byte for byte), the subtitles' formats and clamping, the black-bar check of rescaled subtitles (it draws them), the chapters, the attachments, the video's metadata, Dolby Vision, object-based audio, the stepping and drift reports | the readers it needs (`mkv_info`, the probe, the packet parsers, the subtitle drawer) | every check |
+| Reporting (`reporting/`, `audit/trail.py`, the worker) | A batch report file and its window; a zip of the logs; debug folders zipped; an audit trail file in the work folder | the batch summary lines; the result on the main window (maintainer, 2026-12-02: no report file) | what a merged job's result carries to the window |
+
+**Parts proposed, in this order.** Each ends in a command that runs on
+real files, and in its reference: the Python job's own steps run one at
+a time on made files, with what each leaves (the plan items, the files,
+the log lines) written down, and at the end the output file taken apart
+again (mkvmerge -J, the tracks taken out and compared byte for byte, the
+times).
+
+| | Part | What it brings |
+|---|---|---|
+| J1 | The job's frame, and extraction | what the steps hand to each other, the plan items made from a layout, the checks between steps, `vsg merge <sources>` that runs as far as it is built (`--stop-after <step>`), the extraction step |
+| J2 | Audio processing | the routes but the corrected one, the delay each gets, the end trim; the result lists |
+| J3 | Attachments, the merge, the output | the fonts, the plan into options, mkvmerge run, the file in its place, the "Merged" result; Run Queue in the window. **The first whole job**: a file with video and audio (subtitle rows only where they pass through untouched) |
+| J4 | Subtitles: text tracks | one track's whole way, time-based sync, the script edits, the style changes, Rescale, the size multiplier, the rounding |
+| J5 | Subtitles: video-verified in the job | the per-source pass, its gate and its fallback, the dispatcher |
+| J6 | Subtitles: image tracks | OCR in the job with the original kept and the font put in; PGS and VobSub moved in the app |
+| J7 | Chapters | the XML read and written, the donor's offset, the snap, the tidy-up, the rename |
+| J8 | The final audit, in three goes | first the checks that need only the plan and the output's track list; then the ones that read packets, take tracks out again or draw; the stepping check with stepping correction |
+| J9 | What is left around it | the result on the main window in full, the settings these steps brought, what of the reporting is wanted |
+
+Stepping correction (order of work, 8) comes after these, with the
+corrected route of J2, the stepping branch of J4 and the stepping check
+of J8.
+
+**To be settled by the maintainer before or as the parts come** (put to
+him 2026-12-03, each with what is proposed):
+
+1. **A stepped source before stepping correction is ported.** Proposed:
+   the job treats it as the Python job does with stepping correction
+   switched off (detected, said, the delay the analysis chose used for
+   the whole track), with a warning in the log and on the job's row.
+2. **Where the chapter XML is read and written.** The only XML reader is
+   in `src/ocr` (expat is allowed nowhere else). Proposed: the reader
+   moves down to `src/base`, where both can use it, a small writer is
+   added, and the rule becomes "expat only in `src/base`".
+3. **The output file.** The Python job moves the merged file onto
+   `<output folder>/<Source 1's name>` without looking; with the output
+   folder set to Source 1's own folder that replaces the source.
+   Proposed: an older output of the same name is replaced as now; a
+   file that is one of the job's sources is never written over (the job
+   fails before it starts).
+4. **"Normalize timestamps" and "Strip tags"** (both off by default; the
+   second only does anything inside the first). Proposed: set aside
+   until the rest runs, unless they are in use.
+5. **The audit trail file** is written into the work folder and removed
+   with it at the end of every job, so nobody can ever have read one.
+   Proposed: not ported.
+6. **The zips** (logs of a batch, debug folders). Proposed: set aside;
+   debug output stays where each piece writes it.
+7. **Stop inside a job.** The Python app stops between two jobs only;
+   the native analysis already stops inside one. Proposed: every long
+   step (taking tracks out, an encode, mkvmerge) can be stopped, and the
+   work folder is removed.
+
+**Found by the first pass, to be looked at again in their parts** (each
+is ported as it is and recorded, or put to the maintainer, when its part
+reads the code in full):
+
+- Frame sync exclusions never reach a job: the plan item has the
+  fields, the extraction step does not copy them from the layout.
+- An OCR that fails leaves the image track to mkvmerge's `--sync`
+  without the move in the app.
+- The image track kept beside an OCR'd one ("Original") is added after
+  the loop and is never moved in the app.
+- `subtitle_data_track_<id>.json` in the work folder is named by the
+  track's id alone: two sources' tracks with one id write the same file.
+- A signs track's copy is named with a Python object's address; a
+  subtitle file from outside is copied in under its own name (two of
+  one name from two folders would meet).
+- The aspect ratio is looked up by ffprobe's stream number where the
+  layout has mkvmerge's track id.
+- With a global shift the last chapter's end is set to the file's
+  length without the shift.
+- "Strip tags" only works inside "normalize timestamps".
+- The stepping-corrected track is given the codec name "FLAC" where
+  every other FLAC row has "A_FLAC".
+- Dead: the frame-locked auditor (it reads values nothing writes),
+  `validator_issues` of the report, `merge_chapter_languages`,
+  `ctx.out_file`, the `scene_cache` argument, `correction_source`.
+- Settings these steps read that have no row natively yet: the five
+  chapter settings, the end trim, the two after-merge switches, the
+  passthrough verify, the two "show the options" switches, the subtitle
+  sync mode with its rounding, clamp and raw-values switches, the
+  bitmap and frame audit switches, the OCR switches, the logs folder,
+  and the stepping and drift settings (with stepping correction).
+
 ### Set aside for later (maintainer, 2026-11-14)
 
 The maintainer's order: get everything else ported and working together
