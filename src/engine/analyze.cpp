@@ -480,14 +480,31 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
         return done;
     }
 
-    // ---- the final audit: not built yet ----
-    log_msg(Msg::JobStepNotBuilt, LogLevel::Warning,
-            "[Audit] The final audit is not built in this app yet: the output was not checked against the plan.");
-    done.notes.push_back("the output was not checked: the final audit is not built yet");
+    done.output = run.output;
+    // ---- the final audit (audit_step.cpp): it changes nothing and never ends a job ----
+    const audit::Outcome audited = audit_step(run);
+    if (cancel_.load()) {
+        if (ended(StepEnd{Status::Cancelled, false, Msg::JobStopped, {}}, "Final audit")) return done;
+    }
+    done.audited = audited.read;
+    done.audit_issues = audited.issues;
+    done.audit_not_built = audited.not_built;
+    if (!audited.read) done.notes.push_back("the output was not checked: its track list could not be read back");
+    for (const audit::Issue &issue : audited.issues)
+        done.notes.push_back(std::format("final audit, {}: {}", issue.auditor, issue.message));
+    if (!audited.not_built.empty()) {
+        // (the checks that are not built yet: said, never passed over in silence)
+        std::string names;
+        for (const std::string &label : audited.not_built) names += (names.empty() ? "" : "; ") + label;
+        log_msg(Msg::JobStepNotBuilt, LogLevel::Warning,
+                "[Audit] {} of the final audit's {} checks are not built in this app yet: {}", audited.not_built.size(),
+                audit::checks().size(), names);
+        done.notes.push_back(std::format("final audit: {} of its {} checks are not built yet", audited.not_built.size(),
+                                         audit::checks().size()));
+    }
 
     done.status = "Merged";
     done.reached.clear();
-    done.output = run.output;
     done.flac_conversions = run.flac_conversions;
     done.flac_conversion_skips = run.flac_conversion_skips;
     done.flac_conversion_failures = run.flac_conversion_failures;
@@ -843,6 +860,13 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
             bool gives_subtitles = false;
             for (const analysis::LayoutItem &item : layout)
                 gives_subtitles = gives_subtitles || (item.type == "subtitles" && item.source == key);
+            // (what the Python job marks for correction, kept for the final audit: a stepped source that is
+            // not separated, with audio in the output, or with subtitles alone: the latter by the setting
+            // stepping_adjust_subtitles_no_audio, which is not built and on by default)
+            if (!separated && gives_audio)
+                out.stepping_flags.push_back({key + "_", false});
+            else if (!separated && gives_subtitles)
+                out.stepping_flags.push_back({key + "_", true});
             if (separated || gives_audio) break;
             if (!gives_subtitles)
                 say(std::format("[Stepping Detected] Stepping detected in {}, but no audio or subtitle tracks from "

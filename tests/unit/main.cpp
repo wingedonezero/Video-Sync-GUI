@@ -32,6 +32,10 @@
 //   vsg-unit chapters <cases.json>
 //                                 runs the chapter rules on reference cases
 //                                 (chapters_cases.cpp)
+//   vsg-unit final-audit <cases.json> <work folder>
+//                                 the final audit's rules run on the jobs and
+//                                 tool answers of a reference file
+//                                 (final_audit_cases.cpp)
 //   vsg-unit audio-route <cases.json>
 //                                 runs the rules that send an audio track
 //                                 its way before the merge on reference
@@ -135,6 +139,7 @@ int run_style_cases(const char *path);                                          
 int run_extras_cases(const char *path);                                                     // extras_cases.cpp
 int run_audio_cases(const char *path, const char *work);                                    // audio_cases.cpp
 int run_chapters_cases(const char *path);                                                   // chapters_cases.cpp
+int run_final_audit_cases(const char *path, const char *work);                              // final_audit_cases.cpp
 int run_audio_route_cases(const char *path);                                                // audio_route_cases.cpp
 int dump_frame_file(const char *family, const char *path);                                  // audio_cases.cpp
 int dialnorm_file(const char *path);                                                        // audio_cases.cpp
@@ -177,6 +182,7 @@ int main(int argc, char **argv) {
     if ((argc == 3 || argc == 4) && std::strcmp(argv[1], "audio") == 0)
         return run_audio_cases(argv[2], argc == 4 ? argv[3] : nullptr);
     if (argc == 3 && std::strcmp(argv[1], "chapters") == 0) return run_chapters_cases(argv[2]);
+    if (argc == 4 && std::strcmp(argv[1], "final-audit") == 0) return run_final_audit_cases(argv[2], argv[3]);
     if (argc == 3 && std::strcmp(argv[1], "audio-route") == 0) return run_audio_route_cases(argv[2]);
     if (argc == 4 && std::strcmp(argv[1], "frames-file") == 0) return dump_frame_file(argv[2], argv[3]);
     if (argc == 3 && std::strcmp(argv[1], "dialnorm-file") == 0) return dialnorm_file(argv[2]);

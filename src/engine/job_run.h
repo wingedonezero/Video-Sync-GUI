@@ -7,12 +7,14 @@
 #ifndef VSG_ENGINE_JOB_RUN_H
 #define VSG_ENGINE_JOB_RUN_H
 
+#include <algorithm>
 #include <map>
 #include <string>
 #include <vector>
 
 #include "analysis/sync_stability.h"
 #include "audio/route.h"
+#include "audit/audit.h"
 #include "base/msg.h"
 #include "base/types.h"
 #include "engine/engine.h"
@@ -44,6 +46,9 @@ struct Engine::StepOutcome {
         double rate = 0; // ms of delay gained per second
     };
     std::vector<Drift> drift;
+    // a source whose delays come in steps and that the Python job marks for correction ("<source>_<track id>";
+    // subs_only: none of its audio is merged). Nothing corrects it yet: the final audit says what was done.
+    std::vector<audit::SteppingFlag> stepping_flags;
 };
 
 // How a step of a merge ended. A failure is either the step's own (a tool
@@ -87,6 +92,12 @@ struct Engine::JobRun {
     std::vector<subtitles::FrameGridNote> frame_grid_notes;
     // every processed track's lines held against the video's end, by "<source>_t<id>" (for the final audit)
     std::map<std::string, subtitles::DurationAudit> duration_audits;
+    // The order the entries of the three records for the final audit were first made in (the audit lists
+    // them in that order): the duration audits, the frame audits, the moves of image tracks.
+    std::vector<std::string> duration_audit_order, frame_audit_order, bitmap_audit_order;
+    static void first_seen(std::vector<std::string> &order, const std::string &key) {
+        if (std::find(order.begin(), order.end(), key) == order.end()) order.push_back(key);
+    }
     // ---- video-verified sync ----
     // Source 1's constant-rate formula, when it has one (kept here: a grid handed on must outlive the step)
     std::optional<subtitles::FrameClock> source1_clock;
@@ -111,17 +122,7 @@ struct Engine::JobRun {
     // ---- image tracks moved in the app ----
     // what the move of one image track did (the Python app's BitmapAuditResult), by "<source>_t<id>" (for the
     // final audit)
-    struct BitmapAudit {
-        std::string track_label;
-        std::string format_tag;        // "PGS" or "VobSub"
-        std::string delay_source_kind; // "zero", "correlation", "vv-frame", "vv-correlation-fallback"
-        double requested_delay_ms = 0;
-        int64_t applied_delay_ms = 0;
-        std::optional<double> target_fps;
-        subtitles::Tier1Sanity tier1;
-        std::optional<subtitles::Tier2FrameAlignment> tier2;
-        bool frame_alignment_audit_enabled = false;
-    };
+    using BitmapAudit = audit::BitmapMove;
     std::map<std::string, BitmapAudit> bitmap_audits;
     // an OCR'd track's debug folder, by track id (empty: none was written)
     std::map<int64_t, std::string> ocr_debug_dirs;

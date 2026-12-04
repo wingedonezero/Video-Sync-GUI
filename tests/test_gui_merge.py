@@ -40,11 +40,11 @@ def test_run_queue_merges_the_jobs_that_are_set_up_and_passes_over_the_rest(medi
     assert jobs(before) == [["s1.mkv", "Configured", ""], ["s2.mkv", "Needs Configuration", ""]]
     assert before["buttons"]["run"] is True and before["buttons"]["stop"] is False
     # the job that is set up is merged and says what is not built yet; the other is passed over and says why
-    assert jobs(after) == [["s1.mkv", "Merged · 1 note", "(only Source 1)"], ["s2.mkv", "Not run: not set up", ""]]
+    assert jobs(after) == [["s1.mkv", "Merged · 2 notes", "(only Source 1)"], ["s2.mkv", "Not run: not set up", ""]]
     assert after["status"] == "Done: 1 merged, 0 failed, 1 not set up (passed over)"
     assert after["buttons"]["run"] is True and after["buttons"]["analyze"] is True and after["buttons"]["stop"] is False
     output = tmp_path / "out" / "s1" / "s1.mkv"
-    assert output.is_file() and f"Output: {output}" in chosen["details"] and "the final audit is not built yet" in chosen["details"]
+    assert output.is_file() and f"Output: {output}" in chosen["details"] and "checks are not built yet" in chosen["details"]
     assert not (tmp_path / "out" / "s2").exists() and not list((tmp_path / "temp").glob("orch_*"))
     facts = job_media.output_facts(output, tmp_path / "apart")
     assert [t["type"] for t in facts["tracks"]] == ["video", "audio", "subtitles"] and len(facts["attachments"]) == 1

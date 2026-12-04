@@ -33,6 +33,7 @@ struct Track {
     std::string codec_id;     // Matroska codec id ("A_AC3")
     std::string lang = "und"; // empty counts as "und"
     std::string name;
+    bool operator==(const Track &) const = default;
 };
 
 struct PlanItem {
@@ -83,6 +84,24 @@ struct PlanItem {
     bool is_generated = false;
     std::optional<int64_t> source_track_id;
     std::vector<std::string> original_style_list;
+
+    // ---- what the subtitle step records for the final audit ----
+    // The track went through its sync mode and the sync gave a result (the
+    // Python app's framelocked_stats, which every sync fills in).
+    bool sync_recorded = false;
+    // Lines the sync moved to before 0: they are written at 0.
+    struct ClampedToZero {
+        int64_t events = 0;
+        // What the Python job notes as the delay: a figure its sync results
+        // do not carry, so it is always 0.
+        double delay_ms = 0;
+        double min_time_ms = 0, max_time_ms = 0; // the earliest and the latest of those starts
+        bool operator==(const ClampedToZero &) const = default;
+    };
+    std::optional<ClampedToZero> clamped_to_zero;
+
+    // Two rows that hold the same (the final audit looks a row up by what it holds).
+    bool operator==(const PlanItem &) const = default;
 };
 
 struct Delays {

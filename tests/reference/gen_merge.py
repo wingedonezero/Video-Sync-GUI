@@ -16,10 +16,10 @@ worker runs it (JobPipeline.run_job with and_merge), and written down are
     and block times;
   * that nothing of the work folder is left.
 
-The cases stay inside what the native job does so far. The final audit is not run: where the Python job runs it, the
-reference takes its look at the job (the options) and hands back "no issues". It moves on with the native steps, as
-STOP_BEFORE of gen_job.py does. Most cases say "None" for the chapters (they were written before the chapters step);
-the last ones take Source 1's or another source's.
+The cases stay inside what the native job does so far. The final audit is the Python job's own, run to its end (the
+reference only takes a look at the job on the way in: the options, the attachments); its lines are in the log and what
+it found is in the result. Most cases say "None" for the chapters (they were written before the chapters step); the
+last ones take Source 1's or another source's.
 
 The correlation needs the GPU. It is run inside this process, held to 12 GiB, as gen_job.py does (imported here).
 
@@ -114,11 +114,13 @@ def main() -> None:
     ocr = gen_job.OcrStandIn()
     held: dict = {}
 
+    audit = pipeline.ResultAuditor.audit_output
+
     def look(output_file, context, runner, log_callback):
-        """In the final audit's place: the job as it stands once its output is written."""
+        """Before the final audit: the job as it stands once its output is written."""
         held.update(tokens=list(context.tokens), temp=str(context.temp_dir), output_there=Path(output_file).is_file(),
                     attachments=[str(a) for a in (context.attachments or [])])
-        return 0, []
+        return audit(output_file, context, runner, log_callback)
 
     pipeline.ResultAuditor.audit_output = staticmethod(look)
     cases = []
@@ -150,7 +152,9 @@ def main() -> None:
                 "row_edits": {str(row): fields for row, fields in ROW_EDITS.get(name, {}).items()}, "ocr_answers": dict(ocr.answers),
                 "log": [say(line) for line in lines],
                 "result": {"status": result.status, "name": result.name, "output": say(result.output) if result.output else None, "error": say(result.error) if result.error else None,
-                           "delays": result.delays, "flac_conversions": result.flac_conversions, "flac_conversion_skips": result.flac_conversion_skips,
+                           "delays": result.delays, "issues": result.issues,
+                           "audit": [[issue.auditor, issue.severity, say(issue.message)] for issue in result.audit_details],
+                           "flac_conversions": result.flac_conversions, "flac_conversion_skips": result.flac_conversion_skips,
                            "flac_conversion_failures": [say(entry) for entry in result.flac_conversion_failures]},
                 "tokens": [say(token) for token in held.get("tokens", [])] or None,
                 "attachments": [say(a) for a in held.get("attachments", [])],

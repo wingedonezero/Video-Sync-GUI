@@ -24,6 +24,7 @@
 #include "audio/passthrough.h"
 #include "audio/route.h"
 #include "audio/samples.h"
+#include "audit/audit.h"
 #include "base/folders.h"
 #include "base/log.h"
 #include "jobs/discover.h"
@@ -277,6 +278,11 @@ struct EventJobFinished {
     // in steps, a source whose delay varies. Empty: nothing does. (What the
     // Python app's batch report is read for.)
     std::vector<std::string> notes;
+    // A merged job's final audit: whether the output could be read back and was checked, what the checks
+    // found (each is one of the notes too), and the checks that are not built yet (by their heading).
+    bool audited = false;
+    std::vector<audit::Issue> audit_issues;
+    std::vector<std::string> audit_not_built;
     std::string folder, log_file;
 };
 

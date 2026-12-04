@@ -17,6 +17,8 @@
 #           subtitle track into text (the model itself runs in the GPU worker;
 #           its answers come in as functions)
 #   mux     base, media, JSON (reads a plan file; extraction runs tools)
+#   audit   base, media, mux, audio, subtitles, JSON: the final audit of a
+#           merged output (the tools' answers come in as functions)
 #   jobs    base, media (its hashes, a source's track list), JSON: which
 #           files make a job, the queue's order, a job's layout and set-up
 #   engine  every module above: no library's include path but the JSON header
@@ -87,6 +89,9 @@ $(eval $(call our_module,ocr,$(JSON_INC) $(PCRE2_INC) $(ENCHANT_INC) $(OPENCV_IN
 # ---- mux ----
 $(eval $(call our_module,mux,$(JSON_INC),))
 
+# ---- audit ----
+$(eval $(call our_module,audit,$(JSON_INC),))
+
 # ---- jobs ----
 $(eval $(call our_module,jobs,$(JSON_INC),))
 
@@ -96,7 +101,7 @@ $(eval $(call our_module,engine,$(JSON_INC),))
 # ---- cli: the vsg program ----
 $(eval $(call our_module,cli,$(JSON_INC),))
 
-OUR_LIBS   := $(engine_LIB) $(jobs_LIB) $(mux_LIB) $(ocr_LIB) $(subtitles_LIB) $(analysis_LIB) $(audio_LIB) $(media_LIB) $(base_LIB)
+OUR_LIBS   := $(engine_LIB) $(jobs_LIB) $(audit_LIB) $(mux_LIB) $(ocr_LIB) $(subtitles_LIB) $(analysis_LIB) $(audio_LIB) $(media_LIB) $(base_LIB)
 # -rdynamic keeps our function names in the program, so the crash handler's
 # call stack (src/base/crash.cpp) names them even in a stripped release build.
 FFMPEG_LINK = $$($(FFMPEG_PC) pkg-config --static --libs libavformat libavcodec libswscale libswresample libavutil)

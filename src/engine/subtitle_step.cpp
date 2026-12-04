@@ -309,6 +309,7 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
         say(std::format("[Sync] Applied {:+.1f}ms to {} events", found.corrected_delay_ms, moved));
         frame_audit(run, data, grid, found.corrected_delay_ms, audit_name);
         save_grid = grid;
+        item.sync_recorded = true;
     } else if (mode == "video-verified" && source_key == "Source 1") {
         // ---- video-verified, Source 1's own tracks: nothing to match, the delay is the global shift ----
         say("[Sync] Source 1 is reference - applying delay directly without frame matching");
@@ -316,6 +317,7 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
         say(std::format("[Sync] Applied {:+.1f}ms to {} events (reference)", total_delay_ms, moved));
         frame_audit(run, data, grid, total_delay_ms, audit_name);
         save_grid = grid;
+        item.sync_recorded = true;
     } else if (mode == "video-verified") {
         // (a track of no source that was matched: a file from outside that is synced to none. The Python plugin
         // then asks for two videos and has one.)
@@ -331,6 +333,7 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
         say_all(lines);
         say(synced.success ? "[Sync] " + synced.summary : "[Sync] WARNING: " + synced.error.value_or("Sync failed"));
         if (synced.success) moved = synced.events_affected;
+        item.sync_recorded = synced.success;
     }
     // (only a sync that moved lines takes the delay away from mkvmerge)
     if (moved > 0) {
@@ -344,10 +347,12 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
             most = negative ? std::max(most, event.start_ms) : event.start_ms;
             ++negative;
         }
-        if (negative)
+        if (negative) {
             say(std::format("[Sync] Warning: {} event(s) have negative timestamps ({:.0f}ms to {:.0f}ms), will be "
                             "clamped to 0ms",
                             negative, least, most));
+            item.clamped_to_zero = mux::PlanItem::ClampedToZero{negative, 0.0, least, most}; // (for the final audit)
+        }
     }
 
     // ---- 3b: lines that outlast the video cut (when that is set), and the lines' ends held against the
@@ -370,6 +375,7 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
                             clamp->events_clamped, clamp->events_dropped, clamp->clamp_target_ms));
     }
     const std::string track_name = item.track.name.empty() ? std::format("Track {}", id) : item.track.name;
+    JobRun::first_seen(run.duration_audit_order, std::format("{}_t{}", item.track.source, id));
     run.duration_audits[std::format("{}_t{}", item.track.source, id)] = subtitles::audit_subtitle_duration(
         data.events, video_duration_ms, std::format("{} ({})", track_name, item.track.source),
         clamp ? &*clamp : nullptr);
@@ -556,6 +562,7 @@ void Engine::frame_audit(JobRun &run, const subtitles::Data &data, const subtitl
         subtitles::run_frame_audit(data, *grid, settings_.get_text("subtitle.rounding"), offset_ms, job_name, &lines);
     say_all(lines);
     say_all(subtitles::frame_audit_summary(audit));
+    JobRun::first_seen(run.frame_audit_order, job_name);
     run.frame_audits[job_name] = std::move(audit);
 }
 
@@ -905,6 +912,7 @@ void Engine::image_track(JobRun &run, mux::PlanItem &item, bool pgs) {
         done =
             std::format("shifted {} entry(s), dropped {} entry(s)", shifted.entries_shifted, shifted.entries_dropped);
     }
+    JobRun::first_seen(run.bitmap_audit_order, std::format("{}_t{}", item.track.source, item.track.id));
     run.bitmap_audits[std::format("{}_t{}", item.track.source, item.track.id)] = std::move(result);
     item.extracted_path = out_path;
     item.frame_adjusted = true; // (the delay is in the track: mkvmerge is told none)

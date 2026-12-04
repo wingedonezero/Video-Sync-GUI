@@ -76,8 +76,9 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              subtitle_step.cpp: every subtitle row's way (a text track
              read, changed and written, in both sync modes; an image
              track read by OCR, or moved in the app); chapters_step.cpp:
-             whose chapters the output gets and what moves them; later:
-             the final audit), a job's set-up
+             whose chapters the output gets and what moves them;
+             audit_step.cpp: the output read back and held against the
+             plan, as far as its checks are built), a job's set-up
              and its layout as commands, a subtitle
              row's track made ready for the style editor (an image track
              read by OCR first, as the job will read it; taken out once,
@@ -144,6 +145,13 @@ src/mux/     the merge plan, mkvmerge's options for it, extraction,
              which source can give the output its chapters, a chapter
              file made ready for the output (moved, snapped to
              keyframes, tidied up, renamed)
+src/audit/   the final audit of a merged output: the output's track list
+             and stream list held against the plan and against what the
+             steps recorded (flags, order, names, languages, codecs,
+             the video's properties, the audio's channels and quality,
+             attachments, the subtitle step's records); the checks that
+             are not built yet are named by it (the tools' answers come
+             in as functions)
 src/jobs/    which files make a job (a file: one job; a folder: a batch,
              matched by file name), the order the queue shows them in, a
              job's layout (its id, its file, the check that two jobs'
@@ -265,6 +273,13 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   set-up is a rule in `src/jobs/setup`, a step of the steps file, and a
   control that calls it. A layout's file is the Python app's
   (`temp_work/job_layouts/<job id>.json`).
+- **A check of the final audit** is a function of `src/audit` (a port of
+  one Python auditor: its lines, in its order), a row of the table in
+  `src/audit/audit.cpp`, and cases in `tests/reference/gen_audit.py`
+  (the Python auditor class run on written jobs and tool answers). A
+  check that is not built stays in the table without a function and in
+  `NOT_BUILT` of `gen_audit.py`: the job then names it (message 567) and
+  the merge test sets its lines aside. Building one takes it off both.
 - **A new setting needs no change to the settings window** when its name
   is the Python app's (the key, or group and key): its row turns on by
   itself, and its name comes off `NOT_BUILT` in `tests/test_gui_settings.py`.

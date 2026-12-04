@@ -844,6 +844,14 @@ json to_json(const vsg::EventJobFinished &e) {
                  return all;
              }()},
             {"notes", e.notes},
+            {"audit",
+             [&e] {
+                 json issues = json::array();
+                 for (const vsg::audit::Issue &issue : e.audit_issues)
+                     issues.push_back(
+                         {{"check", issue.auditor}, {"severity", issue.severity}, {"message", issue.message}});
+                 return json{{"ran", e.audited}, {"issues", std::move(issues)}, {"not_built", e.audit_not_built}};
+             }()},
             {"folder", e.folder},
             {"log_file", e.log_file}};
 }

@@ -63,6 +63,8 @@ enum class Msg : int {
     ExtractFailed = 511,
     ExtractVerificationFailed = 512,
     ExtractAcmFailed = 513,
+    AuditFinding = 520, // a check of the final audit found something in the output (the line says what)
+    AuditRemark = 521,  // a warning or an error the final audit says that is not counted as a finding
 
     // 550: jobs
     JobsSource1Missing = 550,         // no path was given for Source 1

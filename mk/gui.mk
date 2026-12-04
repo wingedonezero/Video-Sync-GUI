@@ -9,7 +9,7 @@ GUI_TYPE := Release
 else
 GUI_TYPE := Debug
 endif
-GUI_ARGS := -DCMAKE_BUILD_TYPE=$(GUI_TYPE) -DOUR_LIBS="$(engine_LIB);$(jobs_LIB);$(mux_LIB);$(ocr_LIB);$(subtitles_LIB);$(analysis_LIB);$(audio_LIB);$(media_LIB);$(base_LIB)" \
+GUI_ARGS := -DCMAKE_BUILD_TYPE=$(GUI_TYPE) -DOUR_LIBS="$(engine_LIB);$(jobs_LIB);$(audit_LIB);$(mux_LIB);$(ocr_LIB);$(subtitles_LIB);$(analysis_LIB);$(audio_LIB);$(media_LIB);$(base_LIB)" \
             -DSRC_INCLUDE=$(ROOT)/src -DFFMPEG_PKGCONFIG=$(FFMPEG)/lib/pkgconfig:$(PC) -DFONT_BUNDLE=$(FONT_BUNDLE) \
             -DVSG_VERSION=$(VSG_VERSION) -DSANITIZE="$(SANITIZE)" -DENCHANT_LINK="$(ENCHANT_LINK)" -DOPENCV_LINK="$(OPENCV_LINK_LIST)"
 $(call args_stamp,$(GUI_DIR)/args,$(GUI_ARGS))
