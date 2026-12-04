@@ -669,6 +669,110 @@ reads the code in full):
   bitmap and frame audit switches, the OCR switches, the logs folder,
   and the stepping and drift settings (with stepping correction).
 
+### Stepping correction: what there is to build (2026-12-04)
+
+The maintainer picked it as the next piece on 2026-12-04, after the
+dictionary editor, the model downloader and the whole test run. This is
+the read of the Python code and the parts it falls into; nothing of it
+is built yet.
+
+**What it is.** A source whose delay against Source 1 is not one number
+but changes at a few places (a few frames more or fewer between two
+parts of an episode) is "stepped". The analysis already finds that
+(`src/analysis/diagnosis`) and says so; today such a source gets one
+delay and a warning. The correction cuts the source's audio into its
+pieces and puts each at its own delay: a little silence put in, or a
+little taken out, at each place the delay changes, chosen so that the
+cut falls where nobody hears it.
+
+**The Python code** (`correction/stepping/`, 4,944 lines in 16 files;
+with it the audio step's "corrected" route, the subtitle operation, and
+the final audit's stepping check of 666 lines), in the order a job runs
+it:
+
+1. the analysis' dense results and its groups of delays are kept for
+   the correction (`data_io.py`);
+2. where one group ends and the next begins is a **transition zone**
+   (`edl_builder.py`: `find_transition_zones`; small groups thrown out
+   by the settings are given back when a chapter mark of the source
+   says there is a real part there: "noise recovery");
+3. in each zone the **place to cut** is looked for in the source's own
+   audio (`boundary_refiner.py`, 968 lines): stretches of silence by
+   loudness, clicks and bangs to stay away from (transients), a nudge
+   to the nearest zero crossing; where the video can be read, its
+   **scene cuts and black frames** (`scene_detect.py`: brightness
+   histograms of neighbouring frames, read through VapourSynth), a cut
+   being best where a scene cut and a silence meet; a **speech
+   detector** (`silero_vad.py`: the Silero VAD model, run with torch)
+   asked whether anyone is speaking there on any of the source's audio
+   tracks; and optionally a snap to a video keyframe;
+4. **frame refinement** (`frame_refinement.py`, 792 lines): around each
+   place the pictures of the two videos are matched (pHash, as the
+   frame matcher of video-verified sync does) to find the exact frame
+   where the later part begins; used only when it lands inside the
+   silence chosen in 3, and only for progressive video that is not
+   MPEG-2;
+5. each place is **checked against Source 1** (`verify_splices.py`:
+   one-second windows 1, 3 and 5 seconds before and after must line up
+   at the delay of their side);
+6. the places become the **edit list** and that becomes exact edits in
+   samples (`edl_builder.py`: `build_segments_from_splice_points`;
+   `edit_plan.py`: silence put in for a later part that needs more
+   delay, samples cut for one that needs less, a growth of 10 ms or
+   less ignored as jitter);
+7. a mono **trial track** is made by the edit list and correlated
+   against Source 1 again (`audio_assembly.py`, `qa_check.py`): only a
+   track whose delay now comes out the same all the way through
+   (`stepping_qa_threshold`, `stepping_qa_min_accepted_pct`) lets the
+   correction go ahead;
+8. the **audio step** then sends every audio track of that source
+   through the FLAC finisher with the edit list ("corrected"), keeps
+   the original beside it where the settings name a label for it, the
+   **subtitle step** moves that source's lines by the edit list
+   (`subtitles/operations/stepping.py`, ported with part 6 as
+   `src/subtitles/stepping`), and the **final audit** looks at the
+   corrected track around every cut.
+
+**What is already here**: the detection and its flags; the edit plan
+and the FLAC finisher (`src/audio`), which take exactly such edits; the
+subtitle operation; pHash and the frame reader; the dense correlation
+the trial track is checked with; the audit's frame, which names the
+stepping check as not built.
+
+**What is new to the app**: the Silero VAD model (2.2 MB, one more
+entry of the models list; run in the GPU worker, the only program that
+has torch), a resampler that gives what scipy's `resample_poly` gives
+(the model wants 16 kHz), and scene detection without VapourSynth (the
+frames come from ffms2 as everywhere else here).
+
+**The parts**, each ported, held against the Python code on made data,
+and given a command of its own before the job uses it:
+
+| Part | What | Python |
+|---|---|---|
+| S1 | From the analysis to an edit list: the dense data kept, transition zones, noise recovery, the edit list, the edits in samples, the trial track's samples | `data_io.py`, `edl_builder.py`, `edit_plan.py`, `timeline.py`, `types.py` |
+| S2 | The place to cut by the audio alone: silence by loudness, transients, zero crossings, the choice among them, the other audio tracks' loudness at the place, the keyframe snap | `boundary_refiner.py` (the audio half) |
+| S3 | Scene cuts and black frames of the source's video, and the cut placed where one meets a silence | `scene_detect.py`, `boundary_refiner.py` (the video half) |
+| S4 | The speech detector: the Silero model in the GPU worker, the resampler, every audio track asked at the place; the model in the models list | `silero_vad.py`, `boundary_refiner.py` (`_validate_tracks_silero`) |
+| S5 | Frame refinement: the exact frame by the pictures | `frame_refinement.py`, `frame_refinement_subprocess.py` |
+| S6 | The checks: each place against Source 1, the trial track and its correlation | `verify_splices.py`, `audio_assembly.py`, `qa_check.py` |
+| S7 | The job: the correction step, the audio step's corrected route with the kept original, the subtitles moved, the 20 settings, the lines "not built yet" gone, reference jobs on made stepped sources | `run.py`, `audio_correction_step.py`, `audio_processing_step.py` (`_stepping`), `swap_in_corrected_track` |
+| S8 | The final audit's stepping check | `postprocess/auditors/stepping_correction.py` |
+
+**Put to the maintainer, 2026-12-04:**
+
+- Five of the 25 greyed "stepping" rows are not stepping's:
+  `segment_resample_engine` and the four `segment_rb_*` are read only by
+  the linear drift correction (`correction/linear.py`), which the Python
+  app itself has disconnected (drift is found and reported, not
+  corrected). Proposed: left out with the other rows that have no use,
+  until drift correction is taken up.
+- `stepping_frame_refinement_run_in_subprocess` is one more
+  run-in-a-subprocess switch: left out as the other two were (GPU work
+  is always in the worker here).
+- A real pair of files where the Python app corrected a step, if he
+  still has one, to try the finished parts on beside the made data.
+
 ### What is still missing, in one list (looked through on 2026-12-04)
 
 Made by going through the Python app's windows (`vsg_qt/`), its engine
@@ -732,7 +836,9 @@ hold the detail of each; this is the whole of it in one place.
    cut off and gone on with; the Done table). Not fetched for real:
    the OCR model (1.8 GB), whose installed copy has the published
    checksum.
-4. **Stepping correction** (order of work, 8; `correction/stepping/`,
+4. **Stepping correction: taken up 2026-12-04** (the breakdown is in
+   "Stepping correction: what there is to build" above; nothing built
+   yet). As it stood (order of work, 8; `correction/stepping/`,
    about 4,900 lines): the corrected audio route, a stepped source's
    subtitles, the audit's stepping check, its 25 settings, the Silero
    speech model. Until then a stepped source gets one delay and a
