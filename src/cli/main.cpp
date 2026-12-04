@@ -108,6 +108,10 @@ commands:
                              delete_words, import_words, export_words, clear_words, se_type,
                              list_flag, move_list, reset_lists; and "show": which rules, "user",
                              "se" or "all", and the texts of the two word filters)
+  romaji [build]             the romaji list of the OCR folder (Japanese words in Latin letters,
+                             which an OCR run then does not report as unknown): how many words
+                             it has and whether the JMdict dictionary it is made from is in the
+                             folder. build: the list is made from that file (JMdict_e.gz)
   analyze <source 1> <source 2> [<source 3> ...]
                              a job's first step for the jobs these sources give (see jobs): the
                              delay of every other source against Source 1, by their audio (or by
@@ -1036,6 +1040,24 @@ json to_json(const vsg::EventFavoriteColors &e) {
             {"touched", e.touched.empty() ? json(nullptr) : json(e.touched)}};
 }
 
+json romaji_json(const vsg::ocr::RomajiStatus &s) {
+    return {{"list_exists", s.list_exists},
+            {"words", s.words},
+            {"jmdict_cached", s.jmdict_cached},
+            {"state", s.state},
+            {"status", s.status},
+            {"button", s.button},
+            {"word_count", s.word_count},
+            {"list_path", s.list_path},
+            {"cache", s.cache},
+            {"validation", s.validation}};
+}
+
+json to_json(const vsg::EventRomaji &e) {
+    return {{"event", "romaji"}, {"folder", e.folder},   {"built", e.built},
+            {"ok", e.ok},        {"message", e.message}, {"status", romaji_json(e.status)}};
+}
+
 json to_json(const vsg::EventOcrDictionaries &e) {
     json answers = json::array(), rules = json::array(), files = json::array(), lists = json::array();
     for (const auto &step : e.answers) {
@@ -1089,6 +1111,7 @@ json to_json(const vsg::EventOcrDictionaries &e) {
                 {"word_split", types.word_split_enabled}}},
               {"files", files},
               {"stats", e.view.se.stats}}},
+            {"romaji", romaji_json(e.view.romaji)},
             {"word_lists", {{"rows", lists}, {"status", e.view.lists.status}}}};
 }
 
@@ -1311,6 +1334,7 @@ const Command kCommands[] = {
     {"favorite-colors", 0, 4,
      "favorite-colors takes nothing, or add <name> <colour>, update <id> <name> [<colour>] or remove <id>"},
     {"ocr-dict", 0, 0, "ocr-dict takes no arguments (what to do and what to show: --steps <file>)"},
+    {"romaji", 0, 1, "romaji takes nothing, or build"},
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
     {"attachments", 2, 2, "attachments takes a file and a folder"},
@@ -1653,6 +1677,10 @@ int main(int argc, char **argv) {
             if (!in || request.empty()) return usage_error("--steps: the file cannot be read: " + steps_path);
         }
         status = engine.ocr_dictionaries(request);
+    }
+    if (command == "romaji") {
+        if (!args.empty() && args[0] != "build") return usage_error(known->usage);
+        status = engine.romaji(args.empty() ? "status" : "build");
     }
     if (command == "layout-paste") {
         if (paste_from == 0) return usage_error(known->usage);

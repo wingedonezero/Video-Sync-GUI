@@ -19,6 +19,8 @@
 #ifndef VSG_BASE_XML_H
 #define VSG_BASE_XML_H
 
+#include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -60,6 +62,27 @@ Result<XmlElement> parse_xml(std::string_view bytes);
 Result<XmlElement> read_xml_file(const std::string &path);
 // The document with what stands before its root.
 Result<XmlDocument> parse_xml_document(std::string_view bytes);
+
+// A document too large to hold as one tree (the JMdict dictionary), read
+// piece by piece as ElementTree's iterparse reads one: every element of
+// the name `tag`, wherever it stands, is handed over whole as it ends,
+// with what is in it, and is then emptied (as the Python code empties it:
+// an element of that name inside another is handed over first, and is
+// empty when the outer one is). Nothing else of the document is kept.
+class XmlStream {
+  public:
+    XmlStream(std::string tag, std::function<void(const XmlElement &)> on_element);
+    ~XmlStream();
+    XmlStream(const XmlStream &) = delete;
+    XmlStream &operator=(const XmlStream &) = delete;
+    // The next bytes of the document; `last`: there are no more after
+    // them. Fails as parse_xml fails, and goes on failing after that.
+    Result<void> feed(std::string_view bytes, bool last = false);
+
+  private:
+    struct State;
+    std::unique_ptr<State> state_;
+};
 
 // A document as text, laid out as lxml lays one out when it is asked to print
 // prettily (the Python app writes its chapter files so): the declaration

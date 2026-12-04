@@ -117,4 +117,53 @@ Result<void> write_zip(const std::string &zip_path, const std::vector<ZipEntry> 
     return {};
 }
 
+Result<void> read_gzip(const std::string &path, const std::function<bool(std::string_view)> &on_bytes) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return fail(Msg::GzipUnreadable, std::format("{} cannot be opened", path));
+    z_stream stream{};
+    // (16 + MAX_WBITS: a gzip header and trailer, not zlib's)
+    if (inflateInit2(&stream, 16 + MAX_WBITS) != Z_OK)
+        return fail(Msg::GzipUnreadable, "the unpacker could not be made");
+    std::vector<char> packed(64 * 1024), plain(256 * 1024);
+    bool in_member = false; // a member was begun and has not ended
+    Result<void> result;
+    for (bool more = true; more && result;) {
+        in.read(packed.data(), static_cast<std::streamsize>(packed.size()));
+        const std::streamsize got = in.gcount();
+        if (got <= 0) break;
+        stream.next_in = reinterpret_cast<Bytef *>(packed.data());
+        stream.avail_in = static_cast<uInt>(got);
+        while (stream.avail_in > 0) {
+            if (!in_member) {
+                // between two members and after the last, zero bytes count for nothing
+                if (*stream.next_in == 0) {
+                    ++stream.next_in;
+                    --stream.avail_in;
+                    continue;
+                }
+                inflateReset(&stream);
+                in_member = true;
+            }
+            stream.next_out = reinterpret_cast<Bytef *>(plain.data());
+            stream.avail_out = static_cast<uInt>(plain.size());
+            const int status = inflate(&stream, Z_NO_FLUSH);
+            if (status != Z_OK && status != Z_STREAM_END) {
+                result = fail(Msg::GzipUnreadable, std::format("{} is no gzip file, or a damaged one ({})", path,
+                                                               stream.msg ? stream.msg : "it cannot be unpacked"));
+                break;
+            }
+            if (status == Z_STREAM_END) in_member = false;
+            const size_t made = plain.size() - stream.avail_out;
+            if (made > 0 && !on_bytes(std::string_view(plain.data(), made))) {
+                more = false;
+                in_member = false;
+                break;
+            }
+        }
+    }
+    inflateEnd(&stream);
+    if (result && in_member) return fail(Msg::GzipUnreadable, std::format("{} ends before its end mark", path));
+    return result;
+}
+
 } // namespace vsg

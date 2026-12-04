@@ -84,7 +84,8 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              read by OCR first, as the job will read it; taken out once,
              then held in memory), the editor's preview kept open for one
              picture after another, the fonts of the user's fonts folder,
-             the OCR dictionary editor as a command (dictionaries.cpp)
+             the OCR dictionary editor and the romaji list as commands
+             (dictionaries.cpp)
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing, a video's frame index (ffms2), its
              pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
@@ -141,7 +142,9 @@ src/ocr/     an image subtitle track into text: the OCR model's answer
              recorded, made into a track), the spell checker (the
              host's enchant), the dictionary editor's rules (dict_edit:
              what its tabs show of the OCR folder, what each of its
-             buttons does to the folder's files; its steps as a file):
+             buttons does to the folder's files; its steps as a file),
+             the romaji list (romaji: kana in Latin letters, the JMdict
+             file read, the list built):
              the only module that includes PCRE2,
              enchant, OpenCV and zlib (the model runs in vsg-gpu; its
              answers come in as functions)
@@ -182,9 +185,10 @@ src/base/    log (the app log apart from a job's log files), the folders
              the app keeps things in, errors, message numbers, settings,
              exact types, processes, the value a two-decimal number box
              holds (numbox),
-             file mapping, shared memory, an XML file as a tree and a
-             tree written as XML (xml: the only file that includes
-             expat), a zip file written from files (zip: the only file
+             file mapping, shared memory, an XML file as a tree, a
+             large one read piece by piece, and a tree written as XML
+             (xml: the only file that includes expat), a zip file
+             written from files and a gzip file read (zip: the only file
              of base that includes zlib), Python's text rules (pytext: its
              digits, spaces, rounding, lower case, case folding, ...), Python's JSON
              layout (pyjson),

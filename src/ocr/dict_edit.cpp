@@ -653,6 +653,7 @@ DictView dict_view(const std::string &config_dir, const DictShow &show) {
     view.user = words_view(config_dir, PlainList::User, show.user_filter);
     view.names = words_view(config_dir, PlainList::Names, show.names_filter);
     view.se = se_view(config_dir);
+    view.romaji = romaji_status(config_dir);
     view.lists = lists_view(config_dir);
     return view;
 }

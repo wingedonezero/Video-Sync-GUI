@@ -26,6 +26,7 @@
 
 #include "base/error.h"
 #include "ocr/dictionaries.h"
+#include "ocr/romaji.h"
 #include "ocr/subtitle_edit.h"
 #include "ocr/word_lists.h"
 
@@ -130,6 +131,7 @@ struct DictView {
     RulesView rules;
     WordsView user, names;
     SeView se;
+    RomajiStatus romaji; // (romaji.h)
     ListsView lists;
 };
 // What opening the window makes when it is missing: the folder, an empty

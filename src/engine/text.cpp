@@ -312,11 +312,21 @@ std::string text_of(const EventOcrDictionaries &e) {
     out += std::format("\n  Subtitle Edit's files ({}): {}", e.view.se.folder, e.view.se.stats);
     for (const ocr::SeFileRow &file : e.view.se.files)
         out += std::format("\n    {}  {}  {}", file.status, file.type, file.file);
+    out += std::format("\n  romaji list: {}, {} words ({})", e.view.romaji.status, e.view.romaji.word_count,
+                       e.view.romaji.validation);
     out += std::format("\n  word lists: {}", e.view.lists.status);
     for (const ocr::ListRow &row : e.view.lists.rows)
         out += std::format("\n    {:>4}  {}  ({}, {} words){}{}{}", row.order, row.name, row.source, row.words,
                            row.validates ? "  validates" : "", row.protects ? "  protects" : "",
                            row.accept ? "  accepted as a fix" : "");
+    return out;
+}
+
+std::string text_of(const EventRomaji &e) {
+    std::string out;
+    if (e.built) out = e.message + "\n";
+    out += std::format("the romaji list: {}\n  words: {}\n  file: {}\n  JMdict: {}\n  used for: {}", e.status.status,
+                       e.status.word_count, e.status.list_path, e.status.cache, e.status.validation);
     return out;
 }
 

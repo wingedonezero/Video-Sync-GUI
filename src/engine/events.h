@@ -225,6 +225,17 @@ struct EventOcrDictionaries {
     ocr::DictView view;
 };
 
+// The romaji list of the OCR folder: what the dictionary editor's Romaji
+// tab shows of it and, when a build was asked for, how that ended.
+//                                                             (JSON "romaji")
+struct EventRomaji {
+    std::string folder;  // the OCR folder
+    bool built = false;  // a build was asked for
+    bool ok = false;     // ... and made the list
+    std::string message; // ... its last word: "Built romaji dictionary with 203828 words", or why not
+    ocr::RomajiStatus status;
+};
+
 // A merge job's plan as a step leaves it: the tracks of the output with
 // their files and what is to be done with each, the delays. Sent after the
 // last step that ran.                                        (JSON "job_plan")
@@ -551,8 +562,8 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
-                 EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventExternalSubtitles, EventEditTrack,
-                 EventJobStarted, EventLogsArchived, EventJobFinished, EventExtracted, EventAttachments,
+                 EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventRomaji, EventExternalSubtitles,
+                 EventEditTrack, EventJobStarted, EventLogsArchived, EventJobFinished, EventExtracted, EventAttachments,
                  EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded,
                  EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
                  EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventFonts, EventPreview, EventPreviewFrame,

@@ -85,6 +85,9 @@
 //   vsg-unit ocr-dict-edit <request.json>
 //                                 the OCR dictionary editor's rules on made
 //                                 OCR folders (ocr_dict_edit_cases.cpp)
+//   vsg-unit romaji <request.json>
+//                                 kana into Latin letters, JMdict files read,
+//                                 the romaji list built (romaji_cases.cpp)
 //   vsg-unit app-log <folder>     lines of every kind through the log, into files
 //                                 in the folder (log_cases.cpp)
 //   vsg-unit pyregex <cases.json>
@@ -162,6 +165,7 @@ int run_favorite_colors_cases(const char *path, const char *folder); // favorite
 int run_blend_cases();                                               // blend_cases.cpp
 int run_edit_cases(const char *path);                                // edit_cases.cpp
 int run_ocr_dicts_cases(const char *path);                           // ocr_dicts_cases.cpp
+int run_romaji_cases(const char *path);                              // romaji_cases.cpp
 int run_ocr_dict_edit_cases(const char *path);                       // ocr_dict_edit_cases.cpp
 int run_log_cases(const char *folder);                               // log_cases.cpp
 int run_pyregex_cases(const char *path);                             // ocr_fixups_cases.cpp
@@ -209,6 +213,7 @@ int main(int argc, char **argv) {
     if (argc == 4 && std::strcmp(argv[1], "favorite-colors") == 0) return run_favorite_colors_cases(argv[2], argv[3]);
     if (argc == 3 && std::strcmp(argv[1], "ocr-dicts") == 0) return run_ocr_dicts_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "ocr-dict-edit") == 0) return run_ocr_dict_edit_cases(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "romaji") == 0) return run_romaji_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "app-log") == 0) return run_log_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "pyregex") == 0) return run_pyregex_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "ocr-fixups") == 0) return run_ocr_fixups_cases(argv[2]);

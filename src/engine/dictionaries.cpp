@@ -2,10 +2,12 @@
 // OCR folder of the settings in effect, and what the editor's tabs show is
 // sent. The rules are ocr/dict_edit.h's; nothing is held here.
 
+#include <filesystem>
 #include <format>
 
 #include "engine/engine.h"
 #include "ocr/dict_edit.h"
+#include "ocr/romaji.h"
 
 namespace vsg {
 
@@ -39,6 +41,38 @@ Status Engine::ocr_dictionaries(const std::string &request_text) {
     out.view = ocr::dict_view(out.folder, request.show);
     send(std::move(out));
     return finish("ocr-dict", status);
+}
+
+Status Engine::romaji(const std::string &action) {
+    begin();
+    EventRomaji out;
+    out.folder = where().ocr;
+    if (action != "status" && action != "build") {
+        log_msg(Msg::UsageError, LogLevel::Error, "romaji takes nothing or build; not {}", action);
+        return finish("romaji", Status::Failed);
+    }
+    Status status = Status::Ok;
+    if (action == "build") {
+        out.built = true;
+        if (!std::filesystem::exists(ocr::jmdict_path(out.folder))) {
+            out.message =
+                std::format("{} is not there, and fetching it is not built yet", ocr::jmdict_path(out.folder));
+            log_msg(Msg::OcrJmdictMissing, LogLevel::Error, "{}", out.message);
+            status = Status::Failed;
+        } else {
+            const ocr::RomajiBuilt built = ocr::build_romaji_list(
+                out.folder, [&](const std::string &doing, int64_t, int64_t) { log_text(LogLevel::Info, "{}", doing); });
+            out.ok = built.ok;
+            out.message = built.message;
+            if (!built.ok) {
+                log_msg(Msg::OcrRomajiNotBuilt, LogLevel::Error, "{}", built.message);
+                status = Status::Failed;
+            }
+        }
+    }
+    out.status = ocr::romaji_status(out.folder);
+    send(std::move(out));
+    return finish("romaji", status);
 }
 
 } // namespace vsg

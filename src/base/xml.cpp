@@ -188,6 +188,92 @@ Result<XmlDocument> parse_xml_document(std::string_view bytes) {
     return XmlDocument{std::move(builder.comments_before), std::move(builder.root)};
 }
 
+struct XmlStream::State {
+    XML_Parser parser = nullptr;
+    std::string tag;
+    std::function<void(const XmlElement &)> on_element;
+    XmlElement root;                // the outermost element of the name that is open now
+    std::vector<XmlElement *> open; // it and the open elements inside it
+    std::string fault;
+
+    static void started(void *user, const XML_Char *name, const XML_Char **attributes) {
+        auto &state = *static_cast<State *>(user);
+        std::string tag = fixed_name(name);
+        if (state.open.empty() && tag != state.tag) return;
+        XmlElement element;
+        element.tag = std::move(tag);
+        for (size_t i = 0; attributes[i]; i += 2)
+            element.attributes.emplace_back(fixed_name(attributes[i]), attributes[i + 1]);
+        if (state.open.empty()) {
+            state.root = std::move(element);
+            state.open.push_back(&state.root);
+        } else {
+            XmlElement *parent = state.open.back();
+            parent->children.push_back(std::move(element));
+            state.open.push_back(&parent->children.back());
+        }
+    }
+    static void ended(void *user, const XML_Char *) {
+        auto &state = *static_cast<State *>(user);
+        if (state.open.empty()) return;
+        XmlElement *element = state.open.back();
+        state.open.pop_back();
+        if (element->tag != state.tag) return;
+        state.on_element(*element);
+        // elem.clear(): the element stays where it is, with nothing in it
+        element->children.clear();
+        element->attributes.clear();
+        element->text.clear();
+    }
+    static void text(void *user, const XML_Char *chars, int length) {
+        auto &state = *static_cast<State *>(user);
+        if (!state.open.empty() && state.open.back()->children.empty())
+            state.open.back()->text.append(chars, static_cast<size_t>(length));
+    }
+};
+
+XmlStream::XmlStream(std::string tag, std::function<void(const XmlElement &)> on_element)
+    : state_(std::make_unique<State>()) {
+    state_->tag = std::move(tag);
+    state_->on_element = std::move(on_element);
+    state_->parser = XML_ParserCreateNS(nullptr, '}');
+    if (!state_->parser) {
+        state_->fault = "the XML parser could not be made";
+        return;
+    }
+    XML_SetUserData(state_->parser, state_.get());
+    XML_SetElementHandler(state_->parser, State::started, State::ended);
+    XML_SetCharacterDataHandler(state_->parser, State::text);
+}
+
+XmlStream::~XmlStream() {
+    if (state_->parser) XML_ParserFree(state_->parser);
+}
+
+Result<void> XmlStream::feed(std::string_view bytes, bool last) {
+    State &state = *state_;
+    if (!state.fault.empty()) return fail(Msg::XmlUnreadable, state.fault);
+    // (a piece is far below what an int holds: a larger one goes in parts)
+    const size_t part = size_t{1} << 30;
+    for (size_t at = 0;; at += part) {
+        const std::string_view piece = at < bytes.size() ? bytes.substr(at, part) : std::string_view();
+        const bool final_piece = last && at + part >= bytes.size();
+        if (piece.empty() && !final_piece) break;
+        if (XML_Parse(state.parser, piece.data(), static_cast<int>(piece.size()), final_piece ? 1 : 0) !=
+            XML_STATUS_OK) {
+            state.fault =
+                std::format("{}: line {}, column {}", XML_ErrorString(XML_GetErrorCode(state.parser)),
+                            XML_GetCurrentLineNumber64(state.parser), XML_GetCurrentColumnNumber64(state.parser));
+            return fail(Msg::XmlUnreadable, state.fault);
+        }
+        if (final_piece) {
+            state.fault = "the document has ended";
+            break;
+        }
+    }
+    return {};
+}
+
 Result<XmlElement> read_xml_file(const std::string &path) {
     const Result<MappedFile> file = MappedFile::open(path);
     if (!file) return fail(Msg::XmlUnreadable, file.error().text);

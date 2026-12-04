@@ -64,6 +64,7 @@ enum class Msg : int {
     ExtractVerificationFailed = 512,
     ExtractAcmFailed = 513,
     ZipWriteFailed = 514, // a zip file could not be written (a file to put in it cannot be read, it is too large)
+    GzipUnreadable = 515, // a gzip file cannot be opened, is no gzip file, is cut short or damaged
     AuditFinding = 520,   // a check of the final audit found something in the output (the line says what)
     AuditRemark = 521,    // a warning or an error the final audit says that is not counted as a finding
 
@@ -191,6 +192,8 @@ enum class Msg : int {
     OcrModelMissing = 862,    // the OCR model's files are not where the settings say
     OcrDictStepRefused = 863, // a step of the dictionary editor is not one there is, lacks what it needs, or names a
                               // row that is not there
+    OcrJmdictMissing = 864,  // the Japanese dictionary (JMdict_e.gz) is not in the OCR folder; fetching it is not built
+    OcrRomajiNotBuilt = 865, // the romaji list could not be made (the JMdict file cannot be read, the list not written)
 
     // 900: command line
     UsageError = 900,

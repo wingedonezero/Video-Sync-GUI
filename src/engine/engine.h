@@ -219,6 +219,12 @@ class Engine {
     // editor's tabs show now. Showing the folder makes what is missing in
     // it (an empty rule file, the two word lists, Subtitle Edit's folder).
     Status ocr_dictionaries(const std::string &request = {});
+    // The romaji list of the OCR folder (ocr/romaji.h). "status": what
+    // the editor's Romaji tab shows. "build": the list is made from the
+    // JMdict file of the folder (JMdict_e.gz), with a line for each thing
+    // it does; where that file is missing the build is refused (message
+    // 864: fetching it is not built yet). An EventRomaji either way.
+    Status romaji(const std::string &action = "status");
     // Extracts tracks (all, or the given ids) into out_dir, named for role ("Source 2").
     Status extract(const std::string &path, const std::string &out_dir, const std::string &role,
                    const std::optional<std::vector<int64_t>> &track_ids);
