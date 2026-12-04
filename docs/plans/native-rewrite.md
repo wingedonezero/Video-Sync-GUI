@@ -661,6 +661,123 @@ reads the code in full):
   bitmap and frame audit switches, the OCR switches, the logs folder,
   and the stepping and drift settings (with stepping correction).
 
+### What is still missing, in one list (looked through on 2026-12-04)
+
+Made by going through the Python app's windows (`vsg_qt/`), its engine
+packages (`vsg_core/`) and all 164 of its settings against what is here,
+after the job's steps (J1 to J9's first part). The lists further down
+hold the detail of each; this is the whole of it in one place.
+
+**A. To be built, and nothing is waiting on a decision**
+
+1. **The OCR dictionary editor** (the settings window's "Edit
+   Dictionaries..." button, greyed; `ocr_dictionary_dialog/ui.py`, 1,623
+   lines). Its six tabs: Replacements (the correction rules: add,
+   update, delete, import, export, reset to defaults), User Dictionary
+   and Names (word lists: add, delete, import, export, clear), Subtitle
+   Edit (which of Subtitle Edit's files are used), Romaji, and Word
+   Lists (their order and what each list is for). **What a job needs of
+   all this is built**: the rules, the word lists, Subtitle Edit's
+   files and the romaji list are read and used by every OCR run
+   (`src/ocr`, part 6f 4b). **What is missing is changing them from
+   inside the app**: today the files in the OCR folder
+   (`.config/ocr`) are edited by hand or brought over from the Python
+   app's folder.
+2. **Building the romaji list** (the Romaji tab's "Build Dictionary
+   (Download JMdict)"; `ocr/romaji_dictionary.py`, 983 lines): it
+   downloads the JMdict Japanese dictionary and makes
+   `romaji_dictionary.txt` from it. The finished list is read here; it
+   cannot be made here. A list made by the Python app works as it is.
+3. **Getting models onto the machine.** The Python app has a model
+   manager for the audio separation models (the settings window's
+   "Manage Models..." button, greyed; 519 lines: browse, download,
+   delete) and a set-up tool that fetches the OCR and frame-match
+   models. Here every model folder is looked in and nothing fills it:
+   the models are the ones already on this machine.
+4. **Stepping correction** (order of work, 8; `correction/stepping/`,
+   about 4,900 lines): the corrected audio route, a stepped source's
+   subtitles, the audit's stepping check, its 25 settings, the Silero
+   speech model. Until then a stepped source gets one delay and a
+   warning.
+5. **Two more buttons of the settings window, greyed**: "Remove Invalid
+   Config Entries" (cleans old keys out of the Python settings file;
+   the settings file here is written whole each time, so it may have no
+   use) and the OCR tab's "Scan" (reads the fonts folder again for the
+   OCR font list).
+6. **The whole test suite, run once**; a release build tried end to end.
+
+**B. Waiting on the maintainer's word** ("Open, put to the maintainer
+with J9's first part"): the audit trail file; the greyed settings rows
+(C below); whether the archive switch is also on the main window.
+
+**C. The 41 settings rows still greyed, each accounted for**
+
+- 25 are stepping correction's (with A4).
+- 2 are the Post-Merge switches, set aside by the maintainer.
+- 4 switch nothing here because what they choose is always so: the two
+  "run in subprocess" switches (GPU work always runs in the worker
+  program) and the two OCR engine lists (one engine is ported, the one
+  in use). The maintainer, 2026-12-04, on the engines: "we do only have
+  one and all I've been using is one".
+- 3 have a native setting under another name (`ffmpeg_dir`: the tool
+  paths; `videodiff_path`: built in; `logs_folder`: fixed folders). The
+  maintainer, 2026-12-04: "that's fine".
+- 4 **do nothing in the Python app either** (found by looking for what
+  reads them): `ocr_enabled` ("Enable OCR for image-based subtitles":
+  no code reads it; a track is read by OCR when its row's "Perform OCR"
+  is ticked), `log_audio_drift` (no code reads it),
+  `ocr_custom_wordlist_path` (stored, never used) and, in a job,
+  `ocr_language` (a job reads each track in the track's own language).
+- 1 is read by Python but a job cannot honour it: `ocr_output_format`
+  (a job always expects ASS from OCR; SRT is only for `vsg ocr` on its
+  own, by the output file's name).
+- 2 belong to things that are not ported: `video_verified_ssim_input_size`
+  (a picture size, 128 to 512, for the SSIM way of comparing frames:
+  one of the frame matcher's five other backends, D below) and
+  `video_verified_visual_verify` (the visual check, D below).
+
+Python settings its window has no row for, and no setting here: the
+last three paths typed into the main window (`last_*_path`: the window
+here adds jobs by a pop-up and keeps no paths), and eight that are
+either read by nothing in Python (`videodiff_error_min`, `_max`,
+`auto_apply_strict`, `subtitle_target_fps`, `audio_decode_native`) or
+always one value here (`analysis_mode`: VideoDiff is chosen as the
+correlation method; `source_separation_device`: the GPU worker;
+`ocr_engine` and `ocr_run_in_subprocess`; `time_based_bypass_subtitle_data`:
+"Python behaviour kept as it is", 173).
+
+**D. Parked by the maintainer, to come back to** (each with its notes
+in "Set aside for later" below or in the kept list):
+
+- the two fixes found in the job: font attachments under their own
+  names and without doubles (kept list, 170), another source's chapters
+  under a global shift (180);
+- the frame sync exclusions window; mpv as the style editor's player;
+  the preview's non-square pixels and colour matrix;
+- the Post-Merge switches; the debug folders' zips;
+- the visual check of video-verified sync (1,152 lines);
+- the frame matcher's other backends (Python has seven: ISC, SSCD large,
+  SSCD mixup, pHash, dHash, SSIM and a base; two are ported, the two in
+  use);
+- the other audio separation models (the Roformers); the other OCR
+  engines (not wanted for now);
+- the questions about how things are computed: exact or fast OCR, the
+  attention kernel, 32 or 64 bits in the correlation, GCC-SCOT and the
+  whitened method, the separation's three oddities, VideoDiff's rework,
+  the pixel-check counts, a fading PGS subtitle's end.
+
+**E. Decided against, or nothing uses it in Python**: the batch report
+file, its window and the report viewer (the main window shows a job's
+result); the font manager window, the subtitle edit plan, checkpoint
+selection, reading a track back from JSON, CPU frame hashing (nothing
+in the Python app opens or calls them).
+
+**F. Kept as the Python app has it, for the maintainer to decide one
+day**: the 191 items of "Python behaviour kept as it is". One of them
+still has no answer: whether the style editor reopened on a row should
+keep the first visit's changes (fixed here; recorded as "no answer
+yet").
+
 ### Set aside for later (maintainer, 2026-11-14)
 
 The maintainer's order: get everything else ported and working together
@@ -831,8 +948,9 @@ first, so the rewrite is nearly whole, then come back to these.
   one program. Today libass is only in the `ffmpeg` program. To be
   settled with the preview: one of the two copies hidden, or OpenCV built
   on ours.
-- **No GPU memory cap** in `vsg-gpu` yet (needs the HIP headers; see the
-  PaddleOCR-VL findings).
+- **The GPU memory cap** is set through torch's own allocator setting
+  (`gpu.memory_share`, by default 0.75 of the card), handed to the
+  worker with every task; the HIP headers were not needed for it.
 - **The crash handler is only active in release builds** (the debug build
   keeps the sanitizer's own report), so `./build.sh test` does not exercise
   it; its test runs only against a release build. `./build.sh` has no
@@ -848,8 +966,8 @@ first, so the rewrite is nearly whole, then come back to these.
   main window are there (J9, first part). Open, for the maintainer's
   word: the audit trail file, and the settings rows still greyed. The audio step's corrected
   way and a stepped source's subtitles wait for stepping correction.
-- **The main window**: Run queue, Configure, Copy and Paste Layout are
-  there and switched off.
+- **The main window**: Run Queue, Configure, Copy and Paste Layout are
+  there and work (GUI steps and J3).
   The queue is not kept between runs; rows are moved with the buttons,
   not by dragging; a job's status is always "Needs Configuration" (it is
   the layouts that say otherwise).
