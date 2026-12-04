@@ -34,6 +34,7 @@ class SettingsDialog;
 class SetupDialog;
 class PreviewLink;
 class TrackNamesLink;
+class DictLink;
 class QAction;
 class QCloseEvent;
 class QLabel;
@@ -206,6 +207,8 @@ class MainWindow : public QMainWindow {
     QPointer<AddJobDialog> addDialog_;
     QPointer<SettingsDialog> settingsDialog_;
     QPointer<SetupDialog> setupDialog_;
+    DictLink *dictLink_ = nullptr;        // the OCR dictionary editor, between its window and the engine
+    bool romajiBuilding_ = false;         // a build of the romaji list is running: its progress goes to the editor too
     TrackNamesLink *namesLink_ = nullptr; // the saved track names, between the windows that show them and the engine
 
     QJsonArray testSteps_;

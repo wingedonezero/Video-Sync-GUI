@@ -60,7 +60,8 @@ src/cli/     command line          -+ and events
              laid out as the Python app's options window; a job's set-up
              window, laid out as its "Manual Track Selection", with a
              track's settings, a source's settings and the saved track
-             names; the style editor: a preview that plays and steps by
+             names; the OCR dictionary editor, six tabs, opened from the
+             settings window; the style editor: a preview that plays and steps by
              frames, the track's lines, the Styles, Filtering and Fonts
              panels, the favourite colours and their window)
 src/engine/  commands, events, the GPU worker's launcher (for one task, or

@@ -46,6 +46,7 @@ class SettingsDialog : public QDialog {
     void saveRequested(const SettingsDialog::Changes &changes);
     // "Manage Saved Track Names…": the list of saved names is to be shown
     void trackNamesRequested();
+    void dictionariesRequested(); // "Edit Dictionaries...": the OCR dictionary editor
 
   private:
     struct Row {

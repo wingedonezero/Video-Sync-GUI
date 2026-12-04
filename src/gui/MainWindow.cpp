@@ -36,6 +36,7 @@
 
 #include "AddJobDialog.h"
 #include "FavoriteColorsDialog.h"
+#include "OcrDictionaryDialog.h"
 #include "SettingsDialog.h"
 #include "SetupDialog.h"
 #include "SourceSettingsDialog.h"
@@ -220,6 +221,13 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
             [this](const QString &action, const QString &first, const QString &second) {
                 ask([host = host_, action, first, second] { host->runTrackNames(action, first, second); });
             });
+    dictLink_ = new DictLink(this);
+    connect(dictLink_, &DictLink::asked, this,
+            [this](const QString &request) { ask([host = host_, request] { host->runOcrDictionaries(request); }); });
+    connect(dictLink_, &DictLink::romajiAsked, this, [this](const QString &action, const QStringList &addresses) {
+        romajiBuilding_ = true;
+        ask([host = host_, action, addresses] { host->runRomaji(action, addresses); });
+    });
     connect(copyLayout_, &QAction::triggered, this, &MainWindow::copyLayout);
     connect(pasteLayout_, &QAction::triggered, this, &MainWindow::pasteLayout);
     queue->setToolTipsVisible(true);
@@ -463,6 +471,16 @@ void MainWindow::onEvent(const vsg::Event &event) {
         externalFound_ = external->tracks; // the set-up window lists them, once the command has ended
         return;
     }
+    if (const auto *shown = std::get_if<vsg::EventOcrDictionaries>(&event)) {
+        Q_EMIT dictLink_->arrived(*shown); // the editor shows it (nothing of it for the log)
+        return;
+    }
+    if (const auto *romaji = std::get_if<vsg::EventRomaji>(&event)) {
+        romajiBuilding_ = false;
+        if (romaji->built) appendLine(text(romaji->message), romaji->ok ? vsg::LogLevel::Info : vsg::LogLevel::Error);
+        Q_EMIT dictLink_->romajiArrived(*romaji);
+        return;
+    }
     if (const auto *names = std::get_if<vsg::EventTrackNames>(&event)) {
         QStringList all;
         for (const std::string &name : names->names) all.append(text(name));
@@ -484,6 +502,7 @@ void MainWindow::onEvent(const vsg::Event &event) {
         statusBar()->showMessage(tr("Working: %1 (%2%)").arg(text(progress->task)).arg(int(progress->done * 100)));
         // (an image track being read for the style editor: the set-up window says how far it is)
         if (setupDialog_) setupDialog_->trackProgress(text(progress->task), progress->done);
+        if (romajiBuilding_) Q_EMIT dictLink_->romajiProgress(text(progress->task), progress->done);
         return;
     }
 
@@ -493,6 +512,8 @@ void MainWindow::onEvent(const vsg::Event &event) {
     if (const auto *log = std::get_if<vsg::EventLog>(&event)) {
         level = log->line.level;
         if (level == vsg::LogLevel::Error) errors_.append(text(log->line.text));
+        // (what a build of the romaji list is doing, for the editor's progress line)
+        if (romajiBuilding_ && level == vsg::LogLevel::Info) Q_EMIT dictLink_->romajiProgress(text(log->line.text), -1);
     }
 
     if (const auto *result = std::get_if<vsg::EventResult>(&event);
@@ -781,6 +802,12 @@ void MainWindow::settingsListed(vsg::Status status) {
         auto *names = new TrackNamesDialog(namesLink_, false, QString(), settingsDialog_);
         names->setAttribute(Qt::WA_DeleteOnClose);
         names->open();
+    });
+    connect(settingsDialog_, &SettingsDialog::dictionariesRequested, this, [this] {
+        OcrDictionaryDialog::setQuiet(testing_);
+        auto *editor = new OcrDictionaryDialog(dictLink_, settingsDialog_);
+        editor->setAttribute(Qt::WA_DeleteOnClose);
+        editor->open();
     });
     connect(settingsDialog_, &SettingsDialog::saveRequested, this, [this](const SettingsDialog::Changes &changes) {
         settingsDialog_->setBusy(true);
@@ -1406,6 +1433,8 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         return FavoriteColorsDialog::current() && FavoriteColorsDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("names-")))
         return TrackNamesDialog::current() && TrackNamesDialog::current()->testStep(step);
+    if (what.startsWith(QLatin1String("dict-")))
+        return OcrDictionaryDialog::current() && OcrDictionaryDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("track-")))
         return TrackSettingsDialog::current() && TrackSettingsDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("source-")))
@@ -1505,15 +1534,16 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
     if (what == QLatin1String("snapshot")) {
         QApplication::processEvents();
         const QString of = step.value(QStringLiteral("of")).toString();
-        QWidget *shown = of == QLatin1String("dialog")      ? static_cast<QWidget *>(addDialog_.data())
-                         : of == QLatin1String("settings")  ? static_cast<QWidget *>(settingsDialog_.data())
-                         : of == QLatin1String("setup")     ? static_cast<QWidget *>(setupDialog_.data())
-                         : of == QLatin1String("track")     ? static_cast<QWidget *>(TrackSettingsDialog::current())
-                         : of == QLatin1String("source")    ? static_cast<QWidget *>(SourceSettingsDialog::current())
-                         : of == QLatin1String("names")     ? static_cast<QWidget *>(TrackNamesDialog::current())
-                         : of == QLatin1String("editor")    ? static_cast<QWidget *>(StyleEditorDialog::current())
-                         : of == QLatin1String("favorites") ? static_cast<QWidget *>(FavoriteColorsDialog::current())
-                                                            : this;
+        QWidget *shown = of == QLatin1String("dialog")         ? static_cast<QWidget *>(addDialog_.data())
+                         : of == QLatin1String("settings")     ? static_cast<QWidget *>(settingsDialog_.data())
+                         : of == QLatin1String("setup")        ? static_cast<QWidget *>(setupDialog_.data())
+                         : of == QLatin1String("track")        ? static_cast<QWidget *>(TrackSettingsDialog::current())
+                         : of == QLatin1String("source")       ? static_cast<QWidget *>(SourceSettingsDialog::current())
+                         : of == QLatin1String("names")        ? static_cast<QWidget *>(TrackNamesDialog::current())
+                         : of == QLatin1String("dictionaries") ? static_cast<QWidget *>(OcrDictionaryDialog::current())
+                         : of == QLatin1String("editor")       ? static_cast<QWidget *>(StyleEditorDialog::current())
+                         : of == QLatin1String("favorites")    ? static_cast<QWidget *>(FavoriteColorsDialog::current())
+                                                               : this;
         return shown && shown->grab().save(step.value(QStringLiteral("file")).toString());
     }
     if (what == QLatin1String("state")) {
@@ -1567,6 +1597,9 @@ QJsonObject MainWindow::state() const {
             {QStringLiteral("track_names"), TrackNamesDialog::current()
                                                 ? QJsonValue(TrackNamesDialog::current()->state())
                                                 : QJsonValue(QJsonValue::Null)},
+            {QStringLiteral("ocr_dictionaries"), OcrDictionaryDialog::current()
+                                                     ? QJsonValue(OcrDictionaryDialog::current()->state())
+                                                     : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("favorite_colors"), FavoriteColorsDialog::current()
                                                     ? QJsonValue(FavoriteColorsDialog::current()->state())
                                                     : QJsonValue(QJsonValue::Null)},

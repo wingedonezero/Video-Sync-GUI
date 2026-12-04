@@ -59,6 +59,9 @@ class EngineHost : public QObject {
     void runFonts(); // the user's fonts folder
     void runFavoriteColors(const QString &action, const QString &first, const QString &second, const QString &third);
     void runPreviewClose();
+    // the OCR dictionary editor: steps done and the folder shown (a steps file's text); the romaji list built
+    void runOcrDictionaries(const QString &request);
+    void runRomaji(const QString &action, const QStringList &addresses);
 
   public Q_SLOTS:
     void start(); // reads the settings; ready() when the engine can take commands

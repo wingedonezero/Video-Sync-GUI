@@ -199,6 +199,11 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                     button->setObjectName(QStringLiteral("manage-track-names"));
                     button->setToolTip(QString::fromUtf8(python.tooltip));
                     connect(button, &QPushButton::clicked, this, [this] { Q_EMIT trackNamesRequested(); });
+                } else if (button->text() == QStringLiteral("Edit Dictionaries...")) {
+                    // built: the OCR dictionary editor
+                    button->setObjectName(QStringLiteral("edit-dictionaries"));
+                    button->setToolTip(QString::fromUtf8(python.tooltip));
+                    connect(button, &QPushButton::clicked, this, [this] { Q_EMIT dictionariesRequested(); });
                 } else {
                     button->setEnabled(false);
                     button->setToolTip(

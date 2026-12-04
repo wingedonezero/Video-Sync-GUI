@@ -101,6 +101,16 @@ void EngineHost::runTrackNames(const QString &action, const QString &first, cons
     engine_->track_names(action.toStdString(), first.toStdString(), second.toStdString());
 }
 
+void EngineHost::runOcrDictionaries(const QString &request) {
+    engine_->ocr_dictionaries(request.toStdString());
+}
+
+void EngineHost::runRomaji(const QString &action, const QStringList &addresses) {
+    std::vector<std::string> from;
+    for (const QString &address : addresses) from.push_back(address.toStdString());
+    engine_->romaji(action.toStdString(), from);
+}
+
 void EngineHost::runExternalSubtitles(const QStringList &files) {
     std::vector<std::string> paths;
     for (const QString &file : files) paths.push_back(file.toStdString());
