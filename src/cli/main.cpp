@@ -116,6 +116,15 @@ commands:
                              is fetched first when it is not there. rebuild: the file is fetched
                              anew, then the list made. The addresses: where to fetch it from
                              instead of the JMdict project's servers
+  models [verify | fetch] [<model> ...]
+                             the models the app uses and does not carry (ocr, frame-match,
+                             separation) and the romaji list (romaji): what of each is on the
+                             machine. verify: every file hashed and held against its checksum.
+                             fetch: what is missing is fetched into the app's folders (see
+                             folders), of the models named or of all; a large file goes on from
+                             where an earlier fetch stopped, and a file that is not the one the
+                             list names is not kept. --model-list <file>: a list of one's own
+                             (JSON) in place of the app's
   fetch <address> <file>     a file fetched from an http or https address: its size and SHA-256.
                              An https server is checked against the machine's certificate list
                              (or the file the environment variable SSL_CERT_FILE names)
@@ -1065,6 +1074,32 @@ json to_json(const vsg::EventFetched &e) {
             {"file", e.file},     {"bytes", e.bytes}, {"sha256", e.sha256}};
 }
 
+json to_json(const vsg::EventModels &e) {
+    json rows = json::array();
+    for (const vsg::EventModels::Row &row : e.rows) {
+        json files = json::array();
+        for (const vsg::EventModels::File &file : row.files)
+            files.push_back({{"name", file.name},
+                             {"state", file.state},
+                             {"path", file.path},
+                             {"url", file.url},
+                             {"bytes", file.bytes},
+                             {"have", file.have}});
+        rows.push_back({{"id", row.id},
+                        {"title", row.title},
+                        {"use", row.use},
+                        {"source", row.source},
+                        {"folder", row.folder},
+                        {"state", row.state},
+                        {"said", row.said},
+                        {"size", row.size},
+                        {"bytes", row.bytes},
+                        {"to_fetch", row.to_fetch},
+                        {"files", files}});
+    }
+    return {{"event", "models"}, {"action", e.action}, {"models", rows}};
+}
+
 json to_json(const vsg::EventRomaji &e) {
     return {{"event", "romaji"}, {"folder", e.folder},   {"built", e.built},
             {"ok", e.ok},        {"message", e.message}, {"status", romaji_json(e.status)}};
@@ -1349,6 +1384,7 @@ const Command kCommands[] = {
     {"romaji", 0, 9,
      "romaji takes nothing, or build or rebuild (and, after either, the addresses to fetch JMdict from)"},
     {"fetch", 2, 2, "fetch takes an http or https address and the file to write"},
+    {"models", 0, 9, "models takes nothing, or verify or fetch (and, after either, the models meant)"},
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
     {"attachments", 2, 2, "attachments takes a file and a folder"},
@@ -1409,6 +1445,7 @@ int main(int argc, char **argv) {
     vsg::Engine::Ocr ocr_work;
     std::vector<std::string> words;
     std::string steps_path;
+    std::string model_list; // models: a model list of one's own
     int64_t job_number = 0, paste_from = 0;
     std::optional<int64_t> edit_row;
     bool edit_ocr = false;
@@ -1559,6 +1596,10 @@ int main(int argc, char **argv) {
             if (!index || *index < 0)
                 return usage_error(std::string(arg) + " takes an audio stream's number, 0 for the first");
             (arg == "--ref-track" ? ref_track : tgt_track) = *index;
+        } else if (arg == "--model-list") {
+            const char *v = value("--model-list");
+            if (!v) return 2;
+            model_list = v;
         } else if (arg == "--steps") {
             const char *v = value("--steps");
             if (!v) return 2;
@@ -1698,6 +1739,11 @@ int main(int argc, char **argv) {
                                std::vector<std::string>(args.begin() + (args.empty() ? 0 : 1), args.end()));
     }
     if (command == "fetch") status = engine.fetch(args[0], args[1]);
+    if (command == "models") {
+        if (!args.empty() && args[0] != "verify" && args[0] != "fetch") return usage_error(known->usage);
+        status = engine.models(args.empty() ? "list" : args[0],
+                               std::vector<std::string>(args.begin() + (args.empty() ? 0 : 1), args.end()), model_list);
+    }
     if (command == "layout-paste") {
         if (paste_from == 0) return usage_error(known->usage);
         status = engine.layout_paste_sources(args, paste_from, paste_onto);

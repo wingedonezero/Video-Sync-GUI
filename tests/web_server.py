@@ -3,7 +3,10 @@
 
     site = Site()                       http://127.0.0.1:<a free port>
     site = Site(tls=(cert, key))        https, with that certificate
-    site.routes["/file"] = ("body", b"...")              200 with the bytes
+    site.routes["/file"] = ("body", b"...")              200 with the bytes; a request for the rest of
+                                                         the file from some byte on ("Range") gets that
+    site.routes["/cut"] = ("cut", b"...", 100)           says the whole size, sends 100 bytes, hangs up
+    site.routes["/whole"] = ("no_ranges", b"...")        always the whole file, whatever is asked
     site.routes["/moved"] = ("redirect", "/file")        302 to an address
     site.routes["/gone"] = ("status", 500, b"sorry")     another answer
     site.routes["/short"] = ("short", b"...")            says more bytes are coming than it sends
@@ -39,10 +42,38 @@ class _Handler(BaseHTTPRequestHandler):
             return
         kind = route[0]
         if kind == "body":
+            data, asked = route[1], self.headers.get("Range")
+            if asked and asked.startswith("bytes=") and asked.endswith("-"):
+                start = int(asked[len("bytes="):-1])
+                if start >= len(data):
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{len(data)}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                self.send_response(206)
+                self.send_header("Content-Range", f"bytes {start}-{len(data) - 1}/{len(data)}")
+                self.send_header("Content-Length", str(len(data) - start))
+                self.end_headers()
+                self.wfile.write(data[start:])
+                return
+            self.send_response(200)
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        elif kind == "no_ranges":
             self.send_response(200)
             self.send_header("Content-Length", str(len(route[1])))
             self.end_headers()
             self.wfile.write(route[1])
+        elif kind == "cut":
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(route[1])))
+            self.end_headers()
+            self.wfile.write(route[1][:route[2]])
+            self.wfile.flush()
+            self.close_connection = True
         elif kind == "redirect":
             self.send_response(302)
             self.send_header("Location", route[1])

@@ -44,16 +44,9 @@ Status Engine::ocr_dictionaries(const std::string &request_text) {
     return finish("ocr-dict", status);
 }
 
-Status Engine::romaji(const std::string &action, const std::vector<std::string> &addresses) {
-    begin();
-    EventRomaji out;
-    out.folder = where().ocr;
-    if (action != "status" && action != "build" && action != "rebuild") {
-        log_msg(Msg::UsageError, LogLevel::Error, "romaji takes nothing, build or rebuild; not {}", action);
-        return finish("romaji", Status::Failed);
-    }
+Status Engine::romaji_build(const std::string &action, const std::vector<std::string> &addresses, EventRomaji &out) {
     Status status = Status::Ok;
-    if (action != "status") {
+    {
         out.built = true;
         const std::string cache = ocr::jmdict_path(out.folder);
         // The Python window's "Rebuild" deletes the list and the JMdict file
@@ -83,9 +76,7 @@ Status Engine::romaji(const std::string &action, const std::vector<std::string> 
                     put_back();
                     log_error(got.error());
                     out.message = "Stopped";
-                    out.status = ocr::romaji_status(out.folder);
-                    send(std::move(out));
-                    return finish("romaji", Status::Cancelled);
+                    return Status::Cancelled;
                 }
                 // (the next address is tried)
                 log_line({LogLevel::Warning, got.error().code, {}, got.error().text, false});
@@ -111,6 +102,19 @@ Status Engine::romaji(const std::string &action, const std::vector<std::string> 
             }
         }
     }
+    return status;
+}
+
+Status Engine::romaji(const std::string &action, const std::vector<std::string> &addresses) {
+    begin();
+    EventRomaji out;
+    out.folder = where().ocr;
+    if (action != "status" && action != "build" && action != "rebuild") {
+        log_msg(Msg::UsageError, LogLevel::Error, "romaji takes nothing, build or rebuild; not {}", action);
+        return finish("romaji", Status::Failed);
+    }
+    Status status = Status::Ok;
+    if (action != "status") status = romaji_build(action, addresses, out);
     out.status = ocr::romaji_status(out.folder);
     send(std::move(out));
     return finish("romaji", status);

@@ -19,6 +19,7 @@ void start_library() {
 
 struct Transfer {
     std::FILE *file = nullptr;
+    int64_t offset = 0; // what was there before this go
     bool write_failed = false;
     const FetchRequest *request = nullptr;
 };
@@ -33,7 +34,8 @@ size_t on_body(char *data, size_t size, size_t count, void *user) {
 int on_progress(void *user, curl_off_t total, curl_off_t done, curl_off_t, curl_off_t) {
     const auto &transfer = *static_cast<Transfer *>(user);
     if (transfer.request->cancel && transfer.request->cancel->load()) return 1; // stops the transfer
-    if (transfer.request->on_progress) transfer.request->on_progress(done, total);
+    if (transfer.request->on_progress)
+        transfer.request->on_progress(transfer.offset + done, total > 0 ? transfer.offset + total : 0);
     return 0;
 }
 
@@ -61,26 +63,19 @@ std::string fetch_library() {
     return std::format("libcurl/{} {}", info->version, info->ssl_version ? info->ssl_version : "no TLS");
 }
 
-Result<Fetched> fetch_file(const FetchRequest &request) {
-    if (!request.url.starts_with("http://") && !is_https(request.url))
-        return fail(Msg::FetchRefused, std::format("{} is no http or https address", request.url));
-    std::string ca = request.ca_file;
-    if (is_https(request.url) && ca.empty()) {
-        ca = ca_bundle();
-        if (ca.empty())
-            return fail(Msg::FetchFailed,
-                        std::format("{} is not fetched: the machine's list of certificate authorities was not found "
-                                    "(the environment variable SSL_CERT_FILE can name it)",
-                                    request.url));
-    }
-    start_library();
+namespace {
+
+// One go at the file, from `from` bytes on (0: all of it). `range_refused`
+// is set when the server could not send the rest alone.
+Result<Fetched> fetch_once(const FetchRequest &request, const std::string &ca, int64_t from, bool *range_refused) {
     CURL *curl = curl_easy_init();
     if (!curl) return fail(Msg::FetchFailed, "the fetch could not be set up");
 
     const std::string part = request.to + ".part";
     Transfer transfer;
     transfer.request = &request;
-    transfer.file = std::fopen(part.c_str(), "wb");
+    transfer.offset = from;
+    transfer.file = std::fopen(part.c_str(), from > 0 ? "ab" : "wb");
     if (!transfer.file) {
         curl_easy_cleanup(curl);
         return fail(Msg::FetchFailed, std::format("{} cannot be written", part));
@@ -103,6 +98,7 @@ Result<Fetched> fetch_file(const FetchRequest &request) {
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
     if (!ca.empty()) curl_easy_setopt(curl, CURLOPT_CAINFO, ca.c_str());
+    if (from > 0) curl_easy_setopt(curl, CURLOPT_RESUME_FROM_LARGE, static_cast<curl_off_t>(from));
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, on_body);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &transfer);
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, on_progress);
@@ -118,30 +114,66 @@ Result<Fetched> fetch_file(const FetchRequest &request) {
     curl_easy_getinfo(curl, CURLINFO_SIZE_DOWNLOAD_T, &bytes);
     curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_URL, &final_url);
     fetched.http_status = status;
-    fetched.bytes = bytes;
+    fetched.bytes = from + bytes;
+    fetched.resumed_from = from;
     if (final_url) fetched.final_url = final_url;
     curl_easy_cleanup(curl);
     const bool closed = std::fclose(transfer.file) == 0;
 
     std::error_code error;
-    const auto failed = [&](Msg number, std::string why) -> Result<Fetched> {
-        std::filesystem::remove(part, error);
+    // what arrived is thrown away, or kept for the next fetch to go on from
+    const auto failed = [&](Msg number, std::string why, bool keep) -> Result<Fetched> {
+        if (!keep || std::filesystem::file_size(part, error) == 0 || error) std::filesystem::remove(part, error);
         return fail(number, std::move(why));
     };
     if (code == CURLE_ABORTED_BY_CALLBACK && request.cancel && request.cancel->load())
-        return failed(Msg::FetchCancelled, std::format("the fetch of {} was stopped", request.url));
+        return failed(Msg::FetchCancelled, std::format("the fetch of {} was stopped", request.url), request.resume);
     if (transfer.write_failed || (code == CURLE_OK && !closed))
-        return failed(Msg::FetchFailed, std::format("{} could not be written (is the disk full?)", part));
+        return failed(Msg::FetchFailed, std::format("{} could not be written (is the disk full?)", part),
+                      request.resume);
+    if (code == CURLE_RANGE_ERROR && from > 0) {
+        *range_refused = true;
+        return failed(Msg::FetchFailed, std::format("{} cannot send the rest of the file alone", request.url), false);
+    }
     if (code != CURLE_OK) {
         // libcurl's own words for what went wrong, and the fuller ones when it gave them
         std::string why = curl_easy_strerror(code);
         if (*reason && why != reason) why += std::format(" ({})", reason);
-        return failed(Msg::FetchFailed, std::format("{} was not fetched: {}", request.url, why));
+        return failed(Msg::FetchFailed, std::format("{} was not fetched: {}", request.url, why), request.resume);
     }
     std::filesystem::rename(part, request.to, error);
     if (error)
         return failed(Msg::FetchFailed,
-                      std::format("{} could not be put in its place: {}", request.to, error.message()));
+                      std::format("{} could not be put in its place: {}", request.to, error.message()), false);
+    return fetched;
+}
+
+} // namespace
+
+Result<Fetched> fetch_file(const FetchRequest &request) {
+    if (!request.url.starts_with("http://") && !is_https(request.url))
+        return fail(Msg::FetchRefused, std::format("{} is no http or https address", request.url));
+    std::string ca = request.ca_file;
+    if (is_https(request.url) && ca.empty()) {
+        ca = ca_bundle();
+        if (ca.empty())
+            return fail(Msg::FetchFailed,
+                        std::format("{} is not fetched: the machine's list of certificate authorities was not found "
+                                    "(the environment variable SSL_CERT_FILE can name it)",
+                                    request.url));
+    }
+    start_library();
+    // what an earlier fetch left of the file
+    std::error_code error;
+    int64_t have = 0;
+    if (request.resume) {
+        const auto size = std::filesystem::file_size(request.to + ".part", error);
+        if (!error) have = static_cast<int64_t>(size);
+    }
+    bool range_refused = false;
+    Result<Fetched> fetched = fetch_once(request, ca, have, &range_refused);
+    // a server that cannot send the rest alone: the whole file, once
+    if (!fetched && range_refused) fetched = fetch_once(request, ca, 0, &range_refused);
     return fetched;
 }
 

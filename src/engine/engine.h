@@ -236,6 +236,17 @@ class Engine {
     // progress as it arrives, then an EventFetched with its size and
     // SHA-256. What was at `to` stays when the fetch fails or is stopped.
     Status fetch(const std::string &url, const std::string &to);
+    // The models the app uses (net/models.h) and the romaji list. "list":
+    // what of each is on the machine (by the files' sizes). "verify": the
+    // same with every file hashed. "fetch": what is missing of the models
+    // named (none named: of all) is fetched into the app's model folders, a
+    // large file going on from where an earlier fetch stopped, and every
+    // fetched file is held against the list's size and SHA-256 (a file that
+    // is not the one named is not kept: message 874); "romaji" builds the
+    // romaji list. `list_file`: a model list of one's own in place of the
+    // app's (a mirror; a test's server). An EventModels at the end.
+    Status models(const std::string &action = "list", const std::vector<std::string> &ids = {},
+                  const std::string &list_file = {});
     // Extracts tracks (all, or the given ids) into out_dir, named for role ("Source 2").
     Status extract(const std::string &path, const std::string &out_dir, const std::string &role,
                    const std::optional<std::vector<int64_t>> &track_ids);
@@ -456,7 +467,13 @@ class Engine {
 
     void begin();
     // A fetch with its progress sent as it goes (`task`: what the progress is of) and its start and end logged.
-    Result<net::Fetched> fetch_to(const std::string &url, const std::string &to, const std::string &task);
+    // resume: a large file goes on from what an earlier fetch left, and keeps what arrived when it stops
+    Result<net::Fetched> fetch_to(const std::string &url, const std::string &to, const std::string &task,
+                                  bool resume = false);
+    // a file's SHA-256 as hex digits; empty when it cannot be read
+    static std::string sha256_of(const std::string &path);
+    // the romaji list built ("build") or built anew ("rebuild"), its dictionary fetched when needed (romaji())
+    Status romaji_build(const std::string &action, const std::vector<std::string> &addresses, EventRomaji &out);
     media::ToolLogOptions tool_log_options() const;
     // Where a tool is: the setting, else ours next to the app (bundled), else its name for PATH.
     std::string tool_path(const std::string &name, bool bundled) const;

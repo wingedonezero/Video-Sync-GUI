@@ -72,7 +72,7 @@ $(eval $(call our_module,media,-isystem $(FFMPEG)/include -isystem $(FONTLIBS)/i
 # linker keeps one of across the program, a kind that cannot be made
 # private; without that kind they are ordinary shared names, and the bundle
 # below can keep its own)
-$(eval $(call our_module,net,$(CURL_INC) -fno-gnu-unique,$(BUILD)/curl/.installed))
+$(eval $(call our_module,net,$(CURL_INC) $(JSON_INC) -fno-gnu-unique,$(BUILD)/curl/.installed))
 
 # The net module for our programs: one object, everything in it private but
 # the module's own calls. As with libass (mk/fontlibs.mk): the module's code,

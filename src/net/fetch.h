@@ -5,7 +5,9 @@
 // What a fetch does and does not do:
 //   - the file is written beside its place ("<file>.part") and put there
 //     only when all of it has arrived: a fetch that fails or is stopped
-//     leaves what was there before, and no half file;
+//     leaves what was there before, and no half file (or, where the
+//     caller asks to go on later, the part that arrived, kept as
+//     "<file>.part" for the next fetch to go on from);
 //   - an https address is checked against the machine's list of
 //     certificate authorities (ca_bundle); without a list nothing is
 //     fetched over https;
@@ -41,10 +43,17 @@ struct FetchRequest {
     int64_t stall_timeout_s = 60;
     // The certificate authorities for https, as one PEM file; empty: the machine's (ca_bundle).
     std::string ca_file;
+    // For a large file: what an earlier fetch left ("<file>.part") is gone
+    // on from, and a fetch that fails or is stopped keeps what arrived so
+    // far. A server that cannot send the rest alone is asked for the whole
+    // file again. The caller checks the finished file (its size, its
+    // checksum): nothing here can tell that the part was of this file.
+    bool resume = false;
 };
 
 struct Fetched {
-    int64_t bytes = 0;
+    int64_t bytes = 0;        // the file's size
+    int64_t resumed_from = 0; // how much of it was there already
     int64_t http_status = 0;
     std::string final_url; // where it came from in the end, when the server sent the request on
 };

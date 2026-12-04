@@ -327,6 +327,17 @@ std::string text_of(const EventFetched &e) {
                        e.final_url.empty() || e.final_url == e.url ? "" : std::format(" (from {})", e.final_url));
 }
 
+std::string text_of(const EventModels &e) {
+    std::string out = e.action == "verify" ? "the models, every file checked:" : "the models:";
+    for (const EventModels::Row &row : e.rows) {
+        out += std::format("\n  {:<12} {}: {}  ({})\n               {}\n               from {}, in {}", row.id,
+                           row.title, row.said, row.size, row.use, row.source, row.folder);
+        for (const EventModels::File &file : row.files)
+            out += std::format("\n               {:<10} {}  ({} bytes)", file.state, file.name, file.bytes);
+    }
+    return out;
+}
+
 std::string text_of(const EventRomaji &e) {
     std::string out;
     if (e.built) out = e.message + "\n";

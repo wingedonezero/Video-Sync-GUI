@@ -199,7 +199,10 @@ enum class Msg : int {
     FetchFailed = 870,  // a file was not fetched (the server not reached, an HTTP error, the certificate not accepted,
                         // the connection lost, the file not writable)
     FetchRefused = 871, // an address that is neither http nor https
-    FetchCancelled = 872, // a fetch was stopped
+    FetchCancelled = 872,   // a fetch was stopped
+    ModelUnknown = 873,     // a model the app has no such one of (its list names it by another id)
+    ModelFileWrong = 874,   // a model's file is not the one the list names (its size or its SHA-256): not kept
+    ModelListInvalid = 875, // a model list of one's own cannot be read (no JSON, or not laid out as one)
 
     // 900: command line
     UsageError = 900,

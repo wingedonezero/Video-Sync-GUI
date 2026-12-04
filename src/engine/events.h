@@ -234,6 +234,27 @@ struct EventFetched {
     std::string sha256;
 };
 
+// The models the app uses and does not carry (net/models.h), and the romaji
+// list with them: what of each is on the machine.              (JSON "models")
+struct EventModels {
+    struct File {
+        std::string name, state; // net::file_state_name: "missing", "partial", "present", "verified", ...
+        std::string path, url;
+        int64_t bytes = 0, have = 0;
+    };
+    struct Row {
+        std::string id, title, use, source;
+        std::string folder;      // where it is kept
+        std::string state, said; // "installed" / "Installed", "missing" / "Not downloaded", "incomplete", "damaged"
+        std::string size;        // "1.80 GB"
+        int64_t bytes = 0;       // all its files together (0 for the romaji list: it is made, not fetched whole)
+        int64_t to_fetch = 0;    // what a fetch would still bring
+        std::vector<File> files;
+    };
+    std::string action; // "list", "verify", "fetch"
+    std::vector<Row> rows;
+};
+
 // The romaji list of the OCR folder: what the dictionary editor's Romaji
 // tab shows of it and, when a build was asked for, how that ended.
 //                                                             (JSON "romaji")
@@ -571,7 +592,7 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
-                 EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventRomaji, EventFetched,
+                 EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventRomaji, EventFetched, EventModels,
                  EventExternalSubtitles, EventEditTrack, EventJobStarted, EventLogsArchived, EventJobFinished,
                  EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut,
                  EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr,

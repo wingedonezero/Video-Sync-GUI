@@ -86,10 +86,14 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              then held in memory), the editor's preview kept open for one
              picture after another, the fonts of the user's fonts folder,
              the OCR dictionary editor and the romaji list as commands
-             (dictionaries.cpp), a file fetched as a command (fetch.cpp)
+             (dictionaries.cpp), a file fetched as a command (fetch.cpp),
+             the models checked and fetched (models.cpp)
 src/net/     a file fetched from a web address (http, https), written
-             beside its place until it is whole: the only module that
-             includes libcurl (built with our OpenSSL; mk/curl.mk)
+             beside its place until it is whole, a large one gone on
+             with after a stop; the models the app uses (models: each
+             file's address, size and SHA-256, and what of a model is
+             on the machine): the only module that includes libcurl
+             (built with our OpenSSL; mk/curl.mk)
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing, a video's frame index (ffms2), its
              pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
