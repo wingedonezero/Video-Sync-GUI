@@ -1504,8 +1504,7 @@ Status Engine::attachments(const std::string &path, const std::string &out_dir, 
     return finish("attachments", Status::Ok);
 }
 
-Status Engine::video_verify(const VideoVerify &work) {
-    begin();
+Engine::VideoMatch Engine::match_videos(const VideoVerify &work) {
     const int64_t batch_size = settings_.get_int("video_verified.batch_size");
     const int64_t hash_size = settings_.get_int("video_verified.hash_size");
 
@@ -1643,29 +1642,40 @@ Status Engine::video_verify(const VideoVerify &work) {
 
     const std::string primary_name = settings_.get_text("video_verified.backend");
     const std::string cross_name = settings_.get_text("video_verified.cross_check_backend");
-    EventFrameMatch event;
-    event.source = work.source;
-    event.target = work.target;
-    event.total_delay_ms = work.total_delay_ms;
-    event.global_shift_ms = work.global_shift_ms;
-    event.match = run_pass(primary_name);
-    if (cancel_) return finish("video-verify", Status::Cancelled);
+    VideoMatch found;
+    found.match = run_pass(primary_name);
+    if (cancel_) return found;
 
     std::vector<analysis::Note> notes;
     const auto tell = [&notes] {
         for (const analysis::Note &note : notes) log_line({note.level, note.code, {}, note.text, false});
         notes.clear();
     };
-    const bool second = analysis::wants_cross_check(event.match, primary_name, cross_name, notes);
+    const bool second = analysis::wants_cross_check(found.match, primary_name, cross_name, notes);
     tell();
     if (second) {
-        event.cross_match = run_pass(cross_name);
-        if (cancel_) return finish("video-verify", Status::Cancelled);
-        event.cross_check =
-            analysis::cross_check(event.match, *event.cross_match, primary_name, cross_name,
+        found.cross_match = run_pass(cross_name);
+        if (cancel_) return found;
+        found.cross_check =
+            analysis::cross_check(found.match, *found.cross_match, primary_name, cross_name,
                                   settings_.get_int("video_verified.cross_check_tolerance_frames"), notes);
         tell();
     }
+    return found;
+}
+
+Status Engine::video_verify(const VideoVerify &work) {
+    begin();
+    VideoMatch found = match_videos(work);
+    if (cancel_) return finish("video-verify", Status::Cancelled);
+    EventFrameMatch event;
+    event.source = work.source;
+    event.target = work.target;
+    event.total_delay_ms = work.total_delay_ms;
+    event.global_shift_ms = work.global_shift_ms;
+    event.match = std::move(found.match);
+    event.cross_match = std::move(found.cross_match);
+    event.cross_check = std::move(found.cross_check);
     const bool matched = event.match.matched();
     send(event);
     return finish("video-verify", matched ? Status::Ok : Status::Failed);

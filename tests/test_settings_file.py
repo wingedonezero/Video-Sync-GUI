@@ -29,6 +29,7 @@ DEFAULTS = {
     "mux.trim_audio_to_video_duration": "false",
     "mux.disable_track_statistics_tags": "false",
     "mux.disable_header_compression": "true",
+    "subtitle.sync_mode": "time-based",
     "subtitle.rounding": "floor",
     "subtitle.clamp_to_video_end": "false",
     "subtitle.time_based_use_raw_values": "false",

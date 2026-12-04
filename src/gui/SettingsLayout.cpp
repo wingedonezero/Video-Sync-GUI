@@ -49,12 +49,18 @@ std::span<const LayoutButton> pythonButtons() {
 }
 
 QString nativeFor(const QString &python, const QStringList &native) {
+    // the group in front ("ocr_font_name", "log_compact", "subtitle_sync_mode") ...
+    for (const QString &name : native)
+        if (QString(name).replace(QLatin1Char('.'), QLatin1Char('_')) == python) return name;
+    // ... or the same name in any group ("dense_window_s", "output_folder"), unless that setting is another
+    // Python setting's by its group ("subtitle.sync_mode" is "subtitle_sync_mode", not the audio's "sync_mode")
     for (const QString &name : native) {
-        const qsizetype dot = name.indexOf(QLatin1Char('.'));
-        const QString group = name.left(dot), key = name.mid(dot + 1);
-        // the same name in any group ("dense_window_s", "output_folder"), or the group in front ("ocr_font_name",
-        // "log_compact")
-        if (key == python || group + QLatin1Char('_') + key == python) return name;
+        const QString key = name.mid(name.indexOf(QLatin1Char('.')) + 1);
+        if (key != python) continue;
+        const QString whole = QString(name).replace(QLatin1Char('.'), QLatin1Char('_'));
+        bool anothers = false;
+        for (const LayoutRow &row : kPython) anothers = anothers || whole == QLatin1String(row.python);
+        if (!anothers) return name;
     }
     return {};
 }

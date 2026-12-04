@@ -20,6 +20,7 @@
 #include "media/video_properties.h"
 #include "mux/plan.h"
 #include "subtitles/duration_audit.h"
+#include "subtitles/frame_audit.h"
 #include "subtitles/frame_grid.h"
 
 namespace vsg {
@@ -85,6 +86,24 @@ struct Engine::JobRun {
     std::vector<subtitles::FrameGridNote> frame_grid_notes;
     // every processed track's lines held against the video's end, by "<source>_t<id>" (for the final audit)
     std::map<std::string, subtitles::DurationAudit> duration_audits;
+    // ---- video-verified sync ----
+    // Source 1's constant-rate formula, when it has one (kept here: a grid handed on must outlive the step)
+    std::optional<subtitles::FrameClock> source1_clock;
+    // a source's delay for its subtitles, measured on the pictures (or the audio's again, where the pictures
+    // could not be matched): what its subtitle rows are moved by, and what mkvmerge is told for them
+    struct VideoVerified {
+        double original_delay_ms = 0;  // the audio's
+        double corrected_delay_ms = 0; // the pictures'
+        subtitles::MatchDetails details;
+        bool fallback = false;                   // not matched: the audio's delay stands
+        std::optional<Engine::VideoMatch> match; // the whole measurement, where one was made (for the final audit)
+    };
+    std::map<std::string, VideoVerified> video_verified;
+    std::map<std::string, double> subtitle_delays_ms;
+    // every other source's video as it was looked at
+    std::map<std::string, media::VideoProperties> video_properties;
+    // every moved track's frame audit, by "<Source 1's name>_<source>_t<id>" (for the final audit)
+    std::map<std::string, subtitles::FrameAudit> frame_audits;
     // ---- what the steps of the merge itself leave ----
     std::vector<std::string> attachments; // the files attached to the output (fonts), in order
     std::vector<std::string> tokens;      // mkvmerge's options, "--output <file>" first once the merge is run

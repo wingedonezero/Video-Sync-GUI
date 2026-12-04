@@ -71,10 +71,15 @@ ROW_EDITS = {
         "Default": {"original_font": "Open Sans Semibold", "new_font_name": "Test Sans", "font_file_path": "{MEDIA}/parts/Test Sans.ttf"}}}},
     "a signs track with its lines chosen": {1: {"filter_config": {"filter_mode": "include", "filter_styles": ["Signs", "OP Romaji", "Not There"],
                                                                  "forced_include": [0, 9], "forced_exclude": [4]}}},
+    "video-verified: the pictures say what the sound says": {4: {"filter_config": {"filter_mode": "include", "filter_styles": ["Signs"], "forced_include": [],
+                                                                                    "forced_exclude": []}}},
     "a signs track that drops styles": {2: {"filter_config": {"filter_mode": "exclude", "filter_styles": ["Default"], "forced_include": [], "forced_exclude": []}}},
 }
 
-S1, S2, S3, CODECS = "s1.mkv", "s2.mkv", "s3.mka", "s2_codecs.mkv"
+S1, S2, S3, CODECS, P1, P2 = "s1.mkv", "s2.mkv", "s3.mka", "s2_codecs.mkv", "p1.mkv", "p2.mkv"
+# video-verified sync, the pictures described by their perceptual hash (whole numbers: the same on any torch), in this
+# process as the correlation is
+VERIFIED = {"subtitle_sync_mode": "video-verified", "video_verified_backend": "phash", "video_verified_run_in_subprocess": False}
 VIDEO, EVERY1 = {"add": ["Source 1", 0]}, [{"add": ["Source 1", n]} for n in range(5)]
 # name, the files of Source 1, 2, ..., settings that differ from the defaults (by the Python names), the set-up's steps,
 # rows put into the layout by hand after it was read (what no set-up window makes), whether the job has a layout at all
@@ -151,6 +156,18 @@ CASES = [
     ("lines that outlast the video cut", [S1], {"subtitle_clamp_to_video_end": True},
      [VIDEO, {"add": ["Source 1", 3]}, {"add": ["Source 1", 4]}, {"options": [1, {"size_multiplier": 0.8}]}, {"options": [2, {"convert_to_ass": True}]}], [], True),
     ("a size no one means", [S1], {}, [VIDEO, {"add": ["Source 1", 3]}, {"options": [1, {"size_multiplier": 3.0}]}], [], True),
+    # ---- video-verified sync: a source's subtitles moved by what its pictures say ----
+    ("video-verified: MPEG-2 pictures are not matched", [S1, S2], {**VERIFIED, "sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 1", 3]}, {"add": ["Source 2", 4]}, {"add": ["Source 2", 5]}], [], True),
+    ("video-verified: a file's own subtitles", [S1], VERIFIED, [VIDEO, {"add": ["Source 1", 3]}, {"add": ["Source 1", 4]}], [], True),
+    ("video-verified: the pictures say what the sound says", [P1, P2], {**VERIFIED, "sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 1", 2]}, {"add": ["Source 2", 2]}, {"signs": ["Source 2", 2]},
+      {"external": "{MEDIA}/outside.srt"}, {"add": ["External", 0]}, {"sync-to": [5, "Source 2"]}], [], True),
+    ("video-verified: the pictures say one frame more than the sound", [P1, "p2_frame.mkv"], {**VERIFIED, "sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 1", 3]}, {"options": [4, {"convert_to_ass": True}]}],
+     [], True),
+    ("video-verified: everything moved later", [P1, "p2_frame.mkv"], VERIFIED,
+     [VIDEO, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 1", 2]}], [], True),
 ]
 
 

@@ -306,7 +306,8 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
         }
         // a subtitle row that asks for what the subtitle step does, which is not built yet
         if (const std::vector<std::string> asked =
-                unbuilt_subtitle_work(run.layout, settings_.get_bool("subtitle.time_based_use_raw_values"));
+                unbuilt_subtitle_work(run.layout, settings_.get_bool("subtitle.time_based_use_raw_values") ||
+                                                      settings_.get_text("subtitle.sync_mode") != "time-based");
             whole && !asked.empty()) {
             std::string all;
             for (const std::string &one : asked) all += (all.empty() ? "" : "; ") + one;

@@ -14,7 +14,7 @@ the reference ran it (`vsg merge --stop-after <step>`). The native run must
   * or end with the same error.
 
 What is set aside in the comparison (as for the analysis, tests/test_gpu_analyze.py): the lines that run a program,
-the "[Tools]", "[Audit]" and "[Cleanup]" lines, the time of day, how long the windows took, the line saying the
+the "[Tools]", "[Audit]" and "[Cleanup]" lines, the time of day, how long the windows and the frame matcher took, the line saying the
 correlation runs in a process of its own; a signs track's copy, which the Python job names with an object's
 address and the native job with a count; a video's frame index (its name holds the file's time); and the serial
 number of an Ogg file, which mkvextract draws anew at every run (job_media.file_sum).
@@ -51,7 +51,10 @@ OWN_PROCESS = "[Correlation] Running dense correlation in subprocess (GPU isolat
 SETTINGS = {"sync_mode": "analysis.sync_mode", "apply_dialog_norm_gain": "mux.apply_dialog_norm_gain",
             "trim_audio_to_video_duration": "mux.trim_audio_to_video_duration", "log_show_options_json": "log.show_options_json",
             "log_show_options_pretty": "log.show_options_pretty", "time_based_use_raw_values": "subtitle.time_based_use_raw_values",
-            "subtitle_rounding": "subtitle.rounding", "subtitle_clamp_to_video_end": "subtitle.clamp_to_video_end"}
+            "subtitle_rounding": "subtitle.rounding", "subtitle_clamp_to_video_end": "subtitle.clamp_to_video_end",
+            "subtitle_sync_mode": "subtitle.sync_mode", "video_verified_backend": "video_verified.backend",
+            # (the pictures are always described by the GPU worker here: there is nothing to set)
+            "video_verified_run_in_subprocess": None}
 NO_LAYOUT, STEP_FAILED, ROW_LEFT_OUT = 565, 566, 568
 FLAC_KEPT, CUT_KEPT, ROUTE_CAVEAT = 607, 608, 609
 ROW_FIELDS = ("source", "id", "type", "is_default", "is_forced_display", "apply_track_name", "perform_ocr", "convert_to_ass", "convert_to_flac", "rescale",
@@ -66,7 +69,8 @@ def media(tmp_path_factory) -> Path:
 
 
 def vsg(work: Path, *args: str, settings: dict | None = None) -> tuple[int, list[dict]]:
-    sets = [a for name, value in (settings or {}).items() for a in ("--set", f"{SETTINGS[name]}={str(value).lower() if isinstance(value, bool) else value}")]
+    sets = [a for name, value in (settings or {}).items() if SETTINGS[name]
+            for a in ("--set", f"{SETTINGS[name]}={str(value).lower() if isinstance(value, bool) else value}")]
     done = subprocess.run([str(VSG), "--json", "--config", str(work / "vsg.toml"), "--set", f"paths.output_folder={work / 'out'}",
                            "--set", f"paths.temp_root={work / 'temp'}", *sets, *args], capture_output=True, text=True, timeout=900,
                           env={**os.environ, "HIP_VISIBLE_DEVICES": os.environ.get("HIP_VISIBLE_DEVICES", "0")})
@@ -87,7 +91,11 @@ def lines_of(messages: list[str]) -> list[str]:
             line = re.sub(r"^\[\d\d:\d\d:\d\d\] ?", "", line).rstrip()
             if not line or line.startswith(("$ ", "[Audit] ", "[Cleanup] ", "[Tools] ", "[Stopped after ")) or line == OWN_PROCESS:
                 continue
-            out.append(re.sub(r"windows in [0-9.]+s \([0-9.,]+ windows/s\)", "windows in Ns", line))
+            line = re.sub(r"windows in [0-9.]+s \([0-9.,]+ windows/s\)", "windows in Ns", line)
+            # (how long the frame matcher's passes took)
+            if line.startswith("[SlidingVerified]"):
+                line = re.sub(r"(load time: |Total time: |\()[0-9]+\.[0-9]+s( \([0-9.]+s/position\))?", r"\1Ns", line)
+            out.append(line)
     return out
 
 
@@ -125,7 +133,7 @@ def gpu_if_needed(case: dict):
 
 
 def test_the_reference_is_whole():
-    assert len(CASES) == 36 and REFERENCE["stop_before"] == "ChaptersStep"
+    assert len(CASES) == 41 and REFERENCE["stop_before"] == "ChaptersStep"
     assert {c["name"]: c["stop_before"] for c in CASES if c["stop_before"] != "ChaptersStep"} == {"two sources": "SubtitlesStep"}
     ended = {c["name"]: c["error"] for c in CASES if c["error"]}
     assert ended == {"a track its file has not": "Extraction incomplete: Expected 3 tracks, got 2. Some tracks may have failed to extract.",
@@ -141,7 +149,13 @@ def test_the_reference_is_whole():
     assert any(item["container_delay_ms"] for c in CASES for item in c.get("items", [])) and any(c.get("delays", {}).get("global_shift_ms") for c in CASES)
     # the audio step: every way a track goes, every kind of cut, both ends, every list
     results = [r for c in CASES for r in c.get("audio", {}).get("results", [])]
-    assert len(results) == 84
+    assert len(results) == 89
+    # video-verified sync: pictures matched (to the frame, and a frame off the sound), and pictures left alone
+    said = [line for c in CASES for line in c["log"]]
+    for part in ("[VideoVerified] ✓ Source 2 → Source 1: -291.667ms (audio: -250.000ms, delta: -41.667ms)", "skipping frame matching, using audio correlation",
+                 "Exact frame snap: Source 2 frame k -> Source 1 frame k-6", "[FrameAudit] Corrected: ", "[Sync] Source 1 is reference",
+                 "[FrameAudit] Skipped: no frame grid for target", "No subtitle tracks from other sources, skipping"):
+        assert any(part in line for line in said), part
     assert {(r["route"], r["ok"]) for r in results} == {("flac", True), ("flac", False), ("passthrough", True), ("passthrough", False), ("untouched", True)}
     cuts = [r["cut"] for r in results if r["cut"]]
     assert {c["kind"] for c in cuts} == {"ac3", "truehd", "dts", "aac", "mpa", "pcm", "opus"}

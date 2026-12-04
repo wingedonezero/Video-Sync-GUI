@@ -91,6 +91,7 @@ bool Engine::subtitle_row_passed_on(const mux::PlanItem &item) const {
     const bool asks = item.perform_ocr || set(item.style_patch) || set(item.font_replacements) || item.rescale ||
                       std::abs((item.size_multiplier == 0.0 ? 1.0 : item.size_multiplier) - 1.0) > 1e-6 ||
                       item.convert_to_ass || item.is_generated || set(item.script_edits) ||
+                      settings_.get_text("subtitle.sync_mode") != "time-based" ||
                       settings_.get_bool("subtitle.time_based_use_raw_values");
     return !asks;
 }
@@ -222,47 +223,117 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
     // ---- 2: a stepped source's lines moved segment by segment: with stepping correction ----
 
     // ---- 3: the sync (sync_dispatcher.apply_sync_mode) ----
+    const std::string mode = settings_.get_text("subtitle.sync_mode");
     const std::optional<std::string> source_key =
         item.track.source == "External" ? item.sync_to : std::optional(item.track.source);
+    // the delay: the one measured on the pictures for this source's subtitles, where there is one; else the audio's
     double total_delay_ms = 0.0;
-    if (source_key)
-        if (const auto raw = run.analysis.raw_delays.find(*source_key); raw != run.analysis.raw_delays.end())
+    if (source_key) {
+        if (const auto own = run.subtitle_delays_ms.find(*source_key); own != run.subtitle_delays_ms.end())
+            total_delay_ms = own->second;
+        else if (const auto raw = run.analysis.raw_delays.find(*source_key); raw != run.analysis.raw_delays.end())
             total_delay_ms = raw->second;
+    }
     const double global_shift_ms = run.analysis.raw_global_shift_ms;
     media::detect_video_fps(source1, tool_path("ffprobe", true), tool_log_options(), &cancel_);
     if (cancel_.load()) return fail(Msg::JobStopped, {});
-    std::optional<subtitles::FrameClock> clock;
+    // Source 1's constant-rate formula (none for MPEG-2, interlaced, a variable rate) and its frame grid: its
+    // real frame times, or the formula where they cannot be read
+    run.source1_clock.reset();
     if (run.source1_properties)
         if (const auto rate = media::frame_clock_rate(*run.source1_properties))
-            clock.emplace(rate->first, rate->second);
-    source1_grid(run, clock ? &*clock : nullptr); // (read and said here; a time-based sync writes without it)
+            run.source1_clock.emplace(rate->first, rate->second);
+    const subtitles::FrameClock *clock = run.source1_clock ? &*run.source1_clock : nullptr;
+    const subtitles::FrameGrid *grid = source1_grid(run, clock);
     if (cancel_.load()) return fail(Msg::JobStopped, {});
-    say("[Sync] Mode: time-based");
+    say("[Sync] Mode: " + mode);
     say(std::format("[Sync] Delay: {:+.3f}ms (global: {:+.3f}ms)", total_delay_ms, global_shift_ms));
-    say("[Sync] Using plugin: time-based");
-    {
+
+    // the lines moved here (events) take the delay away from mkvmerge; the grid a moved track is written with
+    int64_t moved = 0;
+    const subtitles::FrameGrid *save_grid = nullptr;
+    // "<Source 1's name>_<source>_t<id>": the name a track's frame audit goes by
+    std::string source_word = item.track.source; // "Source2"
+    std::erase(source_word, ' ');
+    const std::string audit_name =
+        std::format("{}_{}_t{}{}", py::path_stem(source1), source_word, id, item.is_generated ? "_gen" : "");
+    const auto known =
+        mode == "video-verified" && source_key ? run.video_verified.find(*source_key) : run.video_verified.end();
+    if (known != run.video_verified.end()) {
+        // ---- video-verified: the source's delay was measured on its pictures once, for all its tracks ----
+        const JobRun::VideoVerified &found = known->second;
+        say(found.fallback
+                ? std::format("[Sync] Using audio correlation fallback for {} (frame matching failed)", *source_key)
+                : std::format("[Sync] Using pre-computed video-verified delay for {}", *source_key));
+        say(std::format("[Sync]   Delay: {:+.1f}ms", found.corrected_delay_ms));
+        // a move by whole frames, exact on both videos' real frame times, where the match bears it out; else
+        // every time takes the one delay
+        std::vector<std::string> lines, warnings;
+        std::string source_video;
+        for (const jobs::Source &source : run.job->sources)
+            if (source.name == *source_key) source_video = source.path;
+        const std::optional<subtitles::FrameShift> shift = subtitles::build_frame_shift(
+            [&]() -> const subtitles::FrameTable * {
+                return source_video.empty() ? nullptr : job_frame_table(run, source_video);
+            },
+            grid, clock, found.details, global_shift_ms, found.fallback, lines, warnings);
+        if (cancel_.load()) return fail(Msg::JobStopped, {});
+        say_all(lines);
+        for (const std::string &warning : warnings) {
+            // (said once in a job, and kept for the final audit)
+            const std::string message = *source_key + ": " + warning;
+            if (std::any_of(run.frame_grid_notes.begin(), run.frame_grid_notes.end(),
+                            [&](const subtitles::FrameGridNote &note) { return note.message == message; }))
+                continue;
+            log_line({LogLevel::Warning, Msg::FrameIndexFailed, {}, "[FrameGrid] ⚠ " + message, false});
+            run.frame_grid_notes.push_back({true, message, "Frame grid"});
+        }
+        if (shift)
+            say(std::format("[Sync]   Exact frame snap: {} frame k -> Source 1 frame k{:+d} (real timestamps, {})",
+                            *source_key, shift->frames, shift->coverage()));
+        moved = subtitles::apply_delay_to_events(data, found.corrected_delay_ms, false, shift ? &*shift : nullptr);
+        say(std::format("[Sync] Applied {:+.1f}ms to {} events", found.corrected_delay_ms, moved));
+        frame_audit(run, data, grid, found.corrected_delay_ms, audit_name);
+        save_grid = grid;
+    } else if (mode == "video-verified" && source_key == "Source 1") {
+        // ---- video-verified, Source 1's own tracks: nothing to match, the delay is the global shift ----
+        say("[Sync] Source 1 is reference - applying delay directly without frame matching");
+        moved = subtitles::apply_delay_to_events(data, total_delay_ms);
+        say(std::format("[Sync] Applied {:+.1f}ms to {} events (reference)", total_delay_ms, moved));
+        frame_audit(run, data, grid, total_delay_ms, audit_name);
+        save_grid = grid;
+    } else if (mode == "video-verified") {
+        // (a track of no source that was matched: a file from outside that is synced to none. The Python plugin
+        // then asks for two videos and has one.)
+        say("[Sync] Using plugin: video-verified");
+        say("[VideoVerified] === Video-Verified Sync Mode ===");
+        say(std::format("[VideoVerified] Events: {}", data.events.size()));
+        say("[Sync] WARNING: Both source and target videos required for video-verified mode");
+    } else {
+        say("[Sync] Using plugin: time-based");
         std::vector<std::string> lines;
         const subtitles::OperationResult synced = subtitles::time_based_sync(
             data, total_delay_ms, settings_.get_bool("subtitle.time_based_use_raw_values"), lines);
         say_all(lines);
         say(synced.success ? "[Sync] " + synced.summary : "[Sync] WARNING: " + synced.error.value_or("Sync failed"));
-        // (only a sync that moved lines takes the delay away from mkvmerge)
-        if (synced.success && synced.events_affected > 0) {
-            item.frame_adjusted = true;
-            // a time before 0 cannot be written: such a line is put at 0
-            int64_t negative = 0;
-            double least = 0, most = 0;
-            for (const subtitles::Event &event : data.events) {
-                if (event.start_ms >= 0 || event.is_comment) continue;
-                least = negative ? std::min(least, event.start_ms) : event.start_ms;
-                most = negative ? std::max(most, event.start_ms) : event.start_ms;
-                ++negative;
-            }
-            if (negative)
-                say(std::format("[Sync] Warning: {} event(s) have negative timestamps ({:.0f}ms to {:.0f}ms), will "
-                                "be clamped to 0ms",
-                                negative, least, most));
+        if (synced.success) moved = synced.events_affected;
+    }
+    // (only a sync that moved lines takes the delay away from mkvmerge)
+    if (moved > 0) {
+        item.frame_adjusted = true;
+        // a time before 0 cannot be written: such a line is put at 0
+        int64_t negative = 0;
+        double least = 0, most = 0;
+        for (const subtitles::Event &event : data.events) {
+            if (event.start_ms >= 0 || event.is_comment) continue;
+            least = negative ? std::min(least, event.start_ms) : event.start_ms;
+            most = negative ? std::max(most, event.start_ms) : event.start_ms;
+            ++negative;
         }
+        if (negative)
+            say(std::format("[Sync] Warning: {} event(s) have negative timestamps ({:.0f}ms to {:.0f}ms), will be "
+                            "clamped to 0ms",
+                            negative, least, most));
     }
 
     // ---- 3b: lines that outlast the video cut (when that is set), and the lines' ends held against the
@@ -397,12 +468,23 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
             say(std::format("[DIAG]   Event {}: start={}ms end={}ms", i, num(data.events[i].start_ms),
                             num(data.events[i].end_ms)));
     }
-    if (const auto wrote = subtitles::write_file(data, output, rounding); !wrote) {
+    // (a track moved onto Source 1's frames is written with their grid: a time is rounded so that it stays on its
+    // frame)
+    subtitles::SurgicalStats rounded;
+    if (const auto wrote = subtitles::write_file(data, output, rounding, save_grid, &rounded); !wrote) {
         say("[SubtitleData] ERROR: Failed to save: " + wrote.error().text);
         return failed(wrote.error().text);
     }
     item.extracted_path = output;
     say(std::format("[SubtitleData] Saved successfully ({} events)", data.events.size()));
+    if (rounded.events_with_adjustments > 0) {
+        say(std::format("[FrameAudit] Corrected: {} timing points ({} events) via frame-aware rounding",
+                        rounded.points_different_from_floor, rounded.events_with_adjustments));
+        if (rounded.ends_coordinated > 0)
+            say(std::format("[FrameAudit] Coordinated: {} end times to preserve duration", rounded.ends_coordinated));
+        if (const auto audit = run.frame_audits.find(audit_name); audit != run.frame_audits.end())
+            audit->second.apply_correction_stats(rounded);
+    }
     if (const std::string wrote_as = ending(output); wrote_as == ".ass" || wrote_as == ".ssa") {
         // the file read back: are its first times what the rounding should have made of them?
         const std::vector<subtitles::RawTimes> saved = subtitles::read_raw_ass_timestamps(output, 3);
@@ -437,11 +519,136 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
     return {};
 }
 
+void Engine::frame_audit(JobRun &run, const subtitles::Data &data, const subtitles::FrameGrid *grid, double offset_ms,
+                         const std::string &job_name) {
+    // (sync_dispatcher._run_frame_audit_if_enabled: would writing the moved lines' times in centiseconds put a
+    // line on another frame? Counted and said; the frame-keeping rounding corrects it when the file is written.
+    // The report file of the debug setting is not written yet: with the reporting, part J9.)
+    if (!grid) {
+        say("[FrameAudit] Skipped: no frame grid for target (multi-source job onto VFR/MPEG-2/interlaced Source 1)");
+        return;
+    }
+    say("[FrameAudit] Running frame alignment audit...");
+    std::vector<std::string> lines;
+    subtitles::FrameAudit audit =
+        subtitles::run_frame_audit(data, *grid, settings_.get_text("subtitle.rounding"), offset_ms, job_name, &lines);
+    say_all(lines);
+    say_all(subtitles::frame_audit_summary(audit));
+    run.frame_audits[job_name] = std::move(audit);
+}
+
+void Engine::video_verified_pass(JobRun &run) {
+    // (video_verified/preprocessing.run_per_source_preprocessing)
+    const std::string &source1 = run.job->sources.front().path;
+    const std::string rule = "[VideoVerified] ═══════════════════════════════════════════════════════";
+    say(rule);
+    say("[VideoVerified] Video-to-Video Frame Alignment");
+    say(rule);
+    say(std::format("[VideoVerified] Reference: Source 1 ({})", py::path_name(source1)));
+
+    // the other sources that give subtitle rows (a file from outside counts for the source it is synced to)
+    std::vector<std::string> sources;
+    for (const mux::PlanItem &item : run.items) {
+        if (item.track.type != mux::TrackType::Subtitles) continue;
+        const std::optional<std::string> key =
+            item.track.source == "External" ? item.sync_to : std::optional(item.track.source);
+        if (!key || *key == "Source 1" || std::find(sources.begin(), sources.end(), *key) != sources.end()) continue;
+        sources.push_back(*key);
+    }
+    if (sources.empty()) {
+        say("[VideoVerified] No subtitle tracks from other sources, skipping");
+        return;
+    }
+    std::sort(sources.begin(), sources.end());
+    std::string all;
+    for (const std::string &key : sources) all += (all.empty() ? "" : ", ") + key;
+    say(std::format("[VideoVerified] Aligning: {} → Source 1", all));
+    run.source1_properties = media::detect_video_properties(source1, tool_path("ffprobe", true), mediainfo_path(),
+                                                            tool_log_options(), &cancel_);
+    if (cancel_.load()) return;
+
+    for (const std::string &key : sources) {
+        const auto source = std::find_if(run.job->sources.begin(), run.job->sources.end(),
+                                         [&](const jobs::Source &one) { return one.name == key; });
+        if (source == run.job->sources.end()) {
+            say(std::format("[VideoVerified] WARNING: No video file for {}, skipping", key));
+            continue;
+        }
+        say(std::format("\n[VideoVerified] ─── {} vs Source 1 ───", key));
+        double total_delay_ms = 0.0;
+        if (const auto raw = run.analysis.raw_delays.find(key); raw != run.analysis.raw_delays.end())
+            total_delay_ms = raw->second;
+        const double global_shift_ms = run.analysis.raw_global_shift_ms;
+        const media::VideoProperties props = media::detect_video_properties(
+            source->path, tool_path("ffprobe", true), mediainfo_path(), tool_log_options(), &cancel_);
+        if (cancel_.load()) return;
+        run.video_properties[key] = props;
+
+        JobRun::VideoVerified found;
+        found.original_delay_ms = found.corrected_delay_ms = total_delay_ms;
+        // the gate: MPEG-2 (a DVD: what it says of itself does not tell soft telecine, hard telecine and real
+        // interlacing apart) and interlaced video are not matched; the audio's delay stands
+        const std::string codec = props.codec_name.value_or("");
+        const bool mpeg2 = codec == "mpeg2video" || codec == "mpeg1video";
+        if (mpeg2 || props.content_type == "interlaced") {
+            const std::string why = mpeg2 ? "MPEG-2" : "interlaced";
+            say(std::format("[VideoVerified] {}: {} content detected (type={}, codec={})", key, why, props.content_type,
+                            codec));
+            say(std::format("[VideoVerified] {}: skipping frame matching, using audio correlation ({:+.1f}ms)", key,
+                            total_delay_ms));
+            found.details.reason = std::format("skipped-{}-content", why);
+            found.fallback = true;
+            run.video_verified[key] = std::move(found);
+            run.subtitle_delays_ms[key] = total_delay_ms;
+            continue;
+        }
+
+        VideoVerify work;
+        work.source = source->path;
+        work.target = source1;
+        work.index_folder = py::path_join(run.temp, "ffindex");
+        work.total_delay_ms = total_delay_ms;
+        work.global_shift_ms = global_shift_ms;
+        work.source_key = key;
+        std::error_code ignored;
+        fs::create_directories(work.index_folder, ignored);
+        VideoMatch match = match_videos(work);
+        if (cancel_.load()) return;
+        // (a pass that could not match gives the audio's delay back, and its reason says so)
+        found.corrected_delay_ms = match.match.final_offset_ms;
+        found.details.reason = match.match.reason;
+        found.details.pts_delta_frames = match.match.pts_delta_frames;
+        found.details.source_fps = match.match.source_fps;
+        found.details.target_fps = match.match.target_fps;
+        if (match.match.matched()) {
+            found.details.index_consensus_frames = match.match.index_consensus_frames;
+            found.details.video_offset_ms = match.match.video_offset_ms;
+            found.details.frame_offset = match.match.frame_offset;
+            for (const analysis::MatchPosition &place : match.match.positions)
+                found.details.compared_source_end =
+                    std::max(found.details.compared_source_end.value_or(0), place.src_start + place.total);
+        }
+        say(std::format("[VideoVerified] ✓ {} → Source 1: {:+.3f}ms (audio: {:+.3f}ms, delta: {:+.3f}ms)", key,
+                        found.corrected_delay_ms, total_delay_ms, found.corrected_delay_ms - total_delay_ms));
+        run.subtitle_delays_ms[key] = found.corrected_delay_ms;
+        found.match = std::move(match);
+        run.video_verified[key] = std::move(found);
+    }
+    say("\n" + rule);
+    say("[VideoVerified] Frame alignment complete");
+    say(rule + "\n");
+}
+
 Engine::StepEnd Engine::subtitle_step(JobRun &run) {
     const std::string &source1 = run.job->sources.front().path;
     const bool any = std::any_of(run.items.begin(), run.items.end(), [](const mux::PlanItem &item) {
         return item.track.type == mux::TrackType::Subtitles;
     });
+    // video-verified sync: every other source with subtitle rows is matched against Source 1's pictures first
+    if (settings_.get_text("subtitle.sync_mode") == "video-verified") {
+        video_verified_pass(run);
+        if (cancel_.load()) return StepEnd{Status::Cancelled, false, Msg::JobStopped, {}};
+    }
     // Source 1's video, looked at once: its length for the lines that outlast it, its frame rate for the grid
     std::optional<double> video_duration_ms;
     if (any) {

@@ -76,6 +76,12 @@ const std::vector<SettingDef> &table() {
          "Do not let mkvmerge write track statistics tags.", false},
         {"mux", "disable_header_compression", SettingKind::Bool, "true", 0, 0, {},
          "Turn off mkvmerge's header compression for every track (players handle it badly).", false},
+        {"subtitle", "sync_mode", SettingKind::Choice, "time-based", 0, 0, {"time-based", "video-verified"},
+         "How subtitle tracks of another source are moved. time-based: by the delay measured on the audio.\n"
+         "video-verified: by the delay measured on the pictures (the source's frames matched against Source 1's),\n"
+         "put into the lines, a line on a frame staying on its frame; the audio's delay where the pictures\n"
+         "cannot be matched (MPEG-2 or interlaced video).",
+         false},
         {"subtitle", "rounding", SettingKind::Choice, "floor", 0, 0, {"floor", "round", "ceil"},
          "How a subtitle time is rounded when a text track is written (ASS holds hundredths of a second):\n"
          "floor: down; round: to the nearest; ceil: up.",

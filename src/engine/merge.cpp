@@ -355,6 +355,7 @@ Engine::StepEnd Engine::plan_step(JobRun &run) {
     plan.delays.raw_source_delays_ms = run.analysis.raw_delays;
     plan.delays.global_shift = run.analysis.global_shift;
     plan.attachments = run.attachments;
+    plan.subtitle_delays_ms = run.subtitle_delays_ms; // (video-verified sync: a source's delay for its subtitles)
     mux::MuxSettings settings;
     settings.apply_dialog_norm_gain = settings_.get_bool("mux.apply_dialog_norm_gain");
     settings.disable_track_statistics_tags = settings_.get_bool("mux.disable_track_statistics_tags");

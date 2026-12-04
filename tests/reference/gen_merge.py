@@ -77,6 +77,11 @@ CASES = [
       {"options": [2, {"rescale": True, "size_multiplier": 1.5}]}, {"options": [3, {"convert_to_ass": True}]}, {"attachments": ["Source 1"]}, NO_CHAPTERS]),
     ("the delay put into the lines of the text tracks", [S1, S2], {"time_based_use_raw_values": True},
      [VIDEO, {"add": ["Source 2", 1]}, {"add": ["Source 1", 3]}, {"add": ["Source 2", 4]}, {"add": ["Source 1", 4]}, {"default": 3}, NO_CHAPTERS]),
+    ("video-verified: subtitles moved by what the pictures say, a frame more than the sound", [gen_job.P1, "p2_frame.mkv"],
+     {**gen_job.VERIFIED, "sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 1", 2]}, {"add": ["Source 1", 3]}, NO_CHAPTERS]),
+    ("video-verified: everything moved later", [gen_job.P1, gen_job.P2], gen_job.VERIFIED,
+     [VIDEO, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 1", 2]}, NO_CHAPTERS]),
     ("an AC-3 track with a broken frame: mkvmerge warns, and the job fails", [S1, "s2_damaged.mkv"], {"sync_mode": "allow_negative"},
      [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]}, NO_CHAPTERS]),
 ]

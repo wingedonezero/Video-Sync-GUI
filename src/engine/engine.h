@@ -478,9 +478,22 @@ class Engine {
     StepEnd extraction_step(JobRun &run);
     // audio_step.cpp: every audio track sent its way (into FLAC, cut in its codec, left as it is)
     StepEnd audio_step(JobRun &run);
+    // the measurement of video_verify: the first backend's pass, and a second backend's as a check on it when
+    // the settings name one (a stopped run is told by cancel_)
+    struct VideoMatch {
+        analysis::FrameMatchResult match;
+        std::optional<analysis::FrameMatchResult> cross_match;
+        std::optional<analysis::CrossCheck> cross_check;
+    };
+    VideoMatch match_videos(const VideoVerify &work);
     // subtitle_step.cpp: every subtitle row's way (passed on as it is, or a text track read, changed and written);
     // one text track's whole way; whether a row asks for nothing; Source 1's frame grid for a job
     StepEnd subtitle_step(JobRun &run);
+    // video-verified sync: every other source with subtitle rows matched against Source 1's pictures, once
+    void video_verified_pass(JobRun &run);
+    // the frame audit of a track whose lines were moved onto Source 1's frames
+    void frame_audit(JobRun &run, const subtitles::Data &data, const subtitles::FrameGrid *grid, double offset_ms,
+                     const std::string &job_name);
     Result<void> subtitle_track(JobRun &run, mux::PlanItem &item, std::optional<double> video_duration_ms);
     bool subtitle_row_passed_on(const mux::PlanItem &item) const;
     const subtitles::FrameGrid *source1_grid(JobRun &run, const subtitles::FrameClock *clock);

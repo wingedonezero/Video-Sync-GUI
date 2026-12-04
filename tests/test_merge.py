@@ -75,8 +75,8 @@ def gpu_if_needed(case: dict):
 
 
 def test_the_reference_is_whole():
-    assert len(CASES) == 13
-    assert [c["result"]["status"] for c in CASES].count("Merged") == 12
+    assert len(CASES) == 15
+    assert [c["result"]["status"] for c in CASES].count("Merged") == 14
     failed, = [c for c in CASES if c["result"]["status"] == "Failed"]
     # (mkvmerge ends with a warning for the broken AC-3 frame, and the Python job takes that for a failure)
     assert failed["result"]["error"] == "mkvmerge execution failed." and "output" not in failed
@@ -144,7 +144,8 @@ def test_a_job_that_asks_for_chapters_is_merged_without_them_and_says_so(media, 
 
 
 @pytest.mark.parametrize("option, settings, asked", [({"perform_ocr": True}, {}, "OCR"),
-                                                     ({}, {"time_based_use_raw_values": True}, "an image track's delay put into the track")])
+                                                     ({}, {"time_based_use_raw_values": True}, "an image track's delay put into the track"),
+                                                     ({}, {"subtitle_sync_mode": "video-verified"}, "an image track's delay put into the track")])
 def test_a_job_that_asks_for_subtitle_work_that_is_not_built_is_not_started(media, tmp_path, option, settings, asked):
     """A track read by OCR and an image track moved in the app are not built yet: rather than an output whose subtitles
     are not what was asked for, none."""

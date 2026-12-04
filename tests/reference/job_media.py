@@ -20,6 +20,12 @@ Three sources of one programme, as a job has them:
            AAC, MPEG audio, Opus, Vorbis, TrueHD, DTS, ALAC, and PCM of 24
            and of 32 bits (no floating-point PCM: mkvextract has no way to
            write it, so a job with such a track ends at its extraction)
+  p1.mkv   for video-verified sync, which matches pictures and leaves MPEG-2 alone: the same pictures as MPEG-4
+           (taken from an AVI, the one kind of MPEG-4 part 2 track mkvextract can write again), the sound, an ASS
+           and a SubRip track
+  p2.mkv   those pictures six frames later (250 ms at 24 frames a second) with the sound 250 ms later: pictures
+           and sound agree; an ASS track
+  p2_frame.mkv  the pictures seven frames later with the same sound: the pictures say one frame more than the sound
   s2_damaged.mkv  s2.mkv with one byte of its FLAC track changed (the track
            does not decode any more) and one of its AC-3 track (a frame
            does not start as a frame starts)
@@ -182,6 +188,14 @@ def build(folder: Path, ffmpeg: Path, mkvmerge: str = "mkvmerge") -> None:
     run(mkvmerge, "-q", "-o", folder / "s2_codecs.mkv", parts / "video.mkv", "--language", "0:eng", later,
         *[part for name in ("later.eac3", "later.aac", "later.mp2", "later.opus", "later.ogg", "later.thd", "later.dts", "later_alac.m4a", "later24.wav",
                             "later32.wav") for part in ("--language", "0:eng", parts / name)])
+    # pictures that are matched by video-verified sync: MPEG-4, as an AVI's track; and the same six and seven frames later
+    for name, front in (("film", 0), ("film_6_later", 6), ("film_7_later", 7)):
+        run(ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=d={SECONDS}:s=320x240:r=24", *(["-vf", f"tpad=start={front}"] if front else []),
+            "-c:v", "mpeg4", "-q:v", "4", "-an", parts / f"{name}.avi")
+    run(mkvmerge, "-q", "-o", folder / "p1.mkv", parts / "film.avi", "--language", "0:jpn", sounds / "one.wav", "--language", "0:eng", texts / "full.ass",
+        "--language", "0:fre", texts / "plain.srt")
+    run(mkvmerge, "-q", "-o", folder / "p2.mkv", parts / "film_6_later.avi", "--language", "0:eng", later, "--language", "0:eng", texts / "full.ass")
+    run(mkvmerge, "-q", "-o", folder / "p2_frame.mkv", parts / "film_7_later.avi", "--language", "0:eng", later, "--language", "0:eng", texts / "full.ass")
     # one byte inside the FLAC track changed (found by what stands around it in the FLAC file)
     flac, whole = (parts / "later.flac").read_bytes(), bytearray((folder / "s2.mkv").read_bytes())
     around = flac[len(flac) // 2:len(flac) // 2 + 24]
