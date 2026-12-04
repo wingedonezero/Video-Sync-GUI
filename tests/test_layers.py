@@ -48,7 +48,7 @@ LIBRARIES = {
     # subtitles drawn on a picture (the font libraries under it are named by no source of ours)
     "libass": (re.compile(r"^ass/"), {"media"}),
     "uchardet": (re.compile(r"^uchardet\.h$"), {"subtitles"}),
-    "expat": (re.compile(r"^expat\.h$"), {"ocr"}),
+    "expat": (re.compile(r"^expat\.h$"), {"base"}),
     "enchant": (re.compile(r"^enchant(\+\+)?\.h$"), {"ocr"}),
     "PCRE2": (re.compile(r"^pcre2\.h$"), {"ocr"}),
     "OpenCV": (re.compile(r"^opencv2/"), {"ocr"}),

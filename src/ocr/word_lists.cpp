@@ -6,8 +6,8 @@
 #include <json.hpp>
 
 #include "base/pytext.h"
+#include "base/xml.h"
 #include "ocr/text_files.h"
-#include "ocr/xml.h"
 
 namespace vsg::ocr {
 
@@ -121,7 +121,7 @@ std::unordered_set<std::string> load_se_xml_wordlist(const std::string &path, co
     const Result<XmlElement> root = read_xml_file(path);
     if (!root) {
         if (notes)
-            notes->push_back({LogLevel::Error, Msg::OcrXmlUnreadable,
+            notes->push_back({LogLevel::Error, Msg::XmlUnreadable,
                               std::format("[WordLists] Error loading {}: {}", path, root.error().text)});
         return words;
     }
@@ -138,7 +138,7 @@ std::pair<std::unordered_set<std::string>, std::unordered_set<std::string>> load
     const Result<XmlElement> root = read_xml_file(path);
     if (!root) {
         if (notes)
-            notes->push_back({LogLevel::Error, Msg::OcrXmlUnreadable,
+            notes->push_back({LogLevel::Error, Msg::XmlUnreadable,
                               std::format("[WordLists] Error loading {}: {}", path, root.error().text)});
         return {names, blacklist};
     }

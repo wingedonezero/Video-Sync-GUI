@@ -76,6 +76,16 @@ const std::vector<SettingDef> &table() {
          "Do not let mkvmerge write track statistics tags.", false},
         {"mux", "disable_header_compression", SettingKind::Bool, "true", 0, 0, {},
          "Turn off mkvmerge's header compression for every track (players handle it badly).", false},
+        {"chapters", "rename_chapters", SettingKind::Bool, "false", 0, 0, {},
+         "Name the output's chapters \"Chapter 01\", \"Chapter 02\", ... (each keeps its first name's language).", false},
+        {"chapters", "snap_chapters", SettingKind::Bool, "false", 0, 0, {},
+         "Move every chapter onto a keyframe of Source 1's video.", false},
+        {"chapters", "snap_mode", SettingKind::Choice, "previous", 0, 0, {"previous", "nearest"},
+         "Which keyframe a chapter is moved onto: the one before it, or the nearest.", false},
+        {"chapters", "snap_threshold_ms", SettingKind::Int, "250", 0, 100000, {},
+         "A chapter whose keyframe is further away than this (ms) is left where it is.", false},
+        {"chapters", "snap_starts_only", SettingKind::Bool, "true", 0, 0, {},
+         "Snap only the chapters' starts (their ends are set to the next start afterwards).", false},
         {"subtitle", "sync_mode", SettingKind::Choice, "time-based", 0, 0, {"time-based", "video-verified"},
          "How subtitle tracks of another source are moved. time-based: by the delay measured on the audio.\n"
          "video-verified: by the delay measured on the pictures (the source's frames matched against Source 1's),\n"

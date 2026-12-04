@@ -1,11 +1,12 @@
 # expat 2.11.0 (libs/expat): the XML parser, for Subtitle Edit's word and
-# replacement lists (.xml files). It is the parser Python's own XML reading
-# is built on, so a file reads here as it does in the Python app. Its four
-# library sources and the two that fetch random bytes on Linux are compiled
-# directly, into the ocr library. Its configuration header is written here
-# with what its configure finds on Linux (the one in the release's top
-# folder is the release machine's and is not used). src/ocr is the only
-# module that includes its header.
+# replacement lists (.xml files) and for chapter files. It is the parser
+# Python's own XML reading is built on, so a file reads here as it does in
+# the Python app. Its four library sources and the two that fetch random
+# bytes on Linux are compiled directly, into the base library. Its
+# configuration header is written here with what its configure finds on
+# Linux (the one in the release's top folder is the release machine's and is
+# not used). src/base is the only module that includes its header
+# (src/base/xml.cpp).
 
 EXPAT_SRC   := $(LIBS)/expat/lib
 EXPAT_GEN   := $(BUILD)/expat/gen

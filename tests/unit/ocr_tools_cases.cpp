@@ -1,4 +1,4 @@
-// `vsg-unit ocr-tools <cases.json>`: runs the XML reader (src/ocr/xml.h) and
+// `vsg-unit ocr-tools <cases.json>`: runs the XML reader (src/base/xml.h) and
 // the spell checker (src/ocr/spell.h) on tests/data/ocr_tools.json and prints
 // one JSON object: what each XML document read as, and what the machine's
 // enchant answered. tests/test_ocr_tools.py compares that with what Python's
@@ -11,12 +11,13 @@
 
 #include <json.hpp>
 
+#include "base/xml.h"
 #include "ocr/spell.h"
-#include "ocr/xml.h"
 
 namespace {
 
 using nlohmann::json;
+using namespace vsg;
 using namespace vsg::ocr;
 
 std::string unhex(const std::string &hex) {

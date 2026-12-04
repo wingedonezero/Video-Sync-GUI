@@ -8,7 +8,8 @@ and merged. The native run must
   * hand mkvmerge the same options;
   * give the same result (merged or failed, the delays, what was made FLAC and what was not);
   * leave an output file that comes apart into the same pieces: what mkvmerge lists of it (every track's properties,
-    the attachments, no chapters), every track's data taken out again byte for byte, the time of every block;
+    the attachments), its chapters as mkvextract writes them (their random ids set aside), every track's data taken
+    out again byte for byte, the time of every block;
   * leave nothing of its work folder, and in the output folder the output and the job's log.
 
 What is set aside in the comparison, beyond what tests/test_job.py sets aside: the native job's own word that the
@@ -75,8 +76,8 @@ def gpu_if_needed(case: dict):
 
 
 def test_the_reference_is_whole():
-    assert len(CASES) == 18
-    assert [c["result"]["status"] for c in CASES].count("Merged") == 17
+    assert len(CASES) == 22
+    assert [c["result"]["status"] for c in CASES].count("Merged") == 21
     failed, = [c for c in CASES if c["result"]["status"] == "Failed"]
     # (mkvmerge ends with a warning for the broken AC-3 frame, and the Python job takes that for a failure)
     assert failed["result"]["error"] == "mkvmerge execution failed." and "output" not in failed
@@ -87,7 +88,16 @@ def test_the_reference_is_whole():
         "S_TEXT/ASS", "S_TEXT/SSA", "S_TEXT/UTF8", "S_HDMV/PGS", "S_VOBSUB"}
     assert any(t["properties"]["minimum_timestamp"] for t in tracks) and any(t["properties"].get("track_name") for t in tracks)
     assert any(t["properties"]["forced_track"] for t in tracks) and any(c["output"]["attachments"] for c in CASES if "output" in c)
-    assert all(c["output"]["chapters"] == [] for c in CASES if "output" in c) and not any(c["work_folder_left"] for c in CASES)
+    assert not any(c["work_folder_left"] for c in CASES)
+    # chapters: none where the set-up says "None"; Source 1's (moved with everything else, snapped, renamed), another
+    # source's (moved by the sound's delay, by what its pictures say), Source 1's where the other source has none
+    with_chapters = [c for c in CASES if "output" in c and c["output"]["chapters"]]
+    assert len(with_chapters) == 4 and all(c["output"]["chapters"] == [{"num_entries": 3}] for c in with_chapters)
+    assert all(c["output"]["chapters"] == [] and c["chapter_source"] == "None" for c in CASES if "output" in c and c not in with_chapters)
+    starts = [re.findall(r"<ChapterTimeStart>([^<]+)<", c["output"]["chapters_xml"]) for c in with_chapters]
+    assert starts == [["00:00:00.250000000", "00:00:10.250000000", "00:00:25.250000000"], ["00:00:00.000000000", "00:00:12.250000000", "00:00:30.000000000"],
+                      ["00:00:00.000000000", "00:00:12.208333333", "00:00:29.958333333"], ["00:00:00.000000000", "00:00:10.010000000", "00:00:25.000000000"]]
+    assert "<ChapterString>Chapter 02</ChapterString>" in with_chapters[0]["output"]["chapters_xml"]
     assert any("--- mkvmerge options (pretty) ---" in line for c in CASES for line in c["log"])
 
 
@@ -117,7 +127,7 @@ def test_the_merge_goes_as_the_python_merge_goes(case, media, tmp_path):
     assert code == 0 and done["output"] == f"{done['folder']}/{want_result['name']}" and want_result["output"] == "{OUT}/" + want_result["name"]
     for name in ("flac_conversions", "flac_conversion_skips", "flac_conversion_failures"):
         assert done[name] == want_result[name], name
-    # (said by every merged job until they are built: the final audit; chapters only where some were asked for)
+    # (said by every merged job until it is built: the final audit)
     assert [e["code"] for e in events if e["event"] == "log" and e["level"] == "warning" and e["code"] == STEP_NOT_BUILT] == [STEP_NOT_BUILT]
 
     # mkvmerge's options
@@ -130,17 +140,31 @@ def test_the_merge_goes_as_the_python_merge_goes(case, media, tmp_path):
     assert job_media.output_facts(Path(done["output"]), tmp_path / "apart") == case["output"]
 
 
-def test_a_job_that_asks_for_chapters_is_merged_without_them_and_says_so(media, tmp_path):
-    """Chapters are not built yet: the Python job would put Source 1's into the output."""
+def test_a_job_takes_source_1s_chapters_unless_its_set_up_says_otherwise(media, tmp_path):
     sources = [str(media / "s1.mkv")]
     set_up([{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}], sources, media, tmp_path)
     code, events = vsg(tmp_path, "merge", *sources)
     done = next(e for e in events if e["event"] == "job_finished")
-    warned = [e["text"] for e in events if e["event"] == "log" and e["code"] == STEP_NOT_BUILT]
-    assert code == 0 and done["status"] == "Merged" and len(warned) == 2 and warned[0].startswith("[Chapters] Chapters are not built in this app yet")
-    assert done["notes"] == ["no chapters in the output: chapters are not built yet", "the output was not checked: the final audit is not built yet"]
+    plan, = [e for e in events if e["event"] == "job_plan"]
+    assert code == 0 and done["status"] == "Merged" and done["notes"] == ["the output was not checked: the final audit is not built yet"]
+    assert plan["chapter_source"] == {"requested": "Source 1", "used": "Source 1", "reason": ""} and plan["chapters_xml"].endswith("/s1_chapters_modified.xml")
     facts = job_media.output_facts(Path(done["output"]), tmp_path / "apart")
-    assert facts["chapters"] == [] and [t["type"] for t in facts["tracks"]] == ["video", "audio"]
+    assert facts["chapters"] == [{"num_entries": 3}] and [t["type"] for t in facts["tracks"]] == ["video", "audio"]
+    assert re.findall(r"<ChapterString>([^<]+)<", facts["chapters_xml"]) == ["Opening", "Part A", "Part B"]
+
+
+@needs_gpu
+def test_chapters_of_another_source_than_the_one_asked_for_are_a_note_on_the_job(media, tmp_path):
+    """The Python job keeps this for its batch report; here it is one of the job's notes and is in the plan."""
+    case = next(c for c in CASES if c["name"] == "another source's chapters, and it has none: Source 1's")
+    sources = [str(media / file) for file in case["files"]]
+    set_up(case["steps"], sources, media, tmp_path)
+    code, events = vsg(tmp_path, "merge", *sources, settings=case["settings"])
+    done = next(e for e in events if e["event"] == "job_finished")
+    plan, = [e for e in events if e["event"] == "job_plan"]
+    assert code == 0 and done["status"] == "Merged"
+    assert done["notes"][0] == "chapters: those of Source 2 were asked for, those of Source 1 are used (donor 'Source 2' has no chapters)"
+    assert plan["chapter_source"] == {"requested": "Source 2", "used": "Source 1", "reason": "donor 'Source 2' has no chapters"}
 
 
 def test_the_output_never_replaces_one_of_the_jobs_own_sources(media, tmp_path):

@@ -114,8 +114,8 @@ commands:
                              the app (a job that asks for either is not started), chapters,
                              the final audit.
                              --stop-after <step> ends every job after that step (extract,
-                             audio, subtitles, attachments, plan) and keeps its work folder, so
-                             that what the step left can be looked at
+                             audio, subtitles, chapters, attachments, plan) and keeps its work
+                             folder, so that what the step left can be looked at
   extract <file> <folder>    extract tracks into a folder (--role, --tracks)
   attachments <file> <folder>
                              extract the font attachments into a folder (--role)
@@ -1107,6 +1107,11 @@ json to_json(const vsg::EventJobPlan &e) {
             {"passthrough_warnings", e.passthrough_warnings},
             {"attachments", e.attachments},
             {"tokens", e.tokens},
+            {"chapters_xml", e.chapters_xml ? json(*e.chapters_xml) : json(nullptr)},
+            {"chapter_source",
+             {{"requested", e.chapter_source_requested},
+              {"used", e.chapter_source_used},
+              {"reason", e.chapter_source_reason}}},
             {"entry", e.entry},
             {"job", e.job},
             {"name", e.name},

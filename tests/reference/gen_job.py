@@ -60,9 +60,12 @@ from vsg_qt.job_queue_dialog.logic import JobQueueLogic  # noqa: E402
 WORK = ROOT / "build" / "reference-work" / "job"
 MEDIA = WORK / "media"
 # The step the reference stops before: everything before it has run. It moves on as the native steps are built.
-STOP_BEFORE = "ChaptersStep"
+STOP_BEFORE = "AttachmentsStep"
 # ... but for these (none since the subtitle step is whole): a job with a row a native step cannot do yet
 STOP_EARLY: dict = {}
+# Whose chapters a job takes, written into what the queue hands the job (the set-up window does not offer a source
+# whose video it refuses, or one the job has not)
+CHAPTER_SOURCE = {"another source's chapters asked for, its pictures MPEG-2": "Source 2", "chapters of a source the job has not": "Source 9"}
 # OCR: the rules and word lists, the fonts folder, and (in OcrStandIn) answers in the model's place
 OCR_FOLDER = ROOT / "tests" / "data" / "ocr_fixups" / "rules"
 FONTS = ROOT / "tests" / "data" / "fonts" / "find"
@@ -190,6 +193,26 @@ CASES = [
      [VIDEO, {"add": ["Source 2", 3]}, {"add": ["Source 2", 4]}, {"options": [1, {"perform_ocr": True}]}], [], True),
     ("video-verified, MPEG-2 pictures: image tracks keep the sound's delay", [S1, S2], {**VERIFIED, "sync_mode": "allow_negative"},
      [VIDEO, {"add": ["Source 2", 6]}, {"add": ["Source 2", 7]}], [], True),
+    # ---- chapters (every job above that has not said otherwise takes Source 1's) ----
+    ("chapters snapped to the keyframe before and renamed", [S1], {"snap_chapters": True, "rename_chapters": True}, [VIDEO, {"add": ["Source 1", 1]}], [], True),
+    ("chapters snapped to the nearest keyframe, ends too, everything moved later", [S1, S2],
+     {"snap_chapters": True, "snap_mode": "nearest", "snap_starts_only": False, "snap_threshold_ms": 5},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 1]}], [], True),
+    ("no chapters asked for", [S1], {}, [VIDEO, {"add": ["Source 1", 1]}, {"chapters": "None"}], [], True),
+    ("another source's chapters, by the sound's delay", [P1, P2], {"sync_mode": "allow_negative", "snap_chapters": True},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 1]}, {"chapters": "Source 2"}], [], True),
+    ("another source's chapters, that source the later one: its first chapter stays at the start", [P2, P1], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 1]}, {"chapters": "Source 2"}], [], True),
+    ("another source's chapters, everything moved later", [P1, P2], {"rename_chapters": True},
+     [VIDEO, {"add": ["Source 2", 1]}, {"chapters": "Source 2"}], [], True),
+    ("another source's chapters, by its pictures as measured for its subtitles", [P1, "p2_frame.mkv"], {**VERIFIED, "sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 2]}, {"chapters": "Source 2"}], [], True),
+    ("another source's chapters, its pictures measured for the chapters alone", [P1, "p2_frame.mkv"], {**VERIFIED, "sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"chapters": "Source 2"}], [], True),
+    ("another source's chapters, and it has none", [P1, "p2_bare.mkv"], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"chapters": "Source 2"}], [], True),
+    ("another source's chapters asked for, its pictures MPEG-2", [S1, S2], {"sync_mode": "allow_negative"}, [VIDEO, {"add": ["Source 1", 1]}], [], True),
+    ("chapters of a source the job has not", [S1], {}, [VIDEO, {"add": ["Source 1", 1]}], [], True),
 ]
 
 
@@ -342,6 +365,7 @@ def main() -> None:
             continue
         sources, steps, saved, manual_layout, attachment_sources, source_settings, chapter_source = driver.set_up(name, files, steps, by_hand, has_layout,
                                                                                                                  ROW_EDITS.get(name))
+        chapter_source = CHAPTER_SOURCE.get(name, chapter_source)
         settings = settings_with(changed)
         stop_before = STOP_EARLY.get(name, STOP_BEFORE)
         for step, its_own in real.items():
@@ -383,6 +407,8 @@ def main() -> None:
             case["layout_after"] = json.loads(neutral(json.dumps(ctx.manual_layout)))
             case["items"] = [item_of(item, temp) for item in ctx.extracted_items]
             case["global_shift_is_required"] = ctx.global_shift_is_required
+            case["chapters_xml"] = neutral(str(ctx.chapters_xml), temp) if ctx.chapters_xml else None
+            case["chapter_source_outcome"] = ctx.chapter_source_outcome
             case["audio"] = {"results": [outcome_of(result, temp) for result in ctx.audio_processing_results],
                              "flac_conversions": ctx.flac_conversions, "flac_conversion_skips": ctx.flac_conversion_skips,
                              "flac_conversion_failures": [neutral(entry, temp) for entry in ctx.flac_conversion_failures],

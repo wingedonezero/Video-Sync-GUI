@@ -51,11 +51,11 @@ $(ENCODING_TABLES): $(ENCODING_GEN) $(wildcard $(LIBS)/encoding/*)
 	@mkdir -p $(dir $@)
 	$(ENCODING_GEN) $(LIBS)/encoding $@
 
-base_EXTRA := $(BUILD)/base/tomlc17.o $(COREMATH_OBJS)
+base_EXTRA := $(BUILD)/base/tomlc17.o $(COREMATH_OBJS) $(EXPAT_OBJS)
 $(BUILD)/base/tomlc17.o: $(LIBS)/tomlc17/tomlc17.c
 	@mkdir -p $(dir $@)
 	$(CC) $(LIB_CFLAGS) -std=c17 -c $< -o $@
-$(eval $(call our_module,base,-isystem $(LIBS)/tomlc17 $(JSON_INC) -I$(BUILD)/gen,$(ENCODING_TABLES)))
+$(eval $(call our_module,base,-isystem $(LIBS)/tomlc17 $(JSON_INC) $(EXPAT_INC) -I$(BUILD)/gen,$(ENCODING_TABLES)))
 
 # ---- media ----
 media_EXTRA := $(FFMS2_OBJS) $(ZIMG_OBJS)
@@ -81,8 +81,8 @@ ENCHANT_LINK := $(shell pkg-config --libs enchant-2 2>/dev/null)
 ifeq ($(ENCHANT_LINK),)
 $(error enchant-2 was not found by pkg-config: install its development files (Debian: libenchant-2-dev))
 endif
-ocr_EXTRA := $(PCRE2_OBJS) $(EXPAT_OBJS)
-$(eval $(call our_module,ocr,$(JSON_INC) $(PCRE2_INC) $(EXPAT_INC) $(ENCHANT_INC) $(OPENCV_INC) -isystem $(ZLIB_SRC),$(PCRE2_HEADERS) $(BUILD)/opencv/.installed))
+ocr_EXTRA := $(PCRE2_OBJS)
+$(eval $(call our_module,ocr,$(JSON_INC) $(PCRE2_INC) $(ENCHANT_INC) $(OPENCV_INC) -isystem $(ZLIB_SRC),$(PCRE2_HEADERS) $(BUILD)/opencv/.installed))
 
 # ---- mux ----
 $(eval $(call our_module,mux,$(JSON_INC),))

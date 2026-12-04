@@ -1,5 +1,5 @@
 """Two tools of the OCR module against Python's own: the XML reader
-(src/ocr/xml.h, on expat) against xml.etree.ElementTree, and the spell
+(src/base/xml.h, on expat) against xml.etree.ElementTree, and the spell
 checker (src/ocr/spell.h, on the host's enchant) against pyenchant. The
 reference is tests/data/ocr_tools.json (tests/reference/gen_ocr_tools.py).
 

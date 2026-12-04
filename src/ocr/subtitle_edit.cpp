@@ -7,8 +7,8 @@
 #include <json.hpp>
 
 #include "base/pytext.h"
+#include "base/xml.h"
 #include "ocr/text_files.h"
-#include "ocr/xml.h"
 
 namespace vsg::ocr {
 
@@ -28,13 +28,13 @@ bool truth(const json &value) {
 std::optional<XmlElement> open_list(const std::string &path, const char *what, Notes *notes) {
     if (!file_exists(path)) {
         if (notes)
-            notes->push_back({LogLevel::Warning, Msg::OcrXmlUnreadable, std::format("{} not found: {}", what, path)});
+            notes->push_back({LogLevel::Warning, Msg::XmlUnreadable, std::format("{} not found: {}", what, path)});
         return std::nullopt;
     }
     Result<XmlElement> root = read_xml_file(path);
     if (!root) {
         if (notes)
-            notes->push_back({LogLevel::Error, Msg::OcrXmlUnreadable,
+            notes->push_back({LogLevel::Error, Msg::XmlUnreadable,
                               std::format("XML parse error in {}: {}", path, root.error().text)});
         return std::nullopt;
     }

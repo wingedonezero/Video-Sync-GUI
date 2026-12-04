@@ -26,6 +26,8 @@ Three sources of one programme, as a job has them:
   p2.mkv   those pictures six frames later (250 ms at 24 frames a second) with the sound 250 ms later: pictures
            and sound agree; an ASS track, a Blu-ray image track and a DVD one
   p2_frame.mkv  the pictures seven frames later with the same sound: the pictures say one frame more than the sound
+  p2_bare.mkv   p2's pictures and sound, and nothing else: no chapters
+p1 has Source 1's chapters, p2 and p2_frame chapters of their own.
   s2_damaged.mkv  s2.mkv with one byte of its FLAC track changed (the track
            does not decode any more) and one of its AC-3 track (a frame
            does not start as a frame starts)
@@ -64,12 +66,27 @@ CHAPTER02NAME=Part A
 CHAPTER03=00:00:25.000
 CHAPTER03NAME=Part B
 """
+# another source's chapters: its own names and places (its pictures come six or seven frames after Source 1's)
+OTHER_CHAPTERS = """CHAPTER01=00:00:00.000
+CHAPTER01NAME=Start
+CHAPTER02=00:00:12.500
+CHAPTER02NAME=Scene
+CHAPTER03=00:00:30.250
+CHAPTER03NAME=Credits
+"""
+
+
+def without_chapter_ids(xml: bytes) -> bytes:
+    """A chapter file without its unique ids: mkvmerge draws them when the made sources are muxed, anew at every build."""
+    return re.sub(rb"<(ChapterUID|EditionUID)>\d+</", rb"<\1>0</", xml)
 
 
 def file_sum(path: Path) -> list:
     """A file's size and SHA-256. An Ogg file (Opus, Vorbis) without its stream's serial number: mkvextract draws a
     new one at every run, and every page's checksum goes with it; all else in the file is held."""
     data = path.read_bytes()
+    if path.name.endswith("_chapters_modified.xml"):
+        data = without_chapter_ids(data)
     if path.name.startswith("subtitle_data_track_") and path.suffix == ".json":
         # (everything a track holds, written by the subtitle step: with the work folder the track was read from, and
         # each operation with the time of day it was made)
@@ -105,7 +122,9 @@ def output_facts(path: Path, work: Path, mkvmerge: str = "mkvmerge", mkvextract:
 
     info = json.loads(said(mkvmerge, "-J", path))
     facts = {"container": lasting(info["container"]["properties"]), "tracks": [], "attachments": [],
-             "chapters": info.get("chapters", []), "global_tags": info.get("global_tags", []), "track_tags": info.get("track_tags", [])}
+             "chapters": info.get("chapters", []), "global_tags": info.get("global_tags", []), "track_tags": info.get("track_tags", []),
+             # the chapters as mkvextract prints them (without the unique ids, drawn anew at every build of the sources)
+             "chapters_xml": without_chapter_ids(said(mkvextract, path, "chapters", "-").encode("utf-8")).decode("utf-8")}
     for track in info["tracks"]:
         data, times = work / f"track_{track['id']}.bin", work / f"track_{track['id']}.times"
         said(mkvextract, path, "tracks", f"{track['id']}:{data}")
@@ -164,6 +183,7 @@ def build(folder: Path, ffmpeg: Path, mkvmerge: str = "mkvmerge") -> None:
     shutil.copy(DATA / "fonts" / "medium.ttf", parts / "Test Sans Medium.ttf")
     (parts / "notes.txt").write_text("not a font\n", encoding="utf-8")
     (parts / "chapters.txt").write_text(CHAPTERS, encoding="utf-8")
+    (parts / "other_chapters.txt").write_text(OTHER_CHAPTERS, encoding="utf-8")
 
     run(mkvmerge, "-q", "-o", folder / "s1.mkv", "--chapters", parts / "chapters.txt",
         parts / "video_wide.mkv",
@@ -192,11 +212,16 @@ def build(folder: Path, ffmpeg: Path, mkvmerge: str = "mkvmerge") -> None:
     for name, front in (("film", 0), ("film_6_later", 6), ("film_7_later", 7)):
         run(ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=d={SECONDS}:s=320x240:r=24", *(["-vf", f"tpad=start={front}"] if front else []),
             "-c:v", "mpeg4", "-q:v", "4", "-an", parts / f"{name}.avi")
-    run(mkvmerge, "-q", "-o", folder / "p1.mkv", parts / "film.avi", "--language", "0:jpn", sounds / "one.wav", "--language", "0:eng", texts / "full.ass",
+    run(mkvmerge, "-q", "-o", folder / "p1.mkv", "--chapters", parts / "chapters.txt", parts / "film.avi", "--language", "0:jpn", sounds / "one.wav", "--language", "0:eng", texts / "full.ass",
         "--language", "0:fre", texts / "plain.srt")
     for name, film in (("p2.mkv", "film_6_later.avi"), ("p2_frame.mkv", "film_7_later.avi")):
-        run(mkvmerge, "-q", "-o", folder / name, parts / film, "--language", "0:eng", later, "--language", "0:eng", texts / "full.ass",
-            "--language", "0:jpn", parts / "pgs_plain.sup", "--language", "0:eng", parts / "vob_text.idx")
+        run(mkvmerge, "-q", "-o", folder / name, "--chapters", parts / "other_chapters.txt", parts / film, "--language", "0:eng", later,
+            "--language", "0:eng", texts / "full.ass", "--language", "0:jpn", parts / "pgs_plain.sup", "--language", "0:eng", parts / "vob_text.idx")
+    run(mkvmerge, "-q", "-o", folder / "p2_bare.mkv", parts / "film_6_later.avi", "--language", "0:eng", later)
+    # these pictures are said to be progressive (an AVI's track says nothing of it, and a source whose pictures do
+    # not say so cannot give its chapters to another)
+    for name in ("p1.mkv", "p2.mkv", "p2_frame.mkv", "p2_bare.mkv"):
+        run("mkvpropedit", "-q", folder / name, "--edit", "track:v1", "--set", "interlaced=2")
     # one byte inside the FLAC track changed (found by what stands around it in the FLAC file)
     flac, whole = (parts / "later.flac").read_bytes(), bytearray((folder / "s2.mkv").read_bytes())
     around = flac[len(flac) // 2:len(flac) // 2 + 24]

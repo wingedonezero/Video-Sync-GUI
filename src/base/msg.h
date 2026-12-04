@@ -57,6 +57,8 @@ enum class Msg : int {
     MuxItemMissingPath = 500,
     MuxPlanUnreadable = 501,
     MuxPlanInvalid = 502,
+    ChaptersInvalid = 503, // a chapter file is no chapter file (no XML, a time that is no time): no chapters are used
+    ChaptersNotUsed = 504, // the chapters asked for are not the ones used (another source's refused, none found)
     ExtractNoStreamInfo = 510,
     ExtractFailed = 511,
     ExtractVerificationFailed = 512,
@@ -167,7 +169,7 @@ enum class Msg : int {
     BitmapShiftFailed =
         807, // an image subtitle track could not be moved by its delay (a time that no longer fits the format)
     // 850: OCR
-    OcrXmlUnreadable = 850,  // an XML word or rule list is no well-formed XML, or cannot be opened
+    XmlUnreadable = 850, // an XML file (a word or rule list, a chapter file) is no well-formed XML, or cannot be opened
     OcrListUnreadable = 851, // a word list, rule file or settings file of the OCR dictionaries cannot be read
     OcrSpellUnavailable =
         852, // the machine has no spell-check dictionary for the language: unknown words are not looked for

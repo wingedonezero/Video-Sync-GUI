@@ -75,7 +75,8 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              audio_step.cpp: every audio track sent its way;
              subtitle_step.cpp: every subtitle row's way (a text track
              read, changed and written, in both sync modes; an image
-             track read by OCR, or moved in the app); later: chapters,
+             track read by OCR, or moved in the app); chapters_step.cpp:
+             whose chapters the output gets and what moves them; later:
              the final audit), a job's set-up
              and its layout as commands, a subtitle
              row's track made ready for the style editor (an image track
@@ -135,13 +136,14 @@ src/ocr/     an image subtitle track into text: the OCR model's answer
              (pyregex), the OCR report and the debug folder (its pictures
              drawn with OpenCV, saved as PNG with zlib), a whole track
              turned into text (track: every subtitle read, fixed up,
-             recorded, made into a track), an XML file as a
-             tree (expat), the spell checker (the host's enchant):
-             the only module that includes PCRE2, expat, enchant, OpenCV
-             and zlib (the model runs in vsg-gpu; its answers come in as
-             functions)
+             recorded, made into a track), the spell checker (the
+             host's enchant): the only module that includes PCRE2,
+             enchant, OpenCV and zlib (the model runs in vsg-gpu; its
+             answers come in as functions)
 src/mux/     the merge plan, mkvmerge's options for it, extraction,
-             which source can give the output its chapters
+             which source can give the output its chapters, a chapter
+             file made ready for the output (moved, snapped to
+             keyframes, tidied up, renamed)
 src/jobs/    which files make a job (a file: one job; a folder: a batch,
              matched by file name), the order the queue shows them in, a
              job's layout (its id, its file, the check that two jobs'
@@ -163,7 +165,9 @@ src/base/    log (the app log apart from a job's log files), the folders
              the app keeps things in, errors, message numbers, settings,
              exact types, processes, the value a two-decimal number box
              holds (numbox),
-             file mapping, shared memory, Python's text rules (pytext: its
+             file mapping, shared memory, an XML file as a tree and a
+             tree written as XML (xml: the only file that includes
+             expat), Python's text rules (pytext: its
              digits, spaces, rounding, lower case, case folding, ...), Python's JSON
              layout (pyjson),
              text encodings (encoding: the Encoding Standard's decoders,
@@ -187,8 +191,8 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   only decides which module calls to make and in what order. If code could be
   run by the command line without a job, it belongs in a module.
 - **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg, ffms2, zimg and
-  libass only in `src/media`, uchardet only in `src/subtitles`, PCRE2, expat,
-  enchant, OpenCV and zlib only in `src/ocr`.**
+  libass only in `src/media`, uchardet only in `src/subtitles`, PCRE2,
+  enchant, OpenCV and zlib only in `src/ocr`, expat only in `src/base`.**
 - **Front ends never reach past the engine.** New behaviour is an engine call
   plus events; both front ends then get it.
 - **`src/gpu` uses only header-only files of `src/base`** (it is built apart,

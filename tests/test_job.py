@@ -44,10 +44,11 @@ REFERENCE = json.loads((ROOT / "tests" / "data" / "job.json").read_text(encoding
 CASES = REFERENCE["cases"]
 # the last step the reference ran, by the step it was stopped before (a job with a row the native subtitle step cannot
 # do yet is stopped a step earlier than the rest)
-STEPS = {"AudioProcessingStep": "extract", "SubtitlesStep": "audio", "ChaptersStep": "subtitles"}
+STEPS = {"AudioProcessingStep": "extract", "SubtitlesStep": "audio", "ChaptersStep": "subtitles", "AttachmentsStep": "chapters"}
 STEP = STEPS[REFERENCE["stop_before"]]
 # (the Python job says the next one before it starts it)
-NEXT_PHASE = {"extract": "--- Audio Processing Phase ---", "audio": "--- Subtitle Processing Phase ---", "subtitles": "--- Chapters Phase ---"}
+NEXT_PHASE = {"extract": "--- Audio Processing Phase ---", "audio": "--- Subtitle Processing Phase ---", "subtitles": "--- Chapters Phase ---",
+              "chapters": "--- Attachments Phase ---"}
 OWN_PROCESS = "[Correlation] Running dense correlation in subprocess (GPU isolation)..."
 # the Python names of the settings the cases change
 SETTINGS = {"sync_mode": "analysis.sync_mode", "apply_dialog_norm_gain": "mux.apply_dialog_norm_gain",
@@ -56,7 +57,9 @@ SETTINGS = {"sync_mode": "analysis.sync_mode", "apply_dialog_norm_gain": "mux.ap
             "subtitle_rounding": "subtitle.rounding", "subtitle_clamp_to_video_end": "subtitle.clamp_to_video_end",
             "subtitle_sync_mode": "subtitle.sync_mode", "video_verified_backend": "video_verified.backend",
             # (the pictures are always described by the GPU worker here: there is nothing to set)
-            "video_verified_run_in_subprocess": None, "ocr_font_name": "ocr.font_name", "ocr_debug_output": "ocr.debug_output"}
+            "video_verified_run_in_subprocess": None, "ocr_font_name": "ocr.font_name", "ocr_debug_output": "ocr.debug_output",
+            "snap_chapters": "chapters.snap_chapters", "snap_mode": "chapters.snap_mode", "snap_threshold_ms": "chapters.snap_threshold_ms",
+            "snap_starts_only": "chapters.snap_starts_only", "rename_chapters": "chapters.rename_chapters"}
 OCR_FOLDER, FONTS = ROOT / "tests" / "data" / "ocr_fixups" / "rules", ROOT / "tests" / "data" / "fonts" / "find"
 NO_LAYOUT, STEP_FAILED, ROW_LEFT_OUT = 565, 566, 568
 FLAC_KEPT, CUT_KEPT, ROUTE_CAVEAT = 607, 608, 609
@@ -133,7 +136,8 @@ def set_up(case: dict, media: Path, work: Path) -> list[str]:
     # the same blueprint on both sides: the rows the Python window made are the rows this set-up made
     want = [row for row in case["manual_layout"] if row not in case["by_hand"]]
     assert [[row.get(f) for f in ROW_FIELDS] for row in rows] == [[row.get(f) for f in ROW_FIELDS] for row in want]
-    if case["by_hand"] or case.get("row_edits"):
+    by_hand_chapters = case["has_layout"] and case["saved_layout"].get("chapter_source", "Source 1") != case["chapter_source"]
+    if case["by_hand"] or case.get("row_edits") or by_hand_chapters:
         # rows no set-up window makes, and the style editor's records of a row, written into the layout's file
         file, = (work / "temp" / "job_layouts").glob("*.json")
         held = json.loads(file.read_text(encoding="utf-8"))
@@ -143,6 +147,8 @@ def set_up(case: dict, media: Path, work: Path) -> list[str]:
         for at, fields in case.get("row_edits", {}).items():
             row = next(r for r in held["enhanced_layout"] if r["user_order_index"] == int(at))
             row.update(json.loads(json.dumps(fields).replace("{MEDIA}", str(media))))
+        # (whose chapters, where the reference asked for a source the set-up window does not offer)
+        held["chapter_source"] = case["chapter_source"]
         file.write_text(json.dumps(held, ensure_ascii=False, indent=2), encoding="utf-8")
     return sources
 
@@ -179,8 +185,16 @@ def gpu_if_needed(case: dict):
 
 
 def test_the_reference_is_whole():
-    assert len(CASES) == 50 and REFERENCE["stop_before"] == "ChaptersStep"
-    assert all(c["stop_before"] == "ChaptersStep" for c in CASES)
+    assert len(CASES) == 61 and REFERENCE["stop_before"] == "AttachmentsStep"
+    assert all(c["stop_before"] == "AttachmentsStep" for c in CASES)
+    # chapters: Source 1's own (snapped, renamed, moved), another source's (by the sound, by its pictures, refused,
+    # without any), none
+    outcomes = [c["chapter_source_outcome"] for c in CASES if c.get("chapter_source_outcome")]
+    assert {(o["requested"], o["actual"]) for o in outcomes} == {("None", "None"), ("Source 2", "Source 2"), ("Source 2", "Source 1"), ("Source 9", "Source 1")}
+    for part in ("via audio correlation", "via video-verified (cached)", "via video-verified (chapter donor)", "is incompatible: donor is MPEG-2/DVD",
+                 "has no chapters. Falling back", "not present in this job's sources", "- Snapped 'Part A'", "- Renamed chapter 3", "No chapters found in source file",
+                 "[Chapters] Shifting all timestamps by +250ms.", "[Chapters] Pinning first-in-order chapter from 00:00:00.250.000.000"):
+        assert any(part in line for c in CASES for line in c["log"]), part
     ended = {c["name"]: c["error"] for c in CASES if c["error"]}
     assert ended == {"a track its file has not": "Extraction incomplete: Expected 3 tracks, got 2. Some tracks may have failed to extract.",
                      "no layout": "Manual layout required for merge.",
@@ -195,7 +209,7 @@ def test_the_reference_is_whole():
     assert any(item["container_delay_ms"] for c in CASES for item in c.get("items", [])) and any(c.get("delays", {}).get("global_shift_ms") for c in CASES)
     # the audio step: every way a track goes, every kind of cut, both ends, every list
     results = [r for c in CASES for r in c.get("audio", {}).get("results", [])]
-    assert len(results) == 94
+    assert len(results) == 108
     # image subtitle tracks: read by OCR (the original kept beside the text, the user's font put in, a font no one
     # has), and moved in the app (by the sound's delay, by whole frames, on Source 1's own frames)
     items = [item for c in CASES for item in c.get("items", [])]
@@ -262,6 +276,15 @@ def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
         assert item.pop("script_edits") is None  # (not the Python app's: no case has any)
     # (the style editor's records are held as the layout's file has them: a path in them is the test's own)
     assert mine == json.loads(json.dumps(case["items"]).replace(str(ROOT / "build" / "reference-work" / "job" / "media"), "{MEDIA}"))
+    # the chapters: the file made for mkvmerge (held with the work folder's files below), whose were asked for and
+    # whose are used
+    assert (neutral(plan["chapters_xml"], media, temp) if plan["chapters_xml"] else None) == case["chapters_xml"]
+    asked = case["chapter_source_outcome"]
+    if asked:
+        assert (plan["chapter_source"]["requested"], plan["chapter_source"]["used"], plan["chapter_source"]["reason"]) == \
+            (asked["requested"], asked["actual"], asked["reason"])
+    else:
+        assert plan["chapter_source"]["requested"] == plan["chapter_source"]["used"] == "Source 1"
     # every audio track's outcome, and the step's lists
     want_audio = case["audio"]
     assert json.loads(neutral(json.dumps(plan["audio_results"]), media, temp)) == want_audio["results"]

@@ -559,6 +559,27 @@ void Engine::frame_audit(JobRun &run, const subtitles::Data &data, const subtitl
     run.frame_audits[job_name] = std::move(audit);
 }
 
+Engine::JobRun::VideoVerified Engine::JobRun::verified_of(Engine::VideoMatch match, double original_ms) {
+    VideoVerified found;
+    found.original_delay_ms = original_ms;
+    // (a pass that could not match gives the audio's delay back, and its reason says so)
+    found.corrected_delay_ms = match.match.final_offset_ms;
+    found.details.reason = match.match.reason;
+    found.details.pts_delta_frames = match.match.pts_delta_frames;
+    found.details.source_fps = match.match.source_fps;
+    found.details.target_fps = match.match.target_fps;
+    if (match.match.matched()) {
+        found.details.index_consensus_frames = match.match.index_consensus_frames;
+        found.details.video_offset_ms = match.match.video_offset_ms;
+        found.details.frame_offset = match.match.frame_offset;
+        for (const analysis::MatchPosition &place : match.match.positions)
+            found.details.compared_source_end =
+                std::max(found.details.compared_source_end.value_or(0), place.src_start + place.total);
+    }
+    found.match = std::move(match);
+    return found;
+}
+
 void Engine::video_verified_pass(JobRun &run) {
     // (video_verified/preprocessing.run_per_source_preprocessing)
     const std::string &source1 = run.job->sources.front().path;
@@ -636,24 +657,10 @@ void Engine::video_verified_pass(JobRun &run) {
         fs::create_directories(work.index_folder, ignored);
         VideoMatch match = match_videos(work);
         if (cancel_.load()) return;
-        // (a pass that could not match gives the audio's delay back, and its reason says so)
-        found.corrected_delay_ms = match.match.final_offset_ms;
-        found.details.reason = match.match.reason;
-        found.details.pts_delta_frames = match.match.pts_delta_frames;
-        found.details.source_fps = match.match.source_fps;
-        found.details.target_fps = match.match.target_fps;
-        if (match.match.matched()) {
-            found.details.index_consensus_frames = match.match.index_consensus_frames;
-            found.details.video_offset_ms = match.match.video_offset_ms;
-            found.details.frame_offset = match.match.frame_offset;
-            for (const analysis::MatchPosition &place : match.match.positions)
-                found.details.compared_source_end =
-                    std::max(found.details.compared_source_end.value_or(0), place.src_start + place.total);
-        }
+        found = JobRun::verified_of(std::move(match), total_delay_ms);
         say(std::format("[VideoVerified] ✓ {} → Source 1: {:+.3f}ms (audio: {:+.3f}ms, delta: {:+.3f}ms)", key,
                         found.corrected_delay_ms, total_delay_ms, found.corrected_delay_ms - total_delay_ms));
         run.subtitle_delays_ms[key] = found.corrected_delay_ms;
-        found.match = std::move(match);
         run.video_verified[key] = std::move(found);
     }
     say("\n" + rule);

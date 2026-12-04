@@ -1,4 +1,4 @@
-#include "ocr/xml.h"
+#include "base/xml.h"
 
 #include <format>
 
@@ -6,7 +6,7 @@
 
 #include "base/file_map.h"
 
-namespace vsg::ocr {
+namespace vsg {
 
 namespace {
 
@@ -19,6 +19,7 @@ struct Builder {
     XmlElement root;
     bool have_root = false;
     std::vector<XmlElement *> open;
+    std::vector<std::string> comments_before;
 };
 
 // With namespaces on, expat hands a name out as "uri}name"; ElementTree writes that "{uri}name".
@@ -56,6 +57,61 @@ void on_text(void *user, const XML_Char *text, int length) {
         builder.open.back()->text.append(text, static_cast<size_t>(length));
 }
 
+void on_comment(void *user, const XML_Char *text) {
+    auto &builder = *static_cast<Builder *>(user);
+    if (!builder.have_root) builder.comments_before.emplace_back(text);
+}
+
+void collect_mut(XmlElement &element, std::string_view tag, std::vector<XmlElement *> &out) {
+    if (element.tag == tag) out.push_back(&element);
+    for (XmlElement &child : element.children) collect_mut(child, tag, out);
+}
+
+// Text with the characters XML keeps for itself written as entities.
+std::string escaped(std::string_view text, bool attribute) {
+    std::string out;
+    for (const char c : text) {
+        if (c == '&')
+            out += "&amp;";
+        else if (c == '<')
+            out += "&lt;";
+        else if (c == '>')
+            out += "&gt;";
+        else if (attribute && c == '"')
+            out += "&quot;";
+        else
+            out += c;
+    }
+    return out;
+}
+
+bool blank(std::string_view text) {
+    return text.find_first_not_of(" \t\r\n") == std::string_view::npos;
+}
+
+void write_element(const XmlElement &element, int depth, bool indented, std::string &out) {
+    if (indented) out.append(static_cast<size_t>(depth) * 2, ' ');
+    out += "<" + element.tag;
+    for (const auto &[name, value] : element.attributes) out += " " + name + "=\"" + escaped(value, true) + "\"";
+    const bool has_text = !blank(element.text);
+    if (element.children.empty() && element.text.empty()) {
+        out += "/>";
+    } else if (element.children.empty()) {
+        out += ">" + escaped(element.text, false) + "</" + element.tag + ">";
+    } else if (has_text) {
+        // text and elements together: on one line, as they stand
+        out += ">" + escaped(element.text, false);
+        for (const XmlElement &child : element.children) write_element(child, 0, false, out);
+        out += "</" + element.tag + ">";
+    } else {
+        out += ">\n";
+        for (const XmlElement &child : element.children) write_element(child, depth + 1, true, out);
+        out.append(static_cast<size_t>(depth) * 2, ' ');
+        out += "</" + element.tag + ">";
+    }
+    if (indented) out += "\n";
+}
+
 void collect(const XmlElement &element, std::string_view tag, std::vector<const XmlElement *> &out) {
     if (element.tag == tag) out.push_back(&element);
     for (const XmlElement &child : element.children) collect(child, tag, out);
@@ -88,29 +144,55 @@ std::vector<const XmlElement *> XmlElement::iter(std::string_view name) const {
     return out;
 }
 
+XmlElement *XmlElement::find(std::string_view name) {
+    for (XmlElement &child : children)
+        if (child.tag == name) return &child;
+    return nullptr;
+}
+
+std::vector<XmlElement *> XmlElement::iter(std::string_view name) {
+    std::vector<XmlElement *> out;
+    collect_mut(*this, name, out);
+    return out;
+}
+
 Result<XmlElement> parse_xml(std::string_view bytes) {
+    auto document = parse_xml_document(bytes);
+    if (!document) return std::unexpected(document.error());
+    return std::move(document->root);
+}
+
+std::string write_xml(const XmlDocument &document) {
+    std::string out = "<?xml version='1.0' encoding='UTF-8'?>\n";
+    for (const std::string &comment : document.comments_before) out += "<!--" + comment + "-->\n";
+    write_element(document.root, 0, true, out);
+    return out;
+}
+
+Result<XmlDocument> parse_xml_document(std::string_view bytes) {
     XML_Parser parser = XML_ParserCreateNS(nullptr, '}');
-    if (!parser) return fail(Msg::OcrXmlUnreadable, "the XML parser could not be made");
+    if (!parser) return fail(Msg::XmlUnreadable, "the XML parser could not be made");
     Builder builder;
     XML_SetUserData(parser, &builder);
     XML_SetElementHandler(parser, on_start, on_end);
     XML_SetCharacterDataHandler(parser, on_text);
+    XML_SetCommentHandler(parser, on_comment);
     const XML_Status status = XML_Parse(parser, bytes.data(), static_cast<int>(bytes.size()), /*isFinal=*/1);
     std::string fault;
     if (status != XML_STATUS_OK)
         fault = std::format("{}: line {}, column {}", XML_ErrorString(XML_GetErrorCode(parser)),
                             XML_GetCurrentLineNumber64(parser), XML_GetCurrentColumnNumber64(parser));
     XML_ParserFree(parser);
-    if (!fault.empty()) return fail(Msg::OcrXmlUnreadable, fault);
-    if (!builder.have_root) return fail(Msg::OcrXmlUnreadable, "no element found");
-    return std::move(builder.root);
+    if (!fault.empty()) return fail(Msg::XmlUnreadable, fault);
+    if (!builder.have_root) return fail(Msg::XmlUnreadable, "no element found");
+    return XmlDocument{std::move(builder.comments_before), std::move(builder.root)};
 }
 
 Result<XmlElement> read_xml_file(const std::string &path) {
     const Result<MappedFile> file = MappedFile::open(path);
-    if (!file) return fail(Msg::OcrXmlUnreadable, file.error().text);
+    if (!file) return fail(Msg::XmlUnreadable, file.error().text);
     const std::span<const uint8_t> bytes = file->bytes();
     return parse_xml(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()));
 }
 
-} // namespace vsg::ocr
+} // namespace vsg

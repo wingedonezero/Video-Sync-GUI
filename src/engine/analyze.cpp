@@ -437,17 +437,18 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     say("[Validation] Subtitle processing phase validated successfully.");
     if (last("subtitles")) return done;
 
-    // ---- chapters: not built yet. The output has none, which is said unless none were asked for. ----
+    // ---- the chapters (chapters_step.cpp): never the end of a job ----
     say("--- Chapters Phase ---");
-    if (run.chapter_source == "None") {
-        say("[Chapters] chapter_source = None — skipping chapters entirely.");
-    } else {
-        log_msg(Msg::JobStepNotBuilt, LogLevel::Warning,
-                "[Chapters] Chapters are not built in this app yet: the output has none (asked for: those of {}).",
-                run.chapter_source);
-        done.notes.push_back("no chapters in the output: chapters are not built yet");
+    chapters_step(run);
+    if (cancel_.load()) {
+        if (ended(StepEnd{Status::Cancelled, false, Msg::JobStopped, {}}, "Chapters")) return done;
     }
     say("[Validation] Chapters phase completed.");
+    if (run.chapter_outcome.fallback())
+        done.notes.push_back(std::format("chapters: those of {} were asked for, those of {} are used ({})",
+                                         run.chapter_outcome.requested, run.chapter_outcome.actual,
+                                         run.chapter_outcome.reason));
+    if (last("chapters")) return done;
 
     say("--- Attachments Phase ---");
     send(EventProgress{"attachments", 0.60});

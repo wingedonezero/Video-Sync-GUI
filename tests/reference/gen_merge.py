@@ -16,10 +16,10 @@ worker runs it (JobPipeline.run_job with and_merge), and written down are
     and block times;
   * that nothing of the work folder is left.
 
-The cases stay inside what the native job does so far: no track read by OCR, no image track moved in the app, no
-chapters (the set-up says "None"). The final audit is not run: where the Python job runs it, the reference takes its
-look at the job (the options) and hands back "no issues". It moves on with the native steps, as STOP_BEFORE of
-gen_job.py does.
+The cases stay inside what the native job does so far. The final audit is not run: where the Python job runs it, the
+reference takes its look at the job (the options) and hands back "no issues". It moves on with the native steps, as
+STOP_BEFORE of gen_job.py does. Most cases say "None" for the chapters (they were written before the chapters step);
+the last ones take Source 1's or another source's.
 
 The correlation needs the GPU. It is run inside this process, held to 12 GiB, as gen_job.py does (imported here).
 
@@ -93,6 +93,15 @@ CASES = [
      [VIDEO, {"add": ["Source 3", 0]}, {"add": ["Source 2", 6]}, {"add": ["Source 2", 7]}, NO_CHAPTERS]),
     ("an AC-3 track with a broken frame: mkvmerge warns, and the job fails", [S1, "s2_damaged.mkv"], {"sync_mode": "allow_negative"},
      [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]}, NO_CHAPTERS]),
+    # ---- chapters ----
+    ("Source 1's chapters, snapped to keyframes and renamed, everything moved later", [S1, S2], {"snap_chapters": True, "rename_chapters": True},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 1]}]),
+    ("another source's chapters, moved by the sound's delay", [gen_job.P1, gen_job.P2], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 1]}, {"chapters": "Source 2"}]),
+    ("another source's chapters, moved by what its pictures say", [gen_job.P1, "p2_frame.mkv"], {**gen_job.VERIFIED, "sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 2]}, {"chapters": "Source 2"}]),
+    ("another source's chapters, and it has none: Source 1's", [gen_job.P1, "p2_bare.mkv"], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"chapters": "Source 2"}]),
 ]
 
 

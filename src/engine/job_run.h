@@ -100,6 +100,9 @@ struct Engine::JobRun {
         std::optional<Engine::VideoMatch> match; // the whole measurement, where one was made (for the final audit)
     };
     std::map<std::string, VideoVerified> video_verified;
+    // what a measurement on the pictures says of a source: its delay for the subtitles, the match's details
+    // (original_ms: the audio's delay the measurement started from)
+    static VideoVerified verified_of(Engine::VideoMatch match, double original_ms);
     std::map<std::string, double> subtitle_delays_ms;
     // every other source's video as it was looked at
     std::map<std::string, media::VideoProperties> video_properties;
@@ -122,6 +125,16 @@ struct Engine::JobRun {
     std::map<std::string, BitmapAudit> bitmap_audits;
     // an OCR'd track's debug folder, by track id (empty: none was written)
     std::map<int64_t, std::string> ocr_debug_dirs;
+    // ---- what the chapters step leaves ----
+    std::optional<std::string> chapters_xml; // the chapter file for mkvmerge; nothing: the output has no chapters
+    // whose chapters were asked for and whose were used (for the job's result and the final audit)
+    struct ChapterOutcome {
+        std::string requested = "Source 1", actual = "Source 1";
+        std::string reason;            // why the ones asked for were not used
+        std::optional<Ns> pinned_from; // another source's first chapter was put back at 0, from this time
+        bool fallback() const { return requested != actual; }
+    };
+    ChapterOutcome chapter_outcome;
     // ---- what the steps of the merge itself leave ----
     std::vector<std::string> attachments; // the files attached to the output (fonts), in order
     std::vector<std::string> tokens;      // mkvmerge's options, "--output <file>" first once the merge is run

@@ -511,6 +511,10 @@ class Engine {
     std::optional<subtitles::Data> ocr_row(JobRun &run, mux::PlanItem &item, std::vector<mux::PlanItem> &kept);
     // an image track (PGS, VobSub) moved by its delay in the app, and its audit
     void image_track(JobRun &run, mux::PlanItem &item, bool pgs);
+    // chapters_step.cpp: a source's chapters made ready for the output (never the end of a job); one source's
+    // chapter file worked on and written into the work folder, or nothing when it has none
+    void chapters_step(JobRun &run);
+    std::optional<std::string> chapter_file(JobRun &run, const std::string &from, const mux::ChapterWork &how);
     // merge.cpp: the fonts of the sources chosen for it taken out; the plan made mkvmerge's options, with the
     // check that every file they name is there; mkvmerge run and the output put in its place
     StepEnd attachments_step(JobRun &run);

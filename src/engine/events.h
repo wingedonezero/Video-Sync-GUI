@@ -34,6 +34,7 @@
 #include "media/tools.h"
 #include "media/track_list.h"
 #include "media/video_properties.h"
+#include "mux/chapters.h"
 #include "mux/extract.h"
 #include "mux/options.h"
 #include "subtitles/data.h"
@@ -231,6 +232,10 @@ struct EventJobPlan {
         passthrough_cut_failures, passthrough_warnings;
     // what the steps of the merge itself left (empty before them): the files attached, mkvmerge's options
     std::vector<std::string> attachments, tokens;
+    // what the chapters step left: the chapter file for mkvmerge (nothing: no chapters), whose chapters were
+    // asked for and whose are used, and why when they are not the same
+    std::optional<std::string> chapters_xml;
+    std::string chapter_source_requested, chapter_source_used, chapter_source_reason;
 };
 
 // A job of the queue begins.                                (JSON "job_started")
