@@ -35,6 +35,7 @@ struct FfprobeStream {
     std::optional<std::string> bit_rate;     // ffprobe prints it as text
     std::optional<std::string> color_transfer;
     std::optional<std::string> display_aspect_ratio; // "16:9"
+    std::optional<std::string> sample_aspect_ratio;  // "8:9"
     std::vector<std::string> side_data_types;
 };
 

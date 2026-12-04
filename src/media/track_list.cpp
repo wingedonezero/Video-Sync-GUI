@@ -151,6 +151,7 @@ Result<std::vector<FfprobeStream>> parse_ffprobe_streams(std::string_view json_t
         s.bit_rate = text(entry, "bit_rate");
         s.color_transfer = text(entry, "color_transfer");
         s.display_aspect_ratio = text(entry, "display_aspect_ratio");
+        s.sample_aspect_ratio = text(entry, "sample_aspect_ratio");
         if (auto side = entry.find("side_data_list"); side != entry.end() && side->is_array())
             for (const json &item : *side)
                 if (item.is_object())

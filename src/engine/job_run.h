@@ -17,7 +17,9 @@
 #include "base/types.h"
 #include "engine/engine.h"
 #include "jobs/layout.h"
+#include "media/video_properties.h"
 #include "mux/plan.h"
+#include "subtitles/duration_audit.h"
 #include "subtitles/frame_grid.h"
 
 namespace vsg {
@@ -75,6 +77,14 @@ struct Engine::JobRun {
     // was refused; and what is to be known of a track that went through
     std::vector<std::string> flac_conversion_skips, flac_conversion_failures, passthrough_cut_failures,
         passthrough_warnings;
+    // ---- what the subtitle step leaves ----
+    // Source 1's video as it was looked at (its length, its frame rate), once in a job
+    std::optional<media::VideoProperties> source1_properties;
+    // Source 1's timeline was looked at, and what it showed (for the final audit)
+    bool frame_grid_checked = false;
+    std::vector<subtitles::FrameGridNote> frame_grid_notes;
+    // every processed track's lines held against the video's end, by "<source>_t<id>" (for the final audit)
+    std::map<std::string, subtitles::DurationAudit> duration_audits;
     // ---- what the steps of the merge itself leave ----
     std::vector<std::string> attachments; // the files attached to the output (fonts), in order
     std::vector<std::string> tokens;      // mkvmerge's options, "--output <file>" first once the merge is run

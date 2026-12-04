@@ -16,7 +16,7 @@ worker runs it (JobPipeline.run_job with and_merge), and written down are
     and block times;
   * that nothing of the work folder is left.
 
-The cases stay inside what the native job does so far: no subtitle row that asks for more than to be passed on, no
+The cases stay inside what the native job does so far: no track read by OCR, no image track moved in the app, no
 chapters (the set-up says "None"). The final audit is not run: where the Python job runs it, the reference takes its
 look at the job (the options) and hands back "no issues". It moves on with the native steps, as STOP_BEFORE of
 gen_job.py does.
@@ -42,6 +42,10 @@ import vsg_core.pipeline as pipeline  # noqa: E402
 ROOT, WORK, MEDIA = gen_job.ROOT, gen_job.WORK, gen_job.MEDIA
 S1, S2, S3, CODECS, VIDEO = gen_job.S1, gen_job.S2, gen_job.S3, gen_job.CODECS, gen_job.VIDEO
 NO_CHAPTERS = {"chapters": "None"}
+# the style editor's records put on a row (gen_job.ROW_EDITS says how): by case, the row and its fields
+ROW_EDITS = {"subtitle rows worked on: restyled with a font of the user's, SubRip as ASS, a signs track": {
+    2: gen_job.ROW_EDITS["style changes, a font of the user's, Rescale and a bigger size"][2],
+    4: {"filter_config": {"filter_mode": "include", "filter_styles": ["Signs", "OP Romaji"], "forced_include": [0], "forced_exclude": []}}}}
 # name, the files of Source 1, 2, ..., settings that differ from the defaults (by the Python names), the set-up's steps
 CASES = [
     ("one file: pictures, sound, its font", [S1], {},
@@ -68,6 +72,11 @@ CASES = [
      [VIDEO, {"add": ["Source 2", 1]}, {"add": ["Source 1", 3]}, {"add": ["Source 2", 4]}, {"add": ["Source 2", 6]}, NO_CHAPTERS]),
     ("mkvmerge's options shown in the log", [S1], {"log_show_options_json": True, "log_show_options_pretty": True},
      [VIDEO, {"add": ["Source 1", 2]}, {"attachments": ["Source 1"]}, NO_CHAPTERS]),
+    ("subtitle rows worked on: restyled with a font of the user's, SubRip as ASS, a signs track", [S1, S2], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 4]}, {"add": ["Source 1", 4]}, {"signs": ["Source 2", 4]},
+      {"options": [2, {"rescale": True, "size_multiplier": 1.5}]}, {"options": [3, {"convert_to_ass": True}]}, {"attachments": ["Source 1"]}, NO_CHAPTERS]),
+    ("the delay put into the lines of the text tracks", [S1, S2], {"time_based_use_raw_values": True},
+     [VIDEO, {"add": ["Source 2", 1]}, {"add": ["Source 1", 3]}, {"add": ["Source 2", 4]}, {"add": ["Source 1", 4]}, {"default": 3}, NO_CHAPTERS]),
     ("an AC-3 track with a broken frame: mkvmerge warns, and the job fails", [S1, "s2_damaged.mkv"], {"sync_mode": "allow_negative"},
      [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]}, NO_CHAPTERS]),
 ]
@@ -93,7 +102,8 @@ def main() -> None:
     for number, (name, files, changed, steps) in enumerate(CASES):
         if only and not any(word in name for word in only):
             continue
-        sources, steps, saved, manual_layout, attachment_sources, source_settings, chapter_source = driver.set_up(name, files, steps, [], True)
+        sources, steps, saved, manual_layout, attachment_sources, source_settings, chapter_source = driver.set_up(name, files, steps, [], True,
+                                                                                                                 ROW_EDITS.get(name))
         settings = gen_job.settings_with(changed)
         out = WORK / "merged" / f"{number:02d}"
         shutil.rmtree(out, ignore_errors=True)
@@ -110,6 +120,7 @@ def main() -> None:
         say = lambda text: neutral(text, temp, out)  # noqa: E731
         case = {"name": name, "files": files, "settings": changed, "steps": json.loads(gen_job.neutral(json.dumps(steps))),
                 "saved_layout": json.loads(gen_job.neutral(json.dumps(saved))), "chapter_source": chapter_source, "attachment_sources": attachment_sources,
+                "row_edits": {str(row): fields for row, fields in ROW_EDITS.get(name, {}).items()},
                 "log": [say(line) for line in lines],
                 "result": {"status": result.status, "name": result.name, "output": say(result.output) if result.output else None, "error": say(result.error) if result.error else None,
                            "delays": result.delays, "flac_conversions": result.flac_conversions, "flac_conversion_skips": result.flac_conversion_skips,

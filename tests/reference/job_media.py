@@ -38,6 +38,7 @@ files against each other; output_facts(path, work) is a merged file taken apart 
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -63,6 +64,13 @@ def file_sum(path: Path) -> list:
     """A file's size and SHA-256. An Ogg file (Opus, Vorbis) without its stream's serial number: mkvextract draws a
     new one at every run, and every page's checksum goes with it; all else in the file is held."""
     data = path.read_bytes()
+    if path.name.startswith("subtitle_data_track_") and path.suffix == ".json":
+        # (everything a track holds, written by the subtitle step: with the work folder the track was read from, and
+        # each operation with the time of day it was made)
+        data = re.sub(rb'"timestamp": "[^"]*"', b'"timestamp": "T"', data)
+        data = re.sub(rb'"source_path": "[^"]*/([^"/]*)"', rb'"source_path": "\1"', data)
+        # (a signs track's copy is named by the Python job with an object's address, by the native job with a count)
+        data = re.sub(rb"_generated_\w+\.", b"_generated_N.", data)
     if data[:4] == b"OggS":
         held, at = bytearray(data), 0
         while held[at:at + 4] == b"OggS" and at + 27 <= len(held):

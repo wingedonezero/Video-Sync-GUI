@@ -478,6 +478,12 @@ class Engine {
     StepEnd extraction_step(JobRun &run);
     // audio_step.cpp: every audio track sent its way (into FLAC, cut in its codec, left as it is)
     StepEnd audio_step(JobRun &run);
+    // subtitle_step.cpp: every subtitle row's way (passed on as it is, or a text track read, changed and written);
+    // one text track's whole way; whether a row asks for nothing; Source 1's frame grid for a job
+    StepEnd subtitle_step(JobRun &run);
+    Result<void> subtitle_track(JobRun &run, mux::PlanItem &item, std::optional<double> video_duration_ms);
+    bool subtitle_row_passed_on(const mux::PlanItem &item) const;
+    const subtitles::FrameGrid *source1_grid(JobRun &run, const subtitles::FrameClock *clock);
     // merge.cpp: the fonts of the sources chosen for it taken out; the plan made mkvmerge's options, with the
     // check that every file they name is there; mkvmerge run and the output put in its place
     StepEnd attachments_step(JobRun &run);

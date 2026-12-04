@@ -76,6 +76,16 @@ const std::vector<SettingDef> &table() {
          "Do not let mkvmerge write track statistics tags.", false},
         {"mux", "disable_header_compression", SettingKind::Bool, "true", 0, 0, {},
          "Turn off mkvmerge's header compression for every track (players handle it badly).", false},
+        {"subtitle", "rounding", SettingKind::Choice, "floor", 0, 0, {"floor", "round", "ceil"},
+         "How a subtitle time is rounded when a text track is written (ASS holds hundredths of a second):\n"
+         "floor: down; round: to the nearest; ceil: up.",
+         false},
+        {"subtitle", "clamp_to_video_end", SettingKind::Bool, "false", 0, 0, {},
+         "Cut subtitle lines that outlast Source 1's video: a line that ends after it ends at the video's end,\n"
+         "a line that starts after it is dropped. Comments are left alone.",
+         false},
+        {"subtitle", "time_based_use_raw_values", SettingKind::Bool, "false", 0, 0, {},
+         "Put a text track's delay into its lines (the unrounded delay) instead of leaving it to mkvmerge.", false},
         {"analysis", "correlation_method", SettingKind::Choice, "Phase Correlation (GCC-PHAT)", 0, 0,
          {"Standard Correlation (SCC)", "Phase Correlation (GCC-PHAT)", "Onset Detection", "GCC-SCOT", "Whitened Cross-Correlation",
           "Spectrogram Correlation", "VideoDiff"},

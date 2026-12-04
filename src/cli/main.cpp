@@ -108,13 +108,14 @@ commands:
   merge <source 1> [<source 2> ...]
                              the whole job for the jobs these sources give, each by its saved
                              layout (see setup): the analysis, the tracks taken out, the audio
-                             made ready, the fonts, mkvmerge; the output goes into the job's
-                             folder under Source 1's file name. Not built yet: subtitle work
-                             (a subtitle row goes in as it is; a job that asks for more is not
-                             started), chapters, the final audit.
+                             made ready, the text subtitle tracks worked on, the fonts,
+                             mkvmerge; the output goes into the job's folder under Source 1's
+                             file name. Not built yet: OCR and image subtitle tracks moved in
+                             the app (a job that asks for either is not started), chapters,
+                             the final audit.
                              --stop-after <step> ends every job after that step (extract,
-                             audio, attachments, plan) and keeps its work folder, so that what
-                             the step left can be looked at
+                             audio, subtitles, attachments, plan) and keeps its work folder, so
+                             that what the step left can be looked at
   extract <file> <folder>    extract tracks into a folder (--role, --tracks)
   attachments <file> <folder>
                              extract the font attachments into a folder (--role)
@@ -1056,7 +1057,9 @@ json to_json(const vsg::EventJobPlan &e) {
              {"source_track_id", item.source_track_id ? json(*item.source_track_id) : json(nullptr)},
              {"filter_config", record(item.filter_config)},
              {"original_style_list", item.original_style_list},
-             {"is_preserved", item.is_preserved}});
+             {"is_preserved", item.is_preserved},
+             {"frame_adjusted", item.frame_adjusted},
+             {"stepping_adjusted", item.stepping_adjusted}});
     json audio = json::array();
     for (const vsg::audio::TrackOutcome &r : e.audio_results) {
         json cut = nullptr;

@@ -40,14 +40,18 @@ import job_media  # noqa: E402
 
 REFERENCE = json.loads((ROOT / "tests" / "data" / "job.json").read_text(encoding="utf-8"))
 CASES = REFERENCE["cases"]
-STEP = {"AudioProcessingStep": "extract", "SubtitlesStep": "audio"}[REFERENCE["stop_before"]]  # the last step the reference ran
+# the last step the reference ran, by the step it was stopped before (a job with a row the native subtitle step cannot
+# do yet is stopped a step earlier than the rest)
+STEPS = {"AudioProcessingStep": "extract", "SubtitlesStep": "audio", "ChaptersStep": "subtitles"}
+STEP = STEPS[REFERENCE["stop_before"]]
 # (the Python job says the next one before it starts it)
-NEXT_PHASE = {"extract": "--- Audio Processing Phase ---", "audio": "--- Subtitle Processing Phase ---"}[STEP]
+NEXT_PHASE = {"extract": "--- Audio Processing Phase ---", "audio": "--- Subtitle Processing Phase ---", "subtitles": "--- Chapters Phase ---"}
 OWN_PROCESS = "[Correlation] Running dense correlation in subprocess (GPU isolation)..."
 # the Python names of the settings the cases change
 SETTINGS = {"sync_mode": "analysis.sync_mode", "apply_dialog_norm_gain": "mux.apply_dialog_norm_gain",
             "trim_audio_to_video_duration": "mux.trim_audio_to_video_duration", "log_show_options_json": "log.show_options_json",
-            "log_show_options_pretty": "log.show_options_pretty"}
+            "log_show_options_pretty": "log.show_options_pretty", "time_based_use_raw_values": "subtitle.time_based_use_raw_values",
+            "subtitle_rounding": "subtitle.rounding", "subtitle_clamp_to_video_end": "subtitle.clamp_to_video_end"}
 NO_LAYOUT, STEP_FAILED, ROW_LEFT_OUT = 565, 566, 568
 FLAC_KEPT, CUT_KEPT, ROUTE_CAVEAT = 607, 608, 609
 ROW_FIELDS = ("source", "id", "type", "is_default", "is_forced_display", "apply_track_name", "perform_ocr", "convert_to_ass", "convert_to_flac", "rescale",
@@ -102,13 +106,16 @@ def set_up(case: dict, media: Path, work: Path) -> list[str]:
     # the same blueprint on both sides: the rows the Python window made are the rows this set-up made
     want = [row for row in case["manual_layout"] if row not in case["by_hand"]]
     assert [[row.get(f) for f in ROW_FIELDS] for row in rows] == [[row.get(f) for f in ROW_FIELDS] for row in want]
-    if case["by_hand"]:
-        # rows no set-up window makes, written into the layout's file
+    if case["by_hand"] or case.get("row_edits"):
+        # rows no set-up window makes, and the style editor's records of a row, written into the layout's file
         file, = (work / "temp" / "job_layouts").glob("*.json")
         held = json.loads(file.read_text(encoding="utf-8"))
         for row in case["by_hand"]:
             held["enhanced_layout"].append({**held["enhanced_layout"][-1], **row, "original_path": sources[int(row["source"][-1]) - 1],
                                             "user_order_index": len(held["enhanced_layout"]), "is_default": False})
+        for at, fields in case.get("row_edits", {}).items():
+            row = next(r for r in held["enhanced_layout"] if r["user_order_index"] == int(at))
+            row.update(json.loads(json.dumps(fields).replace("{MEDIA}", str(media))))
         file.write_text(json.dumps(held, ensure_ascii=False, indent=2), encoding="utf-8")
     return sources
 
@@ -118,7 +125,8 @@ def gpu_if_needed(case: dict):
 
 
 def test_the_reference_is_whole():
-    assert len(CASES) == 27 and REFERENCE["stop_before"] == "SubtitlesStep"
+    assert len(CASES) == 36 and REFERENCE["stop_before"] == "ChaptersStep"
+    assert {c["name"]: c["stop_before"] for c in CASES if c["stop_before"] != "ChaptersStep"} == {"two sources": "SubtitlesStep"}
     ended = {c["name"]: c["error"] for c in CASES if c["error"]}
     assert ended == {"a track its file has not": "Extraction incomplete: Expected 3 tracks, got 2. Some tracks may have failed to extract.",
                      "no layout": "Manual layout required for merge.",
@@ -133,7 +141,7 @@ def test_the_reference_is_whole():
     assert any(item["container_delay_ms"] for c in CASES for item in c.get("items", [])) and any(c.get("delays", {}).get("global_shift_ms") for c in CASES)
     # the audio step: every way a track goes, every kind of cut, both ends, every list
     results = [r for c in CASES for r in c.get("audio", {}).get("results", [])]
-    assert len(results) == 81
+    assert len(results) == 84
     assert {(r["route"], r["ok"]) for r in results} == {("flac", True), ("flac", False), ("passthrough", True), ("passthrough", False), ("untouched", True)}
     cuts = [r["cut"] for r in results if r["cut"]]
     assert {c["kind"] for c in cuts} == {"ac3", "truehd", "dts", "aac", "mpa", "pcm", "opus"}
@@ -151,13 +159,14 @@ def test_the_reference_is_whole():
 @pytest.mark.parametrize("case", [gpu_if_needed(c) for c in CASES])
 def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
     sources = set_up(case, media, tmp_path)
-    code, events = vsg(tmp_path, "--stop-after", STEP, "merge", *sources, settings=case["settings"])
+    step = STEPS[case["stop_before"]]
+    code, events = vsg(tmp_path, "--stop-after", step, "merge", *sources, settings=case["settings"])
     done = next(e for e in events if e["event"] == "job_finished")
     plans = [e for e in events if e["event"] == "job_plan"]
     temp = plans[0]["work_folder"] if plans else None
     # the lines: the Python job's, to where the reference stopped it
     want = lines_of(case["log"])
-    if want and want[-1] == NEXT_PHASE:
+    if want and want[-1] == NEXT_PHASE[step]:
         want.pop()
     got = lines_of([neutral(e["text"], media, temp) for e in events if e["event"] == "log"])
     # (the job's own first and last lines, and the queue's summary around them, are the queue's and not the steps')
@@ -174,15 +183,16 @@ def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
         # (nothing is left of a job that failed)
         assert not list((tmp_path / "temp").glob("orch_*"))
         return
-    assert code == 0 and done["status"] == "Partial" and done["reached"] == STEP and len(plans) == 1
+    assert code == 0 and done["status"] == "Partial" and done["reached"] == step and len(plans) == 1
     plan = plans[0]
-    assert plan["step"] == STEP and plan["delays"] == case["delays"]["source_delays_ms"] and plan["global_shift_ms"] == case["delays"]["global_shift_ms"]
+    assert plan["step"] == step and plan["delays"] == case["delays"]["source_delays_ms"] and plan["global_shift_ms"] == case["delays"]["global_shift_ms"]
     assert plan["container_delays"] == case["container_delays"]
     # the plan: every track with its file and what is to be done with it
     mine = json.loads(neutral(json.dumps(plan["items"]), media, temp))
     for item in mine:
         assert item.pop("script_edits") is None  # (not the Python app's: no case has any)
-    assert mine == case["items"]
+    # (the style editor's records are held as the layout's file has them: a path in them is the test's own)
+    assert mine == json.loads(json.dumps(case["items"]).replace(str(ROOT / "build" / "reference-work" / "job" / "media"), "{MEDIA}"))
     # every audio track's outcome, and the step's lists
     want_audio = case["audio"]
     assert json.loads(neutral(json.dumps(plan["audio_results"]), media, temp)) == want_audio["results"]
@@ -196,7 +206,14 @@ def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
     for path in sorted(Path(temp).rglob("*")):
         if path.is_file() and path.parent.name != "ffindex":
             left[neutral(str(path.relative_to(temp)), media, None)] = job_media.file_sum(path)
-    assert left == case["files_left"]
+    want_left = dict(case["files_left"])
+    if any("font_replacements" in fields for fields in case.get("row_edits", {}).values()):
+        # (set aside: the dump of everything a track holds, where a row has font replacements. The Python job hands
+        # that operation the row's whole record, the font file's path in it, and so writes it into the dump; here
+        # the operation is handed what it works on, a font name for each style. The plan, "Python behaviour kept".)
+        left = {name: held for name, held in left.items() if not name.startswith("subtitle_data_track_")}
+        want_left = {name: held for name, held in want_left.items() if not name.startswith("subtitle_data_track_")}
+    assert left == want_left
 
 
 def test_a_job_can_end_after_a_step_there_is(media, tmp_path):

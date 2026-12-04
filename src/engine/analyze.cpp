@@ -60,24 +60,18 @@ double ms(Ms value) {
 // alone into a folder of its own, named after its Source 1 file. (The
 // Python app gives a batch its folder and puts a single job's files
 // straight into the output folder, where the files of two single jobs mix.)
-// The subtitle rows of a layout that ask for what the subtitle step does (not built yet: a text track read by
-// OCR, converted, restyled, filtered into a signs track), each with what it asks. Empty: every subtitle row
-// goes into the output as it is taken out.
-std::vector<std::string> unbuilt_subtitle_work(const std::vector<jobs::LayoutItem> &rows) {
+// The subtitle rows of a layout that ask for what the subtitle step cannot do yet, each with what it asks: a
+// track read by OCR, and an image track whose delay is to be put into the track itself (part J6). Empty: every
+// subtitle row can be done.
+std::vector<std::string> unbuilt_subtitle_work(const std::vector<jobs::LayoutItem> &rows, bool delay_into_tracks) {
     std::vector<std::string> out;
-    const auto set = [](const std::string &record) { return !record.empty() && record != "{}" && record != "null"; };
     for (const jobs::LayoutItem &row : rows) {
         if (row.type != "subtitles") continue;
         std::vector<std::string> asked;
-        if (row.is_generated) asked.push_back("a signs track");
         if (row.perform_ocr) asked.push_back("OCR");
-        if (row.convert_to_ass) asked.push_back("conversion to ASS");
-        if (row.rescale) asked.push_back("Rescale");
-        if (row.size_multiplier != 0.0 && std::abs(row.size_multiplier - 1.0) > 1e-6)
-            asked.push_back("a size multiplier");
-        if (set(row.style_patch)) asked.push_back("style changes");
-        if (set(row.font_replacements)) asked.push_back("font replacements");
-        if (set(row.script_edits)) asked.push_back("script edits");
+        const std::string codec = py::upper_ascii(row.codec_id);
+        if (delay_into_tracks && !row.perform_ocr && (codec.contains("PGS") || codec.contains("VOBSUB")))
+            asked.push_back("an image track's delay put into the track");
         if (asked.empty()) continue;
         std::string all;
         for (const std::string &one : asked) all += (all.empty() ? "" : ", ") + one;
@@ -311,7 +305,9 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
             return done;
         }
         // a subtitle row that asks for what the subtitle step does, which is not built yet
-        if (const std::vector<std::string> asked = unbuilt_subtitle_work(run.layout); whole && !asked.empty()) {
+        if (const std::vector<std::string> asked =
+                unbuilt_subtitle_work(run.layout, settings_.get_bool("subtitle.time_based_use_raw_values"));
+            whole && !asked.empty()) {
             std::string all;
             for (const std::string &one : asked) all += (all.empty() ? "" : "; ") + one;
             fail(Msg::JobStepNotBuilt,
@@ -465,17 +461,12 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     say("[Validation] Audio processing phase validated successfully.");
     if (last("audio")) return done;
 
-    // ---- the subtitle step: not built yet. A subtitle row goes into the output as it was taken out, and
-    // mkvmerge moves it by its source's delay: what the Python step does with a row that asks for nothing more
-    // (its lines). A row that asks for more has ended the job before it started. ----
+    // ---- the subtitle step (subtitle_step.cpp): text tracks. A row that asks for OCR, or for an image track
+    // moved in the app, has ended the job before it started (part J6). ----
     say("--- Subtitle Processing Phase ---");
-    for (const mux::PlanItem &item : run.items) {
-        if (item.track.type != mux::TrackType::Subtitles) continue;
-        say(std::format("[Subtitles] Track {}: BYPASS mode - passing through unchanged for mkvmerge --sync",
-                        item.track.id));
-        say("[Subtitles]   (No OCR, style ops, stepping, or format conversion needed)");
-    }
+    if (ended(subtitle_step(run), "Subtitle processing")) return done;
     say("[Validation] Subtitle processing phase validated successfully.");
+    if (last("subtitles")) return done;
 
     // ---- chapters: not built yet. The output has none, which is said unless none were asked for. ----
     say("--- Chapters Phase ---");

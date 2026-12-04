@@ -60,7 +60,19 @@ from vsg_qt.job_queue_dialog.logic import JobQueueLogic  # noqa: E402
 WORK = ROOT / "build" / "reference-work" / "job"
 MEDIA = WORK / "media"
 # The step the reference stops before: everything before it has run. It moves on as the native steps are built.
-STOP_BEFORE = "SubtitlesStep"
+STOP_BEFORE = "ChaptersStep"
+# ... but a job with a row the native subtitle step cannot do yet (a track read by OCR: part J6) is stopped before it
+STOP_EARLY = {"two sources": "SubtitlesStep"}
+# The style editor's records put on a row after the layout was read (no step of the set-up window makes them: they are
+# the editor's): by case, the row (in the user's order) and its fields.
+STYLE_PATCH = {"Default": {"fontname": "Test Sans", "fontsize": 60.0, "primary_color": "#FF00FF00", "bold": False}, "Signs": {"outline": 3.0, "italic": True}}
+ROW_EDITS = {
+    "style changes, a font of the user's, Rescale and a bigger size": {2: {"style_patch": STYLE_PATCH, "font_replacements": {
+        "Default": {"original_font": "Open Sans Semibold", "new_font_name": "Test Sans", "font_file_path": "{MEDIA}/parts/Test Sans.ttf"}}}},
+    "a signs track with its lines chosen": {1: {"filter_config": {"filter_mode": "include", "filter_styles": ["Signs", "OP Romaji", "Not There"],
+                                                                 "forced_include": [0, 9], "forced_exclude": [4]}}},
+    "a signs track that drops styles": {2: {"filter_config": {"filter_mode": "exclude", "filter_styles": ["Default"], "forced_include": [], "forced_exclude": []}}},
+}
 
 S1, S2, S3, CODECS = "s1.mkv", "s2.mkv", "s3.mka", "s2_codecs.mkv"
 VIDEO, EVERY1 = {"add": ["Source 1", 0]}, [{"add": ["Source 1", n]} for n in range(5)]
@@ -122,6 +134,23 @@ CASES = [
      [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]}], [], True),
     ("Source 1's sound starts after its pictures, made FLAC", ["s1_late.mkv"], {},
      [VIDEO, {"add": ["Source 1", 1]}, {"options": [1, {"convert_to_flac": True}]}], [], True),
+    # ---- the subtitle step: a text track's way ----
+    ("style changes, a font of the user's, Rescale and a bigger size", [S1, S2], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 4]}, {"options": [2, {"rescale": True, "size_multiplier": 1.5}]}], [], True),
+    ("a signs track with its lines chosen", [S1, S2], {}, [VIDEO, {"signs": ["Source 2", 4]}], [], True),
+    ("a signs track that drops styles", [S1], {}, [VIDEO, {"add": ["Source 1", 3]}, {"signs": ["Source 1", 3]}], [], True),
+    ("the delay put into the lines", [S1, S2], {"sync_mode": "allow_negative", "time_based_use_raw_values": True},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 1", 3]}, {"add": ["Source 1", 4]}, {"add": ["Source 2", 4]}, {"add": ["Source 2", 5]},
+      {"external": "{MEDIA}/outside.srt"}, {"add": ["External", 0]}, {"sync-to": [6, "Source 2"]}, {"options": [3, {"convert_to_ass": True}]}], [], True),
+    ("the delay put into the lines, everything moved later", [S1, S2], {"time_based_use_raw_values": True},
+     [VIDEO, {"add": ["Source 2", 1]}, {"add": ["Source 1", 3]}, {"add": ["Source 1", 4]}, {"add": ["Source 2", 4]}], [], True),
+    ("SubRip written as ASS, times rounded up", [S1], {"subtitle_rounding": "ceil"},
+     [VIDEO, {"add": ["Source 1", 4]}, {"options": [1, {"convert_to_ass": True}]}], [], True),
+    ("SubRip written as ASS, times rounded to the nearest", [S1], {"subtitle_rounding": "round"},
+     [VIDEO, {"add": ["Source 1", 4]}, {"options": [1, {"convert_to_ass": True}]}], [], True),
+    ("lines that outlast the video cut", [S1], {"subtitle_clamp_to_video_end": True},
+     [VIDEO, {"add": ["Source 1", 3]}, {"add": ["Source 1", 4]}, {"options": [1, {"size_multiplier": 0.8}]}, {"options": [2, {"convert_to_ass": True}]}], [], True),
+    ("a size no one means", [S1], {}, [VIDEO, {"add": ["Source 1", 3]}, {"options": [1, {"size_multiplier": 3.0}]}], [], True),
 ]
 
 
@@ -157,7 +186,8 @@ def item_of(item, temp: str) -> dict:
             "filter_config": item.filter_config, "original_style_list": item.original_style_list, "is_preserved": item.is_preserved,
             "original_file": neutral(str(item.original_extracted_path), temp) if item.original_extracted_path else None,
             "flac_converted": item.flac_converted, "delay_baked": item.delay_baked, "mux_sync_ms": item.mux_sync_ms,
-            "dialnorm_removed": item.dialnorm_removed, "keep_dialnorm": item.keep_dialnorm}
+            "dialnorm_removed": item.dialnorm_removed, "keep_dialnorm": item.keep_dialnorm,
+            "frame_adjusted": item.frame_adjusted, "stepping_adjusted": item.stepping_adjusted}
 
 
 def outcome_of(result, temp: str) -> dict:
@@ -193,7 +223,7 @@ class Driver:
         gen_layouts.dialog_ui.quick_probe = gen_layouts.compat.quick_probe  # the real one: the files are real
         self.logic = JobQueueLogic.__new__(JobQueueLogic)
 
-    def set_up(self, name: str, files: list, steps: list, by_hand: list, has_layout: bool) -> tuple:
+    def set_up(self, name: str, files: list, steps: list, by_hand: list, has_layout: bool, row_edits: dict | None = None) -> tuple:
         """The sources, the steps as done, the saved layout's file, and what the queue hands the job (its rows in the
         user's order, the sources of its attachments, its source settings, where its chapters come from)."""
         sources = {f"Source {i + 1}": str(MEDIA / file) for i, file in enumerate(files)}
@@ -209,6 +239,9 @@ class Driver:
             assert layout is not None, name
             # (the queue: the saved rows in the user's order, as its window takes them)
             manual_layout = self.logic._convert_enhanced_to_dialog_format(layout["enhanced_layout"]) + copy.deepcopy(by_hand)
+            # (the style editor's records of a row, as its window would have left them on it)
+            for row, fields in (row_edits or {}).items():
+                manual_layout[row].update(json.loads(json.dumps(fields).replace("{MEDIA}", str(MEDIA))))
             attachment_sources = layout.get("attachment_sources", [])
             source_settings = layout.get("source_settings", {})
             chapter_source = layout.get("chapter_source", "Source 1")
@@ -228,14 +261,18 @@ def settings_with(changed: dict) -> AppSettings:
 
 def main() -> None:
     driver = Driver()
-    setattr(orchestrator, STOP_BEFORE, Stopper)
+    real = {step: getattr(orchestrator, step) for step in {STOP_BEFORE, *STOP_EARLY.values()}}
     cases = []
     only = sys.argv[1:]
     for name, files, changed, steps, by_hand, has_layout in CASES:
         if only and not any(word in name for word in only):
             continue
-        sources, steps, saved, manual_layout, attachment_sources, source_settings, chapter_source = driver.set_up(name, files, steps, by_hand, has_layout)
+        sources, steps, saved, manual_layout, attachment_sources, source_settings, chapter_source = driver.set_up(name, files, steps, by_hand, has_layout,
+                                                                                                                 ROW_EDITS.get(name))
         settings = settings_with(changed)
+        stop_before = STOP_EARLY.get(name, STOP_BEFORE)
+        for step, its_own in real.items():
+            setattr(orchestrator, step, Stopper if step == stop_before else its_own)
         lines: list[str] = []
         shutil.rmtree(WORK / "temp", ignore_errors=True)
         ctx, error, kind = None, None, None
@@ -248,7 +285,7 @@ def main() -> None:
                 orchestrator.Orchestrator().run(settings=settings, tool_paths=ToolValidator.validate_tools(), log=lines.append, progress=lambda value: None,
                                                 sources=sources, and_merge=True, output_dir=str(WORK / "out"), manual_layout=copy.deepcopy(manual_layout),
                                                 attachment_sources=attachment_sources, source_settings=source_settings, chapter_source=chapter_source)
-                raise AssertionError(f"{name}: the job ran past {STOP_BEFORE}")
+                raise AssertionError(f"{name}: the job ran past {stop_before}")
         except StopHere as stop:
             ctx = stop.ctx
         except Exception as failure:  # noqa: BLE001
@@ -256,6 +293,7 @@ def main() -> None:
         temps = sorted((WORK / "temp").glob("orch_*")) if (WORK / "temp").exists() else []
         temp = str(temps[0]) if temps else None
         case = {"name": name, "files": files, "settings": changed, "steps": json.loads(neutral(json.dumps(steps))), "by_hand": by_hand, "has_layout": has_layout,
+                "stop_before": stop_before, "row_edits": {str(row): fields for row, fields in ROW_EDITS.get(name, {}).items()},
                 "saved_layout": json.loads(neutral(json.dumps(saved))) if saved else None,
                 "manual_layout": json.loads(neutral(json.dumps(manual_layout))) if manual_layout is not None else None,
                 "attachment_sources": attachment_sources, "source_settings": source_settings, "chapter_source": chapter_source,
@@ -276,7 +314,7 @@ def main() -> None:
         cases.append(case)
         if only:
             print("\n".join(case["log"]), case["error"], sep="\n")
-        print(f"  {name:48s} {'stopped before ' + STOP_BEFORE if ctx is not None else 'ended: ' + (error or '').splitlines()[0][:70]}")
+        print(f"  {name:48s} {'stopped before ' + stop_before if ctx is not None else 'ended: ' + (error or '').splitlines()[0][:70]}")
     if only:
         return
     target = ROOT / "tests" / "data" / "job.json"

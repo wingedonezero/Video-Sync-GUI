@@ -1,0 +1,497 @@
+// The subtitle step of a merge, for text tracks: one track's whole way from
+// the file that was taken out to the file that is merged.
+//
+//   * a row that asks for nothing is passed on as it is, and mkvmerge moves
+//     it by its source's delay;
+//   * every other text row is read, has the style editor's script edits made
+//     on it (not the Python job's: the plan, "Fixed here"), is filtered when
+//     it is a signs track, synced (time-based: left to mkvmerge, or with
+//     "apply delay directly" moved here), cut at the video's end when that
+//     is set, given its font names, its style changes, the Rescale tick and
+//     the size multiplier, and written once, with the rounding that is set.
+//
+// Not here yet: a track read by OCR and an image track moved in the app
+// (part J6; a job that asks for either is not started), the video-verified
+// sync mode (part J5), a stepped source's subtitles (with stepping
+// correction).
+//
+// A port of the Python app's vsg_core/orchestrator/steps/subtitles_step.py
+// (SubtitlesStep), subtitles/track_processor.py (process_subtitle_track),
+// subtitles/sync_dispatcher.py (apply_sync_mode, as far as time-based sync
+// goes), subtitles/frame_grids.py (resolve_target_grid, source1_frame_table)
+// and of the step's check (StepValidator.validate_subtitles). The log lines
+// are the Python app's. What is done to a track is in src/subtitles; here
+// is the order.
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <format>
+#include <numeric>
+
+#include "base/log.h"
+#include "base/pytext.h"
+#include "engine/engine.h"
+#include "engine/job_run.h"
+#include "media/run_tool.h"
+#include "media/track_list.h"
+#include "media/video_properties.h"
+#include "subtitles/diagnostics.h"
+#include "subtitles/duration_audit.h"
+#include "subtitles/editor.h"
+#include "subtitles/files.h"
+#include "subtitles/json_form.h"
+#include "subtitles/style_ops.h"
+#include "subtitles/sync.h"
+
+namespace vsg {
+
+namespace fs = std::filesystem;
+
+namespace {
+
+void say(std::string text) {
+    log_line({LogLevel::Info, Msg::None, {}, std::move(text), false});
+}
+
+void say_all(const std::vector<std::string> &lines) {
+    for (const std::string &line : lines) say(line);
+}
+
+// A record of the style editor as a row holds it: is there anything in it?
+bool set(const std::string &record) {
+    return !record.empty() && record != "{}" && record != "null";
+}
+
+// A float as Python's str() writes it.
+std::string num(double x) {
+    return py::repr_float(x);
+}
+
+// The file name's ending with its dot, in small letters (Path.suffix.lower()).
+std::string ending(const std::string &path) {
+    return py::lower_ascii(fs::path(path).extension().string());
+}
+
+// A video's stored size and the shape of its pixels (track_processor._Picture).
+struct Picture {
+    int64_t width = 0, height = 0;
+    subtitles::Ratio sar{1, 1};
+    subtitles::Ratio dar() const {
+        const int64_t n = width * sar.num, d = height * sar.den;
+        const int64_t g = std::gcd(n, d);
+        return {g ? n / g : n, g ? d / g : d};
+    }
+};
+
+} // namespace
+
+bool Engine::subtitle_row_passed_on(const mux::PlanItem &item) const {
+    // (SubtitlesStep._should_bypass_processing, with the sync mode there is: time-based)
+    const bool asks = item.perform_ocr || set(item.style_patch) || set(item.font_replacements) || item.rescale ||
+                      std::abs((item.size_multiplier == 0.0 ? 1.0 : item.size_multiplier) - 1.0) > 1e-6 ||
+                      item.convert_to_ass || item.is_generated || set(item.script_edits) ||
+                      settings_.get_bool("subtitle.time_based_use_raw_values");
+    return !asks;
+}
+
+const subtitles::FrameGrid *Engine::source1_grid(JobRun &run, const subtitles::FrameClock *clock) {
+    // (frame_grids.resolve_target_grid: Source 1's real frame times wherever it has a constant-rate formula, and
+    // without one (MPEG-2, interlaced, a variable rate) only in a job of one source)
+    if (!clock && run.job->sources.size() != 1) return nullptr;
+    const std::string &video = run.job->sources.front().path;
+    const subtitles::FrameTable *table = job_frame_table(run, video);
+    if (run.frame_grid_checked) return table ? static_cast<const subtitles::FrameGrid *>(table) : clock;
+    run.frame_grid_checked = true;
+    const auto note = [&run](bool warning, const std::string &message) {
+        log_line({warning ? LogLevel::Warning : LogLevel::Info,
+                  warning ? Msg::FrameIndexFailed : Msg::None,
+                  {},
+                  std::format("[FrameGrid] {}{}", warning ? "⚠ " : "", message),
+                  false});
+        run.frame_grid_notes.push_back({warning, message, "Source 1 frame grid"});
+    };
+    if (!table) {
+        note(true, std::format("Could not read Source 1's real frame times - rounding fell back to {}",
+                               clock ? clock->label() : std::string("plain rounding")));
+        return clock;
+    }
+    // the first read of Source 1's timeline says what it shows: a first frame not at 0, holes, the formula's fit
+    for (const subtitles::FrameGridNote &found : subtitles::timeline_notes(*table, clock))
+        note(found.warning, found.message);
+    return table;
+}
+
+Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optional<double> video_duration_ms) {
+    const auto failed = [](std::string why) { return fail(Msg::JobStepFailed, std::move(why)); };
+    const int64_t id = item.track.id;
+    const std::string path = *item.extracted_path;
+    const std::string kind = ending(path);
+    const bool ass = kind == ".ass" || kind == ".ssa";
+    const std::string &source1 = run.job->sources.front().path;
+
+    // ---- 1: the track read ----
+    say(std::format("[SubtitleData] Loading track {}: {}", id, py::path_name(path)));
+    std::vector<subtitles::RawTimes> written;
+    if (ass) {
+        // the first lines' times as they stand in the file, to see that reading and writing lose nothing
+        written = subtitles::read_raw_ass_timestamps(path, 3);
+        if (!written.empty()) say("[DIAG] Original file first 3 event timestamps:");
+        for (size_t i = 0; i < written.size(); ++i) {
+            say(std::format("[DIAG]   Event {}: start='{}'({}ms) end='{}'({}ms) style='{}'", i, written[i].start,
+                            num(subtitles::parse_ass_time_text(written[i].start)), written[i].end,
+                            num(subtitles::parse_ass_time_text(written[i].end)), written[i].style));
+            if (const int64_t digits = subtitles::timestamp_precision(written[i].start); digits != 2) {
+                say(std::format("[DIAG] WARNING: Non-standard timestamp precision detected! Found {} fractional "
+                                "digits (expected 2 for centiseconds)",
+                                digits));
+                say("[DIAG] This could cause timing loss during load/save cycle!");
+            }
+        }
+    }
+    auto read = subtitles::read_file(path);
+    if (!read) {
+        say("[SubtitleData] ERROR: Failed to load: " + read.error().text);
+        return failed(read.error().text);
+    }
+    subtitles::Data data = std::move(*read);
+    say(std::format("[SubtitleData] Loaded {} events, {} styles", data.events.size(), data.styles.size()));
+    if (!written.empty() && !data.events.empty()) {
+        say("[DIAG] Parsed SubtitleData first 3 event timestamps:");
+        for (size_t i = 0; i < std::min<size_t>(3, data.events.size()); ++i)
+            say(std::format("[DIAG]   Event {}: start={}ms end={}ms style='{}'", i, num(data.events[i].start_ms),
+                            num(data.events[i].end_ms), data.events[i].style));
+        for (size_t i = 0; i < std::min(written.size(), std::min<size_t>(3, data.events.size())); ++i) {
+            const double raw_start = subtitles::parse_ass_time_text(written[i].start);
+            const double raw_end = subtitles::parse_ass_time_text(written[i].end);
+            if (std::abs(raw_start - data.events[i].start_ms) <= 0.001 &&
+                std::abs(raw_end - data.events[i].end_ms) <= 0.001)
+                continue;
+            say(std::format("[DIAG] WARNING: Timestamp mismatch at event {}!", i));
+            say(std::format("[DIAG]   Raw: start={}ms, end={}ms", num(raw_start), num(raw_end)));
+            say(std::format("[DIAG]   Parsed: start={}ms, end={}ms", num(data.events[i].start_ms),
+                            num(data.events[i].end_ms)));
+        }
+    }
+
+    // ---- 1a: the style editor's script edits (a line's other style, a line's tags taken out, the resample),
+    // made as the editor makes them, before the filter that reads the lines' styles. Not the Python job's. ----
+    if (set(item.script_edits)) {
+        const auto edits = subtitles::script_edits_of(item.script_edits);
+        if (!edits) return failed(edits.error().text);
+        say(std::format("[SubtitleData] Applying script edits ({} line style(s), {} line(s) without their tags{})...",
+                        edits->styles.size(), edits->stripped.size(),
+                        edits->resample
+                            ? std::format(", resample to {}x{}", edits->resample->first, edits->resample->second)
+                            : std::string()));
+        auto edited = subtitles::apply_script_edits(data, *edits);
+        if (!edited) return failed(edited.error().text);
+        data = std::move(*edited);
+    }
+
+    // ---- 1b: a signs track keeps its lines ----
+    if (item.is_generated && set(item.filter_config)) {
+        const auto parsed = subtitles::filter_config_of(item.filter_config);
+        if (!parsed) return failed(parsed.error().text);
+        const subtitles::FilterConfig filter = parsed->value_or(subtitles::FilterConfig{});
+        if (!filter.styles.empty() || !filter.forced_include.empty() || !filter.forced_exclude.empty()) {
+            say(std::format("[SubtitleData] Applying style filter for generated track (forced keep: {}, forced "
+                            "remove: {})...",
+                            filter.forced_include.size(), filter.forced_exclude.size()));
+            std::vector<std::string> lines;
+            const subtitles::OperationResult done = subtitles::apply_style_filter(
+                data, filter.styles, filter.mode, filter.forced_include, filter.forced_exclude, lines);
+            say_all(lines);
+            if (done.success) {
+                say("[SubtitleData] Style filter: " + done.summary);
+                for (const auto &[name, value] : done.details) {
+                    const auto *missing =
+                        name == "styles_missing" ? std::get_if<subtitles::ValueList>(&value) : nullptr;
+                    if (!missing || missing->empty()) continue;
+                    std::string all;
+                    for (const subtitles::Value &one : *missing)
+                        if (const auto *text = std::get_if<std::string>(&one)) all += (all.empty() ? "" : ", ") + *text;
+                    say("[SubtitleData] WARNING: Filter styles not found: " + all);
+                }
+            } else {
+                say("[SubtitleData] Style filter failed: " + done.error.value_or(""));
+            }
+        }
+    }
+
+    // ---- 2: a stepped source's lines moved segment by segment: with stepping correction ----
+
+    // ---- 3: the sync (sync_dispatcher.apply_sync_mode) ----
+    const std::optional<std::string> source_key =
+        item.track.source == "External" ? item.sync_to : std::optional(item.track.source);
+    double total_delay_ms = 0.0;
+    if (source_key)
+        if (const auto raw = run.analysis.raw_delays.find(*source_key); raw != run.analysis.raw_delays.end())
+            total_delay_ms = raw->second;
+    const double global_shift_ms = run.analysis.raw_global_shift_ms;
+    media::detect_video_fps(source1, tool_path("ffprobe", true), tool_log_options(), &cancel_);
+    if (cancel_.load()) return fail(Msg::JobStopped, {});
+    std::optional<subtitles::FrameClock> clock;
+    if (run.source1_properties)
+        if (const auto rate = media::frame_clock_rate(*run.source1_properties))
+            clock.emplace(rate->first, rate->second);
+    source1_grid(run, clock ? &*clock : nullptr); // (read and said here; a time-based sync writes without it)
+    if (cancel_.load()) return fail(Msg::JobStopped, {});
+    say("[Sync] Mode: time-based");
+    say(std::format("[Sync] Delay: {:+.3f}ms (global: {:+.3f}ms)", total_delay_ms, global_shift_ms));
+    say("[Sync] Using plugin: time-based");
+    {
+        std::vector<std::string> lines;
+        const subtitles::OperationResult synced = subtitles::time_based_sync(
+            data, total_delay_ms, settings_.get_bool("subtitle.time_based_use_raw_values"), lines);
+        say_all(lines);
+        say(synced.success ? "[Sync] " + synced.summary : "[Sync] WARNING: " + synced.error.value_or("Sync failed"));
+        // (only a sync that moved lines takes the delay away from mkvmerge)
+        if (synced.success && synced.events_affected > 0) {
+            item.frame_adjusted = true;
+            // a time before 0 cannot be written: such a line is put at 0
+            int64_t negative = 0;
+            double least = 0, most = 0;
+            for (const subtitles::Event &event : data.events) {
+                if (event.start_ms >= 0 || event.is_comment) continue;
+                least = negative ? std::min(least, event.start_ms) : event.start_ms;
+                most = negative ? std::max(most, event.start_ms) : event.start_ms;
+                ++negative;
+            }
+            if (negative)
+                say(std::format("[Sync] Warning: {} event(s) have negative timestamps ({:.0f}ms to {:.0f}ms), will "
+                                "be clamped to 0ms",
+                                negative, least, most));
+        }
+    }
+
+    // ---- 3b: lines that outlast the video cut (when that is set), and the lines' ends held against the
+    // video's for the final audit ----
+    std::optional<subtitles::ClampResult> clamp;
+    if (settings_.get_bool("subtitle.clamp_to_video_end") && video_duration_ms && *video_duration_ms != 0.0) {
+        clamp = subtitles::clamp_events_to_video_end(data.events, *video_duration_ms);
+        for (const subtitles::ClampAction &act : clamp->actions) {
+            if (act.action == "clamped")
+                say(std::format("[SubtitleClamp] Line {} \"{}\": end {:.0f}ms -> {:.0f}ms (video ends at {:.0f}ms)",
+                                act.event_index, act.text_preview, act.end_ms, act.new_end_ms.value_or(0.0),
+                                *video_duration_ms));
+            else
+                say(std::format("[SubtitleClamp] Line {} \"{}\": starts at {:.0f}ms, past video end ({:.0f}ms) — "
+                                "dropped",
+                                act.event_index, act.text_preview, act.start_ms, *video_duration_ms));
+        }
+        if (clamp->touched())
+            say(std::format("[SubtitleClamp] {} end(s) clamped, {} line(s) dropped (video end, cs-aligned: {}ms)",
+                            clamp->events_clamped, clamp->events_dropped, clamp->clamp_target_ms));
+    }
+    const std::string track_name = item.track.name.empty() ? std::format("Track {}", id) : item.track.name;
+    run.duration_audits[std::format("{}_t{}", item.track.source, id)] = subtitles::audit_subtitle_duration(
+        data.events, video_duration_ms, std::format("{} ({})", track_name, item.track.source),
+        clamp ? &*clamp : nullptr);
+
+    // ---- 4: SubRip written as ASS, when that is ticked ----
+    std::string output_format = kind;
+    if (item.convert_to_ass && kind == ".srt") {
+        say("[SubtitleData] Will convert SRT to ASS at save");
+        output_format = ".ass";
+    }
+
+    // ---- 5: the style operations ----
+    if (set(item.font_replacements)) {
+        // (the Python job hands this operation the row's record as it is: style names where the operation looks
+        // for font names. So it changes a style only when its font is named as a style is, and the font names
+        // of the editor's Fonts tab reach the output through the style changes below. Kept as it is.)
+        const auto fonts = subtitles::font_replacements_of(item.font_replacements);
+        if (!fonts) return failed(fonts.error().text);
+        say("[SubtitleData] Applying font replacements...");
+        std::vector<std::pair<std::string, std::string>> by_name;
+        for (const subtitles::FontReplacement &one : *fonts) by_name.emplace_back(one.style, one.new_font_name);
+        std::vector<std::string> lines;
+        const subtitles::OperationResult done = subtitles::apply_font_replacement(data, by_name, lines);
+        say_all(lines);
+        if (done.success) say("[SubtitleData] Font replacement: " + done.summary);
+    }
+    if (set(item.style_patch)) {
+        const auto patch = subtitles::style_patch_of(item.style_patch);
+        if (!patch) return failed(patch.error().text);
+        say("[SubtitleData] Applying style patch...");
+        std::vector<std::string> lines;
+        const subtitles::OperationResult done = subtitles::apply_style_patch(data, *patch, lines);
+        say_all(lines);
+        if (done.success) say("[SubtitleData] Style patch: " + done.summary);
+    }
+    if (item.rescale) {
+        say("[SubtitleData] Applying rescale...");
+        // the stored size and pixel shape of a video's first picture stream; a missing or 0:1 shape is square
+        const auto picture_of = [this](const std::string &video, bool warn) -> std::optional<Picture> {
+            const auto printed =
+                media::run_tool({tool_path("ffprobe", true), "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                 "stream=width,height,sample_aspect_ratio", "-of", "json", video},
+                                tool_log_options(), &cancel_);
+            const auto streams = printed
+                                     ? media::parse_ffprobe_streams(*printed)
+                                     : Result<std::vector<media::FfprobeStream>>(std::vector<media::FfprobeStream>());
+            if (!streams || streams->empty() || !streams->front().width || !streams->front().height) {
+                if (warn) say(std::format("[Rescale] WARNING: Could not probe video {}", video));
+                return std::nullopt;
+            }
+            Picture picture{*streams->front().width, *streams->front().height, {1, 1}};
+            if (const auto &sar = streams->front().sample_aspect_ratio) {
+                const size_t colon = sar->find(':');
+                const auto n = colon == std::string::npos ? std::nullopt : py::to_int(sar->substr(0, colon));
+                const auto d = colon == std::string::npos ? std::nullopt : py::to_int(sar->substr(colon + 1));
+                const auto digits = [](std::string_view text) {
+                    return !text.empty() &&
+                           std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; });
+                };
+                if (colon != std::string::npos && digits(std::string_view(*sar).substr(0, colon)) &&
+                    digits(std::string_view(*sar).substr(colon + 1)) && n && d && *n > 0 && *d > 0)
+                    picture.sar = {*n, *d};
+            }
+            return picture;
+        };
+        const auto target = picture_of(source1, true);
+        if (cancel_.load()) return fail(Msg::JobStopped, {});
+        if (target) {
+            // the picture the script was made for: its own source's video (none for a file from outside)
+            std::optional<Picture> made_for;
+            for (const jobs::Source &source : run.job->sources)
+                if (source.name == item.track.source) made_for = picture_of(source.path, false);
+            if (cancel_.load()) return fail(Msg::JobStopped, {});
+            std::vector<std::string> lines;
+            const auto done = subtitles::apply_rescale(
+                data, {target->width, target->height}, lines, made_for ? std::optional(made_for->dar()) : std::nullopt,
+                target->sar,
+                made_for ? std::optional(subtitles::Size{made_for->width, made_for->height}) : std::nullopt);
+            say_all(lines);
+            if (!done) return failed(done.error().text);
+            if (done->success) say("[SubtitleData] Rescale: " + done->summary);
+        }
+    }
+    if (const double times = item.size_multiplier == 0.0 ? 1.0 : item.size_multiplier; std::abs(times - 1.0) > 1e-6) {
+        if (times >= 0.5 && times <= 3.0) {
+            say(std::format("[SubtitleData] Applying size multiplier: {}x", num(times)));
+            std::vector<std::string> lines;
+            const subtitles::OperationResult done = subtitles::apply_size_multiplier(data, times, lines);
+            say_all(lines);
+            if (done.success) say("[SubtitleData] Size multiplier: " + done.summary);
+        } else {
+            say(std::format("[SubtitleData] WARNING: Ignoring unreasonable size multiplier {:.2f}x", times));
+        }
+    }
+
+    // ---- 6: everything the track holds, as JSON in the work folder (what an ASS or SRT file cannot keep) ----
+    const std::string json_name = std::format("subtitle_data_track_{}.json", id);
+    if (const auto saved = subtitles::save_json(data, py::path_join(run.temp, json_name)); saved)
+        say("[SubtitleData] JSON saved: " + json_name);
+    else
+        say("[SubtitleData] WARNING: Could not save JSON: " + saved.error().text);
+
+    // ---- 7: the file written, the one place where times are rounded ----
+    const std::string output = py::path_with_suffix(path, output_format);
+    const std::string rounding = settings_.get_text("subtitle.rounding");
+    say(std::format("[SubtitleData] Saving to {}...", py::path_name(output)));
+    if (!data.events.empty()) {
+        say(std::format("[DIAG] Pre-save SubtitleData first 3 events (rounding_mode={}):", rounding));
+        for (size_t i = 0; i < std::min<size_t>(3, data.events.size()); ++i)
+            say(std::format("[DIAG]   Event {}: start={}ms end={}ms", i, num(data.events[i].start_ms),
+                            num(data.events[i].end_ms)));
+    }
+    if (const auto wrote = subtitles::write_file(data, output, rounding); !wrote) {
+        say("[SubtitleData] ERROR: Failed to save: " + wrote.error().text);
+        return failed(wrote.error().text);
+    }
+    item.extracted_path = output;
+    say(std::format("[SubtitleData] Saved successfully ({} events)", data.events.size()));
+    if (const std::string wrote_as = ending(output); wrote_as == ".ass" || wrote_as == ".ssa") {
+        // the file read back: are its first times what the rounding should have made of them?
+        const std::vector<subtitles::RawTimes> saved = subtitles::read_raw_ass_timestamps(output, 3);
+        if (!saved.empty()) say("[DIAG] Post-save file first 3 event timestamps:");
+        for (size_t i = 0; i < saved.size(); ++i)
+            say(std::format("[DIAG]   Event {}: start='{}'({}ms) end='{}'({}ms)", i, saved[i].start,
+                            num(subtitles::parse_ass_time_text(saved[i].start)), saved[i].end,
+                            num(subtitles::parse_ass_time_text(saved[i].end))));
+        const auto expected = [&rounding](double ms) {
+            const double cs = ms / 10;
+            const int64_t whole = rounding == "ceil"    ? static_cast<int64_t>(std::ceil(cs))
+                                  : rounding == "round" ? py::round_half_even(cs)
+                                                        : static_cast<int64_t>(std::floor(cs));
+            return whole * 10;
+        };
+        for (size_t i = 0; i < std::min(saved.size(), std::min<size_t>(3, data.events.size())); ++i) {
+            const double saved_start = subtitles::parse_ass_time_text(saved[i].start);
+            const double saved_end = subtitles::parse_ass_time_text(saved[i].end);
+            const int64_t want_start = expected(data.events[i].start_ms), want_end = expected(data.events[i].end_ms);
+            if (std::abs(saved_start - static_cast<double>(want_start)) <= 0.001 &&
+                std::abs(saved_end - static_cast<double>(want_end)) <= 0.001)
+                continue;
+            say(std::format("[DIAG] WARNING: Save rounding mismatch at event {}!", i));
+            say(std::format("[DIAG]   Pre-save: start={}ms, end={}ms", num(data.events[i].start_ms),
+                            num(data.events[i].end_ms)));
+            say(std::format("[DIAG]   Expected: start={}ms, end={}ms", want_start, want_end));
+            say(std::format("[DIAG]   Actual saved: start={}ms, end={}ms", num(saved_start), num(saved_end)));
+        }
+    }
+    if (ending(output) == ".ass") item.track.codec_id = "S_TEXT/ASS";
+    say(std::format("[SubtitleData] Track {} complete: {} operations applied", id, data.operations.size()));
+    return {};
+}
+
+Engine::StepEnd Engine::subtitle_step(JobRun &run) {
+    const std::string &source1 = run.job->sources.front().path;
+    const bool any = std::any_of(run.items.begin(), run.items.end(), [](const mux::PlanItem &item) {
+        return item.track.type == mux::TrackType::Subtitles;
+    });
+    // Source 1's video, looked at once: its length for the lines that outlast it, its frame rate for the grid
+    std::optional<double> video_duration_ms;
+    if (any) {
+        if (!run.source1_properties) {
+            run.source1_properties = media::detect_video_properties(source1, tool_path("ffprobe", true),
+                                                                    mediainfo_path(), tool_log_options(), &cancel_);
+            if (cancel_.load()) return StepEnd{Status::Cancelled, false, Msg::JobStopped, {}};
+        }
+        if (run.source1_properties->duration_ms > 0) video_duration_ms = run.source1_properties->duration_ms;
+    }
+
+    for (mux::PlanItem &item : run.items) {
+        if (item.track.type != mux::TrackType::Subtitles) continue;
+        if (subtitle_row_passed_on(item)) {
+            say(std::format("[Subtitles] Track {}: BYPASS mode - passing through unchanged for mkvmerge --sync",
+                            item.track.id));
+            say("[Subtitles]   (No OCR, style ops, stepping, or format conversion needed)");
+            continue;
+        }
+        if (!item.extracted_path) continue;
+        const std::string kind = ending(*item.extracted_path);
+        if (kind == ".ass" || kind == ".ssa" || kind == ".srt" || kind == ".vtt") {
+            const auto done = subtitle_track(run, item, video_duration_ms);
+            if (cancel_.load()) return StepEnd{Status::Cancelled, false, Msg::JobStopped, {}};
+            if (!done) {
+                say(std::format("[Subtitles] ERROR processing track {}: {}", item.track.id, done.error().text));
+                return StepEnd{Status::Failed, false, Msg::JobStepFailed, done.error().text};
+            }
+        } else if (kind != ".sup" && kind != ".sub") {
+            // (an image track is moved in the app, or read by OCR: part J6; a job that asks for it is not started)
+            say(std::format("[Subtitles] Track {}: Bitmap format {} - using mkvmerge --sync for delay", item.track.id,
+                            kind));
+        }
+    }
+
+    // ---- the check (StepValidator.validate_subtitles): a row converted to ASS is ASS; every row has its file ----
+    std::string errors;
+    std::error_code ec;
+    for (const mux::PlanItem &item : run.items) {
+        if (item.track.type != mux::TrackType::Subtitles || item.is_preserved || !item.extracted_path) continue;
+        const std::string kind = ending(*item.extracted_path);
+        if (item.perform_ocr && kind != ".srt" && kind != ".ass" && kind != ".ssa")
+            errors += std::format("\nOCR track '{}' has wrong extension: {}", item.track.name, kind);
+        if (item.convert_to_ass && kind != ".ass" && kind != ".ssa")
+            errors += std::format("\nASS conversion failed for '{}': file is {}", item.track.name, kind);
+        if (!fs::exists(*item.extracted_path, ec)) errors += "\nSubtitle file missing: " + *item.extracted_path;
+    }
+    if (!errors.empty())
+        return StepEnd{Status::Failed, true, Msg::JobStepFailed, "Subtitle processing validation failed:" + errors};
+    return {};
+}
+
+} // namespace vsg

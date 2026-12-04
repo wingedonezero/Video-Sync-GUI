@@ -30,6 +30,7 @@
 #include "media/track_list.h"
 #include "mux/extract.h"
 #include "mux/options.h"
+#include "subtitles/editor.h"
 
 namespace vsg {
 
@@ -292,8 +293,7 @@ Engine::StepEnd Engine::extraction_step(JobRun &run) {
 }
 
 Engine::StepEnd Engine::attachments_step(JobRun &run) {
-    // (AttachmentsStep. Not here yet: the font files a row's font replacements name, copied in beside the
-    // sources' fonts. They belong to the subtitle step's rows, and come with it.)
+    // (AttachmentsStep)
     const mux::ExtractTools tools = extract_tools();
     for (const std::string &name : run.attachment_sources) {
         const auto source = std::find_if(run.job->sources.begin(), run.job->sources.end(),
@@ -306,6 +306,43 @@ Engine::StepEnd Engine::attachments_step(JobRun &run) {
         if (!taken) return StepEnd{Status::Failed, false, Msg::JobStepFailed, taken.error().text};
         run.attachments.insert(run.attachments.end(), taken->begin(), taken->end());
     }
+
+    // ---- the font files the rows' font replacements name (the style editor's Fonts tab), copied into the work
+    // folder and attached too. (The Python step gathers them in a set, whose order is not fixed: here by name.) ----
+    std::vector<std::string> files;
+    for (const mux::PlanItem &item : run.items) {
+        if (item.font_replacements.empty()) continue;
+        const auto fonts = subtitles::font_replacements_of(item.font_replacements);
+        if (!fonts) continue;
+        for (const subtitles::FontReplacement &one : *fonts)
+            if (one.font_file_path && !one.font_file_path->empty() &&
+                std::find(files.begin(), files.end(), *one.font_file_path) == files.end())
+                files.push_back(*one.font_file_path);
+    }
+    if (files.empty()) return {};
+    std::sort(files.begin(), files.end());
+    say(std::format("[Font] Copying {} replacement font(s)...", files.size()));
+    const std::string folder = py::path_join(run.temp, "replacement_fonts");
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    int64_t copied = 0;
+    for (const std::string &file : files) {
+        if (!fs::exists(file, ec)) {
+            log_msg(Msg::JobRowLeftOut, LogLevel::Warning, "[Font] WARNING: Font file not found: {}", file);
+            continue;
+        }
+        const std::string copy = py::path_join(folder, py::path_name(file));
+        fs::copy_file(file, copy, fs::copy_options::overwrite_existing, ec);
+        if (ec) {
+            log_msg(Msg::JobRowLeftOut, LogLevel::Warning, "[Font] WARNING: Failed to copy {}: {}", py::path_name(file),
+                    ec.message());
+            continue;
+        }
+        run.attachments.push_back(copy);
+        ++copied;
+        say("[Font] Copied: " + py::path_name(file));
+    }
+    if (copied) say(std::format("[Font] Added {} replacement font(s) to attachments.", copied));
     return {};
 }
 

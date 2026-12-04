@@ -11,9 +11,8 @@ and merged. The native run must
     the attachments, no chapters), every track's data taken out again byte for byte, the time of every block;
   * leave nothing of its work folder, and in the output folder the output and the job's log.
 
-What is set aside in the comparison, beyond what tests/test_job.py sets aside: the lines Python's subtitle step
-writes when it looks up Source 1's video properties ("[VideoProps]", "[ContentType]": that step is not built, a
-subtitle row is passed on as it is), and the native job's own word that the final audit is not built.
+What is set aside in the comparison, beyond what tests/test_job.py sets aside: the native job's own word that the
+final audit is not built.
 
 The jobs with more than one source need the GPU worker and a usable GPU and are skipped without them.
 """
@@ -44,12 +43,20 @@ def media(tmp_path_factory) -> Path:
     return folder
 
 
-def set_up(steps: list, sources: list[str], media: Path, work: Path) -> None:
+def set_up(steps: list, sources: list[str], media: Path, work: Path, row_edits: dict | None = None) -> None:
     work.mkdir(parents=True, exist_ok=True)
     file = work / "steps.json"
     file.write_text(json.dumps({"steps": steps}).replace("{MEDIA}", str(media)), encoding="utf-8")
     code, events = vsg(work, "--steps", str(file), "setup", *sources)
     assert code == 0, events[-3:]
+    if row_edits:
+        # the style editor's records of a row, written into the layout's file
+        saved, = (work / "temp" / "job_layouts").glob("*.json")
+        held = json.loads(saved.read_text(encoding="utf-8"))
+        for at, fields in row_edits.items():
+            row = next(r for r in held["enhanced_layout"] if r["user_order_index"] == int(at))
+            row.update(json.loads(json.dumps(fields).replace("{MEDIA}", str(media))))
+        saved.write_text(json.dumps(held, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def said(events: list[dict], media: Path, folder: str | None) -> tuple[list[str], str | None]:
@@ -68,8 +75,8 @@ def gpu_if_needed(case: dict):
 
 
 def test_the_reference_is_whole():
-    assert len(CASES) == 11
-    assert [c["result"]["status"] for c in CASES].count("Merged") == 10
+    assert len(CASES) == 13
+    assert [c["result"]["status"] for c in CASES].count("Merged") == 12
     failed, = [c for c in CASES if c["result"]["status"] == "Failed"]
     # (mkvmerge ends with a warning for the broken AC-3 frame, and the Python job takes that for a failure)
     assert failed["result"]["error"] == "mkvmerge execution failed." and "output" not in failed
@@ -87,14 +94,14 @@ def test_the_reference_is_whole():
 @pytest.mark.parametrize("case", [gpu_if_needed(c) for c in CASES])
 def test_the_merge_goes_as_the_python_merge_goes(case, media, tmp_path):
     sources = [str(media / file) for file in case["files"]]
-    set_up(case["steps"], sources, media, tmp_path)
+    set_up(case["steps"], sources, media, tmp_path, case.get("row_edits"))
     code, events = vsg(tmp_path, "merge", *sources, settings=case["settings"])
     done = next(e for e in events if e["event"] == "job_finished")
     want_result = case["result"]
 
     # the lines
     got, temp = said(events, media, done["folder"])
-    want = [line for line in lines_of(case["log"]) if not line.startswith(("[VideoProps] ", "[ContentType] "))]
+    want = lines_of(case["log"])
     first, last = want.index("--- Analysis Phase ---"), want.index("=== Job Finished ===")
     assert got == want[first:last]
 
@@ -136,13 +143,16 @@ def test_a_job_that_asks_for_chapters_is_merged_without_them_and_says_so(media, 
     assert facts["chapters"] == [] and [t["type"] for t in facts["tracks"]] == ["video", "audio"]
 
 
-@pytest.mark.parametrize("option, asked", [({"perform_ocr": True}, "OCR"), ({"rescale": True}, "Rescale"), ({"size_multiplier": 1.5}, "a size multiplier")])
-def test_a_job_that_asks_for_subtitle_work_is_not_started(media, tmp_path, option, asked):
-    """The subtitle step is not built yet: rather than an output whose subtitles are not what was asked for, none."""
+@pytest.mark.parametrize("option, settings, asked", [({"perform_ocr": True}, {}, "OCR"),
+                                                     ({}, {"time_based_use_raw_values": True}, "an image track's delay put into the track")])
+def test_a_job_that_asks_for_subtitle_work_that_is_not_built_is_not_started(media, tmp_path, option, settings, asked):
+    """A track read by OCR and an image track moved in the app are not built yet: rather than an output whose subtitles
+    are not what was asked for, none."""
     sources = [str(media / "s2.mkv")]
-    track = 6 if "perform_ocr" in option else 4  # (OCR: the image track)
-    set_up([{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}, {"add": ["Source 1", track]}, {"options": [2, option]}], sources, media, tmp_path)
-    code, events = vsg(tmp_path, "merge", *sources)
+    track = 6  # (the Blu-ray image track)
+    set_up([{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}, {"add": ["Source 1", track]}, *([{"options": [2, option]}] if option else [])],
+           sources, media, tmp_path)
+    code, events = vsg(tmp_path, "merge", *sources, settings=settings)
     done = next(e for e in events if e["event"] == "job_finished")
     assert code == 1 and done["status"] == "Failed" and done["output"] is None
     assert done["error"] == f"The job asks for subtitle work that is not built yet: Source 1 subtitle track {track} ({asked})"
@@ -150,16 +160,8 @@ def test_a_job_that_asks_for_subtitle_work_is_not_started(media, tmp_path, optio
     assert not any(e["event"] == "log" and "--- Analysis Phase ---" in e["text"] for e in events)  # (before anything is measured)
     assert [p.suffix for p in Path(done["folder"]).iterdir()] == [".log"] and not list((tmp_path / "temp").glob("orch_*"))
     # ... and such a job still goes as far as a step it was asked to end after
-    code, events = vsg(tmp_path, "--stop-after", "extract", "merge", *sources)
+    code, events = vsg(tmp_path, "--stop-after", "extract", "merge", *sources, settings=settings)
     assert code == 0 and next(e for e in events if e["event"] == "job_finished")["status"] == "Partial"
-
-
-def test_a_signs_track_is_subtitle_work_too(media, tmp_path):
-    sources = [str(media / "s1.mkv")]
-    set_up([{"add": ["Source 1", 0]}, {"signs": ["Source 1", 3]}], sources, media, tmp_path)
-    code, events = vsg(tmp_path, "merge", *sources)
-    done = next(e for e in events if e["event"] == "job_finished")
-    assert code == 1 and done["error"].endswith("Source 1 subtitle track 3 (a signs track)")
 
 
 def test_the_output_never_replaces_one_of_the_jobs_own_sources(media, tmp_path):
@@ -198,3 +200,38 @@ def test_a_merge_can_end_after_its_plan(media, tmp_path):
     temp = Path(plan["work_folder"])
     assert temp.is_dir() and Path(plan["attachments"][0]).is_file() and not (temp / "opts.json").exists()
     assert not any(p.suffix == ".mkv" for p in Path(done["folder"]).iterdir())
+
+
+def test_the_style_editors_script_edits_reach_the_output(media, tmp_path):
+    """Resample, Strip Tags and a line's "Change style..." are kept in the layout (not the Python app's: there they
+    never reach a job). The track the job writes is the track the editor showed, byte for byte: both are made by one
+    function from the file and the layout's records."""
+    sources = [str(media / "s1.mkv")]
+    set_up([{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}, {"add": ["Source 1", 3]}, {"chapters": "None"}], sources, media, tmp_path)
+    steps = tmp_path / "editor.json"
+    steps.write_text(json.dumps({"steps": [{"style": ["Default", {"fontsize": 60}]}, {"resample": [1920, 1080]}, {"strip-tags": [1, 2, 3]},
+                                           {"line-style": [1, "Signs"]}, {"style": ["Signs", {"bold": True}]}]}), encoding="utf-8")
+    code, events = vsg(tmp_path, "--row", "2", "--steps", str(steps), "edit-row", *sources)
+    shown = next(e for e in events if e["event"] == "edit_track")
+    assert code == 0 and shown["saved"] is True
+    assert shown["script_edits"] == {"resample": [1920, 1080], "stripped_lines": [2, 3], "line_styles": {"1": "Signs"}}
+
+    # the subtitle step's file
+    code, events = vsg(tmp_path, "--stop-after", "subtitles", "merge", *sources)
+    plan, = [e for e in events if e["event"] == "job_plan"]
+    row = plan["items"][2]
+    written = Path(row["file"]).read_bytes().decode("utf-8-sig")
+    assert code == 0 and written == shown["script"].removeprefix("﻿")
+    assert "PlayResX: 1920" in written and "An overlapping line\\Nin two rows" in written and "{\\i1}An overlapping" not in written
+    said = [e["text"] for e in events if e["event"] == "log" and "script edits" in e["text"]]
+    assert said == ["[SubtitleData] Applying script edits (1 line style(s), 2 line(s) without their tags, resample to 1920x1080)..."]
+
+    # ... and the merged file's track
+    code, events = vsg(tmp_path, "merge", *sources)
+    done = next(e for e in events if e["event"] == "job_finished")
+    assert code == 0 and done["status"] == "Merged"
+    apart = tmp_path / "apart"
+    track = next(t for t in job_media.output_facts(Path(done["output"]), apart)["tracks"] if t["type"] == "subtitles")
+    merged = (apart / f"track_{track['id']}.bin").read_bytes().decode("utf-8-sig")
+    dialogue = lambda text: [line for line in text.replace("\r\n", "\n").split("\n") if line.startswith(("Dialogue:", "Style:", "PlayRes"))]  # noqa: E731
+    assert sorted(dialogue(merged)) == sorted(dialogue(written))

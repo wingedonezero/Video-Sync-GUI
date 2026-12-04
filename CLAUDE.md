@@ -72,8 +72,10 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              steps after the analysis as far as they are built (merge.cpp:
              the extraction, the attachments, the plan made mkvmerge's
              options, mkvmerge run and the output put in its place;
-             audio_step.cpp: every audio track sent its way; later: the
-             subtitle step, chapters, the final audit), a job's set-up
+             audio_step.cpp: every audio track sent its way;
+             subtitle_step.cpp: a text subtitle track's whole way; later:
+             video-verified sync, OCR and image tracks in a job, chapters,
+             the final audit), a job's set-up
              and its layout as commands, a subtitle
              row's track made ready for the style editor (an image track
              read by OCR first, as the job will read it; taken out once,
