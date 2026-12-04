@@ -741,7 +741,20 @@ hold the detail of each; this is the whole of it in one place.
    the settings file here is written whole each time, so it may have no
    use) and the OCR tab's "Scan" (reads the fonts folder again for the
    OCR font list).
-6. **The whole test suite, run once**; a release build tried end to end.
+6. **The whole test suite, run once; a release build tried end to
+   end: DONE 2026-12-04**, after the dictionary editor and the model
+   downloader (the first whole run since the style editor: every part
+   in between ran its own tests only). **Debug build** (address and
+   undefined-behaviour sanitizers on): 3,034 tests, 3,032 passed, none
+   failed, 2 skipped (the two that are for a release build only), in 26
+   minutes. **Release build** (`./build.sh release`, 6 minutes, with
+   curl and OpenSSL built for it for the first time): all 3,034 passed,
+   none skipped, in 14 minutes; among them the 26 whole merges held
+   against the Python job, the window tests, and the check that no
+   libcurl or OpenSSL name is open in either program. At run time the
+   release `vsg` asks the machine only for the C and C++ libraries and
+   enchant (with what enchant itself needs): neither curl nor OpenSSL.
+   No test fetched from outside (`VSG_FETCH_ONLY_LOCAL`).
 
 **The maintainer's word on this list, 2026-12-04:**
 
