@@ -45,6 +45,7 @@
 #include "mux/options.h"
 #include "mux/plan_json.h"
 #include "ocr/track.h"
+#include "stepping/data_io.h"
 #include "subtitles/files.h"
 #include "subtitles/frame_grid.h"
 #include "subtitles/json_form.h"
@@ -671,7 +672,7 @@ bool Engine::separate_pair(std::vector<float> &ref, std::vector<float> &tgt, int
 }
 
 Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const std::string &tgt_path,
-                         int64_t tgt_stream, const std::string &role, bool separate) {
+                         int64_t tgt_stream, const std::string &role, bool separate, const std::string &stepping_data) {
     begin();
     if (settings_.get_text("analysis.correlation_method") == "VideoDiff") {
         log_msg(Msg::UsageError, LogLevel::Error,
@@ -690,6 +691,20 @@ Status Engine::correlate(const std::string &ref_path, int64_t ref_stream, const 
     const Status status = correlate_pair(work, event, error);
     if (status == Status::Failed) log_error(error);
     if (status != Status::Ok || !event) return finish("correlate", status);
+    if (!stepping_data.empty()) {
+        // (AnalysisStep: "Save dense data for stepping correction")
+        if (event->diagnosis.kind != analysis::DiagnosisKind::Stepping || event->methods.empty()) {
+            log_text(LogLevel::Info, "[Stepping] The delays do not come in steps: {} is not written", stepping_data);
+        } else if (auto written = stepping::write_stepping_data(stepping_data, role, tgt_stream,
+                                                                event->methods.front().results, event->diagnosis);
+                   !written) {
+            log_error(written.error());
+            send(*event);
+            return finish("correlate", Status::Failed);
+        } else {
+            log_text(LogLevel::Info, "[Stepping] Dense analysis data saved to {}", stepping_data);
+        }
+    }
     send(*event);
     return finish("correlate", event->delay ? Status::Ok : Status::Failed);
 }

@@ -173,6 +173,18 @@ commands:
                              both decoded and filtered, windows across the file correlated
                              on the GPU, one delay chosen (the analysis settings;
                              --ref-track, --tgt-track, --role, --separate)
+  stepping zones <data file>
+                             stepping correction, part by part, on what correlate kept of a
+                             source whose delay changes at a few places (--stepping-data).
+                             zones: the stretches of Source 1's time in which the delay changes,
+                             one between every two neighbouring groups of delays (--groups to
+                             take only some; --chapters-of <file>: a small group left out is
+                             given back when it lies at one of that file's chapter marks)
+  stepping edits <data file> <cuts file> <rate> [<start offset ms>]
+                             edits: the edit list for the places to cut that a file names
+                             ({"cuts": [{"src2_time_s": 601.5, "delay_after_ms": 1159.9}, ...]},
+                             in the source's own time) and what it makes of samples at that
+                             rate: silence put in, samples cut, the edit plan
   videodiff <file> <other file>
                              the delay of the second file's video against the first's,
                              from the pictures: frames of both matched by fingerprint
@@ -232,6 +244,10 @@ options:
   --ref-track <n>            correlate: which audio stream of the first file (0, the
                              default, is its first)
   --tgt-track <n>            correlate: which audio stream of the second file
+  --stepping-data <file>     correlate: when the delays come in steps, keep every window's
+                             result and the groups of delays in this file, for stepping
+  --groups <id,id,...>       stepping zones: only these groups of delays (default: all)
+  --chapters-of <file>       stepping zones: the media file whose chapter marks are used
   --separate                 correlate: first keep only the voices of both tracks, or
                              everything but them, as analysis.source_separation_mode says
                              (nothing is separated while that setting is "none")
@@ -355,6 +371,53 @@ json to_json(const vsg::EventAudioDelay &e) {
             {"residual_ns", e.bake.residual_ns()},
             {"video_end_ns", e.video_end ? json(e.video_end->value) : json(nullptr)},
             {"max_output_samples", e.max_output_samples ? json(e.max_output_samples->value) : json(nullptr)},
+            {"plan", e.plan}};
+}
+
+json to_json(const vsg::EventSteppingZones &e) {
+    json zones = json::array();
+    for (const vsg::stepping::TransitionZone &z : e.zones)
+        zones.push_back({{"ref_start_s", z.ref_start_s},
+                         {"ref_end_s", z.ref_end_s},
+                         {"delay_before_ms", z.delay_before_ms},
+                         {"delay_after_ms", z.delay_after_ms},
+                         {"correction_ms", z.correction_ms}});
+    return {{"event", "stepping_zones"},
+            {"data_file", e.data_file},
+            {"source_key", e.source_key},
+            {"track_id", e.track_id},
+            {"windows", e.windows},
+            {"clusters", e.clusters},
+            {"noise_points", e.noise_points},
+            {"valid_clusters", e.valid_clusters},
+            {"chapter_times", e.chapter_times ? json(*e.chapter_times) : json(nullptr)},
+            {"zones", std::move(zones)}};
+}
+
+json to_json(const vsg::EventSteppingEdits &e) {
+    json segments = json::array(), ops = json::array(), ignored = json::array();
+    for (const vsg::stepping::Segment &s : e.segments)
+        segments.push_back(
+            {{"start_s", s.start_s}, {"end_s", s.end_s}, {"delay_ms", s.delay.value}, {"delay_raw", s.delay_raw}});
+    // an edit as the reference files write it: ["S", samples] or ["T", start, end or null]
+    for (const vsg::audio::EditOp &op : e.edits.ops) {
+        if (const auto *silence = std::get_if<vsg::audio::Silence>(&op))
+            ops.push_back(json::array({"S", silence->samples.value}));
+        else if (const auto &take = std::get<vsg::audio::Take>(op); take.end)
+            ops.push_back(json::array({"T", take.start.value, take.end->value}));
+        else
+            ops.push_back(json::array({"T", take.start.value, nullptr}));
+    }
+    for (const vsg::stepping::IgnoredStep &s : e.edits.ignored_steps)
+        ignored.push_back({{"at_s", s.at_s}, {"step_ms", s.step_ms}});
+    return {{"event", "stepping_edits"},
+            {"segments", std::move(segments)},
+            {"rate", e.rate},
+            {"start_offset_ms", e.start_offset_ms},
+            {"start_delay_ms", e.edits.start_delay_ms},
+            {"start_samples", e.edits.start_samples.value},
+            {"ops", std::move(ops)},
+            {"ignored_steps", std::move(ignored)},
             {"plan", e.plan}};
 }
 
@@ -1397,6 +1460,7 @@ const Command kCommands[] = {
      "audio-finish takes the file, a delay in ms, the FLAC to write and, if wanted, the video's end in ns"},
     {"decode", 1, 2, "decode takes a file and, if wanted, which audio stream (0 is the first)"},
     {"correlate", 2, 2, "correlate takes two files"},
+    {"stepping", 2, 5, "stepping takes zones <data file>, or edits <data file> <cuts file> <rate> [<start offset ms>]"},
     {"videodiff", 2, 2, "videodiff takes two files"},
     {"sub-info", 1, 1, "sub-info takes one subtitle file"},
     {"sub-convert", 2, 2, "sub-convert takes a subtitle file and the file to write"},
@@ -1445,7 +1509,9 @@ int main(int argc, char **argv) {
     vsg::Engine::Ocr ocr_work;
     std::vector<std::string> words;
     std::string steps_path;
-    std::string model_list; // models: a model list of one's own
+    std::string model_list;                 // models: a model list of one's own
+    std::string stepping_data, chapters_of; // correlate: the file to keep a stepped analysis in; stepping zones
+    std::vector<int64_t> stepping_groups;
     int64_t job_number = 0, paste_from = 0;
     std::optional<int64_t> edit_row;
     bool edit_ocr = false;
@@ -1600,6 +1666,16 @@ int main(int argc, char **argv) {
             const char *v = value("--model-list");
             if (!v) return 2;
             model_list = v;
+        } else if (arg == "--stepping-data" || arg == "--chapters-of") {
+            const char *v = value(arg == "--stepping-data" ? "--stepping-data" : "--chapters-of");
+            if (!v) return 2;
+            (arg == "--stepping-data" ? stepping_data : chapters_of) = v;
+        } else if (arg == "--groups") {
+            const char *v = value("--groups");
+            if (!v) return 2;
+            const auto numbers = parse_ids(v);
+            if (!numbers) return usage_error("--groups takes groups' numbers separated by commas, like 0,2");
+            stepping_groups = *numbers;
         } else if (arg == "--steps") {
             const char *v = value("--steps");
             if (!v) return 2;
@@ -1794,7 +1870,20 @@ int main(int argc, char **argv) {
         status = engine.decode(args[0], *stream);
     }
     if (command == "correlate")
-        status = engine.correlate(args[0], ref_track, args[1], tgt_track, role_given ? role : "Source 2", separate);
+        status = engine.correlate(args[0], ref_track, args[1], tgt_track, role_given ? role : "Source 2", separate,
+                                  stepping_data);
+    if (command == "stepping") {
+        if (args[0] == "zones" && args.size() == 2) {
+            status = engine.stepping_zones(args[1], stepping_groups, chapters_of);
+        } else if (args[0] == "edits" && args.size() >= 4) {
+            const auto rate = vsg::py::to_int(args[3]);
+            const auto offset = args.size() > 4 ? vsg::py::to_float(args[4]) : std::optional<double>(0.0);
+            if (!rate || !offset) return usage_error(known->usage);
+            status = engine.stepping_edits(args[1], args[2], *rate, *offset);
+        } else {
+            return usage_error(known->usage);
+        }
+    }
     if (command == "videodiff") status = engine.videodiff(args[0], args[1]);
     if (command == "sub-info") status = engine.subtitles(args[0], "", "");
     if (command == "sub-convert") {

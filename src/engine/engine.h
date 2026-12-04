@@ -284,8 +284,24 @@ class Engine {
     // separate, and a separation mode set, both tracks are separated first
     // (their voices kept, or everything but them) and the method and delay
     // mode the settings give for separated pairs are used.
+    // stepping_data: when the delays come in steps, what the analysis found
+    // is kept in this file for `stepping` (the file a job keeps in its work
+    // folder; its track is tgt_stream).
     Status correlate(const std::string &ref_path, int64_t ref_stream, const std::string &tgt_path, int64_t tgt_stream,
-                     const std::string &role, bool separate = false);
+                     const std::string &role, bool separate = false, const std::string &stepping_data = {});
+    // Stepping correction, part by part (stepping/*.h), on a stepped
+    // source's kept analysis.
+    // The stretches in which the delay changes. valid: the groups to make
+    // them of (empty: every group of the file). chapters_of: a media file
+    // whose chapter marks let a small group be given back (noise recovery);
+    // empty: not tried.
+    Status stepping_zones(const std::string &data_file, const std::vector<int64_t> &valid,
+                          const std::string &chapters_of);
+    // The edit list for the places to cut that a file names, and the edits
+    // it makes of samples at `rate`. start_offset_ms: what is added to the
+    // first delay (a job's global shift).
+    Status stepping_edits(const std::string &data_file, const std::string &cuts_file, int64_t rate,
+                          double start_offset_ms);
     // Measures the delay of the second file's video against the first's from
     // the pictures themselves (VideoDiff): every frame of both reduced to a
     // fingerprint, the frames matched, the delay most matches agree on.

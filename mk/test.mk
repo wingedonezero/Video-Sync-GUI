@@ -23,9 +23,9 @@ $(BUILD)/unit/%.o: $(ROOT)/tests/unit/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(OUR_CXXFLAGS) -I$(ROOT)/tests/unit $(JSON_INC) -MMD -MP -c $< -o $@
 
-$(BUILD)/bin/vsg-unit: $(UNIT_OBJS) $(jobs_LIB) $(audit_LIB) $(mux_LIB) $(ocr_LIB) $(subtitles_LIB) $(analysis_LIB) $(audio_LIB) $(media_LIB) $(base_LIB) $(FONT_BUNDLE) $(BUILD)/ffmpeg/.installed
+$(BUILD)/bin/vsg-unit: $(UNIT_OBJS) $(jobs_LIB) $(audit_LIB) $(stepping_LIB) $(mux_LIB) $(ocr_LIB) $(subtitles_LIB) $(analysis_LIB) $(audio_LIB) $(media_LIB) $(base_LIB) $(FONT_BUNDLE) $(BUILD)/ffmpeg/.installed
 	@mkdir -p $(BUILD)/bin
-	$(CXX) $(SANITIZE) -o $@ $(UNIT_OBJS) $(FONT_BUNDLE) $(jobs_LIB) $(audit_LIB) $(mux_LIB) $(ocr_LIB) $(subtitles_LIB) $(analysis_LIB) $(audio_LIB) $(media_LIB) $(base_LIB) $(OPENCV_LINK) $(FFMPEG_LINK) $(ENCHANT_LINK) -lpthread
+	$(CXX) $(SANITIZE) -o $@ $(UNIT_OBJS) $(FONT_BUNDLE) $(jobs_LIB) $(audit_LIB) $(stepping_LIB) $(mux_LIB) $(ocr_LIB) $(subtitles_LIB) $(analysis_LIB) $(audio_LIB) $(media_LIB) $(base_LIB) $(OPENCV_LINK) $(FFMPEG_LINK) $(ENCHANT_LINK) -lpthread
 
 .PHONY: check unit
 unit: $(BUILD)/bin/vsg-unit

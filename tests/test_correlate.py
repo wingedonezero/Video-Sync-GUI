@@ -161,6 +161,45 @@ def test_a_stepped_track_is_diagnosed(config, pair):
 
 
 @needs_gpu
+def test_a_stepped_analysis_is_kept_for_stepping(config, pair, tmp_path):
+    """--stepping-data: every window's result and the groups go into a file (the one a job keeps in its work
+    folder), which `stepping` reads: one stretch in which the delay changes, and the edits for a cut in it."""
+    import json
+
+    kept = tmp_path / "kept.json"
+    stepped = ("--set", "analysis.stepping_quality_mode=custom", "--set", "analysis.stepping_min_cluster_duration_s=1.0")
+    run = vsg(config, *FAST, *stepped, "--stepping-data", str(kept), "--role", "Source 3", "--tgt-track", "0", "correlate",
+              str(pair / "first.wav"), str(pair / "stepped.wav"))
+    assert run.status == "ok"
+    assert f"[Stepping] Dense analysis data saved to {kept}" in [e["text"] for e in run.of("log")]
+    data = json.loads(kept.read_text(encoding="utf-8"))
+    assert list(data) == ["source_key", "track_id", "windows", "clusters", "noise_points"]
+    assert (data["source_key"], data["track_id"], len(data["windows"]), data["noise_points"]) == ("Source 3", 0, 17, [])
+    # (the command's own record of a window: its place, the delay, the delay as measured, the match, accepted)
+    results = run.one("correlation")["methods"][0]["windows"]
+    assert [[w["start_s"], w["delay_ms"], w["raw_delay_ms"], w["match_pct"], w["accepted"]] for w in data["windows"]] == results
+    assert [(c["cluster_id"], c["mean_delay_ms"], c["chunk_count"], c["time_range"]) for c in data["clusters"]] == [
+        (0, -100.0, 8, [1.0, 4.5]), (1, -50.0, 9, [5.0, 9.0])]
+    assert kept.read_text(encoding="utf-8").startswith('{\n  "source_key": "Source 3",\n  "track_id": 0,\n  "windows": [\n    {\n')
+
+    zones = vsg(config, "stepping", "zones", str(kept)).one("stepping_zones")
+    assert zones["zones"] == [{"ref_start_s": 4.5, "ref_end_s": 5.0, "delay_before_ms": -100.0, "delay_after_ms": -50.0,
+                               "correction_ms": 50.0}]
+    (tmp_path / "cuts.json").write_text(json.dumps({"cuts": [{"src2_time_s": 5.0, "delay_after_ms": -50.0}]}), encoding="utf-8")
+    edits = vsg(config, "stepping", "edits", str(kept), str(tmp_path / "cuts.json"), "48000").one("stepping_edits")
+    assert edits["plan"] == "T4800-240000 S2400 T240000-"
+
+    # a pair whose delay is one number: nothing is kept, and that is said
+    run = vsg(config, *FAST, "--stepping-data", str(tmp_path / "none.json"), "correlate", str(pair / "first.wav"), str(pair / "later.wav"))
+    assert run.status == "ok" and not (tmp_path / "none.json").exists()
+    assert any("do not come in steps" in e["text"] for e in run.of("log"))
+    # a file that cannot be written
+    run = vsg(config, *FAST, *stepped, "--stepping-data", str(tmp_path / "no folder" / "kept.json"), "correlate",
+              str(pair / "first.wav"), str(pair / "stepped.wav"))
+    assert run.status == "failed" and len(run.log(751)) == 1
+
+
+@needs_gpu
 def test_the_video_frame_rate_and_the_codec_reach_the_diagnosis(config, sample_mkv):
     """A file with video and AC-3 audio against itself: too short for a delay
     to be chosen (one window), but what the diagnosis is given shows."""

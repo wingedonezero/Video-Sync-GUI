@@ -88,7 +88,8 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              picture after another, the fonts of the user's fonts folder,
              the OCR dictionary editor and the romaji list as commands
              (dictionaries.cpp), a file fetched as a command (fetch.cpp),
-             the models checked and fetched (models.cpp)
+             the models checked and fetched (models.cpp), stepping
+             correction's parts as commands (stepping.cpp)
 src/net/     a file fetched from a web address (http, https), written
              beside its place until it is whole, a large one gone on
              with after a stop; the models the app uses (models: each
@@ -112,6 +113,14 @@ src/analysis/  the audio decode and the filters before correlation, which
              (finding the model, the windows a track is done in), the frame
              matcher of video-verified sync (all but decoding frames and
              describing them: those come in as functions)
+src/stepping/  stepping correction (a source whose delay against Source 1
+             changes at a few places): the analysis kept for it as a file
+             (the Python app's, byte for byte) and read back, the stretches
+             in which the delay changes, a small group given back at a
+             chapter mark, the edit list for places to cut, the edits it
+             makes of samples, edits carried out in memory (the parts that
+             find the place to cut come next: docs/plans/native-rewrite.md,
+             "Stepping correction")
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
              passthrough cuts, the FLAC finisher, which way a job's audio

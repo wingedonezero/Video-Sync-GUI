@@ -102,6 +102,7 @@ Started 2026-11-13.
 | The model downloader, part M1. The list of models, what is installed, the fetch (`src/net/models`, `src/net/fetch`: resume, `src/engine/models.cpp`) | **The app's own list of the models it uses and does not carry** (`net::builtin_models`): `ocr` (PaddleOCR-VL 1.5: `model.safetensors` and `tokenizer.json`, from the model's page on Hugging Face at one fixed revision), `frame-match` (SSCD disc_mixup, from Meta's file server), `separation` (HTDemucs: the weights from Meta's file server, and the Demucs project's one-line list file, which the app writes itself), each file with its address, size and SHA-256 and the app folder it goes into; with them the romaji list (`romaji`), which is made, not fetched whole. Only what the native code runs is listed. **A file is the right one by its size and SHA-256 and by nothing else**, whatever server sent it. **The command**: `vsg models` says what of each is on the machine (by the files' sizes); `vsg models verify` hashes every file; `vsg models fetch [<model> ...]` fetches what is missing into the app's model folders (of the models named, or of all, the romaji list built at the end), holds every fetched file against the list and does not keep one that is not the file named (message 874), and goes on with the other models when one fails. **A large file's fetch can be gone on with**: what arrived is kept as `<file>.part` when a fetch fails or is stopped, the next fetch asks the server for the rest alone, and a server that cannot send the rest is asked for the whole file once. `--model-list <file>` puts a list of one's own in the app's place (a mirror on the local network; the tests' server). Events `models`; messages 873 to 875. | `tests/test_models.py` (24 tests), every fetch of made files from a server the test starts on this machine, by a list of the test's own: a new set-up; everything fetched, verified and not asked for again; only the models named; a model the list does not have; a file of the right size and other bytes, and one of another size, not kept while the rest is fetched, then put right; a fetch cut off after 400,000 bytes gone on with (the server is asked for `bytes=400000-` and nothing else); a server that ignores such a request asked for the whole file; a part that is already the whole file; a part of some other file ending as a wrong file that is not kept; `verify` finding a damaged file and a fetch replacing one of another size; no server at all; ten model lists that are none refused (a file name with a path in it among them); the app's own list held to its form (https addresses, the fixed revision, the sizes). **The app's own list against real files**: `vsg models verify`, pointed at the folders the Python app's set-up filled on the maintainer's machine, finds all five files verified (2 GB hashed in 6 s); Hugging Face publishes the same two SHA-256 sums for its files, and the two file servers state the same sizes. **From the real servers** (with the maintainer's word, 2026-12-04; into a scratch folder): `vsg models fetch separation` brought `955717e8-8726e21a.th` (84,141,911 bytes) from Meta's file server over HTTPS and wrote the list file; `vsg models fetch frame-match` was killed half a second in, leaving 18,235,392 bytes as the part file, and the next fetch asked the server for the rest alone and ended with the whole file ("18235392 of them were there from an earlier fetch"). Both verify, and both are byte for byte the files the Python app's set-up fetched. The OCR model (1.8 GB) was not fetched: the installed copy has the SHA-256 Hugging Face publishes. Deliberate breaks, each caught: a fetched file kept whatever its SHA-256; a stopped fetch throwing away what arrived; a server that cannot send the rest not asked for the whole; a file of the right size taken for verified unhashed; a file that is there fetched again. |
 | The model downloader, part M2. The window, and test runs held to this machine (`src/gui/ModelsDialog`, `src/net/fetch`: `VSG_FETCH_ONLY_LOCAL`) | **The "Models" window**, opened by the settings window's "Manage Models..." button and by Tools > Models…: a row for each model and for the romaji list (Model, Status, Size, Used for, Folder; a row's tip lists its files and their states), Download Selected, Download All Missing, Verify Files, Stop, Refresh. It holds no rule: the rows are `Engine::models`' answer, the buttons ask for a fetch or a check; while one runs the window says what is being fetched and how far it is, and at the end how it went (a message box with the errors when something failed). Stop keeps what arrived, and the next download goes on from there. **Not the Python window**: that one browses the audio-separator package's list of models, of which this app runs one kind. **A test run is held to this machine by the fetch itself**: with the environment variable `VSG_FETCH_ONLY_LOCAL` set, `net::fetch_file` refuses any address whose host is not 127.0.0.1, localhost or [::1] before anything is sent (message 871); `tests/conftest.py` sets it for every program a test starts. **Why**: while this part was written, a window test whose made model list named no address for the romaji list's dictionary made the app fall back to the JMdict project's server and fetch the real file (10.6 MB, once), which no test may do and the maintainer had not been asked for. Two things were wrong and are put right: a model list of one's own now never falls back to the app's addresses (no address for the dictionary: no romaji list, and a line that says so), and no test can reach outside whatever it asks for. | `tests/test_gui_models.py` (7 tests): the window shows what `vsg models` lists, cell for cell and tip for tip; the settings window's button opens it too; the picked models are fetched and stay picked; a file that is not the one named is said in a message while the other model is installed; the files checked from the window, sound and damaged; **a download stopped part-way** (a server that sends slowly, the window told to stop at a quarter) keeps what arrived, says so without a message box, and the next download asks the server for the rest alone; Download All Missing. `tests/test_fetch.py`: six addresses outside this machine refused in a test run (a host that only starts with 127.0.0.1, one with a user name before it, the JMdict server itself among them). `tests/test_models.py`: a list without a dictionary address builds no romaji list. Pictures of the window on the maintainer's installed models and on a fresh set-up were sent to him. Deliberate breaks, each caught (and none able to fetch from outside): Download Selected asking for every model; Stop not reaching the engine; a stopped download said to have failed; an address with a user name passing for this machine's; a list of one's own falling back to the JMdict servers. |
 | Font attachments: their own names, each file once, and the audit's word on one font in two files (`src/mux/attachments`, `src/engine/merge.cpp`: `attachments_step`, `src/audit/track_checks.cpp`) | The app's own rules for which font files a job attaches and under which names, by the maintainer's word of 2026-12-04 (the Python job attaches every file as it was taken out, under its work-folder name, and the same font twice when two places have it): **1.** a font is attached under the name it had where it came from (`Test Sans.ttf`, not `Source 1_att_1_Test Sans.ttf`); **2.** a file that is byte for byte one already taken (the same SHA-256) is left out, whatever it is called and wherever it came from (another source, the style editor's replacement fonts); **3.** two files of one name that differ are both kept, the later one with where it came from in its name (`Test Sans (Source 2).ttf`), names held apart without regard to case; **4.** two files that differ and say they are the same font (the same family and style in the font's own names) are both kept too, said in the log (message 516), and **the final audit's Attachments check reports the pair** (a finding of the job and a note on it), so that a real case is seen: which of two such files is the better one is not decided yet. The files are put under their names in a folder of the job's work folder (`attachments/`), from where mkvmerge attaches them. How fonts are taken out of a source is unchanged. | `tests/test_attachments.py` (11 cases on plain data, through `vsg-unit attachment-plan`): own names; the same file under one name and under another; one name for files that differ, three times over and in another case; names without an ending; one font in two files, under two names and under one; three files of one font (every pair); a collection that shares a font with a single file; unreadable files. `tests/test_merge.py`: a whole job on a source made with a font, the same file again under another name, another font under the first one's name and the first font in a file one byte longer: three fonts in the output under the right names and of the right sizes, the two log lines, the warning, the audit's finding and the job's note. The 26 reference merges still match the Python job once its work-folder names are read as the fonts' own (`with_own_font_names`), and one of them shows the fault: there the Python job attaches a font of Source 1 a second time because the style editor named the same file as a replacement, and the native job attaches it once. Deliberate breaks, each caught: a file taken for one already attached by its name; a second file of a name given no source; the pair not handed on; the audit not told; a font keeping its work-folder name. |
+| Stepping correction, part S1: from the analysis to the edits in samples (new module `src/stepping`: `data_io`, `edl`, `edits`, `timeline`; `src/engine/stepping.cpp`; `vsg stepping zones`, `vsg stepping edits`, `vsg correlate --stepping-data`) | A stepped source's analysis kept as the Python app's file, byte for byte (`stepping_data/<source>_<track>.json`: every window's result, the groups of delays, the windows in no group), and read back; the stretches of Source 1's time in which the delay changes, one between every two neighbouring groups (`find_transition_zones`), with **noise recovery** (windows in no group that agree on a delay and lie at one of the source's chapter marks give one more stretch: the short last part of an episode); the source's chapter marks as ffprobe prints them; the group the edit list starts from and the edit list for places to cut (`build_segments`); the edit list made exact edits over the source's samples (`edl_to_edits`: the first delay always put in, a later growth over 10 ms as silence, any fall as a cut, a growth of 10 ms or less left out and reported); edits carried out on samples in memory (for the trial track of part S6); the two sums between Source 1's time and the source's. The log lines are the Python app's. Nothing of it is in the job yet (part S7): a stepped source of a job still gets one delay and the job says so. Not declared yet either: the settings (`stepping_noise_recovery_enabled` is on when the command is given a file's chapter marks). | `tests/test_stepping_plan.py` over `tests/data/stepping_plan.json` (795 cases from the Python functions, `tests/reference/gen_stepping_plan.py`): 26 made stepped runs diagnosed by each app and kept (file name and SHA-256 of the bytes; names with spaces and with letters outside ASCII), each read back and written again to the same bytes, each with ten choices of groups; 15 files read back or refused; 179 hand-made and seeded files with windows in no group and chapter marks (every edge of the recovery: exactly 5 ms from a group's mean, exactly 10 s from a mark, a jump of exactly 5 ms, groups of one size, the mean of 12 and of 37 values as numpy adds them); 33 ffprobe answers; 80 edit lists (delays on a half millisecond); 324 lists made edits at fifteen sample rates, 50 of them refused; 52 renderings; 86 time sums. **All identical**, logs included. The commands on made files (a FLAC with chapter marks read by our ffprobe), their refusals and usage. `tests/test_correlate.py`: a made stepped pair correlated on the GPU, its analysis kept, one stretch found in it, the edits `T4800-240000 S2400 T240000-`. And one check that owes nothing to Python: a made track whose first half is 100 ms late and whose second half 50 ms late, put right by the edits, is sample for sample the track it was made from, but for the 50 ms it does not have (silence there). Deliberate breaks, each caught: a window exactly 5 ms off not joining; a mark exactly 10 s away counting; a growth of exactly 10 ms put in; a piece's start rounded half up; letters outside ASCII written as they are. **On the real pair** (Zetman, 44 s): the kept analysis has 706 windows in three groups and three windows in no group; with the second file's chapter marks the recovery gives a **fourth part**: from 1411 s the delay is +2750.3 ms (a jump of +1507 ms), at the chapter mark at 1410.9 s. The second file's chapter marks lie at every change (603.3 s, 1321.1 s, 1410.9 s). |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -813,6 +814,25 @@ and given a command of its own before the job uses it:
   files (a PAL disc against a 23.976 release, a drifting DVD). The
   five `segment_*` settings are that disconnected corrector's.
 
+**The maintainer, 2026-12-04**: "its fine to keep the drift part for
+later and stuff. just get the normal stepping parts working and ok
+about the ffms2". So: drift correction stays its own later piece, the
+five `segment_*` rows and the run-in-a-subprocess row are left out of
+the settings window with the other rows that have no use, the speech
+detector's audio is brought to 16 kHz by our FFmpeg with SoXR, and
+scene detection reads its frames from ffms2.
+
+**S1 is built (2026-12-04)**: the Done table has it. What it showed
+on the real pair: the episode has four parts, not three. The last
+45 s (from the chapter mark at 1410.9 s of the second file) sit
+another +1507 ms off; the analysis leaves those three windows in no
+group because there are too few of them, and the noise recovery gives
+them back. The second file's chapter marks lie at every one of the
+three changes. With cuts put by hand in the middle of each stretch the
+edits at 48 kHz are: 16,598 samples cut at the start, then 72,272,
+4,004 and 72,338 samples of silence (the middle one is two frames of
+24000/1001 to the sample). Where the cuts really go is part S2's work.
+
 ### What is still missing, in one list (looked through on 2026-12-04)
 
 Made by going through the Python app's windows (`vsg_qt/`), its engine
@@ -877,8 +897,8 @@ hold the detail of each; this is the whole of it in one place.
    the OCR model (1.8 GB), whose installed copy has the published
    checksum.
 4. **Stepping correction: taken up 2026-12-04** (the breakdown is in
-   "Stepping correction: what there is to build" above; nothing built
-   yet). As it stood (order of work, 8; `correction/stepping/`,
+   "Stepping correction: what there is to build" above; part S1 of
+   eight is built, as commands: nothing of it is in the job yet). As it stood (order of work, 8; `correction/stepping/`,
    about 4,900 lines): the corrected audio route, a stepped source's
    subtitles, the audit's stepping check, its 25 settings, the Silero
    speech model. Until then a stepped source gets one delay and a
@@ -1533,6 +1553,7 @@ every reported value the same and byte-identical FLAC files (253.9 MB by
 each side); 6 refused by both in the same words (a source that does not
 decode cleanly, a depth FLAC cannot hold); 6 refused by ours where the
 Python app stops with another exception (see the differences below).
+| Stepping correction, S1: the kept analysis, transition zones, noise recovery, the edit list, the edits in samples | `correction/stepping/data_io.py`, `edl_builder.py`, `edit_plan.py`, `timeline.py`, and of `run.py` the chapter marks and the list's first delay | `src/stepping/data_io`, `edl`, `edits`, `timeline.h` | 795 | identical: file bytes, every number to the bit, every log line |
 
 The finisher is also checked against ground truth inside the suite
 (`tests/test_audio_flac_real.py`, our real ffmpeg): for 16-bit, 24-bit,
@@ -2562,6 +2583,25 @@ a mistake or a doubtful choice. None is changed without a decision.
     matter; an entity that is not declared ends the build ("Error:
     undefined entity: ..."). The list of 118 added words is the Python
     code's own, as written there. Ported as they are.
+198. **Stepping, from the groups to the edits: what the rules leave
+    open.** (a) The edit list starts from the delay of the group that
+    begins first among *all* groups of the kept analysis, also one the
+    checks threw out (filtered mode), while the stretches are made of
+    the checked groups only. (b) A stretch given back by the noise
+    recovery is put last whatever its place in the file, always runs
+    from the *last* group's end, and so runs backwards when its windows
+    lie before that; only one group of windows is ever given back, and
+    the source's time is worked out with the first group's delay. (c)
+    A cut is held against the length of its piece, but not for the
+    last piece, which has no end to hold it against. (d) Two cuts at
+    one time, or cuts out of order by a rounding, are refused with the
+    words for a cut that is too long ("shorter than the 0-sample
+    cut"). (e) The delay at the start is put in to the sample however
+    small, a later growth of 10 ms or less is not: the Python code
+    says so on purpose (the groups' own unsteadiness). (f) The chapter
+    marks are read with ffprobe, not with mkvextract as the chapters
+    step reads them, and a failed read is no chapter marks, silently.
+    Ported as they are.
 
 ### Fixed here: the Python app is wrong
 
@@ -3458,6 +3498,11 @@ that's fine").
   the file's own name (Python wrote to a temporary file as well).
   The request names the app as "Video-Sync-GUI" (Python:
   "Video-Sync-GUI/1.0").
+- **A kept stepping analysis is checked when it is read.** The Python
+  loader takes whatever the file holds (a group's id that is a text, a
+  time range of one number) and fails later, where the value is used.
+  Here a value of another kind than expected makes the file unreadable
+  (message 750). A file the app wrote itself is not affected.
 
 ### Next
 
@@ -5041,6 +5086,8 @@ src/audit/      final audit and reports
 src/ocr/        image-subtitle parsers, OCR pipeline, fix-ups
 src/subtitles/  subtitle data, read/write, operations, sync modes
 src/analysis/   correlation, delay selection, stepping, drift
+src/stepping/   stepping correction: where a stepped source is cut,
+                its edit list, the edits in samples
 src/audio/      edit plan, FLAC finisher, passthrough cuts
 src/mux/        mkvmerge options, extraction, chapters, attachments
 src/jobs/       which files make a job, the queue's order (later: the

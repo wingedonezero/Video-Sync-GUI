@@ -161,6 +161,12 @@ enum class Msg : int {
     FrameMatchModelMissing = 745, // the model that describes frames is not in the model folder
     FrameMatchReportFailed = 746, // the matcher's report could not be written
 
+    // 750: stepping correction
+    SteppingDataUnreadable = 750, // a stepped source's kept analysis (its JSON file) cannot be read
+    SteppingDataNotWritten = 751, // that file could not be written
+    SteppingEditsRefused = 752,   // an edit list gives no edits: it is empty, or a cut is longer than its piece
+    SteppingRequestInvalid = 753, // what `vsg stepping` was given cannot be used (a cuts file, a rate, a group's id)
+
     // 800: subtitles
     SubtitleFormatUnsupported = 800, // a file name's ending is none the app reads, or writes
     SubtitleUnreadable = 801,        // the bytes cannot be read as text in the encoding found for them

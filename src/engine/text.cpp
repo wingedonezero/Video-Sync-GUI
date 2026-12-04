@@ -394,6 +394,30 @@ std::string text_of(const EventAudioDelay &e) {
     return out;
 }
 
+std::string text_of(const EventSteppingZones &e) {
+    std::string out = std::format("{} (track {}): {} windows, {} groups, {} windows in no group", e.source_key,
+                                  e.track_id, e.windows, e.clusters, e.noise_points);
+    if (e.chapter_times) out += std::format("; {} chapter marks", e.chapter_times->size());
+    if (e.zones.empty()) out += "\n  no place where the delay changes";
+    for (size_t i = 0; i < e.zones.size(); ++i) {
+        const stepping::TransitionZone &z = e.zones[i];
+        out += std::format("\n  zone {}: between {:.3f} s and {:.3f} s of Source 1 the delay goes from {:+.3f} ms to "
+                           "{:+.3f} ms ({:+.3f} ms)",
+                           i + 1, z.ref_start_s, z.ref_end_s, z.delay_before_ms, z.delay_after_ms, z.correction_ms);
+    }
+    return out;
+}
+
+std::string text_of(const EventSteppingEdits &e) {
+    std::string out = std::format("{} pieces at {} Hz", e.segments.size(), e.rate);
+    for (const stepping::Segment &s : e.segments)
+        out += std::format("\n  from {:.6f} s: {:+.6f} ms", s.start_s, s.delay_raw);
+    for (const stepping::IgnoredStep &s : e.edits.ignored_steps)
+        out += std::format("\n  left out: +{:.3f} ms at {:.3f} s", s.step_ms, s.at_s);
+    out += "\n  plan: " + e.plan;
+    return out;
+}
+
 std::string text_of(const EventAudioFrames &e) {
     std::string out = std::format("{}: {}, {} Hz\n  {} units ({} a decoder can start on), {} samples", e.path, e.family,
                                   e.rate, e.units, e.entry_units, e.samples.value);
