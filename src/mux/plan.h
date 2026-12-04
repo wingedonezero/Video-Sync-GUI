@@ -11,10 +11,12 @@
 #ifndef VSG_MUX_PLAN_H
 #define VSG_MUX_PLAN_H
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/types.h"
@@ -99,6 +101,14 @@ struct PlanItem {
         bool operator==(const ClampedToZero &) const = default;
     };
     std::optional<ClampedToZero> clamped_to_zero;
+
+    // Where the rescale put the subtitle source's picture on Source 1's, as
+    // (x0, y0, x1, y1) in Source 1's stored pixels, when it added black bars
+    // of a pixel or more (the two pictures differ in shape).
+    std::optional<std::array<double, 4>> rescale_picture;
+    // A track read by OCR: the pixel check's counts, by name ("paddle_empty",
+    // "paddle_empty_recovered", "outside", ...); empty when none were kept.
+    std::vector<std::pair<std::string, int64_t>> pixel_verification;
 
     // Two rows that hold the same (the final audit looks a row up by what it holds).
     bool operator==(const PlanItem &) const = default;

@@ -15,6 +15,7 @@
 #include "engine/engine.h"
 #include "engine/job_run.h"
 #include "media/run_tool.h"
+#include "media/stream_tool.h"
 
 namespace vsg {
 
@@ -24,6 +25,11 @@ audit::Outcome Engine::audit_step(JobRun &run) {
     audit::Job job;
     job.items = run.items;
     for (const jobs::Source &source : run.job->sources) job.sources.emplace_back(source.name, source.path);
+    job.temp = run.temp;
+    job.sync_mode = settings_.get_text("analysis.sync_mode");
+    job.trim_audio_to_video_duration = settings_.get_bool("mux.trim_audio_to_video_duration");
+    job.verify_passthrough_frames = settings_.get_bool("mux.verify_passthrough_frames");
+    job.rename_chapters = settings_.get_bool("chapters.rename_chapters");
     job.source_delays = run.analysis.delays;
     job.global_shift = run.analysis.global_shift;
     job.subtitle_delays_ms = run.subtitle_delays_ms;
@@ -31,6 +37,10 @@ audit::Outcome Engine::audit_step(JobRun &run) {
     job.audio_results = run.audio_results;
     job.flac_conversion_failures = run.flac_conversion_failures;
     job.flac_conversion_skips = run.flac_conversion_skips;
+    job.passthrough_cut_failures = run.passthrough_cut_failures;
+    job.passthrough_warnings = run.passthrough_warnings;
+    job.correlation_track_ids = run.analysis.correlation_track_ids;
+    job.container_delays = run.container_delays;
     for (const StepOutcome::Drift &drift : run.analysis.drift)
         (drift.kind == "PAL" ? job.pal_drift : job.linear_drift).push_back({drift.source + "_", drift.rate});
     job.stepping_flags = run.analysis.stepping_flags;
@@ -40,14 +50,32 @@ audit::Outcome Engine::audit_step(JobRun &run) {
     for (const std::string &key : run.bitmap_audit_order) job.bitmap_moves.emplace_back(key, run.bitmap_audits.at(key));
     for (const std::string &key : run.duration_audit_order)
         job.duration_audits.emplace_back(key, run.duration_audits.at(key));
+    // (a source whose pictures the matcher was not run on at all, MPEG-2 or interlaced, is none of these)
+    for (const std::string &key : run.video_verified_order)
+        if (const JobRun::VideoVerified &found = run.video_verified.at(key); found.match)
+            job.video_verified.push_back({key, found.match->match, found.match->cross_check});
+    job.chapters_xml = run.chapters_xml;
+    // (whose chapters: only said when the set-up asked for other than Source 1's)
+    if (const JobRun::ChapterOutcome &asked = run.chapter_outcome; asked.requested != "Source 1")
+        job.chapter_source = audit::ChapterSource{asked.requested, asked.actual, asked.reason, asked.pinned_from};
 
     audit::Tools tools;
     tools.run = [this](const std::string &tool, const std::vector<std::string> &args) -> std::optional<std::string> {
-        std::vector<std::string> argv{tool == "mkvmerge" ? extract_tools().mkvmerge : tool_path(tool, true)};
+        std::vector<std::string> argv{tool == "mkvmerge"     ? extract_tools().mkvmerge
+                                      : tool == "mkvextract" ? extract_tools().mkvextract
+                                                             : tool_path(tool, true)};
         argv.insert(argv.end(), args.begin(), args.end());
         auto printed = media::run_tool(argv, tool_log_options(), &cancel_);
         if (!printed) return std::nullopt;
         return std::move(*printed);
+    };
+    tools.stream = [this](const std::string &tool, const std::vector<std::string> &args, const std::string &folder,
+                          const std::function<void(std::span<const uint8_t>)> &on_bytes) -> std::optional<std::string> {
+        std::vector<std::string> argv{tool_path(tool, true)};
+        argv.insert(argv.end(), args.begin(), args.end());
+        const auto done = media::stream_tool(argv, tool, on_bytes, &cancel_, folder);
+        if (!done) return done.error().text;
+        return std::nullopt;
     };
     const audit::Log log = [](const audit::Line &line) {
         if (line.kind == audit::Line::Kind::Plain) {

@@ -32,7 +32,7 @@ MAY_INCLUDE = {
     "jobs": {"base", "media"},
     "subtitles": {"base", "media"},
     "ocr": {"base", "media", "subtitles"},
-    "audit": {"base", "media", "mux", "audio", "subtitles"},
+    "audit": {"base", "media", "mux", "audio", "analysis", "subtitles"},
     "engine": {"base", "media", "mux", "jobs", "audio", "analysis", "subtitles", "ocr", "audit"},
     "cli": {"engine", "base"},
     "gui": {"engine", "base"},

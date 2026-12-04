@@ -37,8 +37,8 @@ StreamFailure stream_failure(std::string_view name, std::string_view error_outpu
 }
 
 Result<void> stream_tool(const std::vector<std::string> &argv, std::string_view name,
-                         const std::function<void(std::span<const uint8_t>)> &on_bytes,
-                         const std::atomic<bool> *cancel) {
+                         const std::function<void(std::span<const uint8_t>)> &on_bytes, const std::atomic<bool> *cancel,
+                         const std::string &folder) {
     if (argv.empty()) return fail(Msg::ProcessStartFailed, "no command given");
     std::string pretty;
     for (const std::string &arg : argv) {
@@ -50,6 +50,7 @@ Result<void> stream_tool(const std::vector<std::string> &argv, std::string_view 
     std::string error_output;
     ProcessOptions process;
     process.cancel = cancel;
+    process.cwd = folder;
     process.on_stdout_bytes = [&](std::string_view bytes) {
         on_bytes({reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size()});
     };

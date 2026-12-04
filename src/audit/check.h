@@ -56,6 +56,11 @@ class Metadata {
     // ffprobe's streams and format; with a longer look into the file when one
     // of its tracks starts later than 5 seconds.
     const json *ffprobe(const std::string &file);
+    // A tool run for a check's own question (its answer is not kept).
+    std::optional<std::string> run(const std::string &tool, const std::vector<std::string> &args) const {
+        return tools_.run(tool, args);
+    }
+    const Tools &tools() const { return tools_; }
 
   private:
     const Tools &tools_;
@@ -125,6 +130,14 @@ void check_track_order(Check &c);
 void check_language_tags(Check &c);
 void check_track_names(Check &c);
 void check_attachments(Check &c);
+// (sync_checks.cpp, match_checks.cpp, chapter_checks.cpp, passthrough_check.cpp, subtitle_file_checks.cpp)
+void check_audio_sync(Check &c);
+void check_audio_duration(Check &c);
+void check_sliding_confidence(Check &c);
+void check_chapters(Check &c);
+void check_audio_passthrough(Check &c);
+void check_subtitle_formats(Check &c);
+void check_subtitle_bars(Check &c);
 
 } // namespace vsg::audit
 

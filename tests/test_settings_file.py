@@ -29,6 +29,7 @@ DEFAULTS = {
     "mux.trim_audio_to_video_duration": "false",
     "mux.disable_track_statistics_tags": "false",
     "mux.disable_header_compression": "true",
+    "mux.verify_passthrough_frames": "false",
     "chapters.rename_chapters": "false",
     "chapters.snap_chapters": "false",
     "chapters.snap_mode": "previous",
@@ -145,7 +146,7 @@ def test_first_run_writes_every_setting_with_its_help(config):
     data = tomllib.loads(config.read_text())
     assert data["gpu"]["device"] == 0 and data["log"]["level"] == "info"
     assert data["mux"] == {"apply_dialog_norm_gain": False, "trim_audio_to_video_duration": False,
-                           "disable_track_statistics_tags": False, "disable_header_compression": True}
+                           "disable_track_statistics_tags": False, "disable_header_compression": True, "verify_passthrough_frames": False}
     assert data["gui"] == {"window_width": 1100, "window_height": 700}
     text = config.read_text()
     assert "# choices: info detail" in text and "# range: 0 to 15" in text and '# default: "info"' in text

@@ -702,6 +702,7 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
                     "[WARN] No suitable audio track found in {} for analysis. Skipping.", key);
             continue;
         }
+        out.correlation_track_ids[key] = target.track->track_id; // (for the final audit)
 
         // the streams to decode: Source 1's the one chosen for the job (taken as given, as in the Python app: one
         // the file has not fails at the decode) or the one of its language; the other source's the one just chosen

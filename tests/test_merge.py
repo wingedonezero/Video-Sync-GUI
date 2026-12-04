@@ -13,10 +13,9 @@ and merged. The native run must
   * leave nothing of its work folder, and in the output folder the output and the job's log.
 
 The final audit is the Python job's own: its lines are compared like every other line, and what it found is compared
-with the issues of the native job's result. What is set aside in the comparison, beyond what tests/test_job.py sets
-aside: the checks of the audit that are not built yet (NOT_BUILT of tests/reference/gen_audit.py: their headings are
-compared, what the Python checks say under them is not, and their findings are left out of the count), and the native
-job's own word that they are not built.
+with the issues of the native job's result. A check of the audit that is not built would be set aside (NOT_BUILT of
+tests/reference/gen_audit.py: its heading compared, what the Python check says under it not, its findings left out of
+the count); since the second go of part J8 there is none, and the audit's closing count is compared too.
 
 The jobs with more than one source need the GPU worker and a usable GPU and are skipped without them.
 """
@@ -41,7 +40,7 @@ STEP_NOT_BUILT, OUTPUT_IS_SOURCE = 567, 569
 AUDIT = json.loads((ROOT / "tests" / "data" / "audit.json").read_text(encoding="utf-8"))
 # the final audit's checks that are not built yet: their headings, and the names their findings go by
 NOT_BUILT, NOT_BUILT_NAMES = AUDIT["not_built"], AUDIT["not_built_names"]
-NOT_BUILT_NOTE = f"final audit: {len(NOT_BUILT)} of its {len(AUDIT['checks'])} checks are not built yet"
+NOT_BUILT_NOTES = [f"final audit: {len(NOT_BUILT)} of its {len(AUDIT['checks'])} checks are not built yet"] if NOT_BUILT else []
 
 
 def audit_as_compared(lines: list[str]) -> list[str]:
@@ -53,7 +52,7 @@ def audit_as_compared(lines: list[str]) -> list[str]:
             unbuilt = line[len("--- Auditing "):-len(" ---")] in NOT_BUILT
         elif line == "========================================":
             unbuilt = False
-        elif unbuilt or "FINAL AUDIT PASSED" in line or "FINAL AUDIT FOUND" in line or line == "    Please review the warnings above.":
+        elif unbuilt or (NOT_BUILT and ("FINAL AUDIT PASSED" in line or "FINAL AUDIT FOUND" in line or line == "    Please review the warnings above.")):
             continue
         out.append(line)
     return out
@@ -98,8 +97,8 @@ def gpu_if_needed(case: dict):
 
 
 def test_the_reference_is_whole():
-    assert len(CASES) == 22
-    assert [c["result"]["status"] for c in CASES].count("Merged") == 21
+    assert len(CASES) == 24
+    assert [c["result"]["status"] for c in CASES].count("Merged") == 23
     failed, = [c for c in CASES if c["result"]["status"] == "Failed"]
     # (mkvmerge ends with a warning for the broken AC-3 frame, and the Python job takes that for a failure)
     assert failed["result"]["error"] == "mkvmerge execution failed." and "output" not in failed
@@ -154,9 +153,9 @@ def test_the_merge_goes_as_the_python_merge_goes(case, media, tmp_path):
     found = [[i["check"], i["severity"], neutral(i["message"].replace(done["folder"], "{OUT}"), media, temp)] for i in done["audit"]["issues"]]
     assert found == [issue for issue in want_result["audit"] if issue[0] not in NOT_BUILT_NAMES]
     assert done["audit"]["ran"] is True and done["audit"]["not_built"] == [label for label in NOT_BUILT if f"--- Auditing {label} ---" in got]
-    assert [note for note in done["notes"] if note.startswith("final audit")] == [f"final audit, {i['check']}: {i['message']}" for i in done["audit"]["issues"]] + [NOT_BUILT_NOTE]
+    assert [note for note in done["notes"] if note.startswith("final audit")] == [f"final audit, {i['check']}: {i['message']}" for i in done["audit"]["issues"]] + NOT_BUILT_NOTES
     assert len(found) + sum(issue[0] in NOT_BUILT_NAMES for issue in want_result["audit"]) == want_result["issues"]
-    assert [e["code"] for e in events if e["event"] == "log" and e["level"] == "warning" and e["code"] == STEP_NOT_BUILT] == [STEP_NOT_BUILT]
+    assert [e["code"] for e in events if e["event"] == "log" and e["level"] == "warning" and e["code"] == STEP_NOT_BUILT] == [STEP_NOT_BUILT] * bool(NOT_BUILT)
 
     # mkvmerge's options
     plan, = [e for e in events if e["event"] == "job_plan"]
@@ -174,7 +173,7 @@ def test_a_job_takes_source_1s_chapters_unless_its_set_up_says_otherwise(media, 
     code, events = vsg(tmp_path, "merge", *sources)
     done = next(e for e in events if e["event"] == "job_finished")
     plan, = [e for e in events if e["event"] == "job_plan"]
-    assert code == 0 and done["status"] == "Merged" and done["notes"] == ["final audit, VideoMetadata: Display aspect ratio mismatch! Source: '16:9', Output: '427:240'", NOT_BUILT_NOTE]
+    assert code == 0 and done["status"] == "Merged" and done["notes"] == ["final audit, VideoMetadata: Display aspect ratio mismatch! Source: '16:9', Output: '427:240'"]
     assert plan["chapter_source"] == {"requested": "Source 1", "used": "Source 1", "reason": ""} and plan["chapters_xml"].endswith("/s1_chapters_modified.xml")
     facts = job_media.output_facts(Path(done["output"]), tmp_path / "apart")
     assert facts["chapters"] == [{"num_entries": 3}] and [t["type"] for t in facts["tracks"]] == ["video", "audio"]

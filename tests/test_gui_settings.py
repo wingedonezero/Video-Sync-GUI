@@ -43,7 +43,7 @@ NOT_BUILT = {
                   "bitmap_timing_debug_report"],
     "Chapters": [],
     "OCR": ["ocr_enabled", "ocr_engine_vobsub", "ocr_engine_pgs", "ocr_language", "ocr_output_format"],
-    "Merge Behavior": ["post_mux_normalize_timestamps", "post_mux_strip_tags", "verify_passthrough_frames"],
+    "Merge Behavior": ["post_mux_normalize_timestamps", "post_mux_strip_tags"],
     "Logging": [],
 }
 
@@ -126,8 +126,8 @@ def test_what_is_not_built_is_greyed_out_and_says_what_it_will_be(opened):
         assert tab["summary"] == (f"None of the {python} settings of this tab is built yet." if len(missing) == python
                                   else f"All {python} settings of this tab are here." if not missing
                                   else f"{len(missing)} of the {python} settings of this tab are not built yet (greyed out).")
-    assert sum(len(v) for v in NOT_BUILT.values()) == 44
-    assert opened["settings"]["footer"].startswith("97 of the Python app's 141 settings are here; 44 are not built yet.")
+    assert sum(len(v) for v in NOT_BUILT.values()) == 43
+    assert opened["settings"]["footer"].startswith("98 of the Python app's 141 settings are here; 43 are not built yet.")
 
 
 def test_the_buttons_that_open_other_windows_are_there_and_not_built(opened):
@@ -187,7 +187,7 @@ def test_a_number_box_holds_what_is_typed_to_its_range_and_decimals(tmp_path):
 def test_every_setting_of_the_engine_is_in_the_window_once_with_its_value(opened):
     engine = {e["name"]: e for e in opened["engine"]}
     built = [(tab["title"], r) for tab in opened["settings"]["tabs"] for r in tab["rows"] if r["built"]]
-    assert sorted(r["native"] for _, r in built) == sorted(engine) and len(engine) == 118
+    assert sorted(r["native"] for _, r in built) == sorted(engine) and len(engine) == 119
     for title, row in built:
         setting = engine[row["native"]]
         assert row["enabled"] is True and row["value"] == setting["value"] and row["kind"] == setting["kind"], row["native"]

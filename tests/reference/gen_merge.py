@@ -102,6 +102,12 @@ CASES = [
      [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 2]}, {"chapters": "Source 2"}]),
     ("another source's chapters, and it has none: Source 1's", [gen_job.P1, "p2_bare.mkv"], {"sync_mode": "allow_negative"},
      [VIDEO, {"add": ["Source 1", 1]}, {"chapters": "Source 2"}]),
+    # ---- the final audit's frame-by-frame check of the tracks cut in their codec ----
+    ("every codec, cut at the start, every cut track taken out of the output again", [S1, CODECS],
+     {"sync_mode": "allow_negative", "verify_passthrough_frames": True},
+     [VIDEO, {"add": ["Source 1", 1]}] + [{"add": ["Source 2", n]} for n in range(1, 12)] + [NO_CHAPTERS]),
+    ("the end trimmed, every cut track taken out of the output again", [S1, S2, S3], {"trim_audio_to_video_duration": True, "verify_passthrough_frames": True},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 3", 1]}, {"add": ["Source 3", 2]}, NO_CHAPTERS]),
 ]
 
 

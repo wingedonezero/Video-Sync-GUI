@@ -43,11 +43,12 @@ def test_same_as_python(tmp_path):
 
 
 def test_every_rule_has_cases():
-    assert len(CASES) == 448 and len(CHECKS) == 28 and len(NOT_BUILT) == 7
+    assert len(CASES) == 619 and len(CHECKS) == 28 and NOT_BUILT == []
     by_check = {}
     for case in CASES:
         by_check.setdefault(case["check"], []).append(case)
-    assert set(by_check) == {label for label in CHECKS if label not in NOT_BUILT and label != "Stepping Correction Quality"} | {"all"}
+    # (the stepping check waits for stepping correction: it has no cases of its own)
+    assert set(by_check) == {label for label in CHECKS if label != "Stepping Correction Quality"} | {"all"}
     said = [line for case in CASES for line in case["want"]["log"]]
     for part in (
             # the audit's frame
@@ -96,6 +97,86 @@ def test_every_rule_has_cases():
             "frame_shift +6 frame(s), grid: real timestamps", "frame_shift +0 frame(s)", "Starts on target frame: 97/100 (97.0%) — 3 drifted, max ±12 ms",
             "Ends   on target frame: 33/99 (33.3%)", "Starts on target frame: 0/0 (0.0%)", "No bytes have been rewritten", "[OK] No subtitle events were clamped to 0ms",
             "3 event(s) clamped to 0ms", "Negative range: -250ms to -0ms", "2 subtitle track(s) had events clamped"):
+        assert any(part in line for line in said), part
+    # the seven checks of the second go: the audio's sync and length, the frame match's confidence, the chapters, the
+    # tracks cut in their codec, the subtitle formats, rescaled subtitles against black bars
+    for part in (
+        "No delays were calculated", "[SYNC MODE] Negative delays are allowed", "starts +80 ms from the correlated track 1",
+        "so it plays 12 ms late", "Audio track count mismatch! Expected 2, got 1.", "cut in its codec: timing checked by the passthrough audit",
+        "has large delay (+5001.0ms) - skipping metadata check", "is sample-accurate codec (A_FLAC)", "negative delay calculation (codec: A_AC3):",
+        "Frame size: 32.0ms (1536 samples @ 48000Hz = 32.000000ms)", "Frame size: 34.83ms (1536 samples @ 44100Hz", "Frames to cut: 8",
+        "(Matroska: +6ms)", "matches calculated +6.000ms", "has negative delay with unknown frame size (codec: A_WEIRD)",
+        "Using generous tolerance: ±100ms", "Audio sync mismatch (metadata) for", "Audio sync mismatch (packet timestamp) for",
+        "NOTE: Expected negative delay in allow_negative mode, but got positive.", "Calculated delay:", "Tolerance used:          ±10ms",
+        "Tolerance used:          ±2ms", "could not convert string to float: 'N/A'", "dual verification passed",
+        "Could not determine video end time", "Video ends at 60.000s", "Enable 'Trim audio to the video end' to trim it.",
+        "Source 1 audio is never trimmed.", "Converted but not trimmed", "Its codec is not cut by the app, or the cut was refused",
+        "trimmed to the video end — ends at", "was trimmed to the video end but ends", "cut at the video end in its codec — ends at",
+        "was cut at the video end in whole units to end +20.0 ms after it, but ends", "Audio #2 extends",
+        "All audio tracks end within video duration.", "-read_intervals 3585%+60", "-read_intervals 0%+60",
+        "video verification FAILED (isc, fallback-open-failed)", "video verification FAILED (unknown, fallback-no-consensus)",
+        "Error: could not open the video", "LOW confidence (pHash (64-bit), 4/9 positions, score 0.8765)", "MEDIUM confidence (phash, 7/9 positions",
+        "UNKNOWN confidence (unknown,", "PTS correction applied (+2f / +83.4ms)", "Source start_pts=-0.041708s, Target start_pts=+1.500000s",
+        "TIMELINE GAP CORRECTION (-8f frame-index -> -7f wall-clock, +1f)", "Source: 1 missing frame slot(s) at ~123.457s",
+        "Target: 2 extra frame slot(s)", "Source: 0 extra frame slot(s)",
+        "Timeline integrity OK (no pts gaps; frame-index and wall-clock agree at all 9 positions)",
+        "Source has 3 missing frame slot(s) at ~0.000s; all 9 positions",
+        "timeline integrity UNVERIFIED (timestamps unavailable for 3/9 position(s))", "index-vs-timestamp divergence varies",
+        "Cross-check agreed: sscd within 2 frame(s)", "cross-check backend sscd FAILED (fallback-open-failed)", "FAILED (no result)",
+        "Cross-check disagreement (primary=-291.7ms vs sscd=-250.0ms)", "isc=83.41666666666667ms", "sscd=1e-05ms", "Diff: 1.0 frames (tolerance: 1)",
+        "All sliding-window verification checks passed.", "sliding-window warning(s)", "No chapters in source or final file",
+        "Final file has 3 chapter(s) (none in source).", "Source file had chapters but they are MISSING",
+        "Chapters preserved successfully (3 chapter(s) found)", "Chapter count mismatch! Source: 3, Final: 2",
+        "No Source 1 file to check for chapters", "Chapters intentionally suppressed", "Chapter donor 'Source 2' was honored as requested.",
+        "Chapter donor 'Source 2' fell back to 'Source 1' (reason: donor is MPEG-2/DVD)", "(reason: unknown)",
+        "was pinned to 00:00:00 (would have been at +250.000ms after donor offset)", "(would have been at -41.708ms",
+        "Chapter processing was enabled", "Chapter processing was not enabled", "Processed chapters XML file not found: {FILES}/gone.xml",
+        "Chapters were processed but are MISSING from the final file", "Chapter count mismatch! Processed: 3, Final: 1",
+        "✓ Chapter count: 3 chapters", "Chapter 1 start time mismatch!", "Processed: 00:00:00.000000000", "[INFO] Chapter 2 end time differs",
+        "All chapter timestamps match processed version", "Chapter renaming applied correctly",
+        "Chapter 2 was not renamed: 'Chapter 2' (expected 'Chapter 02')", "Chapter 3 was not renamed: 'Chapter 030'",
+        "Found duplicate chapter start times", "No duplicate chapter timestamps", "Chapter 2 timestamp is not in ascending order",
+        "Chapter 3 start time >= end time", "Chapter timestamps are in correct order",
+        "Processed chapters correctly merged (3 chapter(s) verified).", "No tracks were cut in their codec.",
+        "Not cut by the app (mkvmerge --sync as before): Source 2 audio track 1: no entry frame",
+        "[WARNING] Source 2 audio track 5: Opus is muxed with lacing", "first frame at 6 ms (frame-by-frame check off",
+        "no first timestamp reported; check skipped", "first frame at 7.000 ms, expected 6 ms", "first frame at 0.500 ms, expected 0 ms",
+        "Audio track count mismatch (5 planned, 1 in the file); passthrough check skipped", "Every passthrough cut starts where planned.",
+        "Every passthrough cut is in the file exactly as written.", "frames identical to the cut file, first at 6 ms",
+        "the track is not byte-identical to the written file", "frames in the file, 8 units written", "first frame at 7.000 ms, expected 6 ms",
+        "frame 3 at 103.000 ms, exact time 102.000 ms", "first frame at nothing, expected 6 ms", "could not extract it from the final file",
+        "muxed file no longer on disk; check skipped", "4 frames in the file, 8 units", "AAC frames differ from the written file",
+        "Opus packets differ from the written file", "PCM samples differ from the written file",
+        "$ mkvextract /out/s1.mkv tracks 2:{FILES}/tmp/passthrough_audit/2.track timestamps_v2 1:{FILES}/tmp/passthrough_audit/1.times 2:{FILES}/tmp/passthrough_audit/2.times",
+        "$ mkvextract /out/s1.mkv timestamps_v2 1:{FILES}/tmp/passthrough_audit/1.times", "No subtitle tracks to audit",
+        "Subtitle track count verified: 2 (including 1 generated)",
+        "Subtitle track count mismatch! Expected 6 tracks (including 3 generated), actual 1 tracks in final output (missing 5 track(s))",
+        "(missing -2 track(s))", "Subtitle track 'Custom' missing from final file!", "Generated track 'Signs' missing from final file!",
+        "Source: Source 2 Track 1", "Filter: include ['Signs', \"it's\"]", "Filter: exclude []", "Source: Source 2 Track None",
+        "OCR track 'Read' successfully converted to text", "is not in text format (codec: S_VOBSUB)",
+        "was not converted to ASS/SSA (codec: S_TEXT/UTF8)", "(codec: )", "successfully converted to ASS",
+        "OCR 'A': 5 subtitle(s) had content but OCR engine returned nothing", "OCR 'C': 3 subtitle(s) had content but",
+        "4 paddle_empty sub(s) recovered via OCR fallback", "OCR 'A': 3 subtitle(s) had content outside OCR detection boxes", "H [Generated]",
+        "correctly rescaled to 1920x1080", "Rescaling verification failed for 'R0': expected 1920x1080, actual 640x480",
+        "Cannot verify rescaling for 'R0' - file not found", "Font size multiplier 2.00x applied to 'M0' (avg: 70.0)",
+        "Font size multiplier 1.51x may not have been applied to 'M1' (average font size 45.0, expected >45)",
+        "Font size multiplier 0.50x applied to 'M0' (avg: 17.5)", "may not have been applied to 'M1' (average font size 25.1, expected <25)",
+        "Font sizes appear normal for 'M0' (multiplier 1.20x)", "Cannot verify font size for 'M0' - file not found", "(avg: inf)", "(avg: nan)",
+        "All subtitle processing verified correctly.", "No rescale added black bars; nothing to check.",
+        "Black-bar checks skipped: Source 1 video not readable",
+        "Source 1 picture measured x 8-56, y 0-48 over 2 keyframes; the rescale placed it at x 8-56, y 0-48",
+        "Source 1 has black bars where the rescale put them", "no subtitle pixels land in the black bars",
+        "subtitles land in Source 1's black bars in 7 frame(s), 4 moment(s): 0:00.00-0:00.13, 0:00.42-0:00.46", "(+20 more)",
+        "'Schilder' (Source 2)", "'track 2' (Source 2)",
+        "$ mkvextract /out/s1.mkv attachments 1:{FILES}/tmp/bars_check/fonts/A b.ttf 2:{FILES}/tmp/bars_check/fonts/2 3:{FILES}/tmp/bars_check/fonts/y.otf",
+        "ass=subs.ass:fontsdir=fonts,format=gray", "split=2[a][b];[a]crop=8:48:0:0[p];[b]crop=8:48:56:0[q];[p][q]hstack=inputs=2[out]",
+        "color=black:s=64x48:r=24000/1001:d=2.002", "r=25/1:d=2.500", "Source 1 has picture where the rescale put black bars (picture x 5-56",
+        "Source 1's picture is smaller than the rescale assumed (picture x 11-56", "Source 1 looked black in all 1 keyframes",
+        "no Source 1 frames decoded", "could not read Source 1 to check its black bars: ffmpeg failed with exit code 69: boom",
+        "could not render subtitles to check the bars: ffmpeg failed with exit code 1: No such filter: 'ass'",
+        "frame rate / duration unknown; bar overflow not checked", "crop=64:6:0:0[p];[b]crop=64:6:0:42[q];[p][q]vstack=inputs=2[out]",
+        "format=gray,crop=8:48:0:0[out]", "the rescale placed it at x 8-64, y 0-48",
+    ):
         assert any(part in line for line in said), part
     # a late source's longer look, and a file asked only once in a whole audit
     for case in by_check["all"]:

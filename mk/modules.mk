@@ -17,7 +17,7 @@
 #           subtitle track into text (the model itself runs in the GPU worker;
 #           its answers come in as functions)
 #   mux     base, media, JSON (reads a plan file; extraction runs tools)
-#   audit   base, media, mux, audio, subtitles, JSON: the final audit of a
+#   audit   base, media, mux, audio, analysis, subtitles, JSON: the final audit of a
 #           merged output (the tools' answers come in as functions)
 #   jobs    base, media (its hashes, a source's track list), JSON: which
 #           files make a job, the queue's order, a job's layout and set-up

@@ -58,7 +58,7 @@ SETTINGS = {"sync_mode": "analysis.sync_mode", "apply_dialog_norm_gain": "mux.ap
             "subtitle_sync_mode": "subtitle.sync_mode", "video_verified_backend": "video_verified.backend",
             # (the pictures are always described by the GPU worker here: there is nothing to set)
             "video_verified_run_in_subprocess": None, "ocr_font_name": "ocr.font_name", "ocr_debug_output": "ocr.debug_output",
-            "snap_chapters": "chapters.snap_chapters", "snap_mode": "chapters.snap_mode", "snap_threshold_ms": "chapters.snap_threshold_ms",
+            "verify_passthrough_frames": "mux.verify_passthrough_frames", "snap_chapters": "chapters.snap_chapters", "snap_mode": "chapters.snap_mode", "snap_threshold_ms": "chapters.snap_threshold_ms",
             "snap_starts_only": "chapters.snap_starts_only", "rename_chapters": "chapters.rename_chapters"}
 OCR_FOLDER, FONTS = ROOT / "tests" / "data" / "ocr_fixups" / "rules", ROOT / "tests" / "data" / "fonts" / "find"
 NO_LAYOUT, STEP_FAILED, ROW_LEFT_OUT = 565, 566, 568

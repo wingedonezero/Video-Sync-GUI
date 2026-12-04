@@ -6,25 +6,31 @@ Run it with a Python that can import the Python app, from the repo root:
     python tests/reference/gen_audit.py
 
 Every case is a job as the audit sees it (the plan's rows, the sources, the delays, what the steps recorded), the
-answers the tools would give (mkvmerge -J and ffprobe for the output and for the sources, as text; null for a tool
-that fails) and the files that were attached. Two kinds:
+answers the tools would give (as text; null for a tool that fails; for a tool that writes files or streams bytes, what
+it writes) and the files the job left (attached fonts, subtitle files, a chapter file, cut audio). Two kinds:
 
   one check   the auditor class itself, run on the output's answers: every line it logs (a tool it runs is a line
               too, "$ tool arguments"), and its issues
   the audit   FinalAuditor.run: the opening, the output read back, the plan put in the output's order, the track
               count, every check, the closing count
 
-The tools are stood in for (the answers written for a case); the code under them is the app's own. The checks that
-src/audit does not have yet are left out of "the audit" cases: their classes are replaced by one that does nothing,
-so only their headings are logged (NOT_BUILT below: empty it as they are built).
+The tools are stood in for (the answers written for a case); the code under them is the app's own. A check that
+src/audit does not have is left out of "the audit" cases: its class is replaced by one that does nothing, so only its
+heading is logged (NOT_BUILT below; empty since the second go of part J8).
+
+The audio of the passthrough cases (AC-3, AAC, Opus, PCM) is made here with the app's own ffmpeg (dist/debug) and
+kept in the file, as are the few small pictures of the black-bar cases.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import random
 import shutil
+import subprocess
 import sys
+import wave
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -73,14 +79,33 @@ CHECKS = {
     "Attachments": "AttachmentsAuditor",
 }
 # the checks src/audit does not have yet
-NOT_BUILT = ["Audio Sync Delays", "Audio Cut in Its Codec (Passthrough)", "Audio Duration vs Video", "Subtitle Formats",
-             "Rescaled Subtitles vs Black Bars", "Sliding-Window Verification Confidence", "Chapters"]
+NOT_BUILT: list[str] = []
+FFMPEG = ROOT / "dist" / "debug" / "ffmpeg"
+# data of the cases that is no text (audio, pictures), by a name; in the file as base64
+BLOBS: dict[str, bytes] = {}
 REAL = {label: getattr(final_auditor, name) for label, name in CHECKS.items()}
 
 
 class Nothing(final_auditor.BaseAuditor):
     def run(self, final_mkv_path, final_mkvmerge_data, final_ffprobe_data=None):
         return 0
+
+
+def tool_key(cmd: list[str]) -> str:
+    """What a tool run is looked up by among a case's answers."""
+    if cmd[0] == "mkvextract":
+        return f"mkvextract|{cmd[1]}|{cmd[2]}"
+    if cmd[0] == "ffmpeg":
+        return f"ffmpeg|{cmd[cmd.index('-i') + 1].split(':')[0]}"
+    if cmd[0] == "ffprobe" and "-select_streams" in cmd:
+        return f"ffprobe|{cmd[cmd.index('-select_streams') + 1]}|{cmd[cmd.index('-show_entries') + 1]}|{cmd[-1]}"
+    return f"{cmd[0]}|{cmd[-1]}"
+
+
+def data_of(what: dict) -> bytes:
+    if "blob" in what:
+        return BLOBS[what["blob"]]
+    return what["text"].encode("utf-8") if "text" in what else b"\0" * what["size"]
 
 
 class Runner:
@@ -93,8 +118,27 @@ class Runner:
         self.lines.append(message)
 
     def run(self, cmd, tool_paths=None, **more):
+        cmd = [str(part) for part in cmd]
         self.lines.append("$ " + " ".join(cmd))
-        return self.tools.get(f"{cmd[0]}|{cmd[-1]}")
+        answer = self.tools.get(tool_key(cmd))
+        if isinstance(answer, dict):
+            # a tool that writes files: every "<id>:<path>" of the command whose file name the answer holds
+            for part in cmd:
+                number, colon, path = part.partition(":")
+                if colon and number.isdigit() and Path(path).name in answer["files"]:
+                    Path(path).write_bytes(data_of(answer["files"][Path(path).name]))
+            return ""
+        return answer
+
+    def stream_binary(self, cmd, tool_paths=None, cwd=None, **more):
+        cmd = [str(part) for part in cmd]
+        self.lines.append("$ " + " ".join(cmd))
+        answer = self.tools.get(tool_key(cmd)) or {"error": "ffmpeg failed with exit code 1: no answer written for this run"}
+        data = data_of(answer) if "error" not in answer or "blob" in answer else b""
+        for at in range(0, len(data), 1000):
+            yield data[at:at + 1000]
+        if "error" in answer:
+            raise RuntimeError(answer["error"])
 
 
 # ---------------------------------------------------------------- a job, written down
@@ -105,6 +149,9 @@ def item(source="Source 1", id=0, type="video", codec_id="V_MPEG2", lang="und", 
 
 def job(items, **more) -> dict:
     out = {"items": items, "sources": {"Source 1": S1, "Source 2": S2}, "delays": {"source_delays_ms": {"Source 1": 0, "Source 2": 0}, "global_shift_ms": 0},
+           "temp": "{FILES}/tmp", "sync_mode": "positive_only", "trim_audio_to_video_duration": False, "verify_passthrough_frames": False,
+           "rename_chapters": False, "passthrough_cut_failures": [], "passthrough_warnings": [], "correlation_track_ids": {}, "container_delays": {},
+           "video_verified": [], "chapters_xml": None, "chapter_source": None,
            "subtitle_delays_ms": {}, "attachments": [], "audio_results": [], "flac_conversion_failures": [], "flac_conversion_skips": [],
            "pal_drift": [], "linear_drift": [], "stepping_flags": [], "stepping_detected_separated": [], "frame_grid_notes": [],
            "frame_audits": [], "bitmap_moves": [], "duration_audits": []}
@@ -115,8 +162,17 @@ def job(items, **more) -> dict:
 
 def plan_item(d: dict) -> PlanItem:
     clamped = d.get("clamped_to_zero")
+    path = d.get("extracted_path")
+    extra = {}
+    if d.get("rescale_picture"):
+        extra["rescale_picture"] = tuple(d["rescale_picture"])
+    if d.get("pixel_verification"):
+        extra["pixel_verification"] = dict(d["pixel_verification"])
     return PlanItem(
         track=Track(d["source"], d["id"], d["type"], StreamProps(d["codec_id"], d["lang"], d["name"])),
+        extracted_path=Path(path.replace("{FILES}", str(FILES))) if path else None, rescale=d.get("rescale", False),
+        size_multiplier=d.get("size_multiplier", 1.0), is_generated=d.get("is_generated", False), source_track_id=d.get("source_track_id"),
+        filter_config=d.get("filter_config"), **extra,
         is_default=d.get("is_default", False), is_forced_display=d.get("is_forced_display", False),
         apply_track_name=d.get("apply_track_name", False), convert_to_ass=d.get("convert_to_ass", False),
         sync_to=d.get("sync_to"), is_preserved=d.get("is_preserved", False), flac_converted=d.get("flac_converted", False),
@@ -130,11 +186,31 @@ def plan_item(d: dict) -> PlanItem:
 
 def context(j: dict) -> SimpleNamespace:
     delays = j["delays"]
+    here = lambda text: text.replace("{FILES}", str(FILES))  # noqa: E731
+
+    def result(r: dict) -> SimpleNamespace:
+        cut = r.get("cut")
+        return SimpleNamespace(**{**r, "samples_trimmed_end": r.get("samples_trimmed_end", 0),
+                                  "cut": SimpleNamespace(**{**cut, "output": here(cut["output"]) if cut["output"] else None}) if cut else None})
+
+    asked = j["chapter_source"]
+    outcome = None
+    if asked:
+        outcome = {"requested": asked["requested"], "actual": asked["actual"], "reason": asked["reason"], "fallback": asked["requested"] != asked["actual"]}
+        if asked["pinned_from_ns"] is not None:
+            outcome.update(pin_fired=True, pin_from_ns=asked["pinned_from_ns"])
     return SimpleNamespace(
+        temp_dir=Path(here(j["temp"])), sync_mode=j["sync_mode"],
+        settings=SimpleNamespace(trim_audio_to_video_duration=j["trim_audio_to_video_duration"], verify_passthrough_frames=j["verify_passthrough_frames"],
+                                 rename_chapters=j["rename_chapters"]),
+        passthrough_cut_failures=list(j["passthrough_cut_failures"]), passthrough_warnings=list(j["passthrough_warnings"]),
+        correlation_track_ids=dict(j["correlation_track_ids"]),
+        container_delays={source: {int(track): delay for track, delay in by_track.items()} for source, by_track in j["container_delays"].items()},
+        chapters_xml=here(j["chapters_xml"]) if j["chapters_xml"] else None, chapter_source_outcome=outcome,
         extracted_items=[plan_item(d) for d in j["items"]], sources=dict(j["sources"]), tool_paths={},
         delays=Delays(source_delays_ms=dict(delays["source_delays_ms"]), global_shift_ms=delays["global_shift_ms"]) if delays else None,
         subtitle_delays_ms=dict(j["subtitle_delays_ms"]), attachments=[a.replace("{FILES}", str(FILES)) for a in j["attachments"]],
-        audio_processing_results=[SimpleNamespace(**r) for r in j["audio_results"]],
+        audio_processing_results=[result(r) for r in j["audio_results"]],
         flac_conversion_failures=list(j["flac_conversion_failures"]), flac_conversion_skips=list(j["flac_conversion_skips"]),
         pal_drift_flags={key: {"rate": rate} for key, rate in j["pal_drift"]}, linear_drift_flags={key: {"rate": rate} for key, rate in j["linear_drift"]},
         segment_flags={key: {"subs_only": subs_only} for key, subs_only in j["stepping_flags"]}, stepping_corrections={}, stepping_sources=[],
@@ -144,7 +220,7 @@ def context(j: dict) -> SimpleNamespace:
         bitmap_audit_results={key: SimpleNamespace(**{**r, "tier1": SimpleNamespace(**r["tier1"]), "tier2": SimpleNamespace(**r["tier2"]) if r["tier2"] else None})
                               for key, r in j["bitmap_moves"]},
         subtitle_duration_audit_results={key: SubtitleDurationAuditResult(**r) for key, r in j["duration_audits"]},
-        video_verified_sources={})
+        video_verified_sources={source: {"details": details} for source, details in j["video_verified"]})
 
 
 # ---------------------------------------------------------------- the tools' answers, written down
@@ -182,6 +258,24 @@ def answers(**by_tool_and_file) -> dict:
         tool, file = key.split("_")
         out[f"{tool}|{files[file]}"] = answer if answer is None or isinstance(answer, str) else json.dumps(answer, ensure_ascii=False)
     return out
+
+
+def packets(selector: str, entries: str, answer, file: str = OUT) -> dict:
+    """ffprobe asked for a stream's packets."""
+    return {f"ffprobe|{selector}|{entries}|{file}": answer if answer is None or isinstance(answer, str) else json.dumps(answer)}
+
+
+def first_packet(index: int, pts) -> dict:
+    return packets(f"a:{index}", "packet=pts_time", {"packets": [] if pts is None else [{"pts_time": pts}]})
+
+
+def last_packets(selector: str, *ends) -> dict:
+    """(pts, duration) of the packets ffprobe finds near the end."""
+    return packets(selector, "packet=pts_time,duration_time", {"packets": [{"pts_time": pts, **({} if duration is None else {"duration_time": duration})} for pts, duration in ends]})
+
+
+def chapters_of(file: str, xml: str | None) -> dict:
+    return {f"mkvextract|{file}|chapters": xml}
 
 
 CASES: list[dict] = []
@@ -635,6 +729,579 @@ def subtitle_checks() -> None:
     one("lines put at 0: a record on a track that is no subtitle track is not read", check, job([V, {**A1, "clamped_to_zero": clamp}]), none)
 
 
+def audio_sync() -> None:
+    check = "Audio Sync Delays"
+
+    def a(source, id, codec="A_AC3", **more):
+        return item(source, id, "audio", codec, **more)
+
+    def out(*audio_tracks):
+        return mkv(track("video", 0), *[track("audio", n + 1, **props) for n, props in enumerate(audio_tracks)])
+
+    def shifted(rows, delays, shift=0, **more):
+        return job(rows, delays={"source_delays_ms": delays, "global_shift_ms": shift}, **more)
+
+    def packets_at(*times):
+        tools = {}
+        for index, time in enumerate(times):
+            if time != "none":
+                tools.update(first_packet(index, time))
+        return tools
+
+    one("sync: no delays at all", check, job([V, A1], delays=None), out({}))
+    rows = [V, a("Source 1", 1, name="Main", lang="jpn"), a("Source 2", 1, lang="")]
+    one("sync: every track where it should be", check, shifted(rows, {"Source 1": 0, "Source 2": 250}), out({"minimum_timestamp": 0}, {"minimum_timestamp": 250000000}),
+        tools=packets_at("0.000000", "0.250000"))
+    one("sync: off by more than the tag's millisecond and the packet's ten", check, shifted(rows, {"Source 1": 0, "Source 2": 250}),
+        out({"minimum_timestamp": 2000000}, {"minimum_timestamp": 239000000}), tools=packets_at("0.011000", "0.239000"))
+    one("sync: just inside (1 ms, 10 ms), the delay as codec_delay, both tags", check, shifted(rows, {"Source 1": 0, "Source 2": 250}),
+        out({"codec_delay": 1000000}, {"codec_delay": 249000000, "minimum_timestamp": 999000000}), tools=packets_at(0.01, "0.2600"))
+    one("sync: another number of audio tracks in the output", check, shifted(rows, {"Source 1": 0, "Source 2": 250}), out({}))
+    one("sync: a track cut in its codec is the passthrough check's", check,
+        shifted([V, a("Source 1", 1), a("Source 2", 1, mux_sync_ms=7, name="Cut"), a("Source 2", 3, mux_sync_ms=0)], {"Source 1": 0, "Source 2": -250}),
+        out({}, {"minimum_timestamp": 7000000}, {}), tools=packets_at("0.000000"))
+    one("sync: a delay above five seconds: only the packet counts", check, shifted(rows, {"Source 1": 0, "Source 2": 5001}),
+        out({}, {}), tools=packets_at("0.000000", "5.001000"))
+    one("sync: a delay above five seconds, the packet elsewhere", check, shifted(rows, {"Source 1": 0, "Source 2": -6000}),
+        out({}, {}), tools=packets_at("0.000000", "0.000000"))
+    one("sync: a delay put into the samples, Source 1's own container delay and the global shift", check,
+        shifted([V, a("Source 1", 1, container_delay_ms=40), a("Source 2", 1, "A_FLAC", delay_baked=True)], {"Source 1": 100, "Source 2": 350}, 100),
+        out({"minimum_timestamp": 140000000}, {"minimum_timestamp": 0}), tools=packets_at("0.140000", "0.000000"))
+    one("sync: what cannot be read of the first packet", check,
+        shifted([V] + [a("Source 2", n) for n in range(1, 7)], {"Source 1": 0, "Source 2": 0}),
+        out({}, {}, {}, {}, {}, {}),
+        tools={**packets_at("none", None), **packets("a:2", "packet=pts_time", {"packets": [{}]}), **packets("a:3", "packet=pts_time", {"packets": [{"pts_time": "N/A"}]}),
+               **packets("a:4", "packet=pts_time", ""), **packets("a:5", "packet=pts_time", {"streams": []})})
+    # delays before 0, where they are allowed: mkvmerge cuts whole frames
+    codecs = [("A_AC3", 48000, -250, "0.006000", 6000000), ("A_EAC3", 44100, -100, "0.004490", 4000000), ("A_DTS", 48000, -33, "0.009667", 9000000),
+              ("A_TRUEHD", 48000, -1, "0.000667", 0), ("A_MLP", 96000, -11, "0.000000", 0), ("A_AAC", 48000, -250, "0.006000", 6000000),
+              ("A_MPEG/L3", 44100, -40, "0.012245", 12000000), ("A_MP3", 48000, -24, "0.000000", 0), ("A_OPUS", 48000, -250, "0.010000", 10000000),
+              ("A_VORBIS", 48000, -250, "0.006000", 6000000), ("A_FLAC", 48000, -250, "-0.250000", -250000000), ("A_PCM/INT/LIT", 48000, -250, "0.000000", 0),
+              ("A_ALAC", 44100, -5, "-0.005000", -5000000), ("A_MS/ACM WAV", 48000, -5, "-0.004000", -5000000), ("A_WEIRD", 48000, -250, "-0.200000", -200000000),
+              ("A_WEIRD", 48000, -250, "0.000000", 0), ("A_AC3", None, -250, "0.100000", 100000000), ("", 48000, -20, "-0.020000", None)]
+    for n, (codec, rate, delay, pts, tag) in enumerate(codecs):
+        props = {**({} if rate is None else {"audio_sampling_frequency": rate}), **({} if tag is None else {"minimum_timestamp": tag})}
+        one(f"sync: a delay before 0, allowed ({n}: {codec or 'no codec'}, {rate} Hz, {delay} ms)", check,
+            shifted([V, a("Source 2", 1, codec, name="" if n % 2 else "Dub", lang="eng")], {"Source 1": 0, "Source 2": delay}, sync_mode="allow_negative"),
+            out(props), tools=packets_at(pts))
+    one("sync: a delay before 0 where none is allowed is held to as it stands", check,
+        shifted([V, a("Source 2", 1)], {"Source 1": 0, "Source 2": -250}), out({"minimum_timestamp": 6000000}), tools=packets_at("0.006000"))
+    # a track that starts at another time in its file than the track its source was measured on
+    rows = [V, a("Source 1", 1), a("Source 2", 1), a("Source 2", 3, name="Late one"), a("Source 2", 4), a("Source 2", 5), a("Source 2", 6, is_preserved=True),
+            a("Source 3", 0), a("External", 0), a("Source 4", 2)]
+    one("sync: tracks that start apart from the measured one in their file", check,
+        shifted(rows, {"Source 1": 0, "Source 2": 0, "Source 3": 0, "Source 4": 0}, correlation_track_ids={"Source 2": 1, "Source 1": 9, "Source 4": 7},
+                container_delays={"Source 2": {"1": 0, "3": 80, "4": -12, "5": 0, "6": 500}, "Source 1": {"1": 40}, "Source 3": {"0": 5}, "Source 4": {"2": 3}, "External": {"0": 1}}),
+        out(*[{}] * 9), tools=packets_at(*["0.000000"] * 9))
+
+
+def audio_duration() -> None:
+    check = "Audio Duration vs Video"
+    V_END = ("59.958", "0.042")
+
+    def out(seconds=60.0):
+        return {**mkv(track("video", 0), track("audio", 1)), "container": {"properties": {} if seconds is None else {"duration": int(seconds * 1e9)}}}
+
+    def ends(*audio_ends, video=(V_END,)):
+        tools = {} if video is None else last_packets("v:0", *video)
+        for index, packets_of in enumerate(audio_ends):
+            if packets_of is not None:
+                tools.update(last_packets(f"a:{index}", *packets_of))
+        return tools
+
+    rows = [V, A1, A2]
+    two = ff(video(), audio(), audio())
+    one("ends: ffprobe gave nothing for the output", check, job(rows), out(), None)
+    one("ends: no video stream, no audio stream, no length", check, job(rows), out(), ff(audio()))
+    one("ends: no audio stream", check, job(rows), out(), ff(video()))
+    one("ends: the container states no length", check, job(rows), out(None), two, tools=ends([("59.9", "0.032")]))
+    one("ends: no container block at all", check, job(rows), mkv(track("video", 0)), two)
+    one("ends: the video's end cannot be found", check, job(rows), out(), two, tools=ends([("59.9", "0.032")], video=()))
+    one("ends: ffprobe fails for the video", check, job(rows), out(), two, tools=ends(video=None))
+    one("ends: all inside, a short file is read from its start", check, job(rows), out(10.4), two, tools=ends([("59.968", "0.032")], [("59.0", "0.5"), ("58.0", "0.1")]))
+    one("ends: a long file is read from 15 seconds before its end", check, job(rows), out(3600.9), two, tools=ends([("59.968", "0.032")], [("60.0", None)]))
+    one("ends: past the video's end, trimming off", check, job(rows), out(), two, tools=ends([("60.7", "0.032")], [("60.57", "0.031")]))
+    one("ends: exactly 0.6 s past is let through", check, job(rows), out(), ff(video(), audio()), tools=ends([("60.0", "0.6")], video=[("59.0", "1.0")]))
+    trim = dict(trim_audio_to_video_duration=True)
+    one("ends: past the video's end with trimming on: Source 1's, a converted track, a track of another codec", check,
+        job([V, A1, {**A2, "delay_baked": True}, {**A2, "id": 3}], **trim), out(), ff(video(), audio(), audio(), audio()),
+        tools=ends([("61.0", "0.032")], [("62.0", "0.5")], [("63.25", None)]))
+    result = {"label": "Source 2 audio track 1", "route": "flac", "ok": True, "channels": 2, "channel_layout": "stereo", "native_layout": True, "samples_trimmed_end": 4800}
+    one("ends: a track trimmed to the sample ends at the video's end", check, job([V, A1, {**A2, "delay_baked": True}], audio_results=[result], **trim), out(), two,
+        tools=ends([("59.968", "0.032")], [("59.970", "0.032")]))
+    one("ends: a trimmed track that ends elsewhere, and one whose trim was not of its end", check,
+        job([V, {**A2, "delay_baked": True}, {**A2, "id": 2, "delay_baked": True}, {**A2, "id": 3}],
+            audio_results=[result, {**result, "label": "Source 2 audio track 2", "samples_trimmed_end": 0}, {**result, "label": "Source 2 audio track 3"}], **trim),
+        out(), ff(video(), audio(), audio(), audio()), tools=ends([("59.9", "0.0971")], [("59.9", "0.9")], [("59.9", "0.9")]))
+    cut = {"kind": "ac3", "sync_ms": 6, "output": None, "end_overrun_ns": 20000000}
+    cut_result = {**result, "route": "passthrough", "samples_trimmed_end": 0, "cut": cut}
+    one("ends: a track cut in its codec ends one unit's rest after the video", check, job(rows, audio_results=[{**cut_result, "label": "Source 2 audio track 1"}], **trim),
+        out(), two, tools=ends([("59.0", "0.5")], [("59.988", "0.032")]))
+    one("ends: a cut track that ends elsewhere; a cut that was not of its end; a kept original has its own label", check,
+        job([V, A2, {**A2, "id": 2}, {**A2, "is_preserved": True}],
+            audio_results=[{**cut_result, "label": "Source 2 audio track 1"}, {**cut_result, "label": "Source 2 audio track 2", "cut": {**cut, "end_overrun_ns": None}},
+                           {**cut_result, "label": "Source 2 audio track 1 (preserved original)", "cut": {**cut, "end_overrun_ns": 0}}], **trim),
+        out(), ff(video(), audio(), audio(), audio()), tools=ends([("59.99", "0.033")], [("60.5", "0.2")], [("59.9", "0.1")]))
+    one("ends: more audio streams than audio rows, a stream with no packets, times that are no numbers", check, job([V, A1]), out(),
+        ff(video(), audio(), audio(), audio(), audio()),
+        tools={**ends([("59.0", "0.5")], [("70.0", "1.0")], None), **last_packets("a:3", ("N/A", "1.0")), **packets("a:2", "packet=pts_time,duration_time", {"packets": []})})
+    one("ends: packets without a time or a length", check, job([V, A1]), out(), ff(video(), audio()),
+        tools={**last_packets("v:0", (None, "1.0"), ("59.0", "")), **last_packets("a:0", ("10", None), ("59.5", 0.25), (58, "3"))})
+
+
+def matched(**more) -> dict:
+    out = {"reason": "sliding-matched", "backend": "phash", "backend_display_name": "pHash (64-bit)", "audio_correlation_ms": -250.0, "video_offset_ms": -291.667,
+           "final_offset_ms": -291.667, "frame_offset": -7, "confidence": "HIGH", "consensus_count": 9, "num_positions": 9, "mean_score": 0.99123,
+           "pts_correction_applied": False, "src_start_pts_s": 0.0, "tgt_start_pts_s": 0.0, "pts_delta_s": 0.0, "pts_delta_frames": 0,
+           "timeline_src_ok": True, "timeline_src_missing_slots": 0, "timeline_src_first_gap_s": None, "timeline_tgt_ok": True, "timeline_tgt_missing_slots": 0,
+           "timeline_tgt_first_gap_s": None, "timeline_correction_applied": False, "timeline_correction_frames": 0, "timeline_divergence_inconsistent": False,
+           "index_consensus_frames": -7, "positions_pts_based": 9}
+    assert set(more) <= set(out) | {"cross_check"}, set(more) - set(out)
+    return {**out, **more}
+
+
+def frame_match() -> None:
+    check = "Sliding-Window Verification Confidence"
+    none = mkv(track("video", 0))
+
+    def verified(*sources):
+        return job([V, T2], video_verified=[list(pair) for pair in sources])
+
+    def cross(**more):
+        return {"backend": "sscd", "offset_ms": -291.667, "agreed": True, "failed": False, "failed_reason": "", "diff_frames": 0.0, "tolerance_frames": 1, **more}
+
+    one("match: no source was matched", check, verified(), none)
+    one("match: a source whose pictures are not matched at all", check, verified(("Source 2", {"reason": "skipped-MPEG-2-content", "content_type": "progressive", "codec": "mpeg2video"})), none)
+    one("match: sure", check, verified(("Source 2", matched())), none)
+    one("match: fairly sure, by a backend without a display name; a confidence that is not given", check,
+        verified(("Source 2", {k: v for k, v in matched(confidence="MEDIUM", consensus_count=7, mean_score=0.96).items() if k != "backend_display_name"}),
+                 ("Source 3", {k: v for k, v in matched().items() if k not in ("confidence", "backend_display_name", "backend")})), none)
+    one("match: not sure", check, verified(("Source 2", matched(confidence="LOW", consensus_count=4, mean_score=0.87654321, video_offset_ms=41.7083, audio_correlation_ms=0.0))), none)
+    one("match: the matcher could not run", check,
+        verified(("Source 3", {"reason": "fallback-open-failed", "error": "could not open the video", "backend": "isc", "audio_correlation_ms": 12.34}),
+                 ("Source 2", {"reason": "fallback-no-consensus", "audio_correlation_ms": -250.0}), ("Source 4", {"reason": "fallback-exception: boom"})), none)
+    one("match: one sure, one failed, one skipped", check,
+        verified(("Source 2", matched()), ("Source 3", {"reason": "fallback-x", "backend": "phash", "audio_correlation_ms": 0.05}), ("Source 4", {"reason": "skipped-interlaced-content"})), none)
+    one("match: the two files do not start at the same time", check,
+        verified(("Source 2", matched(pts_correction_applied=True, src_start_pts_s=0.083417, tgt_start_pts_s=0.0, pts_delta_s=0.083417, pts_delta_frames=2)),
+                 ("Source 3", matched(pts_correction_applied=True, src_start_pts_s=-0.0417083, tgt_start_pts_s=1.5, pts_delta_s=-1.5417083, pts_delta_frames=-37))), none)
+    one("match: corrected for frame slots that are missing or too many", check,
+        verified(("Source 2", matched(timeline_correction_applied=True, timeline_correction_frames=1, index_consensus_frames=-8, frame_offset=-7, timeline_src_ok=False,
+                                      timeline_src_missing_slots=1, timeline_src_first_gap_s=123.4567)),
+                 ("Source 3", matched(timeline_correction_applied=True, timeline_correction_frames=-2, index_consensus_frames=5, frame_offset=3, timeline_tgt_ok=False,
+                                      timeline_tgt_missing_slots=-2, timeline_src_ok=False, timeline_src_missing_slots=0)),
+                 ("Source 4", matched(timeline_correction_applied=True, timeline_correction_frames=0, timeline_src_ok=None, timeline_tgt_ok=True))), none)
+    one("match: a gap that changed nothing", check,
+        verified(("Source 2", matched(timeline_src_ok=False, timeline_src_missing_slots=3, timeline_src_first_gap_s=0.0)),
+                 ("Source 3", matched(timeline_tgt_ok=False, timeline_tgt_missing_slots=-1, timeline_src_ok=False, timeline_src_missing_slots=2, timeline_src_first_gap_s=1.00049))), none)
+    one("match: frame times that could not be read", check,
+        verified(("Source 2", matched(positions_pts_based=6)), ("Source 3", matched(timeline_src_ok=None)), ("Source 4", matched(timeline_tgt_ok=None, timeline_src_ok=False)),
+                 ("Source 5", matched(num_positions=0, positions_pts_based=0, timeline_src_ok=False, consensus_count=0)),
+                 ("Source 6", matched(num_positions=0, positions_pts_based=0, consensus_count=0))), none)
+    one("match: the difference of numbers and times varies over the file", check,
+        verified(("Source 2", matched(timeline_divergence_inconsistent=True)),
+                 ("Source 3", matched(timeline_divergence_inconsistent=True, timeline_correction_applied=True, timeline_correction_frames=1, timeline_src_ok=False, timeline_src_missing_slots=1))), none)
+    one("match: the second backend agrees", check, verified(("Source 2", matched(cross_check=cross(tolerance_frames=2)))), none)
+    one("match: the second backend failed, with and without a word why", check,
+        verified(("Source 2", matched(cross_check=cross(failed=True, agreed=False, offset_ms=None, diff_frames=None, failed_reason="fallback-open-failed"))),
+                 ("Source 3", matched(cross_check=cross(failed=True, agreed=False, offset_ms=None, diff_frames=None)))), none)
+    one("match: the second backend disagrees", check,
+        verified(("Source 2", matched(cross_check=cross(agreed=False, offset_ms=-250.0, diff_frames=0.99904))),
+                 ("Source 3", matched(video_offset_ms=41.7, cross_check=cross(agreed=False, offset_ms=83.41666666666667, diff_frames=None, backend="isc", tolerance_frames=0)))), none)
+    one("match: everything at once", check,
+        verified(("Source 2", matched(confidence="LOW", pts_correction_applied=True, pts_delta_frames=1, pts_delta_s=0.0417, timeline_divergence_inconsistent=True, positions_pts_based=1,
+                                      cross_check=cross(agreed=False, offset_ms=1e-05, diff_frames=12.25)))), none)
+
+
+def chapter_xml(*atoms, bom=False, extra="") -> str:
+    """atoms: (start, end or None, name or None)"""
+    body = ""
+    for start, end, name in atoms:
+        body += "    <ChapterAtom>\n      <ChapterUID>1</ChapterUID>\n"
+        if start is not None:
+            body += f"      <ChapterTimeStart>{start}</ChapterTimeStart>\n"
+        if end is not None:
+            body += f"      <ChapterTimeEnd>{end}</ChapterTimeEnd>\n"
+        if name is not None:
+            body += f"      <ChapterDisplay>\n        <ChapterString>{name}</ChapterString>\n        <ChapterLanguage>eng</ChapterLanguage>\n      </ChapterDisplay>\n"
+        body += "    </ChapterAtom>\n"
+    return ("﻿" if bom else "") + f'<?xml version="1.0"?>\n<!-- <!DOCTYPE Chapters SYSTEM "matroskachapters.dtd"> -->\n<Chapters>\n  <EditionEntry>\n{extra}{body}  </EditionEntry>\n</Chapters>\n'
+
+
+THREE = [("00:00:00.000000000", "00:00:10.000000000", "Opening"), ("00:00:10.000000000", "00:00:25.000000000", "Part A"), ("00:00:25.000000000", "00:01:00.000000000", "Part B")]
+
+
+def chapters() -> None:
+    check = "Chapters"
+    none = mkv(track("video", 0))
+    made = "{FILES}/s1_chapters_modified.xml"
+
+    def left(xml: str) -> list:
+        return [{"name": "s1_chapters_modified.xml", "text": xml}]
+
+    def both(source, final):
+        return {**chapters_of(S1, source), **chapters_of(OUT, final)}
+
+    three = chapter_xml(*THREE)
+    # no chapter file was made: the output against Source 1's own
+    one("chapters: none in the source, none in the output", check, job([V]), none, tools=both(None, None))
+    one("chapters: mkvextract says there are none; prints only white space", check, job([V]), none, tools=both("No chapters found in this file.\n", "  \n"))
+    one("chapters: only the output has some", check, job([V]), none, tools=both("", three))
+    one("chapters: the source's are missing from the output", check, job([V]), none, tools=both(three, None))
+    one("chapters: as many as the source has", check, job([V]), none, tools=both(three, chapter_xml(*THREE[::-1])))
+    one("chapters: another number than the source has", check, job([V]), none, tools=both(three, chapter_xml(*THREE[:2])))
+    one("chapters: the job has no Source 1", check, job([V], sources={"Source 2": S2}), none)
+    # whose chapters
+    def asked(requested, actual, reason="", pinned=None):
+        return {"requested": requested, "actual": actual, "reason": reason, "pinned_from_ns": pinned}
+
+    one("chapters: none asked for, and the source has some", check, job([V], chapter_source=asked("None", "None")), none, tools=both(three, None))
+    one("chapters: another source's, taken", check, job([V], chapters_xml=made, chapter_source=asked("Source 2", "Source 2")), none, tools=both(three, three), files=left(three))
+    one("chapters: another source's, not taken", check, job([V], chapters_xml=made, chapter_source=asked("Source 2", "Source 1", "donor is MPEG-2/DVD")), none,
+        tools=both(three, three), files=left(three))
+    one("chapters: another source's, not taken, no reason given, no chapters at all", check, job([V], chapter_source=asked("Source 9", "Source 1")), none, tools=both(None, None))
+    one("chapters: another source's, its first chapter put back at 0", check, job([V], chapters_xml=made, chapter_source=asked("Source 2", "Source 2", "", 250000000)), none,
+        tools=both(three, three), files=left(three))
+    one("chapters: put back from before 0, and a fraction", check, job([V], chapters_xml=made, chapter_source=asked("Source 2", "Source 2", "", -41708333)), none,
+        tools=both(three, three), files=left(three))
+    # the output against the chapter file the job made
+    processed = job([V], chapters_xml=made)
+    one("chapters: the made file's chapters are in the output", check, processed, none, tools=both(three, three), files=left(three))
+    one("chapters: with a byte order mark in both, and ends that differ", check, processed, none,
+        tools=both(three, chapter_xml(THREE[0], (THREE[1][0], "00:00:24.999000000", "Part A"), THREE[2], bom=True)), files=left(chapter_xml(*THREE, bom=True)))
+    one("chapters: the made file is gone", check, job([V], chapters_xml="{FILES}/gone.xml"), none, tools=both(three, three))
+    one("chapters: made, and missing from the output", check, processed, none, tools=both(three, None), files=left(three))
+    one("chapters: another number than the made file has", check, processed, none, tools=both(three, chapter_xml(*THREE[:1])), files=left(three))
+    one("chapters: starts that differ from the made file's", check, processed, none,
+        tools=both(three, chapter_xml(("00:00:00.250000000", THREE[0][1], "Opening"), THREE[1], ("00:00:25.000000001", THREE[2][1], "Part B"))), files=left(three))
+    one("chapters: a chapter without a start, without an end, without a name", check, processed, none,
+        tools=both(three, chapter_xml((None, "00:00:10.000000000", "Opening"), ("00:00:10.000000000", None, None), THREE[2])),
+        files=left(chapter_xml(THREE[0], (THREE[1][0], THREE[1][1], None), (THREE[2][0], None, "Part B"))))
+    renamed = [(start, end, f"Chapter {n:02d}") for n, (start, end, _) in enumerate(THREE, 1)]
+    one("chapters: renamed, as asked", check, job([V], chapters_xml=made, rename_chapters=True), none, tools=both(three, chapter_xml(*renamed)), files=left(chapter_xml(*renamed)))
+    one("chapters: not renamed, though asked", check, job([V], chapters_xml=made, rename_chapters=True), none,
+        tools=both(three, chapter_xml(renamed[0], (THREE[1][0], THREE[1][1], "Chapter 2"), (THREE[2][0], THREE[2][1], "chapter 03"))), files=left(chapter_xml(*renamed)))
+    one("chapters: names the rename check lets through or not", check, job([V], chapters_xml=made, rename_chapters=True), none,
+        tools=both(three, chapter_xml((THREE[0][0], THREE[0][1], "Chapter 99"), (THREE[1][0], THREE[1][1], ""), (THREE[2][0], THREE[2][1], "Chapter 030"))),
+        files=left(chapter_xml(*renamed)))
+    one("chapters: not renamed, and none asked", check, processed, none, tools=both(three, three), files=left(three))
+    twice = [THREE[0], THREE[1], (THREE[1][0], THREE[2][1], "Again")]
+    one("chapters: two at one time", check, processed, none, tools=both(three, chapter_xml(*twice)), files=left(chapter_xml(*twice)))
+    disorder = [THREE[1], THREE[0], ("00:00:30.000000000", "00:00:30.000000000", "No length"), ("00:00:40.000000000", "00:00:35.000000000", "Backwards")]
+    one("chapters: out of order, ending before they start", check, processed, none, tools=both(three, chapter_xml(*disorder)), files=left(chapter_xml(*disorder)))
+    nested = chapter_xml(THREE[0], extra="    <EditionFlagDefault>0</EditionFlagDefault>\n").replace(
+        "    </ChapterAtom>\n", "      <ChapterAtom>\n        <ChapterTimeStart>00:00:05.000000000</ChapterTimeStart>\n      </ChapterAtom>\n    </ChapterAtom>\n")
+    one("chapters: a chapter inside a chapter", check, processed, none, tools=both(three, nested), files=left(nested))
+
+
+def sound(name: str, how: list[str], seconds: float = 0.25, seed: int = 5) -> bytes:
+    """A little noise as a codec's raw file, made once with the app's ffmpeg."""
+    if name not in BLOBS:
+        work = WORK / "sound"
+        work.mkdir(parents=True, exist_ok=True)
+        rng = random.Random(seed)
+        with wave.open(str(work / f"{name}.wav"), "wb") as out:
+            out.setnchannels(2), out.setsampwidth(2), out.setframerate(48000)
+            out.writeframes(bytes(rng.randrange(256) for _ in range(int(48000 * seconds) * 4)))
+        if how:
+            target = work / f"{name}.{how[-1]}"
+            subprocess.run([str(FFMPEG), "-v", "error", "-y", "-i", str(work / f"{name}.wav"), "-bitexact", *how[:-1], str(target)], check=True)
+            BLOBS[name] = target.read_bytes()
+        else:
+            BLOBS[name] = (work / f"{name}.wav").read_bytes()
+    return BLOBS[name]
+
+
+def passthrough() -> None:
+    from vsg_core.audio_processing.frames import parse_file
+
+    check = "Audio Cut in Its Codec (Passthrough)"
+
+    def a(id, codec="A_AC3", name="", **more):
+        return item("Source 2", id, "audio", codec, name=name, **more)
+
+    def cut(label, kind="ac3", sync=6, output="{FILES}/cut.ac3", overrun=None):
+        return {"label": label, "route": "passthrough", "ok": True, "channels": 2, "channel_layout": "stereo", "native_layout": True,
+                "cut": {"kind": kind, "sync_ms": sync, "output": output, "end_overrun_ns": overrun}}
+
+    def out(*firsts, scale=1000000):
+        tracks = [track("audio", n + 1, **({} if first is None else {"minimum_timestamp": first})) for n, first in enumerate(firsts)]
+        return {**mkv(track("video", 0), *tracks), "container": {"properties": {} if scale is None else {"timestamp_scale": scale}}}
+
+    label = "Source 2 audio track {}".format
+    one("cuts: none was made", check, job([V, a(1)]), out(0))
+    one("cuts: none was made, but two were refused and one went through with a word", check,
+        job([V, a(1)], passthrough_cut_failures=["Source 2 audio track 1: no entry frame", "Source 2 audio track 2: file too short"],
+            passthrough_warnings=["Source 2 audio track 5: Opus is muxed with lacing"]), out(0))
+    rows = [V, a(1), a(2, name="Named"), a(3), a(4), a(5)]
+    cuts = [cut(label(1), sync=6), cut(label(2), sync=0), cut(label(3), sync=31), cut(label(5), sync=10)]
+    one("cuts: first frames where they were planned, at half a millisecond, a track without a first time", check, job(rows, audio_results=cuts),
+        out(6000000, 500000, 31500000, 777, None))
+    one("cuts: first frames elsewhere", check, job(rows, audio_results=cuts), out(7000000, 500001, 30499999, 0, 123456789))
+    one("cuts: a file with a finer time unit", check, job(rows, audio_results=cuts), out(6000050, 51, 31000000, 0, 9999949, scale=100))
+    one("cuts: no time unit stated", check, job(rows[:2], audio_results=cuts[:1]), out(6500000, scale=None))
+    one("cuts: another number of audio tracks in the output", check, job(rows, audio_results=cuts), out(6000000))
+    one("cuts: a cut recorded for a track that is not in the plan", check, job([V, a(1)], audio_results=[cut(label(9))]), out(0))
+    one("cuts: a kept original has its own label, the last record of a label counts", check,
+        job([V, a(1), a(1, is_preserved=True)], audio_results=[cut(label(1), sync=99), cut(label(1), sync=6), cut(label(1) + " (preserved original)", sync=40)]),
+        out(6000000, 40000000))
+
+    # ---- every frame, taken out of the output again ----
+    ac3 = sound("ac3", ["-c:a", "ac3", "-b:a", "192k", "ac3"])
+    other_ac3 = sound("ac3_other", ["-c:a", "ac3", "-b:a", "192k", "ac3"], seed=6)
+    aac = sound("aac", ["-c:a", "aac", "-b:a", "128k", "-f", "adts", "aac"])
+    other_aac = sound("aac_other", ["-c:a", "aac", "-b:a", "128k", "-f", "adts", "aac"], seed=6)
+    opus = sound("opus", ["-c:a", "opus", "-strict", "-2", "-b:a", "96k", "opus"])
+    other_opus = sound("opus_other", ["-c:a", "opus", "-strict", "-2", "-b:a", "96k", "opus"], seed=6)
+    pcm, other_pcm = sound("pcm", []), sound("pcm_other", [], seed=6)
+    sound("pcm_shorter", [], seconds=0.2)
+    BLOBS["ac3_damaged"] = ac3[:2000] + bytes([ac3[2000] ^ 1]) + ac3[2001:]
+    BLOBS["ac3_shorter"] = ac3[:len(ac3) // 2 // 768 * 768]
+    assert other_ac3 != ac3 and other_aac != aac and other_opus != opus and other_pcm != pcm
+
+    def units(family: str, blob: str) -> tuple[list[int], int]:
+        path = WORK / "sound" / f"count.{family}"
+        path.write_bytes(BLOBS[blob])
+        frames = parse_file(family, path)
+        return list(frames.samples), frames.rate
+
+    def times(family: str, blob: str, sync: int, moved: dict | None = None, count: int | None = None, exact: bool = False) -> str:
+        """The frame times mkvextract would write: each frame at the millisecond nearest its exact time, and the end."""
+        samples, rate = units(family, blob)
+        lines, offset = ["# timestamp format v2"], 0
+        for n, length in enumerate(samples[:count] + [0]):
+            at = sync + offset * 1000 / rate
+            lines.append(f"{at:.6f}" if exact else str(round(at) + (moved or {}).get(n, 0)))
+            offset += length
+        return "\n".join(lines) + "\n"
+
+    def taken(*, track=None, times_text=None, id=1):
+        files = {}
+        if track is not None:
+            files[f"{id}.track"] = {"blob": track}
+        if times_text is not None:
+            files[f"{id}.times"] = {"text": times_text}
+        return {f"mkvextract|{OUT}|tracks": {"files": files}, f"mkvextract|{OUT}|timestamps_v2": {"files": files}}
+
+    def full(name, row, record, tools, files, firsts=(6000000,)):
+        one(name, check, job([V, row], audio_results=[record], verify_passthrough_frames=True), out(*firsts), tools=tools, files=files)
+
+    row = a(1, extracted_path="{FILES}/cut.ac3")
+    written = [{"name": "cut.ac3", "blob": "ac3"}]
+    full("cuts, every frame: an AC-3 track as it was written", row, cut(label(1)), taken(track="ac3", times_text=times("ac3", "ac3", 6)), written)
+    full("cuts, every frame: times with a fraction", row, cut(label(1)), taken(track="ac3", times_text=times("ac3", "ac3", 6, exact=True)), written)
+    full("cuts, every frame: one byte of the track is another", row, cut(label(1)), taken(track="ac3_damaged", times_text=times("ac3", "ac3", 6)), written)
+    full("cuts, every frame: the track is another altogether", row, cut(label(1)), taken(track="ac3_other", times_text=times("ac3", "ac3_other", 6)), written)
+    full("cuts, every frame: fewer frame times than frames", row, cut(label(1)), taken(track="ac3", times_text=times("ac3", "ac3", 6, count=3)), written)
+    full("cuts, every frame: the first frame elsewhere", row, cut(label(1)), taken(track="ac3", times_text=times("ac3", "ac3", 7)), written)
+    full("cuts, every frame: the fourth frame a millisecond late", row, cut(label(1)), taken(track="ac3", times_text=times("ac3", "ac3", 6, moved={3: 1})), written)
+    full("cuts, every frame: the first frame elsewhere and another track", row, cut(label(1)), taken(track="ac3_other", times_text=times("ac3", "ac3_other", 99)), written)
+    full("cuts, every frame: no frame times at all", row, cut(label(1)), taken(track="ac3", times_text="# timestamp format v2\n"), written)
+    full("cuts, every frame: one line of times (the end alone)", row, cut(label(1)), taken(track="ac3", times_text="# timestamp format v2\n\n6\n"), written)
+    full("cuts, every frame: mkvextract wrote no times", row, cut(label(1)), taken(track="ac3"), written)
+    full("cuts, every frame: mkvextract wrote no track", row, cut(label(1)), taken(times_text=times("ac3", "ac3", 6)), written)
+    full("cuts, every frame: the written file is gone", row, cut(label(1)), taken(track="ac3", times_text=times("ac3", "ac3", 6)), [])
+    full("cuts, every frame: a row without a file", a(1), cut(label(1)), taken(track="ac3", times_text=times("ac3", "ac3", 6)), written)
+    # a track that was not written anew (the extraction went in as it was): only its frames' times
+    kept = cut(label(1), output=None)
+    full("cuts, every frame: a track muxed as it was extracted", row, kept, taken(times_text=times("ac3", "ac3", 6)), written)
+    full("cuts, every frame: a track muxed as it was extracted, with fewer frames in the output", row, kept, taken(times_text=times("ac3", "ac3", 6, count=4)), written)
+    full("cuts, every frame: a track muxed as it was extracted, a frame's time off", row, kept, taken(times_text=times("ac3", "ac3", 6, moved={2: -1})), written)
+    # the other kinds
+    aac_row, aac_file = a(1, "A_AAC", extracted_path="{FILES}/cut.aac"), [{"name": "cut.aac", "blob": "aac"}]
+    full("cuts, every frame: AAC, by its payloads", aac_row, cut(label(1), "aac", output="{FILES}/cut.aac"), taken(track="aac", times_text=times("aac", "aac", 6)), aac_file)
+    full("cuts, every frame: AAC, another track", aac_row, cut(label(1), "aac", output="{FILES}/cut.aac"), taken(track="aac_other", times_text=times("aac", "aac_other", 6)), aac_file)
+    opus_row, opus_file = a(1, "A_OPUS", extracted_path="{FILES}/cut.opus"), [{"name": "cut.opus", "blob": "opus"}]
+    few = "# timestamp format v2\n10\n30\n50\n70\n"
+    full("cuts, every frame: Opus, by its packets", opus_row, cut(label(1), "opus", 10, "{FILES}/cut.opus"), taken(track="opus", times_text=few), opus_file, firsts=(10000000,))
+    full("cuts, every frame: Opus, other packets", opus_row, cut(label(1), "opus", 10, "{FILES}/cut.opus"), taken(track="opus_other", times_text=few), opus_file, firsts=(10000000,))
+    full("cuts, every frame: Opus, muxed as it was extracted (nothing but its first time is looked at)", opus_row, cut(label(1), "opus", 10, None), taken(times_text=few), opus_file)
+    pcm_row, pcm_file = a(1, "A_PCM/INT/LIT", extracted_path="{FILES}/cut.wav"), [{"name": "cut.wav", "blob": "pcm"}]
+    full("cuts, every frame: PCM, by its samples", pcm_row, cut(label(1), "pcm", 0, "{FILES}/cut.wav"), taken(track="pcm", times_text="0\n20\n40\n"), pcm_file, firsts=(0,))
+    full("cuts, every frame: PCM, other samples", pcm_row, cut(label(1), "pcm", 0, "{FILES}/cut.wav"), taken(track="pcm_other", times_text="0\n20\n40\n"), pcm_file, firsts=(0,))
+    full("cuts, every frame: PCM, fewer samples", pcm_row, cut(label(1), "pcm", 0, "{FILES}/cut.wav"), taken(track="pcm_shorter", times_text="0\n20\n40\n"), pcm_file, firsts=(0,))
+    # two tracks in one run of mkvextract: one written anew, one not
+    one("cuts, every frame: two tracks, one written anew", check,
+        job([V, a(1, extracted_path="{FILES}/cut.ac3"), a(2, "A_AAC", name="Dub", extracted_path="{FILES}/cut.aac")],
+            audio_results=[cut(label(1), output=None), cut(label(2), "aac", 21, "{FILES}/cut.aac")], verify_passthrough_frames=True),
+        out(6000000, 21000000),
+        tools={key: {"files": {"1.times": {"text": times("ac3", "ac3", 6)}, "2.times": {"text": times("aac", "aac", 21)}, "2.track": {"blob": "aac"}}}
+               for key in (f"mkvextract|{OUT}|tracks",)},
+        files=written + aac_file)
+
+
+ASS = """[Script Info]
+ScriptType: v4.00+
+PlayResX: {x}
+PlayResY: {y}
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour
+{styles}
+[Events]
+Format: Layer, Start, End, Style, Text
+Dialogue: 0,0:00:01.00,0:00:02.00,Default,Hello
+"""
+
+
+def script(x=720, y=480, sizes=(40, 30)) -> str:
+    return ASS.format(x=x, y=y, styles="".join(f"Style: S{n},Arial,{size},&H00FFFFFF\n" for n, size in enumerate(sizes)))
+
+
+def subtitle_formats() -> None:
+    check = "Subtitle Formats"
+
+    def t(id, codec="S_TEXT/ASS", name="", source="Source 2", **more):
+        return item(source, id, "subtitles", codec, name=name, **more)
+
+    def out(*codecs):
+        return mkv(track("video", 0), *[track("subtitles", n + 1, **({} if codec is None else {"codec_id": codec})) for n, codec in enumerate(codecs)])
+
+    one("formats: no subtitle rows", check, job([V, A1]), out())
+    one("formats: rows that ask for nothing", check, job([V, t(1), t(2, "S_HDMV/PGS")]), out("S_TEXT/ASS", "S_HDMV/PGS"))
+    signs = t(3, name="Signs", is_generated=True, source_track_id=1, filter_config={"filter_mode": "include", "filter_styles": ["Signs", "it's"], "forced_include": [], "forced_exclude": []})
+    one("formats: with a signs track", check, job([V, t(1), signs]), out("S_TEXT/ASS", "S_TEXT/ASS"))
+    one("formats: fewer tracks in the output than rows: a plain row and signs tracks are missing", check,
+        job([V, t(1), t(2, custom_name="Custom"), t(4, name="Own name"), signs, {**signs, "id": 5, "name": "", "filter_config": None, "source_track_id": None},
+             {**signs, "id": 6, "custom_name": "Songs", "filter_config": {"filter_mode": "exclude"}}]), out("S_TEXT/ASS"))
+    one("formats: more tracks in the output than rows", check, job([V, t(1)]), out("S_TEXT/ASS", "S_TEXT/ASS", "S_VOBSUB"))
+    ocr = [V, t(1, "S_TEXT/ASS", perform_ocr=True, name="Read"), t(1, "S_VOBSUB", perform_ocr=True, is_preserved=True, name="Read (Original)"),
+           t(2, "S_TEXT/ASS", perform_ocr=True, convert_to_ass=True), t(3, "S_TEXT/UTF8", convert_to_ass=True)]
+    one("formats: tracks read by OCR and written as ASS, a kept original", check, job(ocr), out("S_TEXT/ASS", "S_VOBSUB", "S_TEXT/UTF8", "S_TEXT/SSA"))
+    one("formats: not read, not written as ASS", check, job(ocr), out("S_VOBSUB", "S_VOBSUB", None, "S_TEXT/UTF8"))
+    one("formats: lower case codec ids, a track without properties", check, job(ocr), mkv(track("video", 0), track("subtitles", 1, codec_id="s_text/ass"), track("subtitles", 2),
+                                                                                          {"id": 3, "type": "subtitles"}, track("subtitles", 4, codec_id="s_text/ssa")))
+    counts = lambda **more: {"clean": 100, "empty": 2, "paddle_empty": 0, "outside": 0, "bleed": 0, **more}  # noqa: E731
+    one("formats: what OCR's pixel check counted", check,
+        job([V, t(1, perform_ocr=True, name="A", pixel_verification=counts(paddle_empty=5, outside=3)), t(2, perform_ocr=True, name="B", pixel_verification=counts(paddle_empty=4, paddle_empty_recovered=4)),
+             t(3, perform_ocr=True, name="C", pixel_verification=counts(paddle_empty=4, paddle_empty_recovered=1)), t(4, perform_ocr=True, name="D", pixel_verification=counts()),
+             t(5, perform_ocr=True, name="E", pixel_verification={"outside": 1}), t(6, name="F", pixel_verification=counts(outside=9)),
+             t(7, perform_ocr=True, is_preserved=True, name="G", pixel_verification=counts(outside=9)), t(8, perform_ocr=True, is_generated=True, name="H", pixel_verification=counts(outside=2))]),
+        out(*["S_TEXT/ASS"] * 8))
+    # the script's size against Source 1's video
+    probed = answers(mkvmerge_s1=mkv(track("video", 0)), ffprobe_s1=ff(video(width=1920, height=1080), audio()))
+    path = "{FILES}/t.ass"
+
+    def scripts(*texts):
+        return [{"name": f"t{n}.ass" if n else "t.ass", "text": text} for n, text in enumerate(texts)]
+
+    rescaled = lambda n=0, **more: t(1 + n, rescale=True, name=f"R{n}", extracted_path=f"{{FILES}}/t{n}.ass" if n else path, **more)  # noqa: E731
+    one("formats: rescaled to the video's size", check, job([V, rescaled()]), out("S_TEXT/ASS"), tools=probed, files=scripts(script(1920, 1080)))
+    one("formats: not rescaled", check, job([V, rescaled(), rescaled(1), rescaled(2)]), out(*["S_TEXT/ASS"] * 3), tools=probed,
+        files=scripts(script(640, 480), script(1920, 480), script(1280, 1080)))
+    odd = ["[Script Info]\n  PlayResX:1920\n\tPlayResY:   1080\n", "; PlayResX: 1\nPlayResX: 1920x\nPlayResY:\n\n 1080\n", "PlayResX: abc\nPlayResY: 1080\nplayresx: 9\n",
+           "Title: PlayResX: 5\nPlayResY: 5\n", "﻿PlayResX: 1920\r\nPlayResY: 1080\r\n", "x\n\n \nPlayResX: 0001920\nPlayResY: 1080.5\n", "PlayResX: 1920", "PlayResY: 1080\n"]
+    one("formats: every way the size is written in a script", check, job([V] + [rescaled(n) for n in range(len(odd))]), out(*["S_TEXT/ASS"] * len(odd)), tools=probed, files=scripts(*odd))
+    one("formats: rescale asked of a file that is gone, of a SubRip file, of a row without a file", check,
+        job([V, rescaled(), t(2, rescale=True, extracted_path="{FILES}/t.srt"), t(3, rescale=True), t(4, rescale=True, extracted_path="{FILES}/T.SSA")]),
+        out(*["S_TEXT/ASS"] * 4), tools=probed, files=[{"name": "t.srt", "text": "1\n"}, {"name": "T.SSA", "text": script(1920, 1080)}])
+    for name, tools in (("no Source 1", None), ("ffprobe gives nothing", answers(mkvmerge_s1=mkv(track("video", 0)), ffprobe_s1=None)),
+                        ("the source has no video stream", answers(mkvmerge_s1=mkv(), ffprobe_s1=ff(audio()))),
+                        ("the video has no size", answers(mkvmerge_s1=mkv(), ffprobe_s1=ff({"codec_type": "video", "width": 0, "height": 1080})))):
+        one(f"formats: rescale cannot be checked: {name}", check, job([V, rescaled()], **({"sources": {"Source 2": S2}} if tools is None else {})), out("S_TEXT/ASS"),
+            tools=tools or {}, files=scripts(script(640, 480)))
+    # the size multiplier against the styles' sizes
+    sized = lambda times, n=0: t(1 + n, size_multiplier=times, name=f"M{n}", extracted_path=f"{{FILES}}/t{n}.ass" if n else path)  # noqa: E731
+    one("formats: sizes after a multiplier above 1.5", check, job([V, sized(2.0), sized(1.51, 1), sized(3.0, 2)]), out(*["S_TEXT/ASS"] * 3),
+        files=scripts(script(sizes=(80, 60)), script(sizes=(44.9, 45)), script(sizes=(45,))))
+    one("formats: sizes after a multiplier below 0.8", check, job([V, sized(0.5), sized(0.79, 1), sized(0.75, 2)]), out(*["S_TEXT/ASS"] * 3),
+        files=scripts(script(sizes=(20, 15)), script(sizes=(25, 25.1)), script(sizes=(25,))))
+    one("formats: a multiplier in between, one too near 1 to look at", check, job([V, sized(1.2), sized(0.8, 1), sized(1.5, 2), sized(1.01, 3), sized(0.989, 4)]),
+        out(*["S_TEXT/ASS"] * 5), files=scripts(*[script(sizes=(1,))] * 5))
+    lines = ["Style: A,Arial, 60 ,x\nStyle: B,Arial,abc\nStyle:C,Arial,1e2,x\nStyle: D\nStyle: E,Arial\n Style: F,Arial,1,x\nstyle: G,Arial,1\nStyle:\n\nH,Arial,20,x\nStyle:   \nStyle: \n",
+             "﻿Style: A,Arial,50\r\nStyle: B,Arial,60\r\n", "Style: A,Arial,inf\n", "Style: A,Arial,nan\n", "no styles here\n", "Style: A,Arial,x\nStyle: B\n", "Style: A,Arial,١٢٣\n",
+             "Style: A,Arial,1_0\nStyle: B,Arial,+90.\nStyle: C,Arial,.5e2", "Style:"]
+    one("formats: every way a style line is written", check, job([V] + [sized(2.0, n) for n in range(len(lines))]), out(*["S_TEXT/ASS"] * len(lines)), files=scripts(*lines))
+    one("formats: a multiplier on a file that is gone, on a SubRip file, on a row without a file", check,
+        job([V, sized(2.0), t(2, size_multiplier=2.0, extracted_path="{FILES}/t.srt"), t(3, size_multiplier=2.0)]), out(*["S_TEXT/ASS"] * 3),
+        files=[{"name": "t.srt", "text": "Style: A,Arial,10\n"}])
+    one("formats: everything on one row", check,
+        job([V, t(1, "S_TEXT/ASS", perform_ocr=True, convert_to_ass=True, rescale=True, size_multiplier=2.0, custom_name="All", extracted_path=path, pixel_verification=counts(outside=1))]),
+        out("S_TEXT/ASS"), tools=probed, files=scripts(script(1920, 1080, sizes=(96,))))
+
+
+def picture(width: int, height: int, box: tuple[int, int, int, int], value: int = 200, around: int = 16) -> bytes:
+    """A gray frame: `value` inside the box (x0, y0, x1, y1), `around` elsewhere."""
+    x0, y0, x1, y1 = box
+    return bytes(value if x0 <= x < x1 and y0 <= y < y1 else around for y in range(height) for x in range(width))
+
+
+def black_bars() -> None:
+    check = "Rescaled Subtitles vs Black Bars"
+    W, H = 64, 48
+    path = "{FILES}/t.ass"
+    stream = video(width=W, height=H, r_frame_rate="24000/1001", avg_frame_rate="24000/1001")
+    probed = ff(stream, audio())
+    keyframes = f"ffmpeg|{S1}"
+    render = "ffmpeg|color=black"
+
+    def t(picture_at, id=1, name="Signs", **more):
+        return item("Source 2", id, "subtitles", "S_TEXT/ASS", name=name, rescale=True, rescale_picture=list(picture_at), extracted_path=path, **more)
+
+    def frames(name: str, *pictures: bytes) -> dict:
+        BLOBS[name] = b"".join(pictures)
+        return {"blob": name}
+
+    def strips(name: str, size: int, count: int, lit: set) -> dict:
+        BLOBS[name] = b"".join((b"\x00" * (size - 1) + b"\x01") if n in lit else b"\x00" * size for n in range(count))
+        return {"blob": name}
+
+    sides = (8.0, 0.0, 56.0, 48.0)          # bars of 8 pixels left and right
+    with_bars = frames("bars_sides", picture(W, H, (8, 0, 56, 48)), picture(W, H, (10, 2, 50, 40), 90))
+    source_length = answers(mkvmerge_s1=mkv(track("video", 0)), ffprobe_s1={"streams": [], "format": {"duration": "2.002000"}})
+    files = [{"name": "t.ass", "text": script()}]
+    none_lit = strips("strips_none", 16 * H, 48, set())
+
+    one("bars: no rescale put any", check, job([V, T1, item("Source 2", 2, "subtitles", "S_TEXT/ASS", rescale=True)]), mkv(track("video", 0)), probed)
+    one("bars: the output has no video stream with a size", check, job([V, t(sides)]), mkv(track("video", 0)), ff({"codec_type": "video", "width": 0, "height": 48}, audio()))
+    one("bars: the job has no Source 1", check, job([V, t(sides)], sources={"Source 2": S2}), mkv(track("video", 0)), probed)
+    one("bars: there, and no subtitle lands in them", check, job([V, t(sides)]), mkv(track("video", 0)), probed,
+        tools={keyframes: with_bars, render: none_lit, **source_length}, files=files)
+    lit = strips("strips_some", 16 * H, 48, {0, 1, 2, 10, 24, 25, 47})
+    one("bars: there, and subtitles land in them", check, job([V, t(sides)]), mkv(track("video", 0)), probed, tools={keyframes: with_bars, render: lit, **source_length}, files=files)
+    many = strips("strips_many", 16 * H, 60, set(range(0, 60, 2)))
+    one("bars: more moments than are listed, a custom name, a stream with its own length and another rate", check,
+        job([V, t(sides, custom_name="Schilder")]), mkv(track("video", 0)), ff({**stream, "duration": "2.500000", "r_frame_rate": "0/0", "avg_frame_rate": "25/1"}, audio()),
+        tools={keyframes: with_bars, render: many}, files=files)
+    one("bars: the output's fonts are taken out for the drawing", check, job([V, t(sides), t(sides, 2, "")]),
+        mkv(track("video", 0), attachments=[{"id": 1, "file_name": "A b.ttf", "size": 5}, {"id": 2, "file_name": "", "size": 5}, {"id": 3, "file_name": "x/y.otf"}]), probed,
+        tools={keyframes: with_bars, render: none_lit, **source_length}, files=files)
+    one("bars: a soft edge of two pixels counts as the same", check, job([V, t(sides)]), mkv(track("video", 0)), probed,
+        tools={keyframes: frames("bars_soft", picture(W, H, (10, 2, 54, 46))), render: none_lit, **source_length}, files=files)
+    one("bars: Source 1 has picture where the bars were put", check, job([V, t(sides)]), mkv(track("video", 0)), probed,
+        tools={keyframes: frames("bars_wide", picture(W, H, (5, 0, 56, 48)))}, files=files)
+    one("bars: Source 1's picture is smaller than the rescale took it for", check, job([V, t(sides)]), mkv(track("video", 0)), probed,
+        tools={keyframes: frames("bars_small", picture(W, H, (11, 0, 56, 48)))}, files=files)
+    one("bars: picture past one edge and short of another", check, job([V, t(sides)]), mkv(track("video", 0)), probed,
+        tools={keyframes: frames("bars_both", picture(W, H, (12, 0, 60, 48)))}, files=files)
+    one("bars: Source 1 is black in every keyframe; just above black", check, job([V, t(sides), t(sides, 2, "Two")]), mkv(track("video", 0)), probed,
+        tools={keyframes: frames("bars_black", picture(W, H, (8, 0, 56, 48), 40))}, files=files)
+    one("bars: a value of 41 is picture", check, job([V, t(sides)]), mkv(track("video", 0)), probed,
+        tools={keyframes: frames("bars_41", picture(W, H, (8, 0, 56, 48), 41)), render: none_lit, **source_length}, files=files)
+    one("bars: no frame of Source 1 decoded; half a frame", check, job([V, t(sides)]), mkv(track("video", 0)), probed,
+        tools={keyframes: frames("bars_half", picture(W, H, (8, 0, 56, 48))[:1000])}, files=files)
+    one("bars: Source 1 cannot be read", check, job([V, t(sides)]), mkv(track("video", 0)), probed,
+        tools={keyframes: {"error": "ffmpeg failed with exit code 1: Invalid data found when processing input"}}, files=files)
+    one("bars: Source 1 fails after some frames", check, job([V, t(sides)]), mkv(track("video", 0)), probed,
+        tools={keyframes: {**with_bars, "error": "ffmpeg failed with exit code 69: boom"}}, files=files)
+    one("bars: the subtitles cannot be drawn", check, job([V, t(sides)]), mkv(track("video", 0)), probed,
+        tools={keyframes: with_bars, render: {"error": "ffmpeg failed with exit code 1: No such filter: 'ass'"}, **source_length}, files=files)
+    one("bars: no frame rate, no length", check, job([V, t(sides), t(sides, 2, "Two")]), mkv(track("video", 0)), ff({**stream, "r_frame_rate": "x/1", "avg_frame_rate": "0/1"}, audio()),
+        tools={keyframes: with_bars, **source_length}, files=files)
+    one("bars: a length nobody states", check, job([V, t(sides)]), mkv(track("video", 0)), probed,
+        tools={keyframes: with_bars, **answers(mkvmerge_s1=mkv(), ffprobe_s1={"streams": [], "format": {}})}, files=files)
+    # bars above and below; a bar on one side only; fractions
+    letterbox = (0.0, 6.0, 64.0, 42.0)
+    one("bars: above and below", check, job([V, t(letterbox)]), mkv(track("video", 0)), probed,
+        tools={keyframes: frames("bars_letterbox", picture(W, H, (0, 6, 64, 42))), render: strips("strips_rows", 12 * W, 48, {5}), **source_length}, files=files)
+    one("bars: halves are rounded to the even pixel, a bar on one side alone", check, job([V, t((8.5, 0.0, 63.5, 48.0))]), mkv(track("video", 0)), probed,
+        tools={keyframes: frames("bars_one_side", picture(W, H, (8, 0, 64, 48))), render: strips("strips_one", 8 * H, 48, {7, 8}), **source_length}, files=files)
+    one("bars: a SubRip file is not drawn, nor a row without a file", check,
+        job([V, {**t(sides), "extracted_path": "{FILES}/t.srt"}, {**t(sides, 2, "Two"), "extracted_path": None}]), mkv(track("video", 0)), probed,
+        tools={keyframes: with_bars, **source_length}, files=[{"name": "t.srt", "text": "1\n"}])
+
+
+
 def the_audit() -> None:
     rows = [V, A1, {**A2, "container_delay_ms": 0}, T1]
     out_listed = mkv(track("video", 0, default_track=True, language="und"), track("audio", 1, default_track=True, language="jpn"), track("audio", 2, language="eng"),
@@ -732,7 +1399,7 @@ def random_track_lists() -> None:
 
 def run(case: dict) -> dict:
     lines: list[str] = []
-    tools = dict(case["tools"])
+    tools = {key.replace("{FILES}", str(FILES)): answer for key, answer in case["tools"].items()}
     runner = Runner(tools, lines)
     ctx = context(case["job"])
     if case["check"] == "all":
@@ -745,27 +1412,30 @@ def run(case: dict) -> dict:
         probed = case["output_ffprobe"]
         auditor.run(Path(case["output"]), json.loads(case["output_mkvmerge"]), None if probed is None else json.loads(probed))
         issues = auditor.issues
-    return {"log": lines, "issues": [[issue.auditor, issue.severity, issue.message] for issue in issues]}
+    there = lambda text: text.replace(str(FILES), "{FILES}")  # noqa: E731
+    return {"log": [there(line) for line in lines], "issues": [[issue.auditor, issue.severity, there(issue.message)] for issue in issues]}
 
 
 def main() -> None:
     shutil.rmtree(WORK, ignore_errors=True)
     FILES.mkdir(parents=True)
-    for make in (track_flags, track_order, languages_and_names, codecs, flac, attachments, video_checks, audio_checks, analysis_checks, subtitle_checks, the_audit,
-                 random_track_lists):
+    for make in (track_flags, track_order, languages_and_names, codecs, flac, attachments, video_checks, audio_checks, analysis_checks, subtitle_checks, audio_sync,
+                 audio_duration, frame_match, chapters, passthrough, subtitle_formats, black_bars, the_audit, random_track_lists):
         make()
     assert len({c["name"] for c in CASES}) == len(CASES)
     for case in CASES:
+        (FILES / "tmp").mkdir()
         for file in case["files"]:
-            (FILES / file["name"]).write_bytes(b"\0" * file["size"])
+            (FILES / file["name"]).write_bytes(data_of(file))
         case["want"] = run(case)
-        for file in case["files"]:
-            (FILES / file["name"]).unlink()
+        shutil.rmtree(FILES)
+        FILES.mkdir()
     for label, name in CHECKS.items():
         setattr(final_auditor, name, REAL[label])
     target = ROOT / "tests" / "data" / "audit.json"
     target.write_text(json.dumps({"not_built": NOT_BUILT, "not_built_names": [CHECKS[label].removesuffix("Auditor") for label in NOT_BUILT],
-                                  "checks": list(CHECKS), "cases": CASES}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+                                  "checks": list(CHECKS), "blobs": {name: base64.b64encode(data).decode("ascii") for name, data in BLOBS.items()},
+                                  "cases": CASES}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     by_check: dict[str, int] = {}
     for case in CASES:
         by_check[case["check"]] = by_check.get(case["check"], 0) + 1

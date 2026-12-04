@@ -49,6 +49,8 @@ struct Engine::StepOutcome {
     // a source whose delays come in steps and that the Python job marks for correction ("<source>_<track id>";
     // subs_only: none of its audio is merged). Nothing corrects it yet: the final audit says what was done.
     std::vector<audit::SteppingFlag> stepping_flags;
+    // the track of each other source its delay was measured on (mkvmerge's track id)
+    std::map<std::string, int64_t> correlation_track_ids;
 };
 
 // How a step of a merge ended. A failure is either the step's own (a tool
@@ -111,6 +113,7 @@ struct Engine::JobRun {
         std::optional<Engine::VideoMatch> match; // the whole measurement, where one was made (for the final audit)
     };
     std::map<std::string, VideoVerified> video_verified;
+    std::vector<std::string> video_verified_order; // the sources in the order they were first measured in
     // what a measurement on the pictures says of a source: its delay for the subtitles, the match's details
     // (original_ms: the audio's delay the measurement started from)
     static VideoVerified verified_of(Engine::VideoMatch match, double original_ms);

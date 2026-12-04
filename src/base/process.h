@@ -51,6 +51,8 @@ struct ProcessOptions {
     // input. It is a socket, so write with send(..., MSG_NOSIGNAL): a child
     // that is gone is then an error, not a signal that ends the app.
     std::function<void(int fd)> on_stdin;
+    // The folder the child runs in; empty: the app's own.
+    std::string cwd;
     // Checked while the child runs; once true the child is stopped.
     const std::atomic<bool> *cancel = nullptr;
     // Between SIGTERM and SIGKILL.

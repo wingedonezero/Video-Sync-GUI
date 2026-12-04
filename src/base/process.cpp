@@ -120,6 +120,7 @@ Result<ExitStatus> run_process(const std::vector<std::string> &argv, const Proce
     Environment env(options.env);
     const pid_t parent = ::getpid();
     const bool merge_stderr = options.merge_stderr;
+    const char *cwd = options.cwd.empty() ? nullptr : options.cwd.c_str();
 
     pid_t pid = ::fork();
     if (pid < 0) {
@@ -139,7 +140,8 @@ Result<ExitStatus> run_process(const std::vector<std::string> &argv, const Proce
         }
         ::dup2(out.write, STDOUT_FILENO);
         ::dup2(merge_stderr ? out.write : err.write, STDERR_FILENO);
-        ::execvpe(args[0], args.data(), env.pointers.data());
+        // (a folder that cannot be entered is reported like a program that cannot be started)
+        if (cwd == nullptr || ::chdir(cwd) == 0) ::execvpe(args[0], args.data(), env.pointers.data());
         int code = errno;
         ssize_t ignored = ::write(exec_error.write, &code, sizeof(code));
         (void)ignored;

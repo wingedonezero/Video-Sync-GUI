@@ -456,7 +456,21 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
                 made_for ? std::optional(subtitles::Size{made_for->width, made_for->height}) : std::nullopt);
             say_all(lines);
             if (!done) return failed(done.error().text);
-            if (done->success) say("[SubtitleData] Rescale: " + done->summary);
+            if (done->success) {
+                say("[SubtitleData] Rescale: " + done->summary);
+                // Where the subtitle source's picture sits on Source 1's, when the rescale put black bars of a
+                // pixel or more beside it (for the final audit's black-bar check).
+                double bar_x = 0, bar_y = 0;
+                for (const auto &[key, value] : done->details)
+                    if (const double *number = std::get_if<double>(&value)) {
+                        if (key == "offset_x") bar_x = *number;
+                        if (key == "offset_y") bar_y = *number;
+                    }
+                if (bar_x >= 1.0 || bar_y >= 1.0)
+                    item.rescale_picture =
+                        std::array<double, 4>{bar_x, bar_y, static_cast<double>(target->width) - bar_x,
+                                              static_cast<double>(target->height) - bar_y};
+            }
         }
     }
     if (const double times = item.size_multiplier == 0.0 ? 1.0 : item.size_multiplier; std::abs(times - 1.0) > 1e-6) {
@@ -668,6 +682,7 @@ void Engine::video_verified_pass(JobRun &run) {
         say(std::format("[VideoVerified] ✓ {} → Source 1: {:+.3f}ms (audio: {:+.3f}ms, delta: {:+.3f}ms)", key,
                         found.corrected_delay_ms, total_delay_ms, found.corrected_delay_ms - total_delay_ms));
         run.subtitle_delays_ms[key] = found.corrected_delay_ms;
+        JobRun::first_seen(run.video_verified_order, key);
         run.video_verified[key] = std::move(found);
     }
     say("\n" + rule);
@@ -704,6 +719,8 @@ std::optional<subtitles::Data> Engine::ocr_row(JobRun &run, mux::PlanItem &item,
     original.is_preserved = true;
     original.track.name = item.track.name.empty() ? "Original" : item.track.name + " (Original)";
     kept.push_back(std::move(original));
+    // (what the pixel check counted, for the final audit)
+    if (outcome->track.ocr_metadata) item.pixel_verification = outcome->track.ocr_metadata->pixel_verification;
 
     item.extracted_path = py::path_with_suffix(path, ".ass");
     item.track.codec_id = "S_TEXT/ASS";

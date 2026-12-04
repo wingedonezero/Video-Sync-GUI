@@ -76,6 +76,11 @@ const std::vector<SettingDef> &table() {
          "Do not let mkvmerge write track statistics tags.", false},
         {"mux", "disable_header_compression", SettingKind::Bool, "true", 0, 0, {},
          "Turn off mkvmerge's header compression for every track (players handle it badly).", false},
+        {"mux", "verify_passthrough_frames", SettingKind::Bool, "false", 0, 0, {},
+         "In the final audit, take every audio track the app cut in its own codec out of the output again and\n"
+         "check it frame by frame against the file the app wrote (reads the whole output once more). Off: only\n"
+         "each cut track's first frame is checked, from the output's track list.",
+         false},
         {"chapters", "rename_chapters", SettingKind::Bool, "false", 0, 0, {},
          "Name the output's chapters \"Chapter 01\", \"Chapter 02\", ... (each keeps its first name's language).", false},
         {"chapters", "snap_chapters", SettingKind::Bool, "false", 0, 0, {},

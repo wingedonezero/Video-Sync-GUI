@@ -24,10 +24,12 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "analysis/frame_match.h"
 #include "audio/route.h"
 #include "base/types.h"
 #include "mux/plan.h"
@@ -84,12 +86,33 @@ struct SteppingFlag {
     bool subs_only = false; // none of its audio is merged: only its subtitles would be corrected
 };
 
+// Whose chapters were asked for when it was not Source 1's, and what came of it.
+struct ChapterSource {
+    std::string requested, actual; // "None", or a source's name
+    std::string reason;            // why the ones asked for were not used
+    std::optional<Ns> pinned_from; // another source's first chapter was put back at 0, from this time
+};
+
+// A source whose pictures were matched against Source 1's (or were to be):
+// the measurement, and the second backend's word on it when one was asked.
+struct VideoVerified {
+    std::string source;
+    analysis::FrameMatchResult match;
+    std::optional<analysis::CrossCheck> cross_check;
+};
+
 // The job as the audit sees it: the fields of the Python app's Context that
 // the checks read. Lists that the Python app keeps as dictionaries are in the
 // order their entries were added.
 struct Job {
     std::vector<mux::PlanItem> items;                         // the plan, in the user's order
     std::vector<std::pair<std::string, std::string>> sources; // "Source 1" -> its file
+    std::string temp; // the job's work folder (two checks take files out of the output into it)
+    // ---- settings the checks read ----
+    std::string sync_mode = "positive_only"; // "positive_only" or "allow_negative"
+    bool trim_audio_to_video_duration = false;
+    bool verify_passthrough_frames = false; // the cut tracks taken out of the output again, frame by frame
+    bool rename_chapters = false;
     // The analysis' delays (the global shift is in them). No delays at all:
     // the Python job's "ctx.delays is None".
     bool has_delays = true;
@@ -100,7 +123,12 @@ struct Job {
     // ---- the audio step ----
     std::vector<audio::TrackOutcome> audio_results;
     std::vector<std::string> flac_conversion_failures, flac_conversion_skips;
+    // "label: why", of a track whose cut was refused; and what is to be known of a track that went through
+    std::vector<std::string> passthrough_cut_failures, passthrough_warnings;
     // ---- the analysis ----
+    // the track of each other source its delay was measured on, and every source's container delays by track
+    std::map<std::string, int64_t> correlation_track_ids;
+    std::map<std::string, std::map<int64_t, Ms>> container_delays;
     std::vector<DriftFlag> pal_drift, linear_drift;
     std::vector<SteppingFlag> stepping_flags;
     std::vector<std::string> stepping_corrections; // the sources with a verified edit list
@@ -110,12 +138,23 @@ struct Job {
     std::vector<std::pair<std::string, subtitles::FrameAudit>> frame_audits;
     std::vector<std::pair<std::string, BitmapMove>> bitmap_moves;
     std::vector<std::pair<std::string, subtitles::DurationAudit>> duration_audits;
+    std::vector<VideoVerified> video_verified; // in the order the sources were measured
+    // ---- the chapters step ----
+    std::optional<std::string> chapters_xml;     // the chapter file made for mkvmerge
+    std::optional<ChapterSource> chapter_source; // nothing: Source 1's were asked for (the default)
 };
 
 struct Tools {
-    // Runs "mkvmerge" or "ffprobe" with these arguments and gives what it
-    // printed; nothing when it failed.
+    // Runs "mkvmerge", "mkvextract" or "ffprobe" with these arguments and
+    // gives what it printed; nothing when it failed.
     std::function<std::optional<std::string>(const std::string &tool, const std::vector<std::string> &args)> run;
+    // Runs "ffmpeg" for its raw output, handed over in pieces as it comes; in
+    // `folder` when one is given (for file names without their folder).
+    // Nothing when it ran to its end, else what went wrong.
+    std::function<std::optional<std::string>(const std::string &tool, const std::vector<std::string> &args,
+                                             const std::string &folder,
+                                             const std::function<void(std::span<const uint8_t>)> &on_bytes)>
+        stream;
 };
 
 using Log = std::function<void(const Line &)>;

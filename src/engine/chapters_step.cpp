@@ -175,6 +175,7 @@ void Engine::chapters_step(JobRun &run) {
                     JobRun::VideoVerified found = JobRun::verified_of(std::move(match), seed);
                     offset_ms = found.corrected_delay_ms;
                     by = "video-verified (chapter donor)";
+                    JobRun::first_seen(run.video_verified_order, chosen);
                     run.video_verified[chosen] = std::move(found);
                 } else {
                     offset_ms = seed;

@@ -78,7 +78,7 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              track read by OCR, or moved in the app); chapters_step.cpp:
              whose chapters the output gets and what moves them;
              audit_step.cpp: the output read back and held against the
-             plan, as far as its checks are built), a job's set-up
+             plan), a job's set-up
              and its layout as commands, a subtitle
              row's track made ready for the style editor (an image track
              read by OCR first, as the job will read it; taken out once,
@@ -145,13 +145,16 @@ src/mux/     the merge plan, mkvmerge's options for it, extraction,
              which source can give the output its chapters, a chapter
              file made ready for the output (moved, snapped to
              keyframes, tidied up, renamed)
-src/audit/   the final audit of a merged output: the output's track list
-             and stream list held against the plan and against what the
-             steps recorded (flags, order, names, languages, codecs,
-             the video's properties, the audio's channels and quality,
-             attachments, the subtitle step's records); the checks that
-             are not built yet are named by it (the tools' answers come
-             in as functions)
+src/audit/   the final audit of a merged output: the output's track list,
+             stream list, packets, chapters and (when asked) its cut
+             audio tracks taken out again, held against the plan and
+             against what the steps recorded (flags, order, names,
+             languages, codecs, the video's properties, the audio's
+             channels, quality, sync and length, the passthrough cuts,
+             attachments, chapters, the subtitle formats, rescaled
+             subtitles against Source 1's black bars, the frame match's
+             confidence, the subtitle step's records); a check that is
+             not built is named by it (the tools come in as functions)
 src/jobs/    which files make a job (a file: one job; a folder: a batch,
              matched by file name), the order the queue shows them in, a
              job's layout (its id, its file, the check that two jobs'

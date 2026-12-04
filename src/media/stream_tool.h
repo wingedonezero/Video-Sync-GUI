@@ -29,9 +29,11 @@ namespace vsg::media {
 
 // argv[0] is the program to run; name is what the tool is called in the
 // error ("ffmpeg").
+// folder: where the tool is run (empty: where the app runs), for a tool that
+// is given file names without their folder.
 Result<void> stream_tool(const std::vector<std::string> &argv, std::string_view name,
                          const std::function<void(std::span<const uint8_t>)> &on_bytes,
-                         const std::atomic<bool> *cancel = nullptr);
+                         const std::atomic<bool> *cancel = nullptr, const std::string &folder = {});
 
 // The pure part, for a tool that failed: the log lines and the error's text,
 // from everything it wrote to its error output and how it ended (a negative
