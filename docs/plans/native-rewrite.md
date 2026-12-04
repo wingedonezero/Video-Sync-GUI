@@ -773,6 +773,46 @@ and given a command of its own before the job uses it:
 - A real pair of files where the Python app corrected a step, if he
   still has one, to try the finished parts on beside the made data.
 
+**His answers, 2026-12-04, and what was looked up for them:**
+
+- **A real pair**: Zetman (2012), episode 1, the Japanese disc
+  (`[BDMV] ZETMAN/1.mkv`: AVC, PCM jpn) against the other release
+  (`ZETMAN/1.mkv`: AVC, four DTS tracks, PGS), under
+  `/media/chaoz/Media/Stepping Issues work on later/Zetman (2012)/`.
+  `vsg analyze` on the pair (the second file's Japanese track, 706
+  windows, all accepted, 51 s) finds three groups with no spread at
+  all: -345.8 ms up to 10:01, +1159.9 ms from 10:03 to 21:57 (a jump
+  of +1506 ms), +1243.3 ms from 21:59 on (a jump of +83 ms, two
+  frames). The files are read where they are; their audio may be
+  taken out into the test folder when a part needs it.
+- **The resampler**: "didn't we just add a resampler?" Yes: SoXR is in
+  our FFmpeg since the analysis step. The Python speech detector
+  brings its audio to 16 kHz with scipy's `resample_poly`; the same
+  numbers would need that filter written again. Proposed instead: the
+  track decoded at 16 kHz through our FFmpeg with SoXR, and the speech
+  stretches held against Python's on the real pair within the
+  detector's own step, not sample for sample.
+- **VapourSynth**: nothing is avoided that the app needs. The Python
+  code uses it to open a video through ffms2 and hand over frame n
+  (and, for the frame matcher, to make RGB of it with zimg); the
+  native app calls ffms2 and zimg itself, and gets the same pictures
+  (held byte for byte in part 6d). For scene detection the Python
+  code takes each frame's brightness plane and counts its histogram
+  in numpy: the plane comes from ffms2 either way.
+- **Drift**: as he remembered. The Python app's own note
+  (`python/docs/plans/drift-correction.md`, 2026-10-22): PAL and
+  linear drift correction are both disconnected, by his decision of
+  that day; `correction/pal.py` and `linear.py` are kept and called by
+  nothing; the Options switch for them is greyed and read by nothing.
+  Drift is still found, logged and reported by the final audit (so it
+  is here). Why: with his settings (10 s windows, 50 % minimum match)
+  a PAL speed-up and a 1 ms/s drift make the analysis fail outright, a
+  slow drift is taken for stepping, and what did work under the old
+  5 % threshold put the track a constant few milliseconds off. A new
+  design is written in that note and not built; it waits for real
+  files (a PAL disc against a 23.976 release, a drifting DVD). The
+  five `segment_*` settings are that disconnected corrector's.
+
 ### What is still missing, in one list (looked through on 2026-12-04)
 
 Made by going through the Python app's windows (`vsg_qt/`), its engine
