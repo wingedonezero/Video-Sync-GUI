@@ -24,6 +24,9 @@
 
 namespace vsg {
 
+namespace net {
+struct Fetched; // net/fetch.h: what a fetch brought
+}
 namespace ocr {
 struct TrackOutcome; // ocr/track.h: what a track read by OCR comes to
 }
@@ -222,9 +225,17 @@ class Engine {
     // The romaji list of the OCR folder (ocr/romaji.h). "status": what
     // the editor's Romaji tab shows. "build": the list is made from the
     // JMdict file of the folder (JMdict_e.gz), with a line for each thing
-    // it does; where that file is missing the build is refused (message
-    // 864: fetching it is not built yet). An EventRomaji either way.
-    Status romaji(const std::string &action = "status");
+    // it does; where that file is missing it is fetched first. "rebuild":
+    // the file is fetched anew, then the list made. A fetch that fails,
+    // or a file that cannot be read, leaves the folder's list and JMdict
+    // file as they were. `addresses`: where to fetch from, in the order
+    // tried; none: the JMdict project's own (ocr::jmdict_addresses). An
+    // EventRomaji either way.
+    Status romaji(const std::string &action = "status", const std::vector<std::string> &addresses = {});
+    // A file fetched from an http or https address into `to` (net/fetch.h):
+    // progress as it arrives, then an EventFetched with its size and
+    // SHA-256. What was at `to` stays when the fetch fails or is stopped.
+    Status fetch(const std::string &url, const std::string &to);
     // Extracts tracks (all, or the given ids) into out_dir, named for role ("Source 2").
     Status extract(const std::string &path, const std::string &out_dir, const std::string &role,
                    const std::optional<std::vector<int64_t>> &track_ids);
@@ -444,6 +455,8 @@ class Engine {
     std::vector<std::string> layout_issues(jobs::LayoutData &layout, const jobs::Job &job);
 
     void begin();
+    // A fetch with its progress sent as it goes (`task`: what the progress is of) and its start and end logged.
+    Result<net::Fetched> fetch_to(const std::string &url, const std::string &to, const std::string &task);
     media::ToolLogOptions tool_log_options() const;
     // Where a tool is: the setting, else ours next to the app (bundled), else its name for PATH.
     std::string tool_path(const std::string &name, bool bundled) const;

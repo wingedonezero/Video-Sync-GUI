@@ -85,7 +85,10 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              then held in memory), the editor's preview kept open for one
              picture after another, the fonts of the user's fonts folder,
              the OCR dictionary editor and the romaji list as commands
-             (dictionaries.cpp)
+             (dictionaries.cpp), a file fetched as a command (fetch.cpp)
+src/net/     a file fetched from a web address (http, https), written
+             beside its place until it is whole: the only module that
+             includes libcurl (built with our OpenSSL; mk/curl.mk)
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing, a video's frame index (ffms2), its
              pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
@@ -214,7 +217,8 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   run by the command line without a job, it belongs in a module.
 - **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg, ffms2, zimg and
   libass only in `src/media`, uchardet only in `src/subtitles`, PCRE2,
-  enchant and OpenCV only in `src/ocr`, zlib only in `src/ocr` and `src/base`, expat only in `src/base`.**
+  enchant and OpenCV only in `src/ocr`, zlib only in `src/ocr` and `src/base`, expat only in `src/base`,
+  libcurl only in `src/net` (OpenSSL is under it and is included by nothing of ours).**
 - **Front ends never reach past the engine.** New behaviour is an engine call
   plus events; both front ends then get it.
 - **`src/gpu` uses only header-only files of `src/base`** (it is built apart,
@@ -356,8 +360,12 @@ has a line of no length, see the plan's later list); our own programs carry the 
 as one object with private names (`FONT_BUNDLE`, `mk/fontlibs.mk`), for the
 style editor's preview; with SoXR (`libs/soxr`): `-resampler soxr`, for
 `analysis.use_soxr`; and with Rubberband (`libs/rubberband`): the
-`rubberband` filter, for the corrections to come. Tools of the host the build needs: nasm, pkg-config, cmake, meson,
-ninja, gperf, python3.
+`rubberband` filter, for the corrections to come. libcurl and OpenSSL (`libs/curl`, `libs/openssl`) are for the
+app's downloads: the net module's code and both libraries are one object whose only open names are `vsg::net`'s
+(`mk/modules.mk`), so the machine's own OpenSSL, which Qt may load, cannot meet ours. A download goes through
+`net::fetch_file` (the engine: `fetch_to`), never a tool run, and **no test fetches from outside**: a test starts
+its own server (`tests/web_server.py`). Tools of the host the build needs: nasm, pkg-config, cmake, meson,
+ninja, gperf, perl, python3.
 
 ## Commands (Python app)
 

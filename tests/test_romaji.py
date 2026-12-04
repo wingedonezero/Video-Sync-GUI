@@ -15,7 +15,9 @@ UTF-8): there the build must fail and leave the folder as it was, and the
 answer begins "Error: " as Python's does. An XML fault is said in the same
 words ("mismatched tag: line 4, column 23"). And a folder without the
 JMdict file: the Python code then downloads it; fetching is not built
-here yet, so the command refuses (message 864).
+in the rule itself: the command fetches it first (the tests of that are
+below, against a server the test starts on this machine; no test fetches
+from the JMdict project's servers).
 """
 
 import base64
@@ -31,6 +33,7 @@ from helpers import VSG, VSG_UNIT, vsg
 
 sys.path.insert(0, str(Path(__file__).parent / "reference"))
 from romaji_samples import cache_bytes, gzipped  # noqa: E402
+from web_server import Site, closed_port  # noqa: E402
 
 REFERENCE = json.loads((Path(__file__).parent / "data" / "romaji.json").read_text(encoding="utf-8"))
 CONVERT, BUILDS, STATUS = REFERENCE["convert"], REFERENCE["builds"], REFERENCE["status"]
@@ -165,15 +168,97 @@ def test_the_command_builds_the_list_from_the_folders_jmdict(config, tmp_path):
     assert next(r for r in shown["word_lists"]["rows"] if r["name"] == "Romaji")["words"] == "25,596"
 
 
-def test_the_command_refuses_a_build_without_the_jmdict_file(config, tmp_path):
+# ---- the JMdict file fetched (from a server the test starts on this machine: web_server.py) ----
+@pytest.fixture(scope="module")
+def site():
+    site = Site()
+    site.routes.update({"/JMdict_e.gz": ("body", cache_bytes(BUILDS[1]["cache"])), "/other/JMdict_e.gz": ("body", cache_bytes(BUILDS[5]["cache"])),
+                        "/broken/JMdict_e.gz": ("body", b"this is no gzip file"), "/moved": ("redirect", "/JMdict_e.gz")})
+    yield site
+    site.close()
+
+
+def romaji(config, ocr, *args):
+    return vsg(config, "--set", f"ocr.config_dir={ocr}", "romaji", *args)
+
+
+def list_of(number: int) -> bytes:
+    return base64.b64decode(BUILDS[number]["changed"]["romaji_dictionary.txt"])
+
+
+def test_a_build_fetches_the_jmdict_file_when_it_is_not_there(config, tmp_path, site):
+    ocr = tmp_path / "ocr"
+    site.requests.clear()
+    run = romaji(config, ocr, "build", site.url("/JMdict_e.gz"))
+    assert run.status == "ok"
+    built = run.one("romaji")
+    assert built["ok"] and built["message"] == "Built romaji dictionary with 135 words" and built["status"]["cache"] == "Cached"
+    assert (ocr / "JMdict_e.gz").read_bytes() == cache_bytes(BUILDS[1]["cache"]) and (ocr / "romaji_dictionary.txt").read_bytes() == list_of(1)
+    assert sorted(p.name for p in ocr.iterdir()) == ["JMdict_e.gz", "romaji_dictionary.txt"]
+    progress = [e for e in run.of("progress") if e["task"] == "Downloading JMdict..."]
+    assert progress[0]["done"] == 0 and progress[-1]["done"] == 1
+    said = [e["text"] for e in run.of("log") if e["level"] == "info"]
+    assert said[0].startswith(f"Downloading {site.url('/JMdict_e.gz')} (libcurl/") and said[2:4] == ["Parsing JMdict...", "Saving dictionary..."]
+    # a second build uses the file that is there now: nothing is fetched
+    asked = len(site.requests)
+    assert romaji(config, ocr, "build", site.url("/other/JMdict_e.gz")).one("romaji")["message"] == "Built romaji dictionary with 135 words"
+    assert len(site.requests) == asked == 1
+
+
+def test_the_next_address_is_tried_when_one_fails(config, tmp_path, site):
+    ocr = tmp_path / "ocr"
+    run = romaji(config, ocr, "build", f"http://127.0.0.1:{closed_port()}/JMdict_e.gz", site.url("/nothing"), site.url("/moved"))
+    assert run.status == "ok" and run.one("romaji")["ok"]
+    warned = [e for e in run.log(870) if e["level"] == "warning"]
+    assert len(warned) == 2 and "404" in warned[1]["text"]
+    assert (ocr / "romaji_dictionary.txt").read_bytes() == list_of(1)
+
+
+def test_a_build_without_the_file_and_without_a_server_fails_and_leaves_the_list(config, tmp_path, site):
     ocr = tmp_path / "ocr"
     ocr.mkdir()
     (ocr / "romaji_dictionary.txt").write_text("furui\n", encoding="utf-8")
-    run = vsg(config, "--set", f"ocr.config_dir={ocr}", "romaji", "build")
-    assert run.status == "failed" and len(run.log(864)) == 1 and "not built yet" in run.log(864)[0]["text"]
+    run = romaji(config, ocr, "build", f"http://127.0.0.1:{closed_port()}/JMdict_e.gz", site.url("/nothing"))
+    assert run.status == "failed" and [e["text"] for e in run.log(864)] == ["Failed to download JMdict"]
+    assert len(run.log(870)) == 2
     built = run.one("romaji")
-    assert built["built"] and not built["ok"] and built["status"]["words"] == 1 and built["status"]["status"] == "Ready"
+    assert built["built"] and not built["ok"] and built["message"] == "Failed to download JMdict"
+    assert built["status"]["words"] == 1 and built["status"]["status"] == "Ready" and built["status"]["cache"] == "Not downloaded"
+    assert sorted(p.name for p in ocr.iterdir()) == ["romaji_dictionary.txt"]
     assert (ocr / "romaji_dictionary.txt").read_text(encoding="utf-8") == "furui\n"
+
+
+def test_a_fetched_file_that_cannot_be_read_is_not_kept(config, tmp_path, site):
+    ocr = tmp_path / "ocr"
+    run = romaji(config, ocr, "build", site.url("/broken/JMdict_e.gz"))
+    assert run.status == "failed" and len(run.log(865)) == 1 and run.one("romaji")["message"].startswith("Error: ")
+    assert sorted(p.name for p in ocr.iterdir()) == []
+
+
+def test_rebuild_fetches_anew_and_makes_the_list_of_the_new_file(config, tmp_path, site):
+    ocr = tmp_path / "ocr"
+    assert romaji(config, ocr, "build", site.url("/JMdict_e.gz")).status == "ok"
+    run = romaji(config, ocr, "rebuild", site.url("/other/JMdict_e.gz"))
+    assert run.status == "ok" and run.one("romaji")["message"] == BUILDS[5]["message"] == "Built romaji dictionary with 119 words"
+    assert (ocr / "JMdict_e.gz").read_bytes() == cache_bytes(BUILDS[5]["cache"]) and (ocr / "romaji_dictionary.txt").read_bytes() == list_of(5)
+    assert sorted(p.name for p in ocr.iterdir()) == ["JMdict_e.gz", "romaji_dictionary.txt"]
+
+
+@pytest.mark.parametrize("address, number", [("/nothing", 864), ("/broken/JMdict_e.gz", 865)])
+def test_a_rebuild_that_fails_leaves_the_folder_as_it_was(config, tmp_path, site, address, number):
+    ocr = tmp_path / "ocr"
+    assert romaji(config, ocr, "build", site.url("/JMdict_e.gz")).status == "ok"
+    run = romaji(config, ocr, "rebuild", site.url(address))
+    assert run.status == "failed" and len(run.log(number)) == 1
+    assert run.one("romaji")["status"]["word_count"] == "135"
+    assert (ocr / "JMdict_e.gz").read_bytes() == cache_bytes(BUILDS[1]["cache"]) and (ocr / "romaji_dictionary.txt").read_bytes() == list_of(1)
+    assert sorted(p.name for p in ocr.iterdir()) == ["JMdict_e.gz", "romaji_dictionary.txt"]
+
+
+def test_the_addresses_the_dictionary_is_fetched_from_are_the_projects_own():
+    # (said by the command's help; no test fetches from them)
+    out = subprocess.run([str(VSG), "--help"], capture_output=True, text=True, timeout=60)
+    assert "romaji [build | rebuild] [<address> ...]" in out.stdout
 
 
 def test_a_build_that_fails_leaves_the_list_and_says_why(config, tmp_path):
@@ -189,9 +274,9 @@ def test_a_build_that_fails_leaves_the_list_and_says_why(config, tmp_path):
     assert sorted(p.name for p in ocr.iterdir()) == ["JMdict_e.gz", "romaji_dictionary.txt"]
 
 
-def test_the_command_takes_nothing_or_build(config, tmp_path):
-    out = subprocess.run([str(VSG), "--config", str(config), "romaji", "rebuild"], capture_output=True, text=True, timeout=60)
-    assert out.returncode != 0 and "romaji takes nothing, or build" in out.stderr
+def test_the_command_takes_nothing_build_or_rebuild(config, tmp_path):
+    out = subprocess.run([str(VSG), "--config", str(config), "romaji", "refresh"], capture_output=True, text=True, timeout=60)
+    assert out.returncode != 0 and "romaji takes nothing, or build or rebuild" in out.stderr
 
 
 def test_the_command_in_words(config, tmp_path):

@@ -108,10 +108,17 @@ commands:
                              delete_words, import_words, export_words, clear_words, se_type,
                              list_flag, move_list, reset_lists; and "show": which rules, "user",
                              "se" or "all", and the texts of the two word filters)
-  romaji [build]             the romaji list of the OCR folder (Japanese words in Latin letters,
+  romaji [build | rebuild] [<address> ...]
+                             the romaji list of the OCR folder (Japanese words in Latin letters,
                              which an OCR run then does not report as unknown): how many words
                              it has and whether the JMdict dictionary it is made from is in the
-                             folder. build: the list is made from that file (JMdict_e.gz)
+                             folder. build: the list is made from that file (JMdict_e.gz), which
+                             is fetched first when it is not there. rebuild: the file is fetched
+                             anew, then the list made. The addresses: where to fetch it from
+                             instead of the JMdict project's servers
+  fetch <address> <file>     a file fetched from an http or https address: its size and SHA-256.
+                             An https server is checked against the machine's certificate list
+                             (or the file the environment variable SSL_CERT_FILE names)
   analyze <source 1> <source 2> [<source 3> ...]
                              a job's first step for the jobs these sources give (see jobs): the
                              delay of every other source against Source 1, by their audio (or by
@@ -1053,6 +1060,11 @@ json romaji_json(const vsg::ocr::RomajiStatus &s) {
             {"validation", s.validation}};
 }
 
+json to_json(const vsg::EventFetched &e) {
+    return {{"event", "fetched"}, {"url", e.url},     {"final_url", e.final_url},
+            {"file", e.file},     {"bytes", e.bytes}, {"sha256", e.sha256}};
+}
+
 json to_json(const vsg::EventRomaji &e) {
     return {{"event", "romaji"}, {"folder", e.folder},   {"built", e.built},
             {"ok", e.ok},        {"message", e.message}, {"status", romaji_json(e.status)}};
@@ -1334,7 +1346,9 @@ const Command kCommands[] = {
     {"favorite-colors", 0, 4,
      "favorite-colors takes nothing, or add <name> <colour>, update <id> <name> [<colour>] or remove <id>"},
     {"ocr-dict", 0, 0, "ocr-dict takes no arguments (what to do and what to show: --steps <file>)"},
-    {"romaji", 0, 1, "romaji takes nothing, or build"},
+    {"romaji", 0, 9,
+     "romaji takes nothing, or build or rebuild (and, after either, the addresses to fetch JMdict from)"},
+    {"fetch", 2, 2, "fetch takes an http or https address and the file to write"},
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
     {"attachments", 2, 2, "attachments takes a file and a folder"},
@@ -1679,9 +1693,11 @@ int main(int argc, char **argv) {
         status = engine.ocr_dictionaries(request);
     }
     if (command == "romaji") {
-        if (!args.empty() && args[0] != "build") return usage_error(known->usage);
-        status = engine.romaji(args.empty() ? "status" : "build");
+        if (!args.empty() && args[0] != "build" && args[0] != "rebuild") return usage_error(known->usage);
+        status = engine.romaji(args.empty() ? "status" : args[0],
+                               std::vector<std::string>(args.begin() + (args.empty() ? 0 : 1), args.end()));
     }
+    if (command == "fetch") status = engine.fetch(args[0], args[1]);
     if (command == "layout-paste") {
         if (paste_from == 0) return usage_error(known->usage);
         status = engine.layout_paste_sources(args, paste_from, paste_onto);

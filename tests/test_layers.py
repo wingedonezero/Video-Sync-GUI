@@ -26,6 +26,7 @@ SRC = ROOT / "src"
 MAY_INCLUDE = {
     "base": set(),
     "media": {"base"},
+    "net": {"base"},
     "analysis": {"base", "media"},
     "audio": {"base", "media"},
     "mux": {"base", "media"},
@@ -33,7 +34,7 @@ MAY_INCLUDE = {
     "subtitles": {"base", "media"},
     "ocr": {"base", "media", "subtitles"},
     "audit": {"base", "media", "mux", "audio", "analysis", "subtitles"},
-    "engine": {"base", "media", "mux", "jobs", "audio", "analysis", "subtitles", "ocr", "audit"},
+    "engine": {"base", "media", "net", "mux", "jobs", "audio", "analysis", "subtitles", "ocr", "audit"},
     "cli": {"engine", "base"},
     "gui": {"engine", "base"},
     "gpu": {"base"},
@@ -54,6 +55,9 @@ LIBRARIES = {
     "PCRE2": (re.compile(r"^pcre2\.h$"), {"ocr"}),
     "OpenCV": (re.compile(r"^opencv2/"), {"ocr"}),
     "zlib": (re.compile(r"^zlib\.h$"), {"ocr", "base"}),
+    # downloads; OpenSSL is under libcurl and is named by no source of ours
+    "libcurl": (re.compile(r"^curl/"), {"net"}),
+    "OpenSSL": (re.compile(r"^openssl/"), set()),
     # the Encoding Standard's tables, generated at build time from libs/encoding
     "encoding tables": (re.compile(r"^encoding_tables\.inc$"), {"base"}),
 }

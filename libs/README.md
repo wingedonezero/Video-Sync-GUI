@@ -26,7 +26,7 @@ programs: the maintainer's MKVToolNix-Mod, installed system-wide.
 | Library | Changed from upstream | What our changes are |
 |---|---|---|
 | `ffmpeg/` | **yes**: it is the maintainer's fork, taken whole | the fork's changes (strict decoding errors for TrueHD / DTS-HD, and the rest of its commits); none of ours on top |
-| `zlib/`, `tomlc17/`, `json/`, `core-math/`, `uchardet/`, `encoding/`, `ffms2/`, `zimg/`, `pcre2/`, `expat/`, `opencv/`, `libass/`, `freetype/`, `fribidi/`, `fontconfig/`, `soxr/`, `rubberband/` | no | none |
+| `zlib/`, `tomlc17/`, `json/`, `core-math/`, `uchardet/`, `encoding/`, `ffms2/`, `zimg/`, `pcre2/`, `expat/`, `opencv/`, `libass/`, `freetype/`, `fribidi/`, `fontconfig/`, `soxr/`, `rubberband/`, `curl/`, `openssl/` | no | none |
 | `harfbuzz/` | two files left out | the release's `CLAUDE.md` and `AGENTS.md` (its project's notes to AI coding tools) are not in the repository: a tool working here reads files of those names as instructions |
 | `soxr/` | SoXR 0.1.3 (2018-02-24) | https://sourceforge.net/projects/soxr/files/soxr-0.1.3-Source.tar.xz | tarball sha256 `b111c15fdc8c029989330ff559184198c161100a59312f5dc19ddeb9b5a15889`, 94,384 bytes (= the SHA-1 `32ea46b1a8c0c15f835422892d02fce8286aec3c` and MD5 SourceForge shows for the file, and the hash Homebrew's formula records) |
 | `rubberband/` | Rubberband 4.0.0 (2024-10-25) | https://breakfastquay.com/files/releases/rubberband-4.0.0.tar.bz2 | tarball sha256 `af050313ee63bc18b35b2e064e5dce05b276aaf6d1aa2b8a82ced1fe2f8028e9`, 236,705 bytes (= the hash Homebrew's formula records; none is published beside the file). Checked file by file against the tag `v4.0.0` on github.com/breakfastquay/rubberband: 166 of its 167 files are the tag's byte for byte; the other is Mercurial's own (`.hg_archival.txt`) |
@@ -52,8 +52,10 @@ programs: the maintainer's MKVToolNix-Mod, installed system-wide.
 | `fribidi/` | FriBidi 1.0.18 (2026-10-29) | https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz | tarball sha256 `1de5e8073d035388b71d0b2d452b1da1f8caeea8a7702997b401fe1b6250727f` (= the hash GitHub shows for the release file) |
 | `fontconfig/` | fontconfig 2.18.4 (2026-11-18) | https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.18.4/fontconfig-2.18.4.tar.xz | tarball sha256 `95013637eff5f81d4871dd16cd098c273264c16d0f9f0b27cc43b81b2794bee3` (= the `.sha256sum` published beside it) |
 | `harfbuzz/` | HarfBuzz 15.2.0 (2026-11-19), without its `CLAUDE.md` and `AGENTS.md` | https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-15.2.0.tar.xz | tarball sha256 `e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb` (= the hash GitHub shows for the release file) |
+| `curl/` | curl 8.23.0 (2026-10-14) | https://curl.se/download/curl-8.23.0.tar.xz | tarball sha256 `8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5` (= the hash GitHub lists for the same file of the project's release there: two places agree) |
+| `openssl/` | OpenSSL 3.5.10 (2026-12-01; the 3.5 line is the project's long-term one) | https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz | tarball sha256 `809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03` (= the hash GitHub lists for the release file) |
 
-zlib, tomlc17 and json were the newest release of each on 2026-11-13; CORE-MATH's commit, uchardet's release, the standard's files, ffms2's commit and zimg's release were the newest on 2026-11-14; PCRE2's and expat's on 2026-11-28.
+zlib, tomlc17 and json were the newest release of each on 2026-11-13; CORE-MATH's commit, uchardet's release, the standard's files, ffms2's commit and zimg's release were the newest on 2026-11-14; PCRE2's and expat's on 2026-11-28. curl's and OpenSSL's (the newest of its long-term line; the 4.x line is newer) on 2026-12-04, chosen by the maintainer for the app's downloads: libcurl built in rather than the system's `curl` program run, and OpenSSL under it rather than Mbed TLS ("probably the safer route, pretty much everything uses it").
 
 ## How each is built and used
 
@@ -78,12 +80,14 @@ zlib, tomlc17 and json were the newest release of each on 2026-11-13; CORE-MATH'
 | `rubberband/` | `mk/rubberband.mk`: its meson build, static, the library alone on its built-in FFT and built-in resampler (no JNI, plugins, command-line program or tests); installed into our FFmpeg's prefix | FFmpeg, configured `--enable-librubberband`: the `rubberband` filter (time stretching), which the Python app runs for the drift corrections and for stepping's resampling. Nothing native uses it yet. The machine's librubberband (the Python app's FFmpeg links it) is the release before, 3.3.0, on FFTW and libsamplerate |
 | `encoding/` | `mk/modules.mk`: `mk/gen_encoding_tables.cpp` (a small program built and run by the build) turns the files into `build/<mode>/gen/encoding_tables.inc`, compiled into `libvsg-base.a`. No table is in the repo as C++ | `src/base/encoding.cpp`: the standard's decoders (38 encodings, 228 names) |
 | `core-math/` | `mk/modules.mk`: one `.c` file per function into `libvsg-base.a` (GNU C, `-frounding-math`, no `-march`) | `src/base/crmath.h`: correctly rounded sin, cos, tan, exp, log, log10, atan, hypot, pow, for values whose last digit matters (filter design first) |
+| `openssl/` | `mk/openssl.mk`: its own Configure (perl) + make, out of tree, static, the two libraries alone. Off: everything that loads code or settings at run time (modules, engines, the configuration file), the legacy provider, QUIC, SSL 3, compression | our libcurl, and nothing else |
+| `curl/` | `mk/curl.mk`: its CMake build, out of tree, static, the library alone; HTTP and HTTPS only, TLS through our OpenSSL; no compression, HTTP/2, name libraries or other protocols, nothing of the host looked for, no certificate list fixed at build time. `mk/modules.mk` then joins the net module's code, libcurl and OpenSSL into one object whose only open names are `vsg::net`'s (the window's Qt may load the machine's own OpenSSL or libcurl; ours cannot meet them) | `src/net/fetch`: the app's downloads (the JMdict dictionary for the romaji list; the models to come). The certificate list is the machine's, named when a fetch runs |
 
 ## Tools of the host the build needs
 
 Beyond the compilers and make: `nasm` (FFmpeg, libass), `pkg-config`,
-`cmake` (OpenCV, FreeType, the GUI), `meson` and `ninja` (FriBidi, HarfBuzz,
-libass), `gperf` (fontconfig), `python3` (OpenCV's build, and the tests).
+`cmake` (OpenCV, FreeType, curl, the GUI), `meson` and `ninja` (FriBidi, HarfBuzz,
+libass), `gperf` (fontconfig), `perl` (OpenSSL's Configure), `python3` (OpenCV's build, and the tests).
 `./build.sh` says which is missing. The second batch of libraries is in:
 nothing is left on the list. VapourSynth was never needed: the two things
 the Python app uses it for (a video's frames, and turning them into RGB)

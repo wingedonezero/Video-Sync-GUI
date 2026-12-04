@@ -17,6 +17,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/error.h"
 
@@ -47,6 +48,9 @@ Result<JmdictWords> read_jmdict(const std::string &path, const std::function<voi
 // words often heard in anime).
 std::set<std::string> romaji_extra_words();
 
+// Where the JMdict file is fetched from, in the order they are tried: the
+// project's own two servers (the English-only edition, the smaller one).
+std::vector<std::string> jmdict_addresses();
 // The list file's name, and the name the JMdict file is kept under.
 std::string romaji_list_path(const std::string &config_dir);
 std::string jmdict_path(const std::string &config_dir);

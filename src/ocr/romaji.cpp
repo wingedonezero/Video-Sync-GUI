@@ -140,6 +140,11 @@ std::set<std::string> romaji_extra_words() {
     return std::set<std::string>(std::begin(kRomajiExtra), std::end(kRomajiExtra));
 }
 
+std::vector<std::string> jmdict_addresses() {
+    // (the Python code's two, the https one first)
+    return {"https://www.edrdg.org/pub/Nihongo/JMdict_e.gz", "http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz"};
+}
+
 std::string romaji_list_path(const std::string &config_dir) {
     return py::path_join(config_dir, "romaji_dictionary.txt");
 }

@@ -225,6 +225,15 @@ struct EventOcrDictionaries {
     ocr::DictView view;
 };
 
+// A file fetched from a web address.                       (JSON "fetched")
+struct EventFetched {
+    std::string url;
+    std::string final_url; // where it came from in the end, when the server sent the request on
+    std::string file;
+    int64_t bytes = 0;
+    std::string sha256;
+};
+
 // The romaji list of the OCR folder: what the dictionary editor's Romaji
 // tab shows of it and, when a build was asked for, how that ended.
 //                                                             (JSON "romaji")
@@ -562,12 +571,12 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
-                 EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventRomaji, EventExternalSubtitles,
-                 EventEditTrack, EventJobStarted, EventLogsArchived, EventJobFinished, EventExtracted, EventAttachments,
-                 EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded,
-                 EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
-                 EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventFonts, EventPreview, EventPreviewFrame,
-                 EventToolOutput, EventResult>;
+                 EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventRomaji, EventFetched,
+                 EventExternalSubtitles, EventEditTrack, EventJobStarted, EventLogsArchived, EventJobFinished,
+                 EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut,
+                 EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr,
+                 EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable, EventSubtitleFrame,
+                 EventFonts, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

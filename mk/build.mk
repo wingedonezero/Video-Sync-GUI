@@ -93,6 +93,8 @@ include mk/ffms2.mk
 include mk/zimg.mk
 include mk/pcre2.mk
 include mk/opencv.mk
+include mk/openssl.mk
+include mk/curl.mk
 include mk/torch.mk
 include mk/modules.mk
 include mk/gpu.mk

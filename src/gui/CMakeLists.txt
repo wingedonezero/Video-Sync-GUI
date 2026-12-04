@@ -44,4 +44,6 @@ target_compile_options(vsg-gui PRIVATE -Wall -Wextra -Wconversion -Wshadow -Wnon
 target_link_options(vsg-gui PRIVATE ${SANITIZE_FLAGS} -rdynamic)
 # FONT_BUNDLE: libass with its font libraries as one object, their names private to it (mk/fontlibs.mk); the media
 # module draws subtitles with it
-target_link_libraries(vsg-gui PRIVATE Qt6::Widgets ${FONT_BUNDLE} ${OUR_LIBS} ${OPENCV_LINK} ${FF_STATIC_LDFLAGS} ${ENCHANT_LINK} pthread)
+# NET_BUNDLE: the net module with libcurl and OpenSSL as one object, everything in it private but the module's own
+# calls (mk/modules.mk)
+target_link_libraries(vsg-gui PRIVATE Qt6::Widgets ${FONT_BUNDLE} ${OUR_LIBS} ${NET_BUNDLE} ${OPENCV_LINK} ${FF_STATIC_LDFLAGS} ${ENCHANT_LINK} pthread)

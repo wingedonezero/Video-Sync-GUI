@@ -322,6 +322,11 @@ std::string text_of(const EventOcrDictionaries &e) {
     return out;
 }
 
+std::string text_of(const EventFetched &e) {
+    return std::format("{}: {} bytes, sha256 {}{}", e.file, e.bytes, e.sha256,
+                       e.final_url.empty() || e.final_url == e.url ? "" : std::format(" (from {})", e.final_url));
+}
+
 std::string text_of(const EventRomaji &e) {
     std::string out;
     if (e.built) out = e.message + "\n";

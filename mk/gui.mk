@@ -10,7 +10,7 @@ else
 GUI_TYPE := Debug
 endif
 GUI_ARGS := -DCMAKE_BUILD_TYPE=$(GUI_TYPE) -DOUR_LIBS="$(engine_LIB);$(jobs_LIB);$(audit_LIB);$(mux_LIB);$(ocr_LIB);$(subtitles_LIB);$(analysis_LIB);$(audio_LIB);$(media_LIB);$(base_LIB)" \
-            -DSRC_INCLUDE=$(ROOT)/src -DFFMPEG_PKGCONFIG=$(FFMPEG)/lib/pkgconfig:$(PC) -DFONT_BUNDLE=$(FONT_BUNDLE) \
+            -DSRC_INCLUDE=$(ROOT)/src -DFFMPEG_PKGCONFIG=$(FFMPEG)/lib/pkgconfig:$(PC) -DFONT_BUNDLE=$(FONT_BUNDLE) -DNET_BUNDLE=$(NET_BUNDLE) \
             -DVSG_VERSION=$(VSG_VERSION) -DSANITIZE="$(SANITIZE)" -DENCHANT_LINK="$(ENCHANT_LINK)" -DOPENCV_LINK="$(OPENCV_LINK_LIST)"
 $(call args_stamp,$(GUI_DIR)/args,$(GUI_ARGS))
 
@@ -19,7 +19,7 @@ $(GUI_DIR)/build/Makefile: $(GUI_DIR)/args $(GUI_SRC)/CMakeLists.txt $(BUILD)/ff
 	cd $(GUI_DIR)/build && cmake $(GUI_SRC) $(GUI_ARGS) >/dev/null
 	touch $@
 
-$(BUILD)/bin/vsg-gui: $(GUI_DIR)/build/Makefile $(OUR_LIBS) $(FONT_BUNDLE) $(call src_files,$(GUI_SRC)) \
+$(BUILD)/bin/vsg-gui: $(GUI_DIR)/build/Makefile $(OUR_LIBS) $(FONT_BUNDLE) $(NET_BUNDLE) $(call src_files,$(GUI_SRC)) \
                       $(wildcard $(ROOT)/src/engine/*.h) $(BUILD)/ffmpeg/.installed
 	$(MAKE) -C $(GUI_DIR)/build -j$(JOBS) vsg-gui
 	@mkdir -p $(BUILD)/bin

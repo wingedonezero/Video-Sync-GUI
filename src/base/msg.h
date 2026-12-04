@@ -192,8 +192,14 @@ enum class Msg : int {
     OcrModelMissing = 862,    // the OCR model's files are not where the settings say
     OcrDictStepRefused = 863, // a step of the dictionary editor is not one there is, lacks what it needs, or names a
                               // row that is not there
-    OcrJmdictMissing = 864,  // the Japanese dictionary (JMdict_e.gz) is not in the OCR folder; fetching it is not built
+    OcrJmdictMissing = 864,   // the Japanese dictionary (JMdict_e.gz) could not be fetched from any of its addresses
     OcrRomajiNotBuilt = 865, // the romaji list could not be made (the JMdict file cannot be read, the list not written)
+
+    // 870: downloads
+    FetchFailed = 870,  // a file was not fetched (the server not reached, an HTTP error, the certificate not accepted,
+                        // the connection lost, the file not writable)
+    FetchRefused = 871, // an address that is neither http nor https
+    FetchCancelled = 872, // a fetch was stopped
 
     // 900: command line
     UsageError = 900,
