@@ -3,14 +3,19 @@
 // its work folder). The rules are stepping/*.h's; here a file is read, a
 // rule asked, and what it said sent on with its log lines.
 
+#include <cstring>
 #include <format>
 #include <fstream>
 #include <iterator>
 
 #include "audio/edit_plan.h"
 #include "engine/engine.h"
+#include "media/mkv_info.h"
 #include "media/run_tool.h"
+#include "media/stream_tool.h"
+#include "stepping/boundary.h"
 #include "stepping/data_io.h"
+#include "stepping/decode.h"
 #include "stepping/edits.h"
 #include "stepping/edl.h"
 
@@ -65,6 +70,107 @@ Status Engine::stepping_zones(const std::string &data_file, const std::vector<in
     for (const std::string &line : lines) log_text(LogLevel::Info, "{}", line);
     send(std::move(out));
     return finish("stepping zones", Status::Ok);
+}
+
+Status Engine::stepping_cuts(const std::string &data_file, const std::string &media_file,
+                             const std::vector<int64_t> &valid, std::optional<int64_t> track,
+                             const std::string &cuts_file, const std::string &ref_video) {
+    begin();
+    const auto failed = [&](const Error &error) {
+        log_error(error);
+        return finish("stepping cuts", cancel_.load() ? Status::Cancelled : Status::Failed);
+    };
+    const auto say = [&](std::vector<std::string> &lines) {
+        for (const std::string &line : lines) log_text(LogLevel::Info, "{}", line);
+        lines.clear();
+    };
+    const auto data = stepping::load_stepping_data(data_file);
+    if (!data) return failed(data.error());
+    std::vector<int64_t> groups = valid;
+    if (groups.empty())
+        for (const analysis::ClusterDiagnostic &c : data->clusters) groups.push_back(c.cluster_id);
+    for (const int64_t id : groups) {
+        bool found = false;
+        for (const analysis::ClusterDiagnostic &c : data->clusters) found = found || c.cluster_id == id;
+        if (!found)
+            return failed(Error{Msg::SteppingRequestInvalid, std::format("The stepping data has no group {}", id)});
+    }
+
+    EventSteppingCuts out;
+    out.data_file = data_file;
+    out.media_file = media_file;
+    out.track = track.value_or(data->track_id);
+    const std::string ffprobe = tool_path("ffprobe", true), ffmpeg = tool_path("ffmpeg", true);
+    std::vector<std::string> lines;
+
+    // the stretches, as the job makes them: the source's own chapter marks let a small group be given back
+    const auto chapters = media::run_tool({ffprobe, "-v", "error", "-show_chapters", "-of", "json", media_file},
+                                          tool_log_options(), &cancel_);
+    if (!chapters) return failed(chapters.error());
+    const std::vector<double> chapter_times = stepping::chapter_times_of(*chapters, lines);
+    out.zones = stepping::find_transition_zones(*data, groups, true, chapter_times, lines);
+    say(lines);
+    if (out.zones.empty()) {
+        log_text(LogLevel::Info, "[SteppingCorrection] No transitions found. Audio delay appears uniform.");
+        send(std::move(out));
+        return finish("stepping cuts", Status::Ok);
+    }
+
+    // the track at its own sample rate, one channel
+    const auto probed = media::run_tool(stepping::audio_properties_command(ffprobe, media_file, out.track),
+                                        tool_log_options(), &cancel_);
+    if (!probed) return failed(probed.error());
+    const auto properties = stepping::audio_properties_of(*probed);
+    if (!properties) return failed(properties.error());
+    out.sample_rate = properties->sample_rate;
+    auto pcm = stepping::decode_to_memory(media_file, out.track, out.sample_rate, 1, ffmpeg, lines, &cancel_);
+    say(lines);
+    if (!pcm) return failed(pcm.error());
+    out.samples = Samples(static_cast<int64_t>(pcm->size()));
+
+    stepping::RefineSettings settings;
+    // (scene cuts and black frames of the source's video are the next part)
+    settings.stepping_scene_detection_enabled = false;
+    log_text(LogLevel::Info, "  [Scene Detect] The video layer is not built yet: the audio alone decides");
+    stepping::RefineInputs inputs;
+    // every audio track of the file is looked at where a cut falls
+    if (const auto info = media::read_mkv_info(tool_path("mkvmerge", false), media_file, tool_log_options(), &cancel_))
+        inputs.track_streams = stepping::audio_track_map(info->tracks);
+    for (const auto &[label, index] : inputs.track_streams) out.tracks.push_back(label);
+    inputs.decode_window = [&](int64_t stream_index, double start_s, double duration_s,
+                               int64_t sample_rate) -> std::optional<std::vector<float>> {
+        std::vector<uint8_t> bytes;
+        const auto ran = media::run_tool_bytes(
+            stepping::window_decode_command(ffmpeg, media_file, stream_index, start_s, duration_s, sample_rate),
+            [&](std::span<const uint8_t> piece) { bytes.insert(bytes.end(), piece.begin(), piece.end()); }, &cancel_);
+        if (!ran) return std::nullopt;
+        std::vector<float> samples(bytes.size() / sizeof(float));
+        if (!samples.empty()) std::memcpy(samples.data(), bytes.data(), samples.size() * sizeof(float));
+        return samples;
+    };
+    if (!ref_video.empty()) {
+        settings.stepping_snap_to_video_frames = true;
+        inputs.ref_video_packets = [&]() -> std::string {
+            const auto said =
+                media::run_tool(stepping::keyframe_probe_command(ffprobe, ref_video), tool_log_options(), &cancel_);
+            return said ? *said : std::string();
+        };
+    }
+
+    out.points = stepping::refine_boundaries(out.zones, *pcm, out.sample_rate, settings, inputs, lines);
+    say(lines);
+    if (cancel_.load()) return finish("stepping cuts", Status::Cancelled);
+    if (!cuts_file.empty()) {
+        std::ofstream written(cuts_file, std::ios::binary | std::ios::trunc);
+        written << stepping::cuts_text(out.points);
+        written.close();
+        if (!written)
+            return failed(
+                Error{Msg::SteppingCutsNotWritten, std::format("The cuts could not be written: {}", cuts_file)});
+        out.cuts_file = cuts_file;
+    }
+    send(std::move(out));
+    return finish("stepping cuts", Status::Ok);
 }
 
 Status Engine::stepping_edits(const std::string &data_file, const std::string &cuts_file, int64_t rate,

@@ -162,10 +162,12 @@ enum class Msg : int {
     FrameMatchReportFailed = 746, // the matcher's report could not be written
 
     // 750: stepping correction
-    SteppingDataUnreadable = 750, // a stepped source's kept analysis (its JSON file) cannot be read
-    SteppingDataNotWritten = 751, // that file could not be written
-    SteppingEditsRefused = 752,   // an edit list gives no edits: it is empty, or a cut is longer than its piece
-    SteppingRequestInvalid = 753, // what `vsg stepping` was given cannot be used (a cuts file, a rate, a group's id)
+    SteppingDataUnreadable = 750,  // a stepped source's kept analysis (its JSON file) cannot be read
+    SteppingDataNotWritten = 751,  // that file could not be written
+    SteppingEditsRefused = 752,    // an edit list gives no edits: it is empty, or a cut is longer than its piece
+    SteppingRequestInvalid = 753,  // what `vsg stepping` was given cannot be used (a cuts file, a rate, a group's id)
+    SteppingAudioUnreadable = 754, // the stepped source's audio track could not be probed or decoded
+    SteppingCutsNotWritten = 755,  // the file of the places to cut could not be written
 
     // 800: subtitles
     SubtitleFormatUnsupported = 800, // a file name's ending is none the app reads, or writes

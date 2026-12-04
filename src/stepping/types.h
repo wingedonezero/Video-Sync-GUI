@@ -15,6 +15,7 @@
 #define VSG_STEPPING_TYPES_H
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -53,6 +54,66 @@ struct TransitionZone {
     double delay_before_ms = 0;
     double delay_after_ms = 0;
     double correction_ms = 0; // delay_after - delay_before
+};
+
+// A quiet stretch of the source's audio (its own time).
+struct SilenceZone {
+    double start_s = 0;
+    double end_s = 0;
+    double center_s = 0;
+    double avg_db = 0; // the mean of its windows' levels
+    double duration_ms = 0;
+    std::string source = "rms"; // how it was found
+};
+
+// One audio track of the source looked at where the cut falls (filled by
+// the speech detector's part).
+struct TrackValidation {
+    std::string track_name;
+    double db = 0;
+    bool is_speech = false;
+    std::string status; // "TRUE SILENCE", "SILENCE", "QUIET", "CROSSFADE", "⚠ SPEECH", "DECODE_ERROR"
+};
+
+// Another audio track of the source is not quiet at the very place of the
+// cut: what was measured, and the quietest place the silence would have had
+// for all tracks. Reported only; the cut is not moved.
+struct MultitrackResidual {
+    std::string loudest_track;
+    double loudest_db = 0;
+    std::vector<std::pair<std::string, double>> per_track_db_at_splice; // in the tracks' order
+    double best_alternative_t_s = 0;
+    double best_alternative_worst_db = 0;
+    std::vector<std::pair<std::string, double>> best_alternative_per_track_db;
+    double shift_ms_would_be = 0;
+    double improvement_db_would_be = 0;
+};
+
+// What choosing the place found, for the log and the final audit.
+struct BoundaryResult {
+    std::optional<SilenceZone> zone; // the silence chosen; none: the cut is the zone's middle
+    double score = 0;                // the silence's length in ms (0 without one)
+    bool near_transient = false;     // a sudden loud moment within 50 ms of the place
+    bool overlaps_speech = false;    // some track has speech there (the speech detector's part)
+    std::vector<TrackValidation> track_validations;
+    // How far the correction is longer than the silence: 0 when the silence
+    // takes all of it, above 0 when that many ms of sound are cut or pushed.
+    double zone_overflow_ms = 0;
+};
+
+// The place to cut for one transition zone.
+struct SplicePoint {
+    double ref_time_s = 0;  // on Source 1's time line
+    double src2_time_s = 0; // on the source's own
+    double delay_before_ms = 0;
+    double delay_after_ms = 0;
+    double correction_ms = 0;
+    std::optional<SilenceZone> silence_zone;
+    BoundaryResult boundary;
+    // (Python: snap_metadata)
+    bool video_snapped = false; // moved to a keyframe of Source 1's video
+    double video_snap_offset_s = 0;
+    std::optional<MultitrackResidual> multitrack_residual;
 };
 
 } // namespace vsg::stepping

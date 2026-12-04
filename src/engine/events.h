@@ -39,6 +39,7 @@
 #include "mux/extract.h"
 #include "mux/options.h"
 #include "ocr/dict_edit.h"
+#include "stepping/boundary.h"
 #include "stepping/edits.h"
 #include "stepping/edl.h"
 #include "subtitles/data.h"
@@ -380,6 +381,19 @@ struct EventSteppingZones {
     std::vector<stepping::TransitionZone> zones;
 };
 
+// The place to cut found in each stretch, in the source's own audio.
+//                                                           (JSON "stepping_cuts")
+struct EventSteppingCuts {
+    std::string data_file, media_file;
+    int64_t track = 0; // the audio stream that was decoded, among the file's audio streams
+    int64_t sample_rate = 0;
+    Samples samples{0};
+    std::vector<std::string> tracks; // the file's audio tracks as they are named in the log
+    std::vector<stepping::TransitionZone> zones;
+    std::vector<stepping::SplicePoint> points; // one for every zone
+    std::string cuts_file;                     // written when not empty
+};
+
 // An edit list and the edits it makes of a source's samples.  (JSON "stepping_edits")
 struct EventSteppingEdits {
     std::vector<stepping::Segment> segments;
@@ -616,11 +630,11 @@ using Event =
                  EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
                  EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventRomaji, EventFetched, EventModels,
                  EventExternalSubtitles, EventEditTrack, EventJobStarted, EventLogsArchived, EventJobFinished,
-                 EventExtracted, EventAttachments, EventAudioDelay, EventSteppingZones, EventSteppingEdits,
-                 EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation,
-                 EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties, EventVideoComparison,
-                 EventFrameTable, EventSubtitleFrame, EventFonts, EventPreview, EventPreviewFrame, EventToolOutput,
-                 EventResult>;
+                 EventExtracted, EventAttachments, EventAudioDelay, EventSteppingZones, EventSteppingCuts,
+                 EventSteppingEdits, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded,
+                 EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
+                 EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventFonts, EventPreview, EventPreviewFrame,
+                 EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

@@ -297,6 +297,16 @@ class Engine {
     // empty: not tried.
     Status stepping_zones(const std::string &data_file, const std::vector<int64_t> &valid,
                           const std::string &chapters_of);
+    // The place to cut in each of those stretches, found in the source's
+    // own audio (silence, sudden loud moments, the nearest zero crossing,
+    // the other audio tracks at the place). The stretches are made as a job
+    // makes them: with the source file's own chapter marks. track: which of
+    // the file's audio streams is decoded (none: the one the analysis was
+    // kept for). cuts_file: the places written for `stepping edits`.
+    // ref_video: Source 1's video, to move a cut to one of its keyframes
+    // when that keeps it inside the silence; empty: not done.
+    Status stepping_cuts(const std::string &data_file, const std::string &media_file, const std::vector<int64_t> &valid,
+                         std::optional<int64_t> track, const std::string &cuts_file, const std::string &ref_video);
     // The edit list for the places to cut that a file names, and the edits
     // it makes of samples at `rate`. start_offset_ms: what is added to the
     // first delay (a job's global shift).

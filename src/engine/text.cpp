@@ -408,6 +408,33 @@ std::string text_of(const EventSteppingZones &e) {
     return out;
 }
 
+std::string text_of(const EventSteppingCuts &e) {
+    std::string out = std::format("{} (audio {}): {} samples at {} Hz, {} audio tracks", e.media_file, e.track,
+                                  e.samples.value, e.sample_rate, e.tracks.size());
+    if (e.points.empty()) out += "\n  no place to cut";
+    for (size_t i = 0; i < e.points.size(); ++i) {
+        const stepping::SplicePoint &p = e.points[i];
+        out += std::format("\n  cut {}: at {:.6f} s of the source ({:.6f} s of Source 1), {:+.3f} ms", i + 1,
+                           p.src2_time_s, p.ref_time_s, p.correction_ms);
+        if (p.silence_zone)
+            out += std::format("\n    in a silence of {:.0f} ms ({:.3f} s to {:.3f} s, {:.0f} dB)",
+                               p.silence_zone->duration_ms, p.silence_zone->start_s, p.silence_zone->end_s,
+                               p.silence_zone->avg_db);
+        else
+            out += "\n    no silence found: the middle of the stretch";
+        if (p.boundary.zone_overflow_ms > 0)
+            out +=
+                std::format("\n    the silence is {:.0f} ms too short for the correction", p.boundary.zone_overflow_ms);
+        if (p.boundary.near_transient) out += "\n    a sudden loud moment is within 50 ms";
+        if (p.video_snapped) out += std::format("\n    moved {:+.3f} s to a keyframe", p.video_snap_offset_s);
+        if (p.multitrack_residual)
+            out += std::format("\n    {} is at {:+.1f} dB there", p.multitrack_residual->loudest_track,
+                               p.multitrack_residual->loudest_db);
+    }
+    if (!e.cuts_file.empty()) out += "\n  written: " + e.cuts_file;
+    return out;
+}
+
 std::string text_of(const EventSteppingEdits &e) {
     std::string out = std::format("{} pieces at {} Hz", e.segments.size(), e.rate);
     for (const stepping::Segment &s : e.segments)

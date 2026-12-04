@@ -180,6 +180,20 @@ commands:
                              one between every two neighbouring groups of delays (--groups to
                              take only some; --chapters-of <file>: a small group left out is
                              given back when it lies at one of that file's chapter marks)
+  stepping cuts <data file> <source file> [<cuts file>]
+                             cuts: the place to cut in each of those stretches, found in the
+                             source's own audio: a silence long enough for the correction (20 ms
+                             windows under -70 dB; -50 dB for a correction under 200 ms), the
+                             cut at its start, moved to the nearest zero crossing; without any
+                             silence the middle of the stretch. Reported with it: a sudden loud
+                             moment near the place, a silence too short, another audio track of
+                             the file that is not quiet there. The stretches are made with the
+                             source file's own chapter marks. --tgt-track: which audio stream is
+                             decoded (default: the one the analysis was kept for); --groups;
+                             --snap-to <Source 1's file>: a cut is moved to a keyframe of that
+                             video when it stays inside the silence. The places are written to
+                             <cuts file> for edits. Not built yet: the source's scene cuts, the
+                             speech detector
   stepping edits <data file> <cuts file> <rate> [<start offset ms>]
                              edits: the edit list for the places to cut that a file names
                              ({"cuts": [{"src2_time_s": 601.5, "delay_after_ms": 1159.9}, ...]},
@@ -248,6 +262,7 @@ options:
                              result and the groups of delays in this file, for stepping
   --groups <id,id,...>       stepping zones: only these groups of delays (default: all)
   --chapters-of <file>       stepping zones: the media file whose chapter marks are used
+  --snap-to <video>          stepping cuts: Source 1's file, whose keyframes a cut may be moved to
   --separate                 correlate: first keep only the voices of both tracks, or
                              everything but them, as analysis.source_separation_mode says
                              (nothing is separated while that setting is "none")
@@ -392,6 +407,58 @@ json to_json(const vsg::EventSteppingZones &e) {
             {"valid_clusters", e.valid_clusters},
             {"chapter_times", e.chapter_times ? json(*e.chapter_times) : json(nullptr)},
             {"zones", std::move(zones)}};
+}
+
+json to_json(const vsg::EventSteppingCuts &e) {
+    const auto named = [](const std::vector<std::pair<std::string, double>> &levels) {
+        json out = json::array();
+        for (const auto &[label, db] : levels) out.push_back(json::array({label, db}));
+        return out;
+    };
+    json zones = json::array(), points = json::array();
+    for (const vsg::stepping::TransitionZone &z : e.zones)
+        zones.push_back({{"ref_start_s", z.ref_start_s},
+                         {"ref_end_s", z.ref_end_s},
+                         {"delay_before_ms", z.delay_before_ms},
+                         {"delay_after_ms", z.delay_after_ms},
+                         {"correction_ms", z.correction_ms}});
+    for (const vsg::stepping::SplicePoint &p : e.points) {
+        json silence = nullptr, residual = nullptr;
+        if (p.silence_zone)
+            silence = {{"start_s", p.silence_zone->start_s},
+                       {"end_s", p.silence_zone->end_s},
+                       {"center_s", p.silence_zone->center_s},
+                       {"avg_db", p.silence_zone->avg_db},
+                       {"duration_ms", p.silence_zone->duration_ms}};
+        if (p.multitrack_residual) {
+            const vsg::stepping::MultitrackResidual &r = *p.multitrack_residual;
+            residual = {{"loudest_track", r.loudest_track},
+                        {"loudest_db", r.loudest_db},
+                        {"per_track_db_at_splice", named(r.per_track_db_at_splice)},
+                        {"best_alternative_t_s", r.best_alternative_t_s},
+                        {"best_alternative_worst_db", r.best_alternative_worst_db},
+                        {"best_alternative_per_track_db", named(r.best_alternative_per_track_db)},
+                        {"shift_ms_would_be", r.shift_ms_would_be},
+                        {"improvement_db_would_be", r.improvement_db_would_be}};
+        }
+        points.push_back({{"ref_time_s", p.ref_time_s},
+                          {"src2_time_s", p.src2_time_s},
+                          {"delay_before_ms", p.delay_before_ms},
+                          {"delay_after_ms", p.delay_after_ms},
+                          {"correction_ms", p.correction_ms},
+                          {"silence", std::move(silence)},
+                          {"score", p.boundary.score},
+                          {"near_transient", p.boundary.near_transient},
+                          {"zone_overflow_ms", p.boundary.zone_overflow_ms},
+                          {"video_snapped", p.video_snapped},
+                          {"video_snap_offset_s", p.video_snap_offset_s},
+                          {"multitrack_residual", std::move(residual)}});
+    }
+    return {{"event", "stepping_cuts"},     {"data_file", e.data_file},
+            {"media_file", e.media_file},   {"track", e.track},
+            {"sample_rate", e.sample_rate}, {"samples", e.samples.value},
+            {"tracks", e.tracks},           {"zones", std::move(zones)},
+            {"points", std::move(points)},  {"cuts_file", e.cuts_file.empty() ? json(nullptr) : json(e.cuts_file)}};
 }
 
 json to_json(const vsg::EventSteppingEdits &e) {
@@ -1460,8 +1527,9 @@ const Command kCommands[] = {
      "audio-finish takes the file, a delay in ms, the FLAC to write and, if wanted, the video's end in ns"},
     {"decode", 1, 2, "decode takes a file and, if wanted, which audio stream (0 is the first)"},
     {"correlate", 2, 2, "correlate takes two files"},
-    {"stepping", 2, 5, "stepping takes zones <data file>, or edits <data file> <cuts file> <rate> [<start offset ms>]"},
-    {"videodiff", 2, 2, "videodiff takes two files"},
+    {"stepping", 2, 5,
+     "stepping takes zones <data file>, cuts <data file> <source file> [<cuts file>], or edits <data file> <cuts file> "
+     "<rate> [<start offset ms>]"},
     {"sub-info", 1, 1, "sub-info takes one subtitle file"},
     {"sub-convert", 2, 2, "sub-convert takes a subtitle file and the file to write"},
     {"video-props", 1, 2, "video-props takes a video and, if wanted, a second to compare it with"},
@@ -1511,6 +1579,8 @@ int main(int argc, char **argv) {
     std::string steps_path;
     std::string model_list;                 // models: a model list of one's own
     std::string stepping_data, chapters_of; // correlate: the file to keep a stepped analysis in; stepping zones
+    std::string snap_to;                    // stepping cuts: Source 1's video
+    bool tgt_track_given = false;
     std::vector<int64_t> stepping_groups;
     int64_t job_number = 0, paste_from = 0;
     std::optional<int64_t> edit_row;
@@ -1662,6 +1732,11 @@ int main(int argc, char **argv) {
             if (!index || *index < 0)
                 return usage_error(std::string(arg) + " takes an audio stream's number, 0 for the first");
             (arg == "--ref-track" ? ref_track : tgt_track) = *index;
+            if (arg == "--tgt-track") tgt_track_given = true;
+        } else if (arg == "--snap-to") {
+            const char *v = value("--snap-to");
+            if (!v) return 2;
+            snap_to = v;
         } else if (arg == "--model-list") {
             const char *v = value("--model-list");
             if (!v) return 2;
@@ -1875,6 +1950,10 @@ int main(int argc, char **argv) {
     if (command == "stepping") {
         if (args[0] == "zones" && args.size() == 2) {
             status = engine.stepping_zones(args[1], stepping_groups, chapters_of);
+        } else if (args[0] == "cuts" && (args.size() == 3 || args.size() == 4)) {
+            status = engine.stepping_cuts(args[1], args[2], stepping_groups,
+                                          tgt_track_given ? std::optional(tgt_track) : std::nullopt,
+                                          args.size() == 4 ? args[3] : std::string(), snap_to);
         } else if (args[0] == "edits" && args.size() >= 4) {
             const auto rate = vsg::py::to_int(args[3]);
             const auto offset = args.size() > 4 ? vsg::py::to_float(args[4]) : std::optional<double>(0.0);

@@ -118,9 +118,13 @@ src/stepping/  stepping correction (a source whose delay against Source 1
              (the Python app's, byte for byte) and read back, the stretches
              in which the delay changes, a small group given back at a
              chapter mark, the edit list for places to cut, the edits it
-             makes of samples, edits carried out in memory (the parts that
-             find the place to cut come next: docs/plans/native-rewrite.md,
-             "Stepping correction")
+             makes of samples, edits carried out in memory; the place to
+             cut in each stretch by the source's own audio (boundary:
+             silence, sudden loud moments, the nearest zero crossing, a
+             keyframe of Source 1's video, the other audio tracks at the
+             place), the track probed and decoded for it (decode); scene
+             cuts, the speech detector and the rest come next
+             (docs/plans/native-rewrite.md, "Stepping correction")
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
              passthrough cuts, the FLAC finisher, which way a job's audio
