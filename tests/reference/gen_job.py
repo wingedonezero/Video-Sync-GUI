@@ -3,7 +3,8 @@ made files, gives the answers.
 
     cd python && HIP_VISIBLE_DEVICES=0 QT_QPA_PLATFORM=offscreen <python with the app's packages> ../tests/reference/gen_job.py
 
-Writes tests/data/job.json. The files are job_media's (three sources of one programme, in build/reference-work/job).
+Writes tests/data/job.json. With words after it, only the cases whose names hold one of them are run, what each
+logged is printed, and nothing is written (for looking at one case). The files are job_media's (three sources of one programme, in build/reference-work/job).
 For every case:
 
   * the job is set up as a user sets it up: the steps of the case done in the Python app's own set-up window
@@ -12,8 +13,12 @@ For every case:
     STOP_BEFORE: the steps before it run for real, and what they leave is written down:
       - every line the job logs (a file's folder written as {MEDIA}, the job's work folder as {TEMP});
       - the delays, the container delays, the layout as the extraction leaves it;
-      - every plan item: its track, its file, what was ticked on it;
-      - every file in the work folder with its size and its SHA-256;
+      - every plan item: its track, its file, what was ticked on it, what the audio step did to it;
+      - what the audio step left: every audio track's outcome, and its lists (made FLAC, not made FLAC and why,
+        failed, not cut, what is to be known of a track);
+      - every file in the work folder with its size and its SHA-256 (not a video's frame index: its name holds the
+        file's time, and what is in it is the frame reader's matter; an Ogg file without its serial number, which
+        mkvextract draws anew at every run: job_media.file_sum);
       - or the error the job ends with.
 
 The correlation needs the GPU. It is run inside this process, held to 12 GiB, as gen_analyze.py does.
@@ -23,7 +28,7 @@ same plan and the same files.
 """
 
 import copy
-import hashlib
+import dataclasses
 import json
 import os
 import re
@@ -55,9 +60,9 @@ from vsg_qt.job_queue_dialog.logic import JobQueueLogic  # noqa: E402
 WORK = ROOT / "build" / "reference-work" / "job"
 MEDIA = WORK / "media"
 # The step the reference stops before: everything before it has run. It moves on as the native steps are built.
-STOP_BEFORE = "AudioProcessingStep"
+STOP_BEFORE = "SubtitlesStep"
 
-S1, S2, S3 = "s1.mkv", "s2.mkv", "s3.mka"
+S1, S2, S3, CODECS = "s1.mkv", "s2.mkv", "s3.mka", "s2_codecs.mkv"
 VIDEO, EVERY1 = {"add": ["Source 1", 0]}, [{"add": ["Source 1", n]} for n in range(5)]
 # name, the files of Source 1, 2, ..., settings that differ from the defaults (by the Python names), the set-up's steps,
 # rows put into the layout by hand after it was read (what no set-up window makes), whether the job has a layout at all
@@ -91,6 +96,32 @@ CASES = [
     ("Source 1's pictures start late", ["s1_late.mkv"], {}, [VIDEO, {"add": ["Source 1", 1]}], [], True),
     ("a source without sound to measure", [S1, "analysis/no_audio.mkv"], {}, [VIDEO, {"add": ["Source 1", 1]}], [], True),
     ("no layout", [S1, S2], {}, [], [], False),
+    # ---- the audio step: each track's way ----
+    ("a file's own audio: a FLAC that needs nothing, a track that starts late", [S2], {},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 1", 2]}, {"add": ["Source 1", 3]}], [], True),
+    ("audio moved later: silence in a FLAC, the rest left to mkvmerge", [S1, S2], {},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 1", 2]}, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]},
+      {"options": [1, {"convert_to_flac": True}]}, {"options": [3, {"convert_to_flac": True}]}], [], True),
+    ("audio moved earlier: cut in a FLAC, cut in its codec", [S1, S2], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]},
+      {"options": [2, {"convert_to_flac": True}]}], [], True),
+    ("every codec kept in its own", [S1, CODECS], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}] + [{"add": ["Source 2", n]} for n in range(1, 12)], [], True),
+    ("every codec that may be asked to be FLAC", [S1, CODECS], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}] + [{"add": ["Source 2", n]} for n in range(1, 12)] + [{"options": [n, {"convert_to_flac": True}]} for n in (2, 8, 9, 11, 12)],
+     [], True),  # (the PCM, TrueHD and DTS rows: the set-up window ticks "convert to FLAC" on no other codec)
+    ("every codec moved later", [S1, CODECS, S3], {}, [VIDEO] + [{"add": ["Source 2", n]} for n in range(1, 12)] + [{"add": ["Source 3", 0]}], [], True),
+    ("dialogue normalisation taken out", [S1, CODECS], {"sync_mode": "allow_negative", "apply_dialog_norm_gain": True},
+     [VIDEO, {"add": ["Source 1", 2]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]}], [], True),
+    ("audio trimmed to the video's end", [S1, S2, S3], {"trim_audio_to_video_duration": True},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 1]}, {"add": ["Source 2", 3]}, {"add": ["Source 3", 0]}, {"add": ["Source 3", 1]},
+      {"add": ["Source 3", 2]}, {"add": ["Source 3", 3]}, {"options": [2, {"convert_to_flac": True}]}], [], True),
+    ("audio trimmed to the video's end, made FLAC", [S1, S3], {"trim_audio_to_video_duration": True},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 0]}, {"options": [1, {"convert_to_flac": True}]}, {"options": [2, {"convert_to_flac": True}]}], [], True),
+    ("a FLAC that does not decode, an AC-3 track with a broken frame", [S1, "s2_damaged.mkv"], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]}], [], True),
+    ("Source 1's sound starts after its pictures, made FLAC", ["s1_late.mkv"], {},
+     [VIDEO, {"add": ["Source 1", 1]}, {"options": [1, {"convert_to_flac": True}]}], [], True),
 ]
 
 
@@ -111,8 +142,8 @@ def neutral(text: str, temp: str | None = None) -> str:
     if temp:
         text = text.replace(temp, "{TEMP}")
     text = text.replace(str(MEDIA), "{MEDIA}").replace(str(WORK), "{WORK}")
-    # (a signs track's copy is named with a Python object's address)
-    return re.sub(r"_generated_\d+\.", "_generated_N.", text)
+    # (a signs track's copy is named with a Python object's address; ffmpeg names its parts by theirs)
+    return re.sub(r"0x[0-9a-f]{6,}", "0xN", re.sub(r"_generated_\d+\.", "_generated_N.", text))
 
 
 def item_of(item, temp: str) -> dict:
@@ -123,14 +154,29 @@ def item_of(item, temp: str) -> dict:
             "perform_ocr": item.perform_ocr, "convert_to_ass": item.convert_to_ass, "convert_to_flac": item.convert_to_flac, "rescale": item.rescale,
             "size_multiplier": item.size_multiplier, "style_patch": item.style_patch, "font_replacements": item.font_replacements, "sync_to": item.sync_to,
             "custom_lang": item.custom_lang, "custom_name": item.custom_name, "is_generated": item.is_generated, "source_track_id": item.source_track_id,
-            "filter_config": item.filter_config, "original_style_list": item.original_style_list, "is_preserved": item.is_preserved}
+            "filter_config": item.filter_config, "original_style_list": item.original_style_list, "is_preserved": item.is_preserved,
+            "original_file": neutral(str(item.original_extracted_path), temp) if item.original_extracted_path else None,
+            "flac_converted": item.flac_converted, "delay_baked": item.delay_baked, "mux_sync_ms": item.mux_sync_ms,
+            "dialnorm_removed": item.dialnorm_removed, "keep_dialnorm": item.keep_dialnorm}
+
+
+def outcome_of(result, temp: str) -> dict:
+    """One audio track's outcome (AudioProcessingResult), the cut of a track kept in its codec with it."""
+    out = {f.name: getattr(result, f.name) for f in dataclasses.fields(result) if f.name != "cut"}
+    out["problems"] = [neutral(p, temp) for p in result.problems]
+    cut = result.cut
+    out["cut"] = None if cut is None else {
+        "kind": cut.kind, "unit": cut.unit_name, "rate": cut.rate, "sync_ms": cut.sync_ms, "output": neutral(str(cut.output), temp) if cut.output else None,
+        "units_total": cut.units_total, "dropped_start": cut.dropped_start, "dropped_end": cut.dropped_end, "first_kept_ns": cut.first_kept_ns,
+        "end_overrun_ns": cut.end_overrun_ns, "longest_unit_ns": cut.longest_unit_ns, "dialnorm_frames": cut.dialnorm_frames}
+    return out
 
 
 def files_of(temp: Path) -> dict:
     out = {}
     for path in sorted(temp.rglob("*")):
-        if path.is_file() and path.name != "pipeline_audit_trail.json":
-            out[neutral(str(path.relative_to(temp)))] = [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()]
+        if path.is_file() and path.name != "pipeline_audit_trail.json" and path.parent.name != "ffindex":
+            out[neutral(str(path.relative_to(temp)))] = job_media.file_sum(path)
     return out
 
 
@@ -145,7 +191,10 @@ def main() -> None:
     setattr(orchestrator, STOP_BEFORE, Stopper)
     logic = JobQueueLogic.__new__(JobQueueLogic)
     cases = []
+    only = sys.argv[1:]
     for name, files, changed, steps, by_hand, has_layout in CASES:
+        if only and not any(word in name for word in only):
+            continue
         sources = {f"Source {i + 1}": str(MEDIA / file) for i, file in enumerate(files)}
         steps = json.loads(json.dumps(steps).replace("{MEDIA}", str(MEDIA)))
         saved = None
@@ -202,8 +251,17 @@ def main() -> None:
             case["layout_after"] = json.loads(neutral(json.dumps(ctx.manual_layout)))
             case["items"] = [item_of(item, temp) for item in ctx.extracted_items]
             case["global_shift_is_required"] = ctx.global_shift_is_required
+            case["audio"] = {"results": [outcome_of(result, temp) for result in ctx.audio_processing_results],
+                             "flac_conversions": ctx.flac_conversions, "flac_conversion_skips": ctx.flac_conversion_skips,
+                             "flac_conversion_failures": [neutral(entry, temp) for entry in ctx.flac_conversion_failures],
+                             "passthrough_cut_failures": [neutral(entry, temp) for entry in ctx.passthrough_cut_failures],
+                             "passthrough_warnings": ctx.passthrough_warnings}
         cases.append(case)
+        if only:
+            print("\n".join(case["log"]), case["error"], sep="\n")
         print(f"  {name:48s} {'stopped before ' + STOP_BEFORE if ctx is not None else 'ended: ' + (error or '').splitlines()[0][:70]}")
+    if only:
+        return
     target = ROOT / "tests" / "data" / "job.json"
     target.write_text(json.dumps({"made_with": {"torch": torch.__version__, "card": torch.cuda.get_device_name(0)}, "stop_before": STOP_BEFORE, "cases": cases},
                                  indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

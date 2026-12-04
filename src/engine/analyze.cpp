@@ -381,7 +381,13 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     say("[Validation] Extraction phase validated successfully.");
     if (last("extract")) return done;
 
-    // (the steps after the extraction come with their parts: the plan, "The job after the analysis")
+    say("--- Audio Processing Phase ---");
+    send(EventProgress{"audio", 0.45});
+    if (ended(audio_step(run), "Audio processing")) return done;
+    say("[Validation] Audio processing phase validated successfully.");
+    if (last("audio")) return done;
+
+    // (the steps after the audio step come with their parts: the plan, "The job after the analysis")
     EventJobPlan plan = plan_event(run, done.reached);
     plan.entry = entry_at, plan.job = job_at;
     send(std::move(plan));
@@ -693,28 +699,56 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
         out.delays[key] = chain.final_delay;
         out.raw_delays[key] = chain.final_raw_ms;
 
-        // what the results showed besides one delay (AnalysisStep._record_drift_flags), for a source none of whose
-        // tracks is merged
+        // what the results showed besides one delay (AnalysisStep._record_drift_flags). A drift is not corrected:
+        // with audio of the source in the output the audio step says so, else it is said here.
+        bool gives_audio = false;
+        for (const analysis::LayoutItem &item : layout)
+            gives_audio = gives_audio || (item.type == "audio" && item.source == key);
         switch (measured->diagnosis.kind) {
         case analysis::DiagnosisKind::Uniform: break;
         case analysis::DiagnosisKind::PalDrift:
-            say(std::format("[PAL Drift Detected] PAL drift detected in {}, but no audio tracks from this source are "
-                            "being used. Skipping PAL "
-                            "correction for {}.",
-                            key, key));
+            if (separated)
+                say(std::format("[PAL Drift Detected] PAL drift detected in {}, but source separation is enabled. PAL "
+                                "correction is unreliable on separated stems - skipping.",
+                                key));
+            else if (gives_audio)
+                out.drift.push_back({"PAL", key, measured->diagnosis.rate});
+            else
+                say(std::format("[PAL Drift Detected] PAL drift detected in {}, but no audio tracks from this source "
+                                "are being used. Skipping PAL correction for {}.",
+                                key, key));
             break;
         case analysis::DiagnosisKind::LinearDrift:
-            say(std::format("[Linear Drift Detected] Linear drift detected in {}, but no audio tracks from this source "
-                            "are being used. Skipping "
-                            "linear drift correction for {}.",
-                            key, key));
+            if (separated)
+                say(std::format("[Linear Drift Detected] Linear drift detected in {}, but source separation is "
+                                "enabled. Linear drift correction is unreliable on separated stems - skipping.",
+                                key));
+            else if (gives_audio)
+                out.drift.push_back({"Linear", key, measured->diagnosis.rate});
+            else
+                say(std::format("[Linear Drift Detected] Linear drift detected in {}, but no audio tracks from this "
+                                "source are being used. Skipping linear drift correction for {}.",
+                                key, key));
             break;
-        case analysis::DiagnosisKind::Stepping:
-            say(std::format("[Stepping Detected] Stepping detected in {}, but no audio or subtitle tracks from this "
-                            "source are being used. Skipping "
-                            "stepping correction.",
-                            key));
+        case analysis::DiagnosisKind::Stepping: {
+            // (the Python job notes such a source here for its correction: of its audio, or with none of its
+            // audio in the output of its subtitles alone. That correction is not built yet: for the audio it was
+            // said above; for subtitles alone it is said here. A separated source is never corrected.)
+            bool gives_subtitles = false;
+            for (const analysis::LayoutItem &item : layout)
+                gives_subtitles = gives_subtitles || (item.type == "subtitles" && item.source == key);
+            if (separated || gives_audio) break;
+            if (!gives_subtitles)
+                say(std::format("[Stepping Detected] Stepping detected in {}, but no audio or subtitle tracks from "
+                                "this source are being used. Skipping stepping correction.",
+                                key));
+            else if (stepping_enabled)
+                log_msg(Msg::JobStepNotBuilt, LogLevel::Warning,
+                        "[Stepping] {}: delays in steps, and stepping correction is not built in this app yet: its "
+                        "subtitles are moved by one delay for the whole track",
+                        key);
             break;
+        }
         }
     }
 

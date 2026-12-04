@@ -12,11 +12,13 @@
 #include <vector>
 
 #include "analysis/sync_stability.h"
+#include "audio/route.h"
 #include "base/msg.h"
 #include "base/types.h"
 #include "engine/engine.h"
 #include "jobs/layout.h"
 #include "mux/plan.h"
+#include "subtitles/frame_grid.h"
 
 namespace vsg {
 
@@ -31,6 +33,13 @@ struct Engine::StepOutcome {
     double raw_global_shift_ms = 0;
     std::vector<std::string> stepping_sources, stepping_detected_disabled, stepping_detected_separated;
     std::vector<analysis::SyncStability> stability; // of every source measured by its audio whose check ran
+    // a source whose delay drifts and whose audio is merged (not corrected: the audio step says so)
+    struct Drift {
+        std::string kind; // "PAL" or "Linear"
+        std::string source;
+        double rate = 0; // ms of delay gained per second
+    };
+    std::vector<Drift> drift;
 };
 
 // How a step of a merge ended. A failure is either the step's own (a tool
@@ -57,6 +66,15 @@ struct Engine::JobRun {
     // to its pictures)
     std::map<std::string, std::map<int64_t, Ms>> container_delays;
     std::vector<mux::PlanItem> items; // the tracks of the output, in order
+    // a video's real frame times, read once in a job; empty: they could not be read
+    std::map<std::string, std::optional<subtitles::FrameTable>> frame_tables;
+    // ---- what the audio step leaves ----
+    std::vector<audio::TrackOutcome> audio_results; // one for every audio track
+    std::vector<std::string> flac_conversions;      // the tracks made FLAC, by their label
+    // "label: why", of a track that was to be FLAC and cannot be, of one whose encode failed, of one whose cut
+    // was refused; and what is to be known of a track that went through
+    std::vector<std::string> flac_conversion_skips, flac_conversion_failures, passthrough_cut_failures,
+        passthrough_warnings;
 };
 
 } // namespace vsg

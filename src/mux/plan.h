@@ -39,6 +39,11 @@ struct PlanItem {
     Track track;
     // The file this track is muxed from. Absent is an error at mux time.
     std::optional<std::string> extracted_path;
+    // The file as it was taken out, when the audio step put another in its
+    // place (a FLAC, a cut file).
+    std::optional<std::string> original_extracted_path;
+    // The audio step made this track a FLAC (codec_id is then "A_FLAC").
+    bool flac_converted = false;
     bool is_default = false;
     bool is_forced_display = false;
     bool apply_track_name = false;

@@ -466,6 +466,11 @@ class Engine {
     StepOutcome analysis_step(const jobs::Job &job, const std::vector<jobs::LayoutItem> &rows);
     // merge.cpp: the steps of a merge after the analysis
     StepEnd extraction_step(JobRun &run);
+    // audio_step.cpp: every audio track sent its way (into FLAC, cut in its codec, left as it is)
+    StepEnd audio_step(JobRun &run);
+    // a video's real frame times, read once in a job (its index kept in the job's work folder); null when they
+    // cannot be read, which is said
+    const subtitles::FrameTable *job_frame_table(JobRun &run, const std::string &video);
     EventJobPlan plan_event(const JobRun &run, const std::string &step) const;
 };
 

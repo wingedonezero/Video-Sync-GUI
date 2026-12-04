@@ -22,6 +22,7 @@
 #include "audio/frames.h"
 #include "audio/ogg_opus.h"
 #include "audio/passthrough.h"
+#include "audio/route.h"
 #include "audio/samples.h"
 #include "base/folders.h"
 #include "base/log.h"
@@ -224,6 +225,10 @@ struct EventJobPlan {
     // every source's container delays by track id
     std::vector<std::pair<std::string, std::vector<std::pair<int64_t, Ms>>>> container_delays;
     std::vector<mux::PlanItem> items;
+    // what the audio step left (empty before it): every audio track's outcome, and its lists
+    std::vector<audio::TrackOutcome> audio_results;
+    std::vector<std::string> flac_conversions, flac_conversion_skips, flac_conversion_failures,
+        passthrough_cut_failures, passthrough_warnings;
 };
 
 // A job of the queue begins.                                (JSON "job_started")

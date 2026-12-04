@@ -268,7 +268,15 @@ std::string text_of(const EventJobPlan &e) {
         if (!item.track.name.empty()) out += " \"" + item.track.name + "\"";
         if (item.is_generated) out += " (signs track)";
         out += std::format("\n      {}", item.extracted_path.value_or("(no file)"));
+        if (item.delay_baked) out += "\n      the delay is in its samples";
+        if (item.mux_sync) out += std::format("\n      cut by the app: mkvmerge gets {:+d} ms", item.mux_sync->value);
     }
+    for (const audio::TrackOutcome &result : e.audio_results)
+        out +=
+            std::format("\n  {}: {}{} ({})", result.label, result.route, result.ok ? "" : ", not done", result.detail);
+    for (const std::string &entry : e.flac_conversion_skips) out += "\n  not made a FLAC: " + entry;
+    for (const std::string &entry : e.flac_conversion_failures) out += "\n  FLAC failed: " + entry;
+    for (const std::string &entry : e.passthrough_cut_failures) out += "\n  not cut: " + entry;
     out += std::format("\n  work folder: {}", e.work_folder);
     return out;
 }

@@ -12,7 +12,17 @@ Three sources of one programme, as a job has them:
            later, as PCM, as FLAC and as AC-3 (the last 80 ms into the
            file); an ASS track with a name, an SSA track, a Blu-ray image
            track (PGS) and a DVD one (VobSub); a font attached
-  s3.mka   sound alone, 80 ms earlier
+  s3.mka   sound alone, 80 ms earlier (so it runs past the pictures' end): as
+           PCM, as AC-3, as Opus and as FLAC
+  s2_codecs.mkv  the pictures, and the sound 250 ms later in every codec a
+           job's audio step tells apart: PCM (16 bit, the track the analysis
+           measures), E-AC-3 (with a dialogue normalisation to take out),
+           AAC, MPEG audio, Opus, Vorbis, TrueHD, DTS, ALAC, and PCM of 24
+           and of 32 bits (no floating-point PCM: mkvextract has no way to
+           write it, so a job with such a track ends at its extraction)
+  s2_damaged.mkv  s2.mkv with one byte of its FLAC track changed (the track
+           does not decode any more) and one of its AC-3 track (a frame
+           does not start as a frame starts)
   s1_late.mkv  pictures that start 40 ms into the file, sound that starts
            120 ms into it
 
@@ -22,9 +32,11 @@ other made files have. The sound is analyze_media's noise (whole-number
 arithmetic), so the delays the analysis has to find are known; the text
 tracks are edit_media's; the image tracks are those of tests/data/image_subs.
 
-build(folder, ffmpeg, mkvmerge) makes them all.
+build(folder, ffmpeg, mkvmerge) makes them all. file_sum(path) is a file's size and SHA-256 for holding two runs'
+files against each other.
 """
 
+import hashlib
 import shutil
 import subprocess
 import sys
@@ -44,6 +56,21 @@ CHAPTER02NAME=Part A
 CHAPTER03=00:00:25.000
 CHAPTER03NAME=Part B
 """
+
+
+def file_sum(path: Path) -> list:
+    """A file's size and SHA-256. An Ogg file (Opus, Vorbis) without its stream's serial number: mkvextract draws a
+    new one at every run, and every page's checksum goes with it; all else in the file is held."""
+    data = path.read_bytes()
+    if data[:4] == b"OggS":
+        held, at = bytearray(data), 0
+        while held[at:at + 4] == b"OggS" and at + 27 <= len(held):
+            held[at + 14:at + 18] = held[at + 22:at + 26] = b"\0\0\0\0"  # the serial number, the checksum
+            segments = held[at + 26]
+            at += 27 + segments + sum(held[at + 27:at + 27 + segments])
+        assert at == len(held), f"{path.name}: not Ogg pages to its end"
+        data = bytes(held)
+    return [len(data), hashlib.sha256(data).hexdigest()]
 
 
 def build(folder: Path, ffmpeg: Path, mkvmerge: str = "mkvmerge") -> None:
@@ -68,6 +95,18 @@ def build(folder: Path, ffmpeg: Path, mkvmerge: str = "mkvmerge") -> None:
     run(ffmpeg, "-v", "error", "-y", "-i", sounds / "one.wav", "-c:a", "ac3", "-b:a", "192k", parts / "one.ac3")
     run(ffmpeg, "-v", "error", "-y", "-i", sounds / "one_250_later.wav", "-c:a", "ac3", "-b:a", "192k", parts / "later.ac3")
     run(ffmpeg, "-v", "error", "-y", "-i", sounds / "one_250_later.wav", "-c:a", "flac", parts / "later.flac")
+    # ... and in every codec the audio step tells apart
+    later = sounds / "one_250_later.wav"
+    for name, how in (("later.eac3", ["-c:a", "eac3", "-b:a", "192k", "-dialnorm", "-27"]), ("later.aac", ["-c:a", "aac", "-b:a", "128k", "-f", "adts"]),
+                      ("later.mp2", ["-c:a", "mp2", "-b:a", "192k"]), ("later.opus", ["-c:a", "opus", "-strict", "-2", "-b:a", "96k"]),
+                      ("later.ogg", ["-c:a", "vorbis", "-strict", "-2", "-ac", "2"]), ("later.thd", ["-c:a", "truehd", "-strict", "-2", "-ac", "2"]),
+                      ("later.dts", ["-c:a", "dca", "-strict", "-2", "-ac", "2"]), ("later_alac.m4a", ["-c:a", "alac"]),
+                      ("later24.wav", ["-c:a", "pcm_s24le", "-ac", "2"]), ("later32.wav", ["-c:a", "pcm_s32le"])):
+        run(ffmpeg, "-v", "error", "-y", "-i", later, *how, parts / name)
+    earlier = sounds / "one_80_earlier.wav"
+    run(ffmpeg, "-v", "error", "-y", "-i", earlier, "-c:a", "ac3", "-b:a", "192k", parts / "earlier.ac3")
+    run(ffmpeg, "-v", "error", "-y", "-i", earlier, "-c:a", "opus", "-strict", "-2", "-b:a", "96k", parts / "earlier.opus")
+    run(ffmpeg, "-v", "error", "-y", "-i", earlier, "-c:a", "flac", parts / "earlier.flac")
     for file in (DATA / "image_subs").glob("pgs_plain.*"):
         shutil.copy(file, parts / file.name)
     for file in (DATA / "image_subs").glob("vob_text.*"):
@@ -95,7 +134,22 @@ def build(folder: Path, ffmpeg: Path, mkvmerge: str = "mkvmerge") -> None:
         "--language", "0:jpn", parts / "pgs_plain.sup",
         "--language", "0:eng", parts / "vob_text.idx",
         "--attachment-mime-type", "font/ttf", "--attach-file", parts / "Test Sans Medium.ttf")
-    run(mkvmerge, "-q", "-o", folder / "s3.mka", "--language", "0:und", sounds / "one_80_earlier.wav")
+    run(mkvmerge, "-q", "-o", folder / "s3.mka", "--language", "0:und", earlier, "--language", "0:eng", parts / "earlier.ac3",
+        "--language", "0:eng", parts / "earlier.opus", "--language", "0:jpn", parts / "earlier.flac")
+    run(mkvmerge, "-q", "-o", folder / "s2_codecs.mkv", parts / "video.mkv", "--language", "0:eng", later,
+        *[part for name in ("later.eac3", "later.aac", "later.mp2", "later.opus", "later.ogg", "later.thd", "later.dts", "later_alac.m4a", "later24.wav",
+                            "later32.wav") for part in ("--language", "0:eng", parts / name)])
+    # one byte inside the FLAC track changed (found by what stands around it in the FLAC file)
+    flac, whole = (parts / "later.flac").read_bytes(), bytearray((folder / "s2.mkv").read_bytes())
+    around = flac[len(flac) // 2:len(flac) // 2 + 24]
+    assert whole.count(around) == 1, "the FLAC's bytes are not in s2.mkv as they are in the FLAC file"
+    whole[whole.index(around) + 12] ^= 0x10
+    # ... and the first byte of an AC-3 frame in the middle of that track (a frame of 192 kbit/s is 768 bytes)
+    ac3 = (parts / "later.ac3").read_bytes()
+    start = ac3[768 * 600:768 * 600 + 24]
+    assert start[:2] == b"\x0b\x77" and whole.count(start) == 1, "the AC-3 frame is not in s2.mkv as it is in the AC-3 file"
+    whole[whole.index(start)] ^= 0x10
+    (folder / "s2_damaged.mkv").write_bytes(bytes(whole))
     # a Source 1 whose pictures start 40 ms into the file, and its sound 120 ms: the sound is 80 ms after the pictures
     run(mkvmerge, "-q", "-o", folder / "s1_late.mkv", "--sync", "0:40", parts / "video.mkv", "--language", "0:jpn", "--sync", "0:120", sounds / "one.wav")
     # a subtitle file that is in no source

@@ -1,26 +1,28 @@
-"""A whole job's steps (`vsg merge`, src/engine/analyze.cpp and merge.cpp) against the Python app's own job, on the
-cases of tests/data/job.json (made by tests/reference/gen_job.py).
+"""A whole job's steps (`vsg merge`, src/engine/analyze.cpp, merge.cpp and audio_step.cpp) against the Python app's own
+job, on the cases of tests/data/job.json (made by tests/reference/gen_job.py).
 
-The files are made again here (tests/reference/job_media.py): three sources of one programme with pictures, sound in
-several codecs, text and image subtitles, fonts and chapters. For every case the job is set up with the case's steps
+The files are made again here (tests/reference/job_media.py): the sources of one programme with pictures, sound in
+every codec the audio step tells apart, text and image subtitles, fonts and chapters. For every case the job is set up with the case's steps
 (`vsg --steps <file> setup`; the reference did the same steps in the Python app's own set-up window) and run as far as
 the reference ran it (`vsg merge --stop-after <step>`). The native run must
 
   * log the lines the Python job logged, in the same order;
   * leave the same plan: every track with its file and what is to be done with it, the delays;
-  * leave the same files in the job's work folder, byte for byte;
+  * give every audio track the same outcome (its way, its delay, what was cut or added, to the sample), and the same
+    lists of what was made FLAC, not made FLAC, failed, not cut;
+  * leave the same files in the job's work folder, byte for byte (the FLACs and the cut files among them);
   * or end with the same error.
 
 What is set aside in the comparison (as for the analysis, tests/test_gpu_analyze.py): the lines that run a program,
 the "[Tools]", "[Audit]" and "[Cleanup]" lines, the time of day, how long the windows took, the line saying the
-correlation runs in a process of its own; and a signs track's copy, which the Python job names with an object's
-address and the native job with a count.
+correlation runs in a process of its own; a signs track's copy, which the Python job names with an object's
+address and the native job with a count; a video's frame index (its name holds the file's time); and the serial
+number of an Ogg file, which mkvextract draws anew at every run (job_media.file_sum).
 
 The jobs with more than one source need the GPU worker and a usable GPU (the analysis measures their sound) and are
 skipped without them.
 """
 
-import hashlib
 import json
 import os
 import re
@@ -38,11 +40,15 @@ import job_media  # noqa: E402
 
 REFERENCE = json.loads((ROOT / "tests" / "data" / "job.json").read_text(encoding="utf-8"))
 CASES = REFERENCE["cases"]
-STEP = {"AudioProcessingStep": "extract"}[REFERENCE["stop_before"]]  # the last step the reference ran
-NEXT_PHASE = {"extract": "--- Audio Processing Phase ---"}[STEP]     # (the Python job says the next one before it starts it)
+STEP = {"AudioProcessingStep": "extract", "SubtitlesStep": "audio"}[REFERENCE["stop_before"]]  # the last step the reference ran
+# (the Python job says the next one before it starts it)
+NEXT_PHASE = {"extract": "--- Audio Processing Phase ---", "audio": "--- Subtitle Processing Phase ---"}[STEP]
 OWN_PROCESS = "[Correlation] Running dense correlation in subprocess (GPU isolation)..."
-SETTINGS = {"sync_mode": "analysis.sync_mode"}  # the Python names of the settings the cases change
+# the Python names of the settings the cases change
+SETTINGS = {"sync_mode": "analysis.sync_mode", "apply_dialog_norm_gain": "mux.apply_dialog_norm_gain",
+            "trim_audio_to_video_duration": "mux.trim_audio_to_video_duration"}
 NO_LAYOUT, STEP_FAILED, ROW_LEFT_OUT = 565, 566, 568
+FLAC_KEPT, CUT_KEPT, ROUTE_CAVEAT = 607, 608, 609
 ROW_FIELDS = ("source", "id", "type", "is_default", "is_forced_display", "apply_track_name", "perform_ocr", "convert_to_ass", "convert_to_flac", "rescale",
               "size_multiplier", "custom_lang", "custom_name", "is_generated", "source_track_id", "sync_to")
 
@@ -55,7 +61,7 @@ def media(tmp_path_factory) -> Path:
 
 
 def vsg(work: Path, *args: str, settings: dict | None = None) -> tuple[int, list[dict]]:
-    sets = [a for name, value in (settings or {}).items() for a in ("--set", f"{SETTINGS[name]}={value}")]
+    sets = [a for name, value in (settings or {}).items() for a in ("--set", f"{SETTINGS[name]}={str(value).lower() if isinstance(value, bool) else value}")]
     done = subprocess.run([str(VSG), "--json", "--config", str(work / "vsg.toml"), "--set", f"paths.output_folder={work / 'out'}",
                            "--set", f"paths.temp_root={work / 'temp'}", *sets, *args], capture_output=True, text=True, timeout=900,
                           env={**os.environ, "HIP_VISIBLE_DEVICES": os.environ.get("HIP_VISIBLE_DEVICES", "0")})
@@ -65,7 +71,7 @@ def vsg(work: Path, *args: str, settings: dict | None = None) -> tuple[int, list
 def neutral(text: str, media: Path, temp: str | None) -> str:
     if temp:
         text = text.replace(temp, "{TEMP}")
-    return re.sub(r"_generated_\w+\.", "_generated_N.", text.replace(str(media), "{MEDIA}"))
+    return re.sub(r"0x[0-9a-f]{6,}", "0xN", re.sub(r"_generated_\w+\.", "_generated_N.", text.replace(str(media), "{MEDIA}")))
 
 
 def lines_of(messages: list[str]) -> list[str]:
@@ -111,7 +117,7 @@ def gpu_if_needed(case: dict):
 
 
 def test_the_reference_is_whole():
-    assert len(CASES) == 16 and REFERENCE["stop_before"] == "AudioProcessingStep"
+    assert len(CASES) == 27 and REFERENCE["stop_before"] == "SubtitlesStep"
     ended = {c["name"]: c["error"] for c in CASES if c["error"]}
     assert ended == {"a track its file has not": "Extraction incomplete: Expected 3 tracks, got 2. Some tracks may have failed to extract.",
                      "no layout": "Manual layout required for merge.",
@@ -124,6 +130,21 @@ def test_the_reference_is_whole():
             ("subtitles", "S_HDMV/PGS"), ("subtitles", "S_VOBSUB")} <= kinds
     assert any(item["is_generated"] for c in CASES for item in c.get("items", [])) and any(item["source"] == "External" for c in CASES for item in c.get("items", []))
     assert any(item["container_delay_ms"] for c in CASES for item in c.get("items", [])) and any(c.get("delays", {}).get("global_shift_ms") for c in CASES)
+    # the audio step: every way a track goes, every kind of cut, both ends, every list
+    results = [r for c in CASES for r in c.get("audio", {}).get("results", [])]
+    assert len(results) == 81
+    assert {(r["route"], r["ok"]) for r in results} == {("flac", True), ("flac", False), ("passthrough", True), ("passthrough", False), ("untouched", True)}
+    cuts = [r["cut"] for r in results if r["cut"]]
+    assert {c["kind"] for c in cuts} == {"ac3", "truehd", "dts", "aac", "mpa", "pcm", "opus"}
+    for field in ("dropped_start", "dropped_end", "dialnorm_frames", "end_overrun_ns"):
+        assert any(c[field] for c in cuts), field
+    assert any(c["output"] is None for c in cuts) and any(c["sync_ms"] for c in cuts)
+    for field in ("silence_samples_added", "samples_trimmed_start", "samples_trimmed_end"):
+        assert any(r[field] for r in results if r["route"] == "flac"), field
+    for name in ("flac_conversions", "flac_conversion_skips", "flac_conversion_failures", "passthrough_cut_failures", "passthrough_warnings"):
+        assert any(c.get("audio", {}).get(name) for c in CASES), name
+    assert {r["detail"] for r in results if r["route"] == "untouched"} >= {"already FLAC, nothing to change"}
+    assert any(item["keep_dialnorm"] is False and item["dialnorm_removed"] for c in CASES for item in c.get("items", []))
 
 
 @pytest.mark.parametrize("case", [gpu_if_needed(c) for c in CASES])
@@ -161,11 +182,19 @@ def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
     for item in mine:
         assert item.pop("script_edits") is None  # (not the Python app's: no case has any)
     assert mine == case["items"]
+    # every audio track's outcome, and the step's lists
+    want_audio = case["audio"]
+    assert json.loads(neutral(json.dumps(plan["audio_results"]), media, temp)) == want_audio["results"]
+    for name in ("flac_conversions", "flac_conversion_skips", "flac_conversion_failures", "passthrough_cut_failures", "passthrough_warnings"):
+        assert [neutral(entry, media, temp) for entry in plan[name]] == want_audio[name], name
+    codes = [e["code"] for e in events if e["event"] == "log"]
+    assert codes.count(FLAC_KEPT) == len(want_audio["flac_conversion_failures"]) and codes.count(CUT_KEPT) == len(want_audio["passthrough_cut_failures"])
+    assert codes.count(ROUTE_CAVEAT) == len(want_audio["passthrough_warnings"])
     # the files the steps left, byte for byte
     left = {}
     for path in sorted(Path(temp).rglob("*")):
-        if path.is_file():
-            left[neutral(str(path.relative_to(temp)), media, None)] = [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()]
+        if path.is_file() and path.parent.name != "ffindex":
+            left[neutral(str(path.relative_to(temp)), media, None)] = job_media.file_sum(path)
     assert left == case["files_left"]
 
 

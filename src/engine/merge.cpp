@@ -292,6 +292,12 @@ EventJobPlan Engine::plan_event(const JobRun &run, const std::string &step) cons
     for (const auto &[source, delays] : run.container_delays)
         plan.container_delays.emplace_back(source, std::vector<std::pair<int64_t, Ms>>(delays.begin(), delays.end()));
     plan.items = run.items;
+    plan.audio_results = run.audio_results;
+    plan.flac_conversions = run.flac_conversions;
+    plan.flac_conversion_skips = run.flac_conversion_skips;
+    plan.flac_conversion_failures = run.flac_conversion_failures;
+    plan.passthrough_cut_failures = run.passthrough_cut_failures;
+    plan.passthrough_warnings = run.passthrough_warnings;
     return plan;
 }
 

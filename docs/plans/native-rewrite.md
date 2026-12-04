@@ -86,6 +86,7 @@ Started 2026-11-13.
 | GUI, step 17 (the job's set-up, part 8g, second half). The script edits: Resample, Strip Tags, a line's style (`src/subtitles/editor`: `ScriptEdits`, `apply_script_edits`, `strip_style_tags`, `resample_script`, `strip_tags`, `restore_tags`, `set_line_style`; `src/jobs/layout`, `setup`; `src/gui/StyleEditorDialog`) | What the style editor does to the script itself is a record on the row and in the layout like the style changes (`script_edits`: `{"resample": [w, h], "stripped_lines": [...], "line_styles": {"5": "Signs"}}`; a row without any has no such name in its layout file, which is then the Python app's as before), and one function makes the edited track of a file and its records: the editor's document is made by it anew after every such edit, and the job is to make its track by it. "Resample..." (a small window: the script's size, a size to type, "From Video") resamples the script from the file, whatever it was resampled to before, and the style values that were changed go along; the script's own size takes the resample away. "Strip Tags" takes the style tags out of the lines that are selected (the table now selects several: Ctrl, Shift) and says how many lost one. A line's menu: "Change style..." and, new, "Restore stripped tags". The panel says the script's resolution and whether it is resampled; the row says "Resampled 1920x1080" and "Line edits: N". Steps: `resample`, `strip-tags`, `restore-tags`, `line-style`. A paste onto another job keeps the resample (with the style changes it belongs to) and drops the line edits (line numbers are the other file's, as with a filter's forced lines); "Copy / Paste Style Edits" carries the resample along. **Same as the Python editor byte for byte** for what its preview is drawn from: the strip rule on 53 texts (the real Styles tab) and what it says, and 15 editor sessions (after every step: the script, the lines the filter keeps, every line's style); two more sessions are apart on purpose (below). **And in all 17 sessions the track made anew of the file and the saved records alone is the editor's, byte for byte**: what the job will put in the output is what the preview showed. Through `vsg edit-row` the same holds for a layout file read back; in the window the pictures are `vsg sub-frame`'s. 42 of 42 deliberate breaks were caught by a test. Not checked by a test: the list a line's "Change style..." asks with (a test gives its answer); that a signs track's kept style list is the file's own when lines were given another style; a layout file with script edits read by the Python app |
 | GUI, step 18 (the job's set-up, part 8h). An image track in the style editor (`src/engine/edit.cpp`, `engine.cpp`: `ocr_track`; `src/gui/SetupDialog`, `MainWindow`) | A VobSub or PGS row with "Perform OCR" ticked is read by OCR before the editor opens, and the editor then works on that text like on any track (styles, fonts, filter, script edits; its result is the row's and the layout's). The reading is the OCR command's own (`Engine::ocr` split in two: `ocr_track` reads the track, `ocr` writes its files), with the ocr settings in effect and in the track's own language, as the job will read it; neither the report nor the debug folder is written. The text is kept in the visit's folder (never beside a file of the user's) and read from there when the row is opened again in the same set-up; the folder goes when the set-up closes. While it is read the set-up window says how far it is ("Reading the track with OCR… 42%") and has a "Stop"; a stopped reading leaves the set-up as it was ("Stopped."). Without the tick the window says the Python window's words ("This is an image-based subtitle..."). New: `vsg --ocr [--lang <l>] [--answers <file>] edit-track <track file>`; `vsg --answers <file> --row <n> edit-row <sources>`. **Same as the OCR command, and so as the Python app's OCR, for the same answers of the model**: the editor's script is the track `vsg ocr` writes, on a PGS and a VobSub track, given as files and taken out of a Matroska file; the window's lines are the command's and its picture is `vsg sub-frame`'s byte for byte. "Stop" was pressed on the real model's reading (the test is skipped where the model or the graphics card is not there). 12 of 12 deliberate breaks were caught by a test. Not checked by a test: the line that says how far the reading is (it is gone when the reading ends) |
 | The job, part J1. The frame of a merge job, and its extraction step (`src/engine/analyze.cpp`: `run_job`, `merge`; `src/engine/merge.cpp`: `extraction_step`; `src/engine/job_run.h`; `src/mux/plan.h`) | `vsg merge <sources>` (`Engine::merge`, `merge_sources`): every job by its saved layout (none: "Manual layout required for merge."), the rows in the user's order; the analysis told which tracks are merged (whether a global shift is needed, and a delay required for every source); then the steps of a merge as far as they are built, each with its check, a failure said as the Python job says it. So far the extraction: pictures of another source than Source 1 left out, every source's container delays (Source 1's sound from where its pictures start) and the shape its pictures are shown in, the tracks the rows name taken out, a subtitle file from outside copied in, every row a plan item with what is ticked on it and the style editor's records (the script edits among them), a signs track given a copy of the track it is made of; the check that every row has its file. `--stop-after <step>` ends every job after a step and keeps its work folder; without it the job runs every step there is, says that the rest is not built, and leaves nothing. An `EventJobPlan` after the last step that ran; the job's result is "Partial" with the step it reached. A stepped source whose sound is merged gets one delay and a warning until stepping correction is ported (the maintainer, 2026-12-03). **Same as the Python job's own steps** (`tests/reference/gen_job.py`: the set-up made in the Python window, the layout read as its queue reads it, `Orchestrator.run` stopped before the audio step) on 16 jobs over made sources with MPEG-2 pictures, PCM, AC-3 and FLAC sound, ASS, SSA, SubRip, PGS and VobSub tracks, fonts and chapters: 1,166 log lines in order, 46 plan items field for field, the delays and container delays, and the 49 files left in the work folder byte for byte; three jobs end with the Python job's error. 3 of 3 deliberate breaks were caught by a test (a handful from here on, and the part's own tests only: the maintainer, 2026-12-03; the whole suite is run once at the end of the job's steps). Not checked by a test: Stop pressed during the extraction; a signs track taking over a delay or a "Sync to" from the track it is made of (no made file gives a subtitle track either); a size multiplier of 0 in a layout file |
+| The job, part J2. The audio step (`src/engine/audio_step.cpp`: `audio_step`, `job_frame_table`; `src/audio/route`: the rules it asks) | Every audio track of a merge goes one way, as in the Python job: into **FLAC** with its whole delay in the samples (a track the user ticked that can be one, or a FLAC that needs a change: a cut at the start or digital silence, and with "Trim audio to the video end" the end cut at the sample where Source 1's pictures end), **cut in its own codec** by whole units with what is left of the delay for mkvmerge (AC-3 and E-AC-3, with the dialogue normalisation taken out when that is set; TrueHD, DTS, AAC, MPEG audio; PCM and Opus to the sample), or **left as it was taken out** (Vorbis, a codec the app does not cut, a FLAC that needs nothing). A track that was to be FLAC and cannot be is listed with the reason; a failed encode keeps the original, cut in its codec, and is listed; a refused cut leaves the track to mkvmerge and is listed; the cut file is held against mkvmerge's reading of the file it was cut from. Source 1's frame times are read once in a job, their index kept in the work folder (`job_frame_table`, for the later steps too). The check after it: one outcome for every audio track, a converted track has its FLAC and its original, a ticked track is converted or listed. The rules are a module's (`src/audio/route`: whether a track may be FLAC and why not, where Source 1's audio starts after its pictures, where the pictures end in the output, a track's exact delay and what mkvmerge would have made of it, the cut file's check); the step is their order. `vsg merge --stop-after audio`; `EventJobPlan` carries every track's outcome and the step's lists. Two settings came with it: `mux.trim_audio_to_video_duration` and `analysis.drift_correction_enabled` (which only words a log line, as in the Python app); their rows of the settings window are live. In the analysis a drifting source whose audio is merged is now noted for the step to say, as the Python job does, and a stepped source is no longer said to give "no audio or subtitle tracks" when it does. **Same as the Python job's own steps** (`tests/reference/gen_job.py`, moved on to stop before the subtitle step) on 27 jobs over made sources, among them one file with the sound in eleven codecs, one whose FLAC track does not decode and whose AC-3 track has a broken frame, and a source that runs past the pictures' end: 3,093 log lines in order, 121 plan items field for field, the outcome of 81 audio tracks (the way, the delay, the samples cut or added, the units dropped at either end), the five lists, and the 162 files left in the work folder byte for byte, the FLACs and the cut files among them (an Ogg file without its serial number, which mkvextract draws anew at every run). The rules alone: the same answers as the Python step's own functions on 2,091 questions (`tests/reference/gen_audio_route.py`). 5 of 5 deliberate breaks were caught by a test. Run for this part: its own tests and those of what it touched (110), not the whole suite. Not checked by a test: the line for a drifting source (no made sound drifts and still matches: with the noise the sources are made of, a track at another speed matches in no window); Stop pressed during the step; frame times that cannot be read (the warning, and no trim); a real cut file that mkvmerge reads otherwise than its extraction (the rule is held on 144 made listings); E-AC-3 with Atmos, whose dialogue normalisation is kept (no made file has Atmos); the new warning for a stepped source that gives only subtitles (no made stepped file has any) |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -522,7 +523,7 @@ times).
 | | Part | What it brings |
 |---|---|---|
 | J1 | ~~The job's frame, and extraction~~ **done 2026-12-03** | what the steps hand to each other, the plan items made from a layout, the checks between steps, `vsg merge <sources>` that runs as far as it is built (`--stop-after <step>`), the extraction step |
-| J2 | Audio processing | the routes but the corrected one, the delay each gets, the end trim; the result lists |
+| J2 | ~~Audio processing~~ **done 2026-12-03** | the routes but the corrected one, the delay each gets, the end trim; the result lists |
 | J3 | Attachments, the merge, the output | the fonts, the plan into options, mkvmerge run, the file in its place, the "Merged" result; Run Queue in the window. **The first whole job**: a file with video and audio (subtitle rows only where they pass through untouched) |
 | J4 | Subtitles: text tracks | one track's whole way, time-based sync, the script edits, the style changes, Rescale, the size multiplier, the rounding |
 | J5 | Subtitles: video-verified in the job | the per-source pass, its gate and its fallback, the dispatcher |
@@ -564,8 +565,9 @@ answer):
    style editor's "Strip Tags" nor the chapters' tidy-up, which the
    maintainer took them for; both are off in his installed settings, and
    his jobs run without a global shift, where the first never runs.
-   Proposed: set aside until the rest runs. Explained to him 2026-12-03;
-   set aside unless he says otherwise.
+   The maintainer, once it was explained (2026-12-03): "those specific
+   two you can leave greyed out for now, I don't really use them". Set
+   aside; their rows of the settings window stay greyed.
 5. **The audit trail file** (`pipeline_audit_trail.json`): every timing
    value at every step, written into the work folder and removed with it
    at the end of every job; nothing reads it. The maintainer: it was
@@ -792,10 +794,12 @@ first, so the rewrite is nearly whole, then come back to these.
   keeps the sanitizer's own report), so `./build.sh test` does not exercise
   it; its test runs only against a release build. `./build.sh` has no
   one-step "test the release build" yet.
-- **The job's steps**: the frame and the extraction are there (part J1);
-  the steps after it, the merge itself and the final audit are parts J2
-  to J9 ("The job after the analysis"). Run Queue in the window stays
-  switched off until a job can be merged (J3).
+- **The job's steps**: the frame, the extraction and the audio step are
+  there (parts J1 and J2); the steps after them, the merge itself and
+  the final audit are parts J3 to J9 ("The job after the analysis"). Run
+  Queue in the window stays switched off until a job can be merged (J3).
+  The audio step's corrected way (a stepped source) waits for stepping
+  correction.
 - **The main window**: Run queue, Configure, Copy and Paste Layout are
   there and switched off.
   The queue is not kept between runs; rows are moved with the buttons,
@@ -1882,6 +1886,39 @@ a mistake or a doubtful choice. None is changed without a decision.
     `\p` is stripped is plain text from then on.
 163. **A line's "Change style..."** offers every style of the track, and
     a comment line can be given one too.
+164. **A track's own start in its file counts only for Source 1.** Every
+    source's container delays are read and logged, but only Source 1's
+    audio is given its own (relative to the pictures). A track of
+    another source is placed by that source's one delay, measured on
+    the sound of the track the analysis decoded. So a second track of
+    such a source that starts at another time in the file than the
+    measured one ends up off by the difference. Seen in the made job:
+    Source 2's AC-3 track starts 80 ms into its file ("Track 3 (audio,
+    eng): +80.0ms" in the log), and its delay is the source's -250 ms
+    alone. Ported as it is (audio step, and the options before it).
+165. **The audio step's last line leaves out a track whose FLAC encode
+    failed.** "Done: N track(s) baked into FLAC, N cut in their codec,
+    N untouched, N corrected" counts by outcome, and such a track's
+    outcome is "FLAC, not done": it is in none of the four, though it
+    was kept (cut in its codec, or untouched). Seen on the made FLAC
+    that does not decode: two tracks, and the line adds up to one.
+166. **"Convert to FLAC" can be ticked on PCM, TrueHD/MLP, DTS and FLAC
+    rows only** (the set-up window's rule, ported with it). The step's
+    "codec ... is not lossless" is therefore only reached by a layout
+    written by hand. A DTS row can be ticked whatever its profile; the
+    step then leaves a DTS track that is not DTS-HD MA in its codec and
+    lists it ("DTS profile 'DTS' is not lossless").
+167. **A track of floating-point PCM ends the job at its extraction**:
+    mkvextract has no writer for `A_PCM/FLOAT/IEEE` ("Extraction of
+    track ID ... is not supported"), and one track that cannot be
+    taken out fails the whole run. The step's "floating-point PCM
+    cannot be stored in FLAC" is so only reached by an `A_MS/ACM`
+    track, which is taken out through ffmpeg.
+168. **A stepped source and the line "Stepping correction will be
+    applied to audio tracks from ..."**: the Python analysis says it
+    whenever such a source gives audio, also with stepping correction
+    switched off, where nothing is corrected. Not said natively (the
+    correction is not built; with it switched on a warning says so).
 
 ### Fixed here: the Python app is wrong
 

@@ -64,6 +64,10 @@ const std::vector<SettingDef> &table() {
          "Have mkvmerge remove the dialog normalization gain of AC-3 and E-AC-3 tracks\n"
          "(not applied to a track the app already handled, or to E-AC-3 Atmos).",
          false},
+        {"mux", "trim_audio_to_video_duration", SettingKind::Bool, "false", 0, 0, {},
+         "Cut audio that runs past the end of Source 1's video: a track made FLAC to the sample, a track kept in\n"
+         "its codec after the last unit that starts before the video's end. Source 1's own audio is never trimmed.",
+         false},
         {"mux", "disable_track_statistics_tags", SettingKind::Bool, "false", 0, 0, {},
          "Do not let mkvmerge write track statistics tags.", false},
         {"mux", "disable_header_compression", SettingKind::Bool, "true", 0, 0, {},
@@ -81,6 +85,10 @@ const std::vector<SettingDef> &table() {
         {"analysis", "sync_mode", SettingKind::Choice, "positive_only", 0, 0, {"positive_only", "allow_negative"},
          "positive_only: every track is moved so that none has a negative delay (not when only subtitles come\n"
          "from the other sources). allow_negative: the other sources may have negative delays; Source 1 stays at 0.",
+         false},
+        {"analysis", "drift_correction_enabled", SettingKind::Bool, "false", 0, 0, {},
+         "PAL and linear drift correction. Disconnected: a drift is found and said in the log, and the audio keeps\n"
+         "its one delay whatever this is set to (the log line names the switch's state).",
          false},
         {"analysis", "stepping_enabled", SettingKind::Bool, "false", 0, 0, {},
          "Stepping correction. The analysis then takes a stepped source's first segment as its delay when its audio\n"

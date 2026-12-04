@@ -70,7 +70,8 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              the source settings of the job's set-up; a merge job by its
              layout: what its steps hand to each other (job_run.h) and the
              steps after the analysis as far as they are built (merge.cpp:
-             the extraction; later: the others), a job's set-up and its
+             the extraction; audio_step.cpp: every audio track sent its
+             way; later: the others), a job's set-up and its
              layout as commands, a subtitle
              row's track made ready for the style editor (an image track
              read by OCR first, as the job will read it; taken out once,
@@ -95,7 +96,9 @@ src/analysis/  the audio decode and the filters before correlation, which
              describing them: those come in as functions)
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
-             passthrough cuts, the FLAC finisher
+             passthrough cuts, the FLAC finisher, which way a job's audio
+             track goes and the delay it gets there (route: may it be FLAC,
+             Source 1's audio after its pictures, the pictures' end)
 src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              reading and writing those files, finding a file's encoding
              (the only module that includes uchardet), frame grids (the real

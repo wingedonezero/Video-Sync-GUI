@@ -24,12 +24,14 @@ DEFAULTS = {
     "tools.ffprobe": "",
     "tools.mediainfo": "",
     "mux.apply_dialog_norm_gain": "false",
+    "mux.trim_audio_to_video_duration": "false",
     "mux.disable_track_statistics_tags": "false",
     "mux.disable_header_compression": "true",
     "analysis.correlation_method": "Phase Correlation (GCC-PHAT)",
     "analysis.lang_source1": "",
     "analysis.lang_others": "",
     "analysis.sync_mode": "positive_only",
+    "analysis.drift_correction_enabled": "false",
     "analysis.stepping_enabled": "false",
     "analysis.audio_peak_fit": "false",
     "analysis.multi_correlation_enabled": "false",
@@ -130,8 +132,8 @@ def test_first_run_writes_every_setting_with_its_help(config):
     # the file is valid TOML, holds the kept values too, and explains itself
     data = tomllib.loads(config.read_text())
     assert data["gpu"]["device"] == 0 and data["log"]["level"] == "info"
-    assert data["mux"] == {"apply_dialog_norm_gain": False, "disable_track_statistics_tags": False,
-                           "disable_header_compression": True}
+    assert data["mux"] == {"apply_dialog_norm_gain": False, "trim_audio_to_video_duration": False,
+                           "disable_track_statistics_tags": False, "disable_header_compression": True}
     assert data["gui"] == {"window_width": 1100, "window_height": 700}
     text = config.read_text()
     assert "# choices: info detail" in text and "# range: 0 to 15" in text and '# default: "info"' in text
