@@ -90,6 +90,7 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
     QStringList tabTitles;
     QStringList placed;
     for (const LayoutRow &row : pythonLayout()) {
+        if (leftOut(QString::fromUtf8(row.python))) continue; // (a control that has no use in this app)
         Row made{QString::fromUtf8(row.tab),
                  QString::fromUtf8(row.group),
                  QString::fromUtf8(row.heading),
@@ -370,10 +371,12 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
     }
 
     footer_ = new QLabel(
-        tr("%1 of the Python app's %2 settings are here; %3 are not built yet. Hover over a row to see what it is.")
+        tr("%1 of the Python app's %2 settings are here; %3 are not built yet; %4 have no use in this app and are "
+           "left out. Hover over a row to see what it is.")
             .arg(pythonInAll - missingInAll)
-            .arg(pythonInAll)
-            .arg(missingInAll));
+            .arg(pythonInAll + leftOutCount())
+            .arg(missingInAll)
+            .arg(leftOutCount()));
     footer_->setWordWrap(true);
     layout->addWidget(footer_);
 

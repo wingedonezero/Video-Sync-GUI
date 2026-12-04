@@ -599,7 +599,8 @@ answer):
 **Open, put to the maintainer with J9's first part (2026-12-04):**
 
 a. **The audit trail file** (point 5 above): left out, or written into
-   the job's folder beside its log. What is proposed: left out. Every
+   the job's folder beside its log. **The maintainer, 2026-12-04: left
+   out.** What was proposed: left out. Every
    value it would hold is in the job's log already (each step says the
    delays it works with), nothing reads the file, and the final audit
    now holds the output's real delays against the ones the job worked
@@ -724,11 +725,29 @@ hold the detail of each; this is the whole of it in one place.
   OCR model, the frame-match model, the audio separation model, the
   Japanese dictionary for the romaji list).
 - Stepping correction "can wait for now".
+- **The audit trail file is left out** ("just add it to the list as
+  left out"). What it was for, in his words: "so a delay didn't get
+  lost anywhere in the process or handed off wrong". What the Python
+  file does: it writes down every timing value at every step,
+  correctly as far as it was read, but nothing compares the values
+  with each other, and the file lies in the job's work folder, which
+  is removed when the job ends. What does that job here: the steps
+  hand one record to each other (`job_run.h`), the final audit holds
+  the output's real delays against the ones the job worked out (the
+  audio sync check: the container's stated delay and the first
+  packet's time, per track; the passthrough check; the frame audit),
+  and every step's lines are held against the Python job's on the made
+  jobs.
+- The two "run in subprocess" rows go ("if they all just run in
+  subprocess by default then it doesn't matter"). **Eight rows are now
+  left out of the settings window** (`kLeftOut` in
+  `src/gui/SettingsLayout.cpp`): the three renamed, the two engine
+  lists, the two subprocess switches, "Enable OCR".
 
-**B. Waiting on the maintainer's word** ("Open, put to the maintainer
-with J9's first part"): the audit trail file; of the greyed settings
-rows (C below) the two "run in subprocess" switches, the three other
-dead ones and the OCR output format.
+**B. Waiting on the maintainer's word**: four greyed rows he asked
+about, explained to him on 2026-12-04 (C below): "Log Audio Drift
+Metric", the custom word list path, the OCR language, the OCR output
+format.
 
 **C. The 41 settings rows still greyed, each accounted for**
 

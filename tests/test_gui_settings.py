@@ -27,9 +27,14 @@ REFERENCE = json.loads((Path(__file__).parent / "data" / "settings_window.json")
 TABS = ["Storage & Tools", "Analysis", "Stepping Correction", "Subtitles", "Chapters", "OCR", "Merge Behavior", "Logging"]
 
 # The Python window's settings the native app does not have yet, by tab.
+# Rows of the Python window this window does not show: what they set has no use here (the maintainer, 2026-12-04):
+# set under another name, always so in this app, or read by nothing in the Python app either.
+LEFT_OUT = {"ffmpeg_dir", "videodiff_path", "logs_folder", "ocr_engine_vobsub", "ocr_engine_pgs", "correlation_run_in_subprocess",
+            "video_verified_run_in_subprocess", "ocr_enabled"}
+
 NOT_BUILT = {
-    "Storage & Tools": ["logs_folder", "videodiff_path", "ffmpeg_dir", "ocr_custom_wordlist_path"],
-    "Analysis": ["correlation_run_in_subprocess", "log_audio_drift"],
+    "Storage & Tools": ["ocr_custom_wordlist_path"],
+    "Analysis": ["log_audio_drift"],
     "Stepping Correction": [
         "stepping_triage_std_dev_ms", "stepping_scene_detection_enabled", "stepping_silero_vad_enabled",
         "stepping_noise_recovery_enabled", "stepping_silence_search_window_s", "stepping_silence_threshold_db", "stepping_silence_min_duration_ms",
@@ -38,10 +43,9 @@ NOT_BUILT = {
         "segment_resample_engine", "segment_rb_pitch_correct", "segment_rb_transients", "segment_rb_smoother", "segment_rb_pitchq",
         "stepping_corrected_track_label", "stepping_preserved_track_label", "stepping_adjust_subtitles", "stepping_adjust_subtitles_no_audio",
         "stepping_boundary_mode"],
-    "Subtitles": ["video_verified_ssim_input_size",
-                  "video_verified_run_in_subprocess", "video_verified_visual_verify"],
+    "Subtitles": ["video_verified_ssim_input_size", "video_verified_visual_verify"],
     "Chapters": [],
-    "OCR": ["ocr_enabled", "ocr_engine_vobsub", "ocr_engine_pgs", "ocr_language", "ocr_output_format"],
+    "OCR": ["ocr_language", "ocr_output_format"],
     "Merge Behavior": ["post_mux_normalize_timestamps", "post_mux_strip_tags"],
     "Logging": [],
 }
@@ -107,7 +111,7 @@ def test_the_tabs_and_rows_are_the_python_windows(opened):
     for tab, want in zip(settings["tabs"], REFERENCE):
         python_rows = [r for r in tab["rows"] if r["python"]]
         assert [(r["python"], r["group"], r["heading"], r["label"]) for r in python_rows] == [
-            (r["setting"], r["group"], r["heading"], r["label"].strip()) for r in want["rows"]], tab["title"]
+            (r["setting"], r["group"], r["heading"], r["label"].strip()) for r in want["rows"] if r["setting"] not in LEFT_OUT], tab["title"]
         # the Python window's rows come first, the native app's own after them
         assert [bool(r["python"]) for r in tab["rows"]] == sorted((bool(r["python"]) for r in tab["rows"]), reverse=True)
 
@@ -125,8 +129,10 @@ def test_what_is_not_built_is_greyed_out_and_says_what_it_will_be(opened):
         assert tab["summary"] == (f"None of the {python} settings of this tab is built yet." if len(missing) == python
                                   else f"All {python} settings of this tab are here." if not missing
                                   else f"{len(missing)} of the {python} settings of this tab are not built yet (greyed out).")
-    assert sum(len(v) for v in NOT_BUILT.values()) == 41
-    assert opened["settings"]["footer"].startswith("100 of the Python app's 141 settings are here; 41 are not built yet.")
+    assert sum(len(v) for v in NOT_BUILT.values()) == 33 and len(LEFT_OUT) == 8
+    assert LEFT_OUT <= {r["setting"] for t in REFERENCE for r in t["rows"]}
+    assert opened["settings"]["footer"].startswith(
+        "100 of the Python app's 141 settings are here; 33 are not built yet; 8 have no use in this app and are left out.")
 
 
 def test_the_buttons_that_open_other_windows_are_there_and_not_built(opened):

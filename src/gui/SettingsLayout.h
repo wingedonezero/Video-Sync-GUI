@@ -42,6 +42,10 @@ struct LayoutButton {
 // Every control of the Python window, in its order, and its buttons.
 std::span<const LayoutRow> pythonLayout();
 std::span<const LayoutButton> pythonButtons();
+// A control of the Python window that this window does not show, because
+// what it sets has no use in this app (the maintainer's word, 2026-12-04).
+bool leftOut(const QString &python);
+int leftOutCount();
 
 // The engine's setting ("group.key") behind a Python one, among the names the
 // engine has; empty when there is none.

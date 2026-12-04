@@ -10,6 +10,21 @@ const LayoutButton kButtons[] = {
 #include "settings_buttons.inc"
 };
 
+// Controls of the Python window that are not shown here, and why.
+const char *const kLeftOut[] = {
+    // set here under another name
+    "ffmpeg_dir",     // tools.ffmpeg and tools.ffprobe, a path each
+    "videodiff_path", // the comparison is built in (analysis.videodiff_*)
+    "logs_folder",    // the app's folders are fixed (vsg folders)
+    // always so here: one OCR engine is ported, and GPU work always runs in the worker program
+    "ocr_engine_vobsub",
+    "ocr_engine_pgs",
+    "correlation_run_in_subprocess",
+    "video_verified_run_in_subprocess",
+    // read by nothing in the Python app either: a row's own "Perform OCR" tick decides
+    "ocr_enabled",
+};
+
 const NativePlace kNative[] = {
     {"fonts.directory", "Storage & Tools", "Paths", "Fonts Directory:"},
     {"ocr.config_dir", "Storage & Tools", "Paths", "OCR Rules and Word Lists:"},
@@ -47,6 +62,16 @@ std::span<const NativePlace> nativePlaces() {
 
 std::span<const LayoutButton> pythonButtons() {
     return kButtons;
+}
+
+bool leftOut(const QString &python) {
+    for (const char *name : kLeftOut)
+        if (python == QLatin1String(name)) return true;
+    return false;
+}
+
+int leftOutCount() {
+    return static_cast<int>(std::size(kLeftOut));
 }
 
 QString nativeFor(const QString &python, const QStringList &native) {
