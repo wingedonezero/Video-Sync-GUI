@@ -36,6 +36,7 @@
 
 #include "AddJobDialog.h"
 #include "FavoriteColorsDialog.h"
+#include "ModelsDialog.h"
 #include "OcrDictionaryDialog.h"
 #include "SettingsDialog.h"
 #include "SetupDialog.h"
@@ -221,6 +222,12 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
             [this](const QString &action, const QString &first, const QString &second) {
                 ask([host = host_, action, first, second] { host->runTrackNames(action, first, second); });
             });
+    modelsLink_ = new ModelsLink(this);
+    connect(modelsLink_, &ModelsLink::asked, this, [this](const QString &action, const QStringList &ids) {
+        modelsWorking_ = true;
+        ask([host = host_, action, ids, list = modelListFile_] { host->runModels(action, ids, list); });
+    });
+    connect(modelsLink_, &ModelsLink::stopAsked, this, [this] { host_->cancel(); });
     dictLink_ = new DictLink(this);
     connect(dictLink_, &DictLink::asked, this,
             [this](const QString &request) { ask([host = host_, request] { host->runOcrDictionaries(request); }); });
@@ -238,6 +245,7 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
     add_ = add;
     connect(settings, &QAction::triggered, this, &MainWindow::openSettings);
     connect(settingsButton, &QPushButton::clicked, this, &MainWindow::openSettings);
+    connect(tools->addAction(tr("&Models…")), &QAction::triggered, this, [this] { openModels(this); });
     tools->addSeparator();
     // what the engine can say about itself and a file, into the log
     connect(tools->addAction(tr("List the Settings")), &QAction::triggered, this,
@@ -471,6 +479,10 @@ void MainWindow::onEvent(const vsg::Event &event) {
         externalFound_ = external->tracks; // the set-up window lists them, once the command has ended
         return;
     }
+    if (const auto *models = std::get_if<vsg::EventModels>(&event)) {
+        Q_EMIT modelsLink_->arrived(*models); // the models window shows them (the fetch's own lines are in the log)
+        return;
+    }
     if (const auto *shown = std::get_if<vsg::EventOcrDictionaries>(&event)) {
         Q_EMIT dictLink_->arrived(*shown); // the editor shows it (nothing of it for the log)
         return;
@@ -503,6 +515,7 @@ void MainWindow::onEvent(const vsg::Event &event) {
         // (an image track being read for the style editor: the set-up window says how far it is)
         if (setupDialog_) setupDialog_->trackProgress(text(progress->task), progress->done);
         if (romajiBuilding_) Q_EMIT dictLink_->romajiProgress(text(progress->task), progress->done);
+        if (modelsWorking_) Q_EMIT modelsLink_->progress(text(progress->task), progress->done);
         return;
     }
 
@@ -542,6 +555,13 @@ void MainWindow::onEvent(const vsg::Event &event) {
         if (result->command == "setup") setupArrived(result->status);
         if (result->command == "setup-save") setupSaved(result->status);
         const QString lastError = errors_.isEmpty() ? QString() : errors_.last();
+        if (result->command == "models") {
+            modelsWorking_ = false;
+            Q_EMIT modelsLink_->ended(result->status == vsg::Status::Ok          ? QStringLiteral("ok")
+                                      : result->status == vsg::Status::Cancelled ? QStringLiteral("cancelled")
+                                                                                 : QStringLiteral("failed"),
+                                      errors_);
+        }
         errors_.clear();
         updateStatus();
         // (after the status line was set to "Ready": these say how the copy or the paste went)
@@ -792,6 +812,17 @@ void MainWindow::openSettings() {
     ask([host = host_] { host->runSettings(); });
 }
 
+void MainWindow::openModels(QWidget *parent) {
+    if (ModelsDialog::current()) {
+        ModelsDialog::current()->raise();
+        return;
+    }
+    ModelsDialog::setQuiet(testing_);
+    auto *models = new ModelsDialog(modelsLink_, parent);
+    models->setAttribute(Qt::WA_DeleteOnClose);
+    models->open();
+}
+
 void MainWindow::settingsListed(vsg::Status status) {
     gatheringSettings_ = false;
     const QList<vsg::EventSetting> settings = std::exchange(gathered_, {});
@@ -803,6 +834,7 @@ void MainWindow::settingsListed(vsg::Status status) {
         names->setAttribute(Qt::WA_DeleteOnClose);
         names->open();
     });
+    connect(settingsDialog_, &SettingsDialog::modelsRequested, this, [this] { openModels(settingsDialog_); });
     connect(settingsDialog_, &SettingsDialog::dictionariesRequested, this, [this] {
         OcrDictionaryDialog::setQuiet(testing_);
         auto *editor = new OcrDictionaryDialog(dictLink_, settingsDialog_);
@@ -1433,6 +1465,13 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         return FavoriteColorsDialog::current() && FavoriteColorsDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("names-")))
         return TrackNamesDialog::current() && TrackNamesDialog::current()->testStep(step);
+    if (what == QLatin1String("model-list")) {
+        // a model list of the test's own, for the models window's questions from now on
+        modelListFile_ = step.value(QStringLiteral("file")).toString();
+        return true;
+    }
+    if (what.startsWith(QLatin1String("models-")))
+        return ModelsDialog::current() && ModelsDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("dict-")))
         return OcrDictionaryDialog::current() && OcrDictionaryDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("track-")))
@@ -1541,6 +1580,7 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
                          : of == QLatin1String("source")       ? static_cast<QWidget *>(SourceSettingsDialog::current())
                          : of == QLatin1String("names")        ? static_cast<QWidget *>(TrackNamesDialog::current())
                          : of == QLatin1String("dictionaries") ? static_cast<QWidget *>(OcrDictionaryDialog::current())
+                         : of == QLatin1String("models")       ? static_cast<QWidget *>(ModelsDialog::current())
                          : of == QLatin1String("editor")       ? static_cast<QWidget *>(StyleEditorDialog::current())
                          : of == QLatin1String("favorites")    ? static_cast<QWidget *>(FavoriteColorsDialog::current())
                                                                : this;
@@ -1597,6 +1637,8 @@ QJsonObject MainWindow::state() const {
             {QStringLiteral("track_names"), TrackNamesDialog::current()
                                                 ? QJsonValue(TrackNamesDialog::current()->state())
                                                 : QJsonValue(QJsonValue::Null)},
+            {QStringLiteral("models"),
+             ModelsDialog::current() ? QJsonValue(ModelsDialog::current()->state()) : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("ocr_dictionaries"), OcrDictionaryDialog::current()
                                                      ? QJsonValue(OcrDictionaryDialog::current()->state())
                                                      : QJsonValue(QJsonValue::Null)},

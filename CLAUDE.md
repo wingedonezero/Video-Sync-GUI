@@ -61,7 +61,8 @@ src/cli/     command line          -+ and events
              window, laid out as its "Manual Track Selection", with a
              track's settings, a source's settings and the saved track
              names; the OCR dictionary editor, six tabs, opened from the
-             settings window; the style editor: a preview that plays and steps by
+             settings window; the models window (what is installed, fetch,
+             verify, stop), opened from there and from the Tools menu; the style editor: a preview that plays and steps by
              frames, the track's lines, the Styles, Filtering and Fonts
              panels, the favourite colours and their window)
 src/engine/  commands, events, the GPU worker's launcher (for one task, or
@@ -369,7 +370,9 @@ style editor's preview; with SoXR (`libs/soxr`): `-resampler soxr`, for
 app's downloads: the net module's code and both libraries are one object whose only open names are `vsg::net`'s
 (`mk/modules.mk`), so the machine's own OpenSSL, which Qt may load, cannot meet ours. A download goes through
 `net::fetch_file` (the engine: `fetch_to`), never a tool run, and **no test fetches from outside**: a test starts
-its own server (`tests/web_server.py`). Tools of the host the build needs: nasm, pkg-config, cmake, meson,
+its own server (`tests/web_server.py`), and `tests/conftest.py` sets `VSG_FETCH_ONLY_LOCAL`, with which the fetch
+itself refuses every address that is not this machine's. A test of a fetch always names its addresses (a model list
+of its own with `--model-list`, addresses after `romaji build`): nothing may be left to fall back to the app's. Tools of the host the build needs: nasm, pkg-config, cmake, meson,
 ninja, gperf, perl, python3.
 
 ## Commands (Python app)

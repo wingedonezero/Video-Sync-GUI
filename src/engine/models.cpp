@@ -180,11 +180,23 @@ Status Engine::models(const std::string &action, const std::vector<std::string> 
     }
     // the romaji list: made from the JMdict dictionary, which is fetched for it
     if (action == "fetch" && wanted("romaji") && !stopped && ocr::romaji_status(folders.ocr).state != "ready") {
-        EventRomaji built;
-        built.folder = folders.ocr;
-        const Status ended = romaji_build("build", list.jmdict, built);
-        if (ended != Status::Ok) status = ended;
-        if (ended == Status::Ok) log_text(LogLevel::Info, "{}", built.message);
+        if (!list_file.empty() && list.jmdict.empty()) {
+            // A list of one's own says where everything comes from: one that
+            // names no address for the dictionary gets no romaji list (the
+            // JMdict project's servers are the app's own list's, not this one's).
+            const bool named = std::find(ids.begin(), ids.end(), "romaji") != ids.end();
+            log_msg(Msg::OcrJmdictMissing, named ? LogLevel::Error : LogLevel::Warning,
+                    "the romaji list is not built: the model list {} names no address for the JMdict dictionary "
+                    "(\"jmdict\")",
+                    list_file);
+            if (named) status = Status::Failed;
+        } else {
+            EventRomaji built;
+            built.folder = folders.ocr;
+            const Status ended = romaji_build("build", list.jmdict, built);
+            if (ended != Status::Ok) status = ended;
+            if (ended == Status::Ok) log_text(LogLevel::Info, "{}", built.message);
+        }
     }
     out.rows.push_back(romaji_row(folders.ocr));
     send(std::move(out));

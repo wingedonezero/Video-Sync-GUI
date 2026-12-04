@@ -143,6 +143,10 @@ def test_the_buttons_that_open_other_windows_are_there_and_not_built(opened):
             if button["text"] in ("Manage Saved Track Names…", "Edit Dictionaries..."):
                 assert button["enabled"] is True and button["tooltip"] == python["tooltip"]
                 continue
+            # built, and another window than the Python app's (every model the app uses): tests/test_gui_models.py
+            if button["text"] == "Manage Models...":
+                assert button["enabled"] is True and button["tooltip"].startswith("Open the models window")
+                continue
             assert button["enabled"] is False
             assert button["tooltip"] == "Not built yet." + ("\n\n" + python["tooltip"] if python["tooltip"] else "")
 

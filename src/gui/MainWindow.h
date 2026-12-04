@@ -35,6 +35,7 @@ class SetupDialog;
 class PreviewLink;
 class TrackNamesLink;
 class DictLink;
+class ModelsLink;
 class QAction;
 class QCloseEvent;
 class QLabel;
@@ -207,6 +208,10 @@ class MainWindow : public QMainWindow {
     QPointer<AddJobDialog> addDialog_;
     QPointer<SettingsDialog> settingsDialog_;
     QPointer<SetupDialog> setupDialog_;
+    ModelsLink *modelsLink_ = nullptr; // the models window, between it and the engine
+    bool modelsWorking_ = false;       // a list, check or fetch of the models is running
+    QString modelListFile_;            // a test's own model list, in place of the app's
+    void openModels(QWidget *parent);
     DictLink *dictLink_ = nullptr;        // the OCR dictionary editor, between its window and the engine
     bool romajiBuilding_ = false;         // a build of the romaji list is running: its progress goes to the editor too
     TrackNamesLink *namesLink_ = nullptr; // the saved track names, between the windows that show them and the engine

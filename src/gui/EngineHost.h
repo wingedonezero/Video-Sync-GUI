@@ -62,6 +62,8 @@ class EngineHost : public QObject {
     // the OCR dictionary editor: steps done and the folder shown (a steps file's text); the romaji list built
     void runOcrDictionaries(const QString &request);
     void runRomaji(const QString &action, const QStringList &addresses);
+    // the models: listed, verified, or fetched (listFile: a test's own model list; empty: the app's)
+    void runModels(const QString &action, const QStringList &ids, const QString &listFile);
 
   public Q_SLOTS:
     void start(); // reads the settings; ready() when the engine can take commands

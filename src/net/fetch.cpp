@@ -43,6 +43,17 @@ bool is_https(const std::string &url) {
     return url.starts_with("https://");
 }
 
+// The host an http or https address names (what stands between "//" and
+// the next "/", "?" or "#", without a port); empty when a user name stands
+// before it, which no address of ours has.
+std::string host_of(const std::string &url) {
+    const size_t from = url.find("//") + 2;
+    std::string host = url.substr(from, url.find_first_of("/?#", from) - from);
+    if (host.find('@') != std::string::npos) return {};
+    if (host.starts_with('[')) return host.substr(0, host.find(']') + 1);
+    return host.substr(0, host.find(':'));
+}
+
 } // namespace
 
 std::string ca_bundle() {
@@ -153,6 +164,13 @@ Result<Fetched> fetch_once(const FetchRequest &request, const std::string &ca, i
 Result<Fetched> fetch_file(const FetchRequest &request) {
     if (!request.url.starts_with("http://") && !is_https(request.url))
         return fail(Msg::FetchRefused, std::format("{} is no http or https address", request.url));
+    if (const char *only_local = std::getenv("VSG_FETCH_ONLY_LOCAL"); only_local && *only_local) {
+        const std::string host = host_of(request.url);
+        if (host != "127.0.0.1" && host != "localhost" && host != "[::1]")
+            return fail(Msg::FetchRefused, std::format("{} is not fetched: this run may fetch only from this machine "
+                                                       "(VSG_FETCH_ONLY_LOCAL is set)",
+                                                       request.url));
+    }
     std::string ca = request.ca_file;
     if (is_https(request.url) && ca.empty()) {
         ca = ca_bundle();

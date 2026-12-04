@@ -7,6 +7,7 @@
                                                          the file from some byte on ("Range") gets that
     site.routes["/cut"] = ("cut", b"...", 100)           says the whole size, sends 100 bytes, hangs up
     site.routes["/whole"] = ("no_ranges", b"...")        always the whole file, whatever is asked
+    site.routes["/slow"] = ("slow", b"...", 20000, 0.05) the file in pieces of 20,000 bytes, 0.05 s apart
     site.routes["/moved"] = ("redirect", "/file")        302 to an address
     site.routes["/gone"] = ("status", 500, b"sorry")     another answer
     site.routes["/short"] = ("short", b"...")            says more bytes are coming than it sends
@@ -23,6 +24,7 @@ import socket
 import ssl
 import subprocess
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -67,6 +69,18 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(route[1])))
             self.end_headers()
             self.wfile.write(route[1])
+        elif kind == "slow":
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(route[1])))
+            self.end_headers()
+            try:
+                for at in range(0, len(route[1]), route[2]):
+                    self.wfile.write(route[1][at:at + route[2]])
+                    self.wfile.flush()
+                    time.sleep(route[3])
+            except OSError:
+                pass  # (the client stopped)
+            self.close_connection = True
         elif kind == "cut":
             self.send_response(200)
             self.send_header("Content-Length", str(len(route[1])))

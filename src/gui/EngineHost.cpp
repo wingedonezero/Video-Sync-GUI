@@ -111,6 +111,12 @@ void EngineHost::runRomaji(const QString &action, const QStringList &addresses) 
     engine_->romaji(action.toStdString(), from);
 }
 
+void EngineHost::runModels(const QString &action, const QStringList &ids, const QString &listFile) {
+    std::vector<std::string> meant;
+    for (const QString &id : ids) meant.push_back(id.toStdString());
+    engine_->models(action.toStdString(), meant, listFile.toStdString());
+}
+
 void EngineHost::runExternalSubtitles(const QStringList &files) {
     std::vector<std::string> paths;
     for (const QString &file : files) paths.push_back(file.toStdString());

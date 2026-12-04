@@ -16,6 +16,12 @@
 //   - an answer that is an HTTP error (404, 500) is a failure, and its
 //     body is not kept.
 //
+// A run can be held to this machine: with the environment variable
+// VSG_FETCH_ONLY_LOCAL set (to anything but nothing), an address whose host
+// is not 127.0.0.1, localhost or [::1] is refused (FetchRefused) before
+// anything is sent. The tests run so: none of them can fetch from outside,
+// whatever a mistake in one of them asks for.
+//
 // The only module that includes libcurl.
 
 #ifndef VSG_NET_FETCH_H

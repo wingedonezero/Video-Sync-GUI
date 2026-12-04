@@ -1,10 +1,16 @@
 """Fixtures for the native app's tests (run by ./build.sh test)."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+# No test fetches from outside this machine: every program a test starts
+# refuses an address that is not this machine's own (src/net/fetch.h). A
+# test's files come from a server it starts itself (web_server.py).
+os.environ["VSG_FETCH_ONLY_LOCAL"] = "1"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 

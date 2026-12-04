@@ -146,6 +146,21 @@ def test_only_the_models_named_are_fetched(setup, site):
     assert built.status == "ok" and states(built)["romaji"] == ("installed", "Installed (135 words)") and states(built)["ocr"][0] == "missing"
 
 
+def test_a_list_of_ones_own_without_a_dictionary_address_builds_no_romaji_list(setup, site):
+    # (the JMdict project's servers are the app's own list's: a list of one's own never falls back to them)
+    setup.write(model_list(site, jmdict=[]))
+    run = setup.run("fetch")
+    assert run.status == "ok" and states(run)["romaji"] == ("missing", "Not built") and states(run)["ocr"] == ("installed", "Installed")
+    warned = run.log(864)
+    assert len(warned) == 1 and warned[0]["level"] == "warning" and "names no address for the JMdict dictionary" in warned[0]["text"]
+    assert not [path for path, _ in site.requests if "JMdict" in path] and "ocr/JMdict_e.gz" not in setup.files()
+    named = setup.run("fetch", "romaji")
+    assert named.status == "failed" and named.log(864)[0]["level"] == "error"
+    no_key = {k: v for k, v in model_list(site).items() if k != "jmdict"}
+    setup.write(no_key)
+    assert setup.run("fetch", "romaji").status == "failed" and "ocr/JMdict_e.gz" not in setup.files()
+
+
 def test_a_model_the_list_does_not_have(setup):
     run = setup.run("fetch", "ocr", "voices")
     assert run.status == "failed" and [e["text"] for e in run.log(873)] == ["there is no model voices (there are: ocr, frame-match, separation, romaji)"]

@@ -2,6 +2,9 @@
 both built from libs/. Every fetch here is from a server the test itself
 starts on this machine (web_server.py); nothing is fetched from outside.
 
+And none could: tests/conftest.py sets VSG_FETCH_ONLY_LOCAL, with which
+the fetch itself refuses any address that is not this machine's.
+
 What is held to: the file arrives whole (its size and SHA-256 said); a
 fetch that fails leaves no file and no half file, and what was there
 before stays; an HTTP error is a failure; a server may send the request
@@ -98,7 +101,15 @@ def test_a_fetch_that_fails_leaves_what_was_there(config, tmp_path, site, path, 
 def test_a_server_that_is_not_there(config, tmp_path):
     text = failed(vsg(config, "fetch", f"http://127.0.0.1:{closed_port()}/file.bin", str(tmp_path / "got.bin")))
     assert "connect" in text.lower() and not (tmp_path / "got.bin").exists()
-    assert "resolve" in failed(vsg(config, "fetch", "http://no-such-host.invalid/file.bin", str(tmp_path / "got.bin"))).lower()
+
+
+@pytest.mark.parametrize("address", ["https://example.com/file.bin", "http://127.0.0.1.example.com/file.bin", "http://someone@127.0.0.1/file.bin",
+                                     "https://www.edrdg.org/pub/Nihongo/JMdict_e.gz", "http://localhost.example/x", "http://[2001:db8::1]/x"])
+def test_a_test_run_fetches_from_this_machine_only(config, tmp_path, address):
+    # (tests/conftest.py sets VSG_FETCH_ONLY_LOCAL for every program a test starts: nothing is sent to these)
+    assert os.environ["VSG_FETCH_ONLY_LOCAL"] == "1"
+    text = failed(vsg(config, "fetch", address, str(tmp_path / "got.bin")), 871)
+    assert "may fetch only from this machine" in text and not (tmp_path / "got.bin").exists()
 
 
 @pytest.mark.parametrize("address", ["ftp://127.0.0.1/file.bin", "file:///etc/hostname", "127.0.0.1/file.bin", "HTTPS//x"])

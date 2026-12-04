@@ -199,6 +199,12 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                     button->setObjectName(QStringLiteral("manage-track-names"));
                     button->setToolTip(QString::fromUtf8(python.tooltip));
                     connect(button, &QPushButton::clicked, this, [this] { Q_EMIT trackNamesRequested(); });
+                } else if (button->text() == QStringLiteral("Manage Models...")) {
+                    // built: the models window (every model the app uses, not the separation models alone)
+                    button->setObjectName(QStringLiteral("manage-models"));
+                    button->setToolTip(tr("Open the models window: what of the app's models is on the machine, and "
+                                          "what is missing fetched."));
+                    connect(button, &QPushButton::clicked, this, [this] { Q_EMIT modelsRequested(); });
                 } else if (button->text() == QStringLiteral("Edit Dictionaries...")) {
                     // built: the OCR dictionary editor
                     button->setObjectName(QStringLiteral("edit-dictionaries"));

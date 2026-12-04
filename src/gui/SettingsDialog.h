@@ -47,6 +47,7 @@ class SettingsDialog : public QDialog {
     // "Manage Saved Track Names…": the list of saved names is to be shown
     void trackNamesRequested();
     void dictionariesRequested(); // "Edit Dictionaries...": the OCR dictionary editor
+    void modelsRequested();       // "Manage Models...": the models window
 
   private:
     struct Row {

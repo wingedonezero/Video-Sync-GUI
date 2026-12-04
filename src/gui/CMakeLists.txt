@@ -31,6 +31,7 @@ add_executable(vsg-gui
     TrackSettingsDialog.cpp TrackSettingsDialog.h
     TrackNamesDialog.cpp TrackNamesDialog.h
     OcrDictionaryDialog.cpp OcrDictionaryDialog.h
+    ModelsDialog.cpp ModelsDialog.h
     EngineHost.cpp EngineHost.h)
 
 # The GUI sees the engine's headers (and base's, which they use); it has no
