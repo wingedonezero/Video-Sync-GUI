@@ -492,13 +492,9 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
     else
         say("[SubtitleData] WARNING: Could not save JSON: " + saved.error().text);
 
-    if (item.perform_ocr && settings_.get_bool("ocr.debug_output") && !run.ocr_debug_dirs[id].empty()) {
-        const std::string copy = py::path_join(run.ocr_debug_dirs[id], "subtitle_data.json");
-        if (const auto saved = subtitles::save_json(data, copy); saved)
-            say("[SubtitleData] OCR debug JSON saved: " + copy);
-        else
-            say("[SubtitleData] WARNING: Could not save OCR debug JSON: " + saved.error().text);
-    }
+    // (The Python job means to put a copy of this file into the track's OCR debug folder, and looks for that
+    // folder in the logs folder alone; a job's OCR debug folder lies in the job's debug folder, so the copy is
+    // never made. Kept so: the plan, "Python behaviour kept as it is".)
 
     // ---- 7: the file written, the one place where times are rounded ----
     const std::string output = py::path_with_suffix(path, output_format);
@@ -565,7 +561,7 @@ void Engine::frame_audit(JobRun &run, const subtitles::Data &data, const subtitl
                          const std::string &job_name) {
     // (sync_dispatcher._run_frame_audit_if_enabled: would writing the moved lines' times in centiseconds put a
     // line on another frame? Counted and said; the frame-keeping rounding corrects it when the file is written.
-    // The report file of the debug setting is not written yet: with the reporting, part J9.)
+    // With the debug setting on, every line's audit is written as a report into the job's debug folder.)
     if (!grid) {
         say("[FrameAudit] Skipped: no frame grid for target (multi-source job onto VFR/MPEG-2/interlaced Source 1)");
         return;
@@ -575,6 +571,16 @@ void Engine::frame_audit(JobRun &run, const subtitles::Data &data, const subtitl
     subtitles::FrameAudit audit =
         subtitles::run_frame_audit(data, *grid, settings_.get_text("subtitle.rounding"), offset_ms, job_name, &lines);
     say_all(lines);
+    if (!run.debug.frame_audit.empty()) {
+        std::vector<std::string> written;
+        if (const auto report = subtitles::write_frame_audit_report(audit, run.debug.frame_audit, &written)) {
+            say_all(written);
+            say("[FrameAudit] Report saved: " + *report);
+        } else {
+            log_line(
+                {LogLevel::Warning, report.error().code, {}, "[FrameAudit] WARNING: " + report.error().text, false});
+        }
+    }
     say_all(subtitles::frame_audit_summary(audit));
     JobRun::first_seen(run.frame_audit_order, job_name);
     run.frame_audits[job_name] = std::move(audit);
@@ -668,6 +674,7 @@ void Engine::video_verified_pass(JobRun &run) {
         }
 
         VideoVerify work;
+        work.report_folder = run.debug.sliding_verify; // (the matcher's report, with the debug setting on)
         work.source = source->path;
         work.target = source1;
         work.index_folder = py::path_join(run.temp, "ffindex");
@@ -697,7 +704,9 @@ std::optional<subtitles::Data> Engine::ocr_row(JobRun &run, mux::PlanItem &item,
     Ocr work;
     work.input = input;
     work.language = item.track.lang;
-    work.logs_folder = where().logs; // (the report, and the debug folder when that is set, go to the app's logs)
+    // (the report goes to the app's logs; the debug folder, when that is set, into the job's debug folder)
+    work.logs_folder = where().logs;
+    work.debug_folder = run.debug.ocr;
     if (!merge_ocr_answers_.empty())
         work.answers_in = py::path_join(merge_ocr_answers_, py::path_name(input) + ".answers.json");
     const auto began = std::chrono::steady_clock::now();
@@ -930,7 +939,17 @@ void Engine::image_track(JobRun &run, mux::PlanItem &item, bool pgs) {
             std::format("shifted {} entry(s), dropped {} entry(s)", shifted.entries_shifted, shifted.entries_dropped);
     }
     JobRun::first_seen(run.bitmap_audit_order, std::format("{}_t{}", item.track.source, item.track.id));
-    run.bitmap_audits[std::format("{}_t{}", item.track.source, item.track.id)] = std::move(result);
+    const std::string audit_key = std::format("{}_t{}", item.track.source, item.track.id);
+    // (with the debug setting on: every start and end, the frame it was meant for and the frame it is on)
+    if (!run.debug.bitmap_timing.empty()) {
+        const std::string report = py::path_join(run.debug.bitmap_timing, audit::bitmap_move_report_name(audit_key));
+        std::ofstream file(report, std::ios::binary | std::ios::trunc);
+        file << audit::bitmap_move_report(result);
+        file.close();
+        say(file ? "[BitmapShifter] Detail report: " + report
+                 : "[BitmapShifter] Detail report write failed: " + report);
+    }
+    run.bitmap_audits[audit_key] = std::move(result);
     item.extracted_path = out_path;
     item.frame_adjusted = true; // (the delay is in the track: mkvmerge is told none)
     say(std::format("[BitmapShifter] {}: ✓ {}", label, done));

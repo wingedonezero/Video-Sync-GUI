@@ -105,12 +105,33 @@ def file_sum(path: Path) -> list:
     return [len(data), hashlib.sha256(data).hexdigest()]
 
 
+def debug_facts(folder: Path) -> dict:
+    """What a job left in its debug folder (<the job's folder>/debug): every file by its name, with what it holds.
+    Set aside is what differs from run to run: the date and time in the names and in the frame audit's report, and
+    what the frame matcher's report and an OCR debug folder hold (their own tests hold those against Python: here
+    it is that they are written, and where)."""
+    facts = {}
+    for path in sorted(folder.rglob("*")) if folder.exists() else []:
+        if not path.is_file():
+            continue
+        name = re.sub(r"\d{8}_\d{6}", "STAMP", str(path.relative_to(folder)))
+        if name.startswith("bitmap_timing/"):
+            facts[name] = path.read_text(encoding="utf-8")
+        elif name.startswith("frame_audit/"):
+            facts[name] = re.sub(r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(\.\d+)?", "WHEN", path.read_text(encoding="utf-8"))
+        else:
+            facts[name] = "there" if path.stat().st_size else "empty"
+    return facts
+
+
 def output_facts(path: Path, work: Path, mkvmerge: str = "mkvmerge", mkvextract: str = "mkvextract") -> dict:
     """A merged file taken apart again, for holding two merges against each other: what mkvmerge lists of it (the
     container, every track with its properties, the attachments, the chapters and tags), and of every track the data
     taken out again and the time of every block. Left out is only what mkvmerge draws or stamps at every run: the
-    unique ids and the dates."""
-    work.mkdir(parents=True, exist_ok=True)
+    unique ids and the dates. `work` is emptied first: a file left there by an earlier run would be taken for a
+    track's data."""
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
 
     def said(*args) -> str:
         done = subprocess.run([str(a) for a in args], capture_output=True, text=True)

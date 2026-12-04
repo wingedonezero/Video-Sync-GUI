@@ -23,7 +23,10 @@ The jobs with more than one source need the GPU worker and a usable GPU and are 
 import hashlib
 import json
 import re
+import shutil
 import sys
+import time
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -92,13 +95,36 @@ def said(events: list[dict], media: Path, folder: str | None) -> tuple[list[str]
     return lines[first:last], temp
 
 
+def differing(mine: dict, theirs: dict) -> list[str]:
+    """Where two outputs taken apart differ, each as "<what>: <mine> | <theirs>" (cut short)."""
+    out = [f"{key}: {str(mine.get(key))[:200]} | {str(theirs.get(key))[:200]}" for key in {*mine, *theirs} - {"tracks"} if mine.get(key) != theirs.get(key)]
+    if len(mine["tracks"]) != len(theirs["tracks"]):
+        return [*out, f"tracks: {len(mine['tracks'])} | {len(theirs['tracks'])}"]
+    for a, b in zip(mine["tracks"], theirs["tracks"]):
+        for field in {*a, *b}:
+            if a.get(field) == b.get(field):
+                continue
+            if isinstance(a.get(field), dict) and isinstance(b.get(field), dict):
+                out += [f"track {a['id']} {field}.{name}: {str(a[field].get(name))[:200]} | {str(b[field].get(name))[:200]}"
+                        for name in {*a[field], *b[field]} if a[field].get(name) != b[field].get(name)]
+            else:
+                out.append(f"track {a['id']} {field}: {str(a.get(field))[:200]} | {str(b.get(field))[:200]}")
+    return out
+
+
 def gpu_if_needed(case: dict):
     return pytest.param(case, id=case["name"].replace(" ", "_"), marks=[needs_gpu] if len(case["files"]) > 1 else [])
 
 
 def test_the_reference_is_whole():
-    assert len(CASES) == 24
-    assert [c["result"]["status"] for c in CASES].count("Merged") == 23
+    assert len(CASES) == 26
+    assert [c["result"]["status"] for c in CASES].count("Merged") == 25
+    # the debug folder: only the two jobs with debug settings on have one; a report of each kind is in it
+    kept = sorted(name.split("/")[0] + "/" + name.split("_")[-1] for c in CASES for name in c["debug"] if not name.startswith("ocr_debug/"))
+    assert [bool(c["debug"]) for c in CASES].count(True) == 2
+    assert kept == ["bitmap_timing/timing.txt"] * 3 + ["frame_audit/audit.txt"] * 2 + ["sliding_verify/sliding.txt"]
+    assert sum(name.startswith("ocr_debug/") for c in CASES for name in c["debug"]) == 42
+    assert any("# ev   role   source_ms" in text for c in CASES for text in c["debug"].values())
     failed, = [c for c in CASES if c["result"]["status"] == "Failed"]
     # (mkvmerge ends with a warning for the broken AC-3 frame, and the Python job takes that for a failure)
     assert failed["result"]["error"] == "mkvmerge execution failed." and "output" not in failed
@@ -139,7 +165,9 @@ def test_the_merge_goes_as_the_python_merge_goes(case, media, tmp_path):
     # the result
     assert done["status"] == want_result["status"] and done["name"] == want_result["name"]
     assert not list((tmp_path / "temp").glob("orch_*")) and case["work_folder_left"] is False
-    assert sorted(p.name for p in Path(done["folder"]).iterdir()) == case["files_in_output_folder"]
+    assert sorted(p.name for p in Path(done["folder"]).iterdir() if p.name != "debug") == case["files_in_output_folder"]
+    # what the job left in its debug folder: the reports its debug settings ask for, and nothing without them
+    assert job_media.debug_facts(Path(done["folder"]) / "debug") == case["debug"]
     if want_result["status"] == "Failed":
         # (the Python job's result of a failed job holds no delays; here the ones that were measured stay in it)
         assert code == 1 and done["error"] == want_result["error"] and done["output"] is None and want_result["delays"] is None
@@ -164,7 +192,7 @@ def test_the_merge_goes_as_the_python_merge_goes(case, media, tmp_path):
     assert [neutral(a, media, temp) for a in plan["attachments"]] == case["attachments"]
 
     # the output, taken apart again
-    assert job_media.output_facts(Path(done["output"]), tmp_path / "apart") == case["output"]
+    assert not differing(job_media.output_facts(Path(done["output"]), tmp_path / "apart"), case["output"])
 
 
 def test_a_job_takes_source_1s_chapters_unless_its_set_up_says_otherwise(media, tmp_path):
@@ -192,6 +220,58 @@ def test_chapters_of_another_source_than_the_one_asked_for_are_a_note_on_the_job
     assert code == 0 and done["status"] == "Merged"
     assert done["notes"][0] == "chapters: those of Source 2 were asked for, those of Source 1 are used (donor 'Source 2' has no chapters)"
     assert plan["chapter_source"] == {"requested": "Source 2", "used": "Source 1", "reason": "donor 'Source 2' has no chapters"}
+
+
+def batch_of_two(media: Path, tmp_path: Path) -> Path:
+    """A folder with two files, each a job of one batch, both set up (pictures and sound, no chapters)."""
+    folder = tmp_path / "A Show"
+    folder.mkdir()
+    for name in ("e1.mkv", "e2.mkv"):
+        shutil.copyfile(media / "s1.mkv", folder / name)
+    steps = tmp_path / "steps.json"
+    steps.write_text(json.dumps({"steps": [{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}, {"chapters": "None"}]}), encoding="utf-8")
+    for job in ("1", "2"):
+        assert vsg(tmp_path, "--job", job, "--steps", str(steps), "setup", str(folder))[0] == 0
+    return folder
+
+
+def test_a_batchs_logs_are_put_into_one_zip_when_it_has_been_merged(media, tmp_path):
+    """The Python window's "Archive logs to a zip file on batch completion" (on by default): <the batch's folder>/<its
+    name>.zip holds every job's log, deflated, and the single log files are gone."""
+    folder = batch_of_two(media, tmp_path)
+    code, events = vsg(tmp_path, "merge", str(folder))
+    done = [e for e in events if e["event"] == "job_finished"]
+    archived, = [e for e in events if e["event"] == "logs_archived"]
+    out = tmp_path / "out" / "A Show"
+    assert code == 0 and [d["status"] for d in done] == ["Merged", "Merged"] and {d["folder"] for d in done} == {str(out)}
+    assert archived == {"event": "logs_archived", "entry": 0, "folder": str(out), "zip": str(out / "A Show.zip"), "files": ["e1.log", "e2.log"]}
+    assert sorted(p.name for p in out.iterdir()) == ["A Show.zip", "e1.mkv", "e2.mkv"]
+    said = [e["text"] for e in events if e["event"] == "log"]
+    assert said.index(f"--- Archiving logs in {out} ---") < said.index(f"Successfully created log archive: {out / 'A Show.zip'}")
+    with zipfile.ZipFile(out / "A Show.zip") as held:
+        assert held.testzip() is None and held.namelist() == ["e1.log", "e2.log"]
+        assert all(info.compress_type == zipfile.ZIP_DEFLATED and 0 < info.compress_size < info.file_size for info in held.infolist())
+        for name in held.namelist():
+            text = held.read(name).decode("utf-8")
+            assert f"=== Starting Job: {name[:-4]}.mkv ===" in text and "=== Job Finished ===" in text
+        # (each file's time of last change is kept, to the zip's two seconds)
+        assert all(abs(time.mktime((*info.date_time, 0, 0, -1)) - time.time()) < 600 for info in held.infolist())
+
+
+def test_logs_are_left_as_they_are_when_the_archive_is_off_and_for_a_job_added_alone(media, tmp_path):
+    folder = batch_of_two(media, tmp_path)
+    code, events = vsg(tmp_path, "--set", "log.archive_logs=false", "merge", str(folder))
+    assert code == 0 and not [e for e in events if e["event"] == "logs_archived"]
+    assert sorted(p.name for p in (tmp_path / "out" / "A Show").iterdir()) == ["e1.log", "e1.mkv", "e2.log", "e2.mkv"]
+    # a job added alone has a folder and a log of its own: nothing to gather
+    alone = tmp_path / "alone"
+    set_up([{"add": ["Source 1", 0]}, {"chapters": "None"}], [str(media / "s1.mkv")], media, alone)
+    code, events = vsg(alone, "merge", str(media / "s1.mkv"))
+    assert code == 0 and not [e for e in events if e["event"] == "logs_archived"]
+    assert sorted(p.name for p in (alone / "out" / "s1").iterdir()) == ["s1.log", "s1.mkv"]
+    # an analysis of a batch leaves its logs too (the Python window archives only after a merge)
+    code, events = vsg(tmp_path, "analyze", str(folder))
+    assert code == 0 and not [e for e in events if e["event"] == "logs_archived"]
 
 
 def test_the_output_never_replaces_one_of_the_jobs_own_sources(media, tmp_path):

@@ -25,6 +25,7 @@
 #include "analysis/tracks.h"
 #include "base/log.h"
 #include "base/pytext.h"
+#include "base/zip.h"
 #include "engine/engine.h"
 #include "engine/job_run.h"
 #include "engine/text.h"
@@ -134,6 +135,8 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
     int64_t number = 0, analyzed = 0, failed = 0, noted = 0;
     bool stopped = false;
     for (size_t e = 0; e < queue.size() && !stopped; ++e) {
+        int64_t ran_of_batch = 0;
+        std::string batch_folder; // where the batch's first job put its output
         for (size_t j = 0; j < queue[e].jobs.size(); ++j) {
             if (passed_over[e][j]) {
                 EventJobFinished skipped;
@@ -163,6 +166,7 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
                 run_job(queue[e], static_cast<int64_t>(e), static_cast<int64_t>(j), number, total, merge);
             send(done);
             say(std::format("--- Job Summary for {}: {} ---", done.name, py::upper_ascii(done.status)));
+            if (++ran_of_batch == 1 && !done.output.empty()) batch_folder = done.folder;
             if (done.status == "Analyzed" || done.status == "Partial" || done.status == "Merged") ++analyzed;
             if (!done.notes.empty()) ++noted;
             if (done.status == "Failed") ++failed;
@@ -171,6 +175,11 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
                 break;
             }
         }
+        // a batch's logs, zipped into one file once its jobs are through (the Python window's "Archive logs to
+        // a zip file on batch completion": more than one job, and the first one has an output)
+        if (merge && queue[e].batch && ran_of_batch > 1 && !batch_folder.empty() &&
+            settings_.get_bool("log.archive_logs"))
+            archive_logs(static_cast<int64_t>(e), batch_folder);
     }
     say_after_gap("--- Batch Summary ---");
     say(std::format("  - Successful jobs: {}", analyzed));
@@ -178,6 +187,37 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
     say(std::format("  - Failed jobs: {}", failed));
     if (stopped) say(std::format("  - Not run (stopped): {}", total - analyzed - failed));
     return stopped ? Status::Cancelled : failed > 0 ? Status::Failed : Status::Ok;
+}
+
+void Engine::archive_logs(int64_t entry, const std::string &folder) {
+    // (MainController._archive_logs_for_batch)
+    say(std::format("--- Archiving logs in {} ---", folder));
+    std::vector<ZipEntry> logs;
+    std::error_code ec;
+    for (const auto &file : std::filesystem::directory_iterator(folder, ec))
+        if (file.is_regular_file(ec) && file.path().extension() == ".log")
+            logs.push_back({file.path().filename().string(), file.path().string()});
+    if (logs.empty()) {
+        say("No log files found to archive.");
+        return;
+    }
+    std::sort(logs.begin(), logs.end(), [](const ZipEntry &a, const ZipEntry &b) { return a.name < b.name; });
+    const std::string zip = py::path_join(folder, py::path_name(folder) + ".zip");
+    if (const auto written = write_zip(zip, logs); !written) {
+        log_line({LogLevel::Error,
+                  written.error().code,
+                  {},
+                  "[ERROR] Failed to archive logs: " + written.error().text,
+                  false});
+        return;
+    }
+    EventLogsArchived archived{entry, folder, zip, {}};
+    for (const ZipEntry &log : logs) {
+        std::filesystem::remove(log.path, ec);
+        archived.files.push_back(log.name);
+    }
+    say("Successfully created log archive: " + zip);
+    send(archived);
 }
 
 EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int64_t job_at, int64_t number,
@@ -381,6 +421,17 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
 
     // ---- the steps of a merge, each with its check (merge.cpp) ----
     run.temp = temp;
+    // ---- the job's debug folder: only what a debug setting asks for is made (reporting/debug_manager.py) ----
+    run.debug = audit::debug_folders(
+        done.folder, source1, entry.batch,
+        {settings_.get_bool("ocr.debug_output"), settings_.get_bool("video_verified.frame_audit"),
+         settings_.get_bool("video_verified.debug_report"), settings_.get_bool("subtitle.bitmap_timing_debug_report")});
+    // (the matcher makes its own folder when it writes its report)
+    for (const std::string *folder : {&run.debug.ocr, &run.debug.frame_audit, &run.debug.bitmap_timing})
+        if (!folder->empty()) std::filesystem::create_directories(*folder, ec);
+    if (!run.debug.ocr.empty() || !run.debug.frame_audit.empty() || !run.debug.sliding_verify.empty() ||
+        !run.debug.bitmap_timing.empty())
+        done.debug_folder = run.debug.root;
     run.analysis = std::move(step);
     // a step that failed, or was stopped: the job's end. phase: the step's name in the Python job's lines
     const auto ended = [&](const StepEnd &end, const std::string &phase) {

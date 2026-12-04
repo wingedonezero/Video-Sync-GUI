@@ -154,7 +154,9 @@ src/audit/   the final audit of a merged output: the output's track list,
              attachments, chapters, the subtitle formats, rescaled
              subtitles against Source 1's black bars, the frame match's
              confidence, the subtitle step's records); a check that is
-             not built is named by it (the tools come in as functions)
+             not built is named by it (the tools come in as functions);
+             where a job's debug outputs go (debug_output), and the
+             per-event report of an image track moved in the app
 src/jobs/    which files make a job (a file: one job; a folder: a batch,
              matched by file name), the order the queue shows them in, a
              job's layout (its id, its file, the check that two jobs'
@@ -178,7 +180,8 @@ src/base/    log (the app log apart from a job's log files), the folders
              holds (numbox),
              file mapping, shared memory, an XML file as a tree and a
              tree written as XML (xml: the only file that includes
-             expat), Python's text rules (pytext: its
+             expat), a zip file written from files (zip: the only file
+             of base that includes zlib), Python's text rules (pytext: its
              digits, spaces, rounding, lower case, case folding, ...), Python's JSON
              layout (pyjson),
              text encodings (encoding: the Encoding Standard's decoders,
@@ -203,7 +206,7 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   run by the command line without a job, it belongs in a module.
 - **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg, ffms2, zimg and
   libass only in `src/media`, uchardet only in `src/subtitles`, PCRE2,
-  enchant, OpenCV and zlib only in `src/ocr`, expat only in `src/base`.**
+  enchant and OpenCV only in `src/ocr`, zlib only in `src/ocr` and `src/base`, expat only in `src/base`.**
 - **Front ends never reach past the engine.** New behaviour is an engine call
   plus events; both front ends then get it.
 - **`src/gpu` uses only header-only files of `src/base`** (it is built apart,
@@ -251,8 +254,11 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   answer; a rule a dialog needs is written in a module, gets an engine
   call and a `vsg` command, and the window uses that.
 - **A job writes into its own place**: a folder under the output folder (a
-  batch's jobs share one, a job added alone has its own), its log there,
-  its work folder under the temp folder, removed when the job ends
+  batch's jobs share one, a job added alone has its own), its log there
+  (a merged batch's logs are zipped into one file, `log.archive_logs`),
+  what its debug settings ask for under `<its folder>/debug/`
+  (`src/audit/debug_output.h`), its work folder under the temp folder,
+  removed when the job ends
   (`src/engine/analyze.cpp`). A step's lines are the Python app's, in its
   order; the reference for a step is the Python job itself, run on made
   files (`tests/reference/gen_analyze.py`; for a merge

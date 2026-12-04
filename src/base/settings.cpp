@@ -40,6 +40,10 @@ const std::vector<SettingDef> &table() {
          "Write a merge's mkvmerge options into the log as the JSON file mkvmerge is given.", false},
         {"log", "tail_lines", SettingKind::Int, "0", 0, 100000, {},
          "In compact mode, also log this many of a tool's last lines when it succeeds. 0: none.", false},
+        {"log", "archive_logs", SettingKind::Bool, "true", 0, 0, {},
+         "When a batch (a folder's jobs) has been merged, put its jobs' logs into one zip file in the batch's\n"
+         "folder (<the folder's name>.zip) and remove the single log files.",
+         false},
         {"log", "error_tail", SettingKind::Int, "20", 0, 100000, {},
          "In compact mode, log this many of a tool's last lines when it fails.", false},
         {"log", "progress_step", SettingKind::Int, "20", 1, 100, {},
@@ -111,6 +115,10 @@ const std::vector<SettingDef> &table() {
          false},
         {"subtitle", "time_based_use_raw_values", SettingKind::Bool, "false", 0, 0, {},
          "Put a text track's delay into its lines (the unrounded delay) instead of leaving it to mkvmerge.", false},
+        {"subtitle", "bitmap_timing_debug_report", SettingKind::Bool, "false", 0, 0, {},
+         "Write a report of every image subtitle track the app moved (each start and end, the frame it was meant\n"
+         "for and the frame it is on) into the job's debug folder (<the job's folder>/debug/bitmap_timing).",
+         false},
         {"analysis", "correlation_method", SettingKind::Choice, "Phase Correlation (GCC-PHAT)", 0, 0,
          {"Standard Correlation (SCC)", "Phase Correlation (GCC-PHAT)", "Onset Detection", "GCC-SCOT", "Whitened Cross-Correlation",
           "Spectrogram Correlation", "VideoDiff"},
@@ -283,8 +291,14 @@ const std::vector<SettingDef> &table() {
          "How many frames go through the GPU together.", false},
         {"video_verified", "hash_size", SettingKind::Int, "32", 4, 128, {},
          "phash: the hash is this many bits a side (32: 1,024 bits).", false},
+        {"video_verified", "frame_audit", SettingKind::Bool, "false", 0, 0, {},
+         "Write a report of every moved subtitle track's frame audit (each line's start and end, the frame it\n"
+         "was on and the frame it lands on) into the job's debug folder (<the job's folder>/debug/frame_audit).",
+         false},
         {"video_verified", "debug_report", SettingKind::Bool, "false", 0, 0, {},
-         "Write a report of every place's scores for each match.", false},
+         "Write a report of every place's scores for each match (in a job: into its debug folder,\n"
+         "<the job's folder>/debug/sliding_verify).",
+         false},
         {"video_verified", "model_dir", SettingKind::Text, "", 0, 0, {},
          "The folder the SSCD model is in. Empty: .config/models/sscd next to the programs.", false},
         {"ocr", "cleanup_enabled", SettingKind::Bool, "true", 0, 0, {},

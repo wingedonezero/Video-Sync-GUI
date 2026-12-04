@@ -248,6 +248,15 @@ struct EventJobStarted {
     std::string log_file;          // its own log
 };
 
+// A batch's logs were put into one zip file (and the single files removed).
+//                                                            (JSON "logs_archived")
+struct EventLogsArchived {
+    int64_t entry = 0;              // the batch's row of the queue
+    std::string folder;             // the batch's folder
+    std::string zip;                // the zip file
+    std::vector<std::string> files; // the log files that are in it now, by name
+};
+
 // A job of the queue ended.                                 (JSON "job_finished")
 struct EventJobFinished {
     int64_t entry = 0, job = 0;
@@ -284,6 +293,7 @@ struct EventJobFinished {
     std::vector<audit::Issue> audit_issues;
     std::vector<std::string> audit_not_built;
     std::string folder, log_file;
+    std::string debug_folder; // <folder>/debug, when a debug setting had the job write there
 };
 
 // The tracks taken out of a file.                            (JSON "extracted")
@@ -531,10 +541,11 @@ using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
                  EventJobPlan, EventFavoriteColors, EventExternalSubtitles, EventEditTrack, EventJobStarted,
-                 EventJobFinished, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
-                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch,
-                 EventOcr, EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable,
-                 EventSubtitleFrame, EventFonts, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
+                 EventLogsArchived, EventJobFinished, EventExtracted, EventAttachments, EventAudioDelay,
+                 EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation,
+                 EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties, EventVideoComparison,
+                 EventFrameTable, EventSubtitleFrame, EventFonts, EventPreview, EventPreviewFrame, EventToolOutput,
+                 EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

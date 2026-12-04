@@ -38,6 +38,7 @@ import gen_job  # noqa: E402  (the environment, the set-up's driver, the made fi
 import job_media  # noqa: E402
 import torch  # noqa: E402
 import vsg_core.pipeline as pipeline  # noqa: E402
+from vsg_core.reporting import DebugOutputManager, DebugPathResolver  # noqa: E402
 
 ROOT, WORK, MEDIA = gen_job.ROOT, gen_job.WORK, gen_job.MEDIA
 S1, S2, S3, CODECS, VIDEO = gen_job.S1, gen_job.S2, gen_job.S3, gen_job.CODECS, gen_job.VIDEO
@@ -102,6 +103,13 @@ CASES = [
      [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 2]}, {"chapters": "Source 2"}]),
     ("another source's chapters, and it has none: Source 1's", [gen_job.P1, "p2_bare.mkv"], {"sync_mode": "allow_negative"},
      [VIDEO, {"add": ["Source 1", 1]}, {"chapters": "Source 2"}]),
+    # ---- the debug folder ----
+    ("debug reports: the frame audit's, the frame matcher's, the moved image tracks'", [gen_job.P1, "p2_frame.mkv"],
+     {**gen_job.VERIFIED, "sync_mode": "allow_negative", "video_verified_frame_audit": True, "video_verified_debug_report": True, "bitmap_timing_debug_report": True},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 1", 3]}, {"add": ["Source 2", 3]}, {"add": ["Source 2", 4]}, NO_CHAPTERS]),
+    ("debug folder: tracks read by OCR, an image track moved by the sound's delay", [S1, S2],
+     {"sync_mode": "allow_negative", "ocr_debug_output": True, "bitmap_timing_debug_report": True, "time_based_use_raw_values": True, "video_verified_frame_audit": True},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 6]}, {"add": ["Source 2", 7]}, {"options": [2, {"perform_ocr": True}]}, NO_CHAPTERS]),
     # ---- the final audit's frame-by-frame check of the tracks cut in their codec ----
     ("every codec, cut at the start, every cut track taken out of the output again", [S1, CODECS],
      {"sync_mode": "allow_negative", "verify_passthrough_frames": True},
@@ -145,9 +153,12 @@ def main() -> None:
         ocr.answers.clear()
         held.clear()
         lines: list[str] = []
+        # (the job's debug folder, as the Python worker hands it to every job: made only where a debug setting is on)
+        debug_paths = DebugOutputManager(output_dir=out, is_batch=False, settings=settings).register_job(
+            DebugPathResolver.sanitize_job_name(sources["Source 1"]))
         result = pipeline.JobPipeline(settings, lines.append, lambda value: None).run_job(
             sources=sources, and_merge=True, output_dir_str=str(out), manual_layout=copy.deepcopy(manual_layout),
-            attachment_sources=attachment_sources, source_settings=source_settings, chapter_source=chapter_source)
+            attachment_sources=attachment_sources, source_settings=source_settings, chapter_source=chapter_source, debug_paths=debug_paths)
         temp = held.get("temp")
         if temp is None:
             temps = [line.split("Trail created: ")[1] for line in lines if "[Audit] Trail created: " in line]
@@ -164,8 +175,8 @@ def main() -> None:
                            "flac_conversion_failures": [say(entry) for entry in result.flac_conversion_failures]},
                 "tokens": [say(token) for token in held.get("tokens", [])] or None,
                 "attachments": [say(a) for a in held.get("attachments", [])],
-                "work_folder_left": bool(temp and Path(temp).exists()),
-                "files_in_output_folder": sorted(p.name for p in out.iterdir()) if out.exists() else []}
+                "work_folder_left": bool(temp and Path(temp).exists()), "debug": job_media.debug_facts(out / "debug"),
+                "files_in_output_folder": sorted(p.name for p in out.iterdir() if p.name != "debug") if out.exists() else []}
         if result.status == "Merged":
             assert held["output_there"] and Path(result.output).is_file(), name
             case["output"] = job_media.output_facts(Path(result.output), WORK / "apart" / f"{number:02d}")

@@ -15,6 +15,7 @@
 #include "analysis/sync_stability.h"
 #include "audio/route.h"
 #include "audit/audit.h"
+#include "audit/debug_output.h"
 #include "base/msg.h"
 #include "base/types.h"
 #include "engine/engine.h"
@@ -71,7 +72,9 @@ struct Engine::JobRun {
     std::vector<jobs::LayoutItem> layout;
     std::vector<std::string> attachment_sources;
     std::string chapter_source = "Source 1";
-    std::string temp;     // the job's work folder
+    std::string temp; // the job's work folder
+    // where the job's debug outputs go (<its folder>/debug/...); each empty unless its setting is on
+    audit::DebugFolders debug;
     StepOutcome analysis; // the delays
     // every source's container delays by track id, as the extraction reads them (Source 1's audio relative
     // to its pictures)

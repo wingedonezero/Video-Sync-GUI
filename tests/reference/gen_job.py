@@ -55,6 +55,7 @@ from vsg_core.io.runner import CommandRunner  # noqa: E402
 from vsg_core.job_layouts import JobLayoutManager  # noqa: E402
 from vsg_core.models.settings import AppSettings  # noqa: E402
 from vsg_core.pipeline_components.tool_validator import ToolValidator  # noqa: E402
+from vsg_core.reporting import DebugOutputManager, DebugPathResolver  # noqa: E402
 from vsg_qt.job_queue_dialog.logic import JobQueueLogic  # noqa: E402
 
 WORK = ROOT / "build" / "reference-work" / "job"
@@ -372,6 +373,7 @@ def main() -> None:
             setattr(orchestrator, step, Stopper if step == stop_before else its_own)
         lines: list[str] = []
         shutil.rmtree(WORK / "temp", ignore_errors=True)
+        shutil.rmtree(WORK / "out" / "debug", ignore_errors=True)
         shutil.rmtree(WORK / "logs", ignore_errors=True)
         (WORK / "logs").mkdir(parents=True)  # (the app's logs folder is there; an OCR report that cannot be written fails the reading)
         ocr.answers.clear()
@@ -382,9 +384,13 @@ def main() -> None:
                 lines.append("[ERROR] Manual layout required for merge.")
                 error, kind = "Manual layout required for merge.", "refused"
             else:
+                # (the job's debug folder, as the Python worker hands it to every job: made only where a debug setting is on)
+                debug_paths = DebugOutputManager(output_dir=WORK / "out", is_batch=False, settings=settings).register_job(
+                    DebugPathResolver.sanitize_job_name(sources["Source 1"]))
                 orchestrator.Orchestrator().run(settings=settings, tool_paths=ToolValidator.validate_tools(), log=lines.append, progress=lambda value: None,
                                                 sources=sources, and_merge=True, output_dir=str(WORK / "out"), manual_layout=copy.deepcopy(manual_layout),
-                                                attachment_sources=attachment_sources, source_settings=source_settings, chapter_source=chapter_source)
+                                                attachment_sources=attachment_sources, source_settings=source_settings, chapter_source=chapter_source,
+                                                debug_paths=debug_paths)
                 raise AssertionError(f"{name}: the job ran past {stop_before}")
         except StopHere as stop:
             ctx = stop.ctx
@@ -394,7 +400,7 @@ def main() -> None:
         temp = str(temps[0]) if temps else None
         case = {"name": name, "files": files, "settings": changed, "steps": json.loads(neutral(json.dumps(steps))), "by_hand": by_hand, "has_layout": has_layout,
                 "stop_before": stop_before, "row_edits": {str(row): fields for row, fields in ROW_EDITS.get(name, {}).items()},
-                "ocr_answers": dict(ocr.answers), "logs_folder": sorted(p.name for p in (WORK / "logs").rglob("*")) if (WORK / "logs").exists() else [],
+                "ocr_answers": dict(ocr.answers), "debug": job_media.debug_facts(WORK / "out" / "debug"), "logs_folder": sorted(p.name for p in (WORK / "logs").rglob("*")) if (WORK / "logs").exists() else [],
                 "saved_layout": json.loads(neutral(json.dumps(saved))) if saved else None,
                 "manual_layout": json.loads(neutral(json.dumps(manual_layout))) if manual_layout is not None else None,
                 "attachment_sources": attachment_sources, "source_settings": source_settings, "chapter_source": chapter_source,

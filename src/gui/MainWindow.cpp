@@ -399,6 +399,16 @@ void MainWindow::onEvent(const vsg::Event &event) {
         jobFinished(*finished);
         return;
     }
+    if (const auto *archived = std::get_if<vsg::EventLogsArchived>(&event)) {
+        // the batch's logs are in one zip now: its jobs say where their log is
+        if (archived->entry >= 0 && archived->entry < count(queue_))
+            for (QueueJob &job : queue_[static_cast<int>(archived->entry)].jobs)
+                for (const std::string &name : archived->files)
+                    if (!job.logFile.isEmpty() && QFileInfo(job.logFile).fileName() == text(name))
+                        job.logFile = tr("%1 (in %2)").arg(text(name), text(archived->zip));
+        updateDetails();
+        return;
+    }
     if (const auto *setup = std::get_if<vsg::EventSetup>(&event)) {
         openedSetup_ = *setup; // its window shows it; the log only says what was found
         int tracks = 0;
@@ -682,6 +692,16 @@ void MainWindow::jobFinished(const vsg::EventJobFinished &finished) {
     }
     job.notes.clear();
     for (const std::string &note : finished.notes) job.notes.append(text(note));
+    // the final audit's verdict, said for a clean job too (its findings are among the notes)
+    job.audit = finished.status != "Merged" ? QString()
+                : !finished.audited         ? tr("the output could not be read back: nothing was checked")
+                : finished.audit_issues.empty() && finished.audit_not_built.empty() ? tr("passed, no issues")
+                : finished.audit_issues.empty()
+                    ? tr("no issues; %1 check(s) not built yet").arg(finished.audit_not_built.size())
+                    : tr("%1 issue(s), listed below").arg(finished.audit_issues.size());
+    job.madeFlac.clear();
+    for (const std::string &track : finished.flac_conversions) job.madeFlac.append(text(track));
+    job.debugFolder = text(finished.debug_folder);
     // the status says when something wants a look; the panel says what
     job.status = job.notes.isEmpty()     ? job.result
                  : job.notes.size() == 1 ? tr("%1 · 1 note").arg(job.result)
@@ -1238,6 +1258,8 @@ void MainWindow::updateDetails() {
         }
         if (!job.output.isEmpty()) lines << tr("Output: %1").arg(job.output);
         if (!job.delays.isEmpty()) lines << tr("Delays: %1").arg(job.delays);
+        if (!job.audit.isEmpty()) lines << tr("Final audit: %1").arg(job.audit);
+        if (!job.madeFlac.isEmpty()) lines << tr("Made FLAC: %1").arg(job.madeFlac.join(QStringLiteral(", ")));
         if (!job.notes.isEmpty()) {
             lines << QString() << tr("To look at:");
             for (const QString &note : job.notes) lines << QStringLiteral("  ") + note;
@@ -1252,6 +1274,7 @@ void MainWindow::updateDetails() {
             lines << QStringLiteral("%1: %2").arg(text(source.name), text(source.path));
         if (!job.logFile.isEmpty())
             lines << QString() << tr("Folder: %1").arg(job.folder) << tr("Log: %1").arg(job.logFile);
+        if (!job.debugFolder.isEmpty()) lines << tr("Debug folder: %1").arg(job.debugFolder);
     } else {
         const vsg::jobs::Source &source = entry.jobs[place.job].job.sources[static_cast<size_t>(place.source)];
         lines << text(source.name) << text(source.path) << QString();

@@ -811,6 +811,10 @@ json to_json(const vsg::EventFolders &e) {
     return {{"event", "folders"}, {"settings_file", e.settings_file}, {"folders", std::move(folders)}};
 }
 
+json to_json(const vsg::EventLogsArchived &e) {
+    return {{"event", "logs_archived"}, {"entry", e.entry}, {"folder", e.folder}, {"zip", e.zip}, {"files", e.files}};
+}
+
 json to_json(const vsg::EventJobStarted &e) {
     return {{"event", "job_started"}, {"entry", e.entry}, {"job", e.job},       {"number", e.number},
             {"total", e.total},       {"name", e.name},   {"folder", e.folder}, {"log_file", e.log_file}};
@@ -853,7 +857,8 @@ json to_json(const vsg::EventJobFinished &e) {
                  return json{{"ran", e.audited}, {"issues", std::move(issues)}, {"not_built", e.audit_not_built}};
              }()},
             {"folder", e.folder},
-            {"log_file", e.log_file}};
+            {"log_file", e.log_file},
+            {"debug_folder", e.debug_folder.empty() ? json(nullptr) : json(e.debug_folder)}};
 }
 
 json to_json(const vsg::EventJobs &e) {

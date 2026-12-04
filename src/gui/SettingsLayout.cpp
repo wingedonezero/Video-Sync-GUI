@@ -32,6 +32,7 @@ const NativePlace kNative[] = {
     {"ocr.spell_checker", "OCR", "Post-Processing", "Look for unknown words with the spell checker"},
     {"log.level", "Logging", "Log Output", "Lines Shown:"},
     {"log.tail_lines", "Logging", "Log Output", "Tail Lines on Success:"},
+    {"log.archive_logs", "Logging", "Log Output", "Archive a batch's logs to a zip file when it has finished"},
 };
 
 } // namespace

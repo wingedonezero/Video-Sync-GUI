@@ -295,6 +295,10 @@ std::string text_of(const EventFavoriteColors &e) {
     return out;
 }
 
+std::string text_of(const EventLogsArchived &e) {
+    return std::format("{} log(s) of {} are in {}", e.files.size(), e.folder, e.zip);
+}
+
 std::string text_of(const EventJobStarted &e) {
     return std::format("job {} of {}: {}\n  folder: {}\n  log:    {}", e.number, e.total, e.name, e.folder, e.log_file);
 }

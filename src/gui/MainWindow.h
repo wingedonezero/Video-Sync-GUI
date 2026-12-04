@@ -80,6 +80,8 @@ class MainWindow : public QMainWindow {
         // source's delays were. Kept with the queue, not on disk: the job's
         // log is the record that stays.
         QString delays, folder, logFile, error, output;
+        QString audit, debugFolder; // the final audit's verdict; the job's debug folder, when it has one
+        QStringList madeFlac;       // the tracks made FLAC
         QStringList notes, stability;
         QString result; // "Analyzed", "Merged", "Failed", "Stopped", "Skipped"; empty before a run
     };

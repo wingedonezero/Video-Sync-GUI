@@ -59,7 +59,7 @@ zlib, tomlc17 and json were the newest release of each on 2026-11-13; CORE-MATH'
 
 | Library | Built by | Used by |
 |---|---|---|
-| `zlib/` | `mk/zlib.mk`: its `.c` files compiled directly into `libz.a` | FFmpeg (compressed Matroska tracks, PNG); our own gzip / zip reading later |
+| `zlib/` | `mk/zlib.mk`: its `.c` files compiled directly into `libz.a` | FFmpeg (compressed Matroska tracks, PNG); `src/ocr` (the debug folder's PNG files); `src/base/zip` (a batch's log archive) |
 | `ffmpeg/` | `mk/ffmpeg.mk`: its own configure + make, static, autodetection off, zlib ours | `src/media` links its libraries; the `ffmpeg` and `ffprobe` programs are shipped next to the app |
 | `tomlc17/` | `mk/modules.mk`: one `.c` file into `libvsg-base.a` | `src/base/settings.cpp` reads the settings file with it |
 | `json/` | header only | `src/cli` (the `--json` rendering), `src/engine` and `src/gpu` (worker messages) |

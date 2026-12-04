@@ -39,8 +39,7 @@ NOT_BUILT = {
         "stepping_corrected_track_label", "stepping_preserved_track_label", "stepping_adjust_subtitles", "stepping_adjust_subtitles_no_audio",
         "stepping_boundary_mode"],
     "Subtitles": ["video_verified_ssim_input_size",
-                  "video_verified_run_in_subprocess", "video_verified_frame_audit", "video_verified_visual_verify",
-                  "bitmap_timing_debug_report"],
+                  "video_verified_run_in_subprocess", "video_verified_visual_verify"],
     "Chapters": [],
     "OCR": ["ocr_enabled", "ocr_engine_vobsub", "ocr_engine_pgs", "ocr_language", "ocr_output_format"],
     "Merge Behavior": ["post_mux_normalize_timestamps", "post_mux_strip_tags"],
@@ -54,7 +53,7 @@ NATIVE_ONLY = {
     "Analysis": ["analysis.source_separation_timeout", "analysis.min_accepted_pct", "analysis.videodiff_sample_fps", "analysis.videodiff_match_threshold",
                  "analysis.videodiff_min_matches", "analysis.videodiff_inlier_threshold_ms"],
     "OCR": ["ocr.spell_checker"],
-    "Logging": ["log.level", "log.tail_lines"],
+    "Logging": ["log.level", "log.tail_lines", "log.archive_logs"],
 }
 
 
@@ -126,8 +125,8 @@ def test_what_is_not_built_is_greyed_out_and_says_what_it_will_be(opened):
         assert tab["summary"] == (f"None of the {python} settings of this tab is built yet." if len(missing) == python
                                   else f"All {python} settings of this tab are here." if not missing
                                   else f"{len(missing)} of the {python} settings of this tab are not built yet (greyed out).")
-    assert sum(len(v) for v in NOT_BUILT.values()) == 43
-    assert opened["settings"]["footer"].startswith("98 of the Python app's 141 settings are here; 43 are not built yet.")
+    assert sum(len(v) for v in NOT_BUILT.values()) == 41
+    assert opened["settings"]["footer"].startswith("100 of the Python app's 141 settings are here; 41 are not built yet.")
 
 
 def test_the_buttons_that_open_other_windows_are_there_and_not_built(opened):
@@ -187,7 +186,7 @@ def test_a_number_box_holds_what_is_typed_to_its_range_and_decimals(tmp_path):
 def test_every_setting_of_the_engine_is_in_the_window_once_with_its_value(opened):
     engine = {e["name"]: e for e in opened["engine"]}
     built = [(tab["title"], r) for tab in opened["settings"]["tabs"] for r in tab["rows"] if r["built"]]
-    assert sorted(r["native"] for _, r in built) == sorted(engine) and len(engine) == 119
+    assert sorted(r["native"] for _, r in built) == sorted(engine) and len(engine) == 122
     for title, row in built:
         setting = engine[row["native"]]
         assert row["enabled"] is True and row["value"] == setting["value"] and row["kind"] == setting["kind"], row["native"]

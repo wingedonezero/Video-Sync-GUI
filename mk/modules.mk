@@ -57,7 +57,7 @@ base_EXTRA := $(BUILD)/base/tomlc17.o $(COREMATH_OBJS) $(EXPAT_OBJS)
 $(BUILD)/base/tomlc17.o: $(LIBS)/tomlc17/tomlc17.c
 	@mkdir -p $(dir $@)
 	$(CC) $(LIB_CFLAGS) -std=c17 -c $< -o $@
-$(eval $(call our_module,base,-isystem $(LIBS)/tomlc17 $(JSON_INC) $(EXPAT_INC) -I$(BUILD)/gen,$(ENCODING_TABLES)))
+$(eval $(call our_module,base,-isystem $(LIBS)/tomlc17 $(JSON_INC) $(EXPAT_INC) -isystem $(ZLIB_SRC) -I$(BUILD)/gen,$(ENCODING_TABLES)))
 
 # ---- media ----
 media_EXTRA := $(FFMS2_OBJS) $(ZIMG_OBJS)

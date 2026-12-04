@@ -58,7 +58,8 @@ SETTINGS = {"sync_mode": "analysis.sync_mode", "apply_dialog_norm_gain": "mux.ap
             "subtitle_sync_mode": "subtitle.sync_mode", "video_verified_backend": "video_verified.backend",
             # (the pictures are always described by the GPU worker here: there is nothing to set)
             "video_verified_run_in_subprocess": None, "ocr_font_name": "ocr.font_name", "ocr_debug_output": "ocr.debug_output",
-            "verify_passthrough_frames": "mux.verify_passthrough_frames", "snap_chapters": "chapters.snap_chapters", "snap_mode": "chapters.snap_mode", "snap_threshold_ms": "chapters.snap_threshold_ms",
+            "verify_passthrough_frames": "mux.verify_passthrough_frames", "video_verified_frame_audit": "video_verified.frame_audit",
+            "video_verified_debug_report": "video_verified.debug_report", "bitmap_timing_debug_report": "subtitle.bitmap_timing_debug_report", "snap_chapters": "chapters.snap_chapters", "snap_mode": "chapters.snap_mode", "snap_threshold_ms": "chapters.snap_threshold_ms",
             "snap_starts_only": "chapters.snap_starts_only", "rename_chapters": "chapters.rename_chapters"}
 OCR_FOLDER, FONTS = ROOT / "tests" / "data" / "ocr_fixups" / "rules", ROOT / "tests" / "data" / "fonts" / "find"
 NO_LAYOUT, STEP_FAILED, ROW_LEFT_OUT = 565, 566, 568
@@ -96,6 +97,8 @@ def neutral(text: str, media: Path, temp: str | None) -> str:
     # (an OCR report and an OCR debug folder carry the time of day in their names, and lie in the logs folder: the
     # reference's and this run's)
     text = re.sub(r"(_ocr_(?:report|debug)_)\d{8}_\d{6}", r"\1STAMP", text)
+    # (a job's debug folder lies in its own folder; a frame audit's report carries the time of day in its name)
+    text = re.sub(r"(?:\{WORK\}/out|/\S*/out/[^/\s]+)/debug/", "{OUT}/debug/", re.sub(r"_\d{8}_\d{6}_frame_audit", "_STAMP_frame_audit", text))
     return re.sub(r"(?:\{WORK\}/logs|/\S*/logs)(/\S*_ocr_debug_STAMP)", r"{LOGS}\1", text)
 
 
@@ -216,7 +219,7 @@ def test_the_reference_is_whole():
     assert sum(1 for item in items if item["is_preserved"]) >= 5 and all(item["name"] == "Original" for item in items if item["is_preserved"])
     assert any(item["font_replacements"] and item["perform_ocr"] for item in items)
     for part in ("[OCR] Default font 'Find Alpha' -> Default, Top (attaching alpha.ttf)", "[OCR] WARNING: Default OCR font 'Nobody' not found",
-                 "[SubtitleData] OCR debug JSON saved: ", "(vv-frame), frame_audit = True", "(correlation), frame_audit = False", "(zero), frame_audit = True",
+                 "(vv-frame), frame_audit = True", "(correlation), frame_audit = False", "(zero), frame_audit = True",
                  "(vv-correlation-fallback)", "[PGSTiming] frame audit", "[VobSubTiming] frame audit"):
         assert any(part in line for c in CASES for line in c["log"]), part
     # video-verified sync: pictures matched (to the frame, and a frame off the sound), and pictures left alone
@@ -308,8 +311,9 @@ def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
         left = {name: held for name, held in left.items() if not name.startswith("subtitle_data_track_")}
         want_left = {name: held for name, held in want_left.items() if not name.startswith("subtitle_data_track_")}
     assert left == want_left
-    # an OCR run's report, and its debug folder when that is set, lie in the logs folder under the names the
-    # Python app gives them
+    # what the job left in its debug folder (an OCR debug folder, when that setting is on)
+    assert job_media.debug_facts(Path(done["folder"]) / "debug") == case["debug"]
+    # an OCR run's report lies in the logs folder under the name the Python app gives it
     if case.get("ocr_answers"):
         logs = Path(next(e for e in events if e["event"] == "job_plan")["work_folder"]).parents[1] / "logs"
         mine = sorted(re.sub(r"\d{8}_\d{6}", "STAMP", p.name) for p in logs.iterdir() if "_ocr_" in p.name)

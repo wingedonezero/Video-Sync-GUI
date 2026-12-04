@@ -168,6 +168,7 @@ void Engine::chapters_step(JobRun &run) {
                     work.total_delay_ms = seed;
                     work.global_shift_ms = run.analysis.raw_global_shift_ms;
                     work.source_key = chosen;
+                    work.report_folder = run.debug.sliding_verify;
                     std::error_code ignored;
                     fs::create_directories(work.index_folder, ignored);
                     VideoMatch match = match_videos(work);

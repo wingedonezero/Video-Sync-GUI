@@ -515,6 +515,8 @@ class Engine {
     // chapter file worked on and written into the work folder, or nothing when it has none
     void chapters_step(JobRun &run);
     std::optional<std::string> chapter_file(JobRun &run, const std::string &from, const mux::ChapterWork &how);
+    // a batch's job logs put into one zip file in its folder, the single files removed
+    void archive_logs(int64_t entry, const std::string &folder);
     // audit_step.cpp: the output read back and held against the plan (never the end of a job)
     audit::Outcome audit_step(JobRun &run);
     // merge.cpp: the fonts of the sources chosen for it taken out; the plan made mkvmerge's options, with the

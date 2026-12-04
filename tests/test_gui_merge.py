@@ -45,6 +45,7 @@ def test_run_queue_merges_the_jobs_that_are_set_up_and_passes_over_the_rest(medi
     assert after["buttons"]["run"] is True and after["buttons"]["analyze"] is True and after["buttons"]["stop"] is False
     output = tmp_path / "out" / "s1" / "s1.mkv"
     assert output.is_file() and f"Output: {output}" in chosen["details"] and "final audit, VideoMetadata: Display aspect ratio mismatch!" in chosen["details"]
+    assert "Final audit: 2 issue(s), listed below" in chosen["details"]
     assert not (tmp_path / "out" / "s2").exists() and not list((tmp_path / "temp").glob("orch_*"))
     facts = job_media.output_facts(output, tmp_path / "apart")
     assert [t["type"] for t in facts["tracks"]] == ["video", "audio", "subtitles"] and len(facts["attachments"]) == 1
