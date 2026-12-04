@@ -92,11 +92,11 @@ class Engine {
     // taken out, mkvmerge run, the output put into the job's folder under
     // Source 1's file name (an older file of that name is replaced; a file
     // that is one of the job's own sources never is). An EventJobPlan
-    // after the last step that ran. Not built yet, and said by every job
-    // they would have touched: the subtitle step (a subtitle row goes in as
-    // it was taken out, moved by mkvmerge; a job with a row that asks for
-    // more is not started), chapters (the output has none), the final audit.
-    // stop_after: a step's name ("extract", "audio", "attachments", "plan")
+    // after the last step that ran, then the final audit (its findings are
+    // in the job's result). Not built yet, and said by the job it touches:
+    // stepping correction (a stepped source gets one delay).
+    // stop_after: a step's name ("extract", "audio", "subtitles",
+    // "chapters", "attachments", "plan")
     // to end every job after, its work folder kept so that what the step
     // left can be looked at; empty: the whole job.
     // skip_unconfigured: a job that was never set up is passed over (the

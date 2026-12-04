@@ -108,11 +108,12 @@ commands:
   merge <source 1> [<source 2> ...]
                              the whole job for the jobs these sources give, each by its saved
                              layout (see setup): the analysis, the tracks taken out, the audio
-                             made ready, the text subtitle tracks worked on, the fonts,
-                             mkvmerge; the output goes into the job's folder under Source 1's
-                             file name. Not built yet: OCR and image subtitle tracks moved in
-                             the app (a job that asks for either is not started), chapters,
-                             the final audit.
+                             made ready, the subtitle tracks worked on (text tracks; image
+                             tracks read by OCR or moved in the app), the chapters, the fonts,
+                             mkvmerge, the final audit; the output goes into the job's folder
+                             under Source 1's file name. A merged batch's logs are zipped
+                             (log.archive_logs). Not built yet: stepping correction (a
+                             stepped source gets one delay, and the job says so).
                              --stop-after <step> ends every job after that step (extract,
                              audio, subtitles, chapters, attachments, plan) and keeps its work
                              folder, so that what the step left can be looked at

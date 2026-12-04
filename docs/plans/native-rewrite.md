@@ -706,9 +706,29 @@ hold the detail of each; this is the whole of it in one place.
    OCR font list).
 6. **The whole test suite, run once**; a release build tried end to end.
 
+**The maintainer's word on this list, 2026-12-04:**
+
+- "Enable OCR for image-based subtitles" "isn't necessary": its row
+  goes. The renamed rows and the engine rows go too (C).
+- The archive switch stays where it is ("is fine, I never turn that
+  off"): no checkbox on the main window.
+- **The dictionary editor, the Japanese dictionary import and the
+  Subtitle Edit lists are wanted** ("we will need that"). His set-up
+  was made in that window once and not touched since; tried on a copy
+  of his installed app's OCR folder, an OCR run here reads all of it as
+  it is (8 word lists, his 3 replacement rules, 4,318 Subtitle Edit
+  fix rules, 1,949 names, 20,165 split words, the romaji list): nothing
+  of it needs the window to be read, only to be changed.
+- **A model downloader is wanted**, in the window and as a command, "so
+  you can set up the app fresh easily": every model the app uses (the
+  OCR model, the frame-match model, the audio separation model, the
+  Japanese dictionary for the romaji list).
+- Stepping correction "can wait for now".
+
 **B. Waiting on the maintainer's word** ("Open, put to the maintainer
-with J9's first part"): the audit trail file; the greyed settings rows
-(C below); whether the archive switch is also on the main window.
+with J9's first part"): the audit trail file; of the greyed settings
+rows (C below) the two "run in subprocess" switches, the three other
+dead ones and the OCR output format.
 
 **C. The 41 settings rows still greyed, each accounted for**
 
