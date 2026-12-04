@@ -32,6 +32,7 @@ DEFAULTS = {
     "subtitle.sync_mode": "time-based",
     "subtitle.rounding": "floor",
     "subtitle.clamp_to_video_end": "false",
+    "subtitle.bitmap_frame_alignment_audit": "true",
     "subtitle.time_based_use_raw_values": "false",
     "analysis.correlation_method": "Phase Correlation (GCC-PHAT)",
     "analysis.lang_source1": "",

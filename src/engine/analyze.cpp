@@ -60,26 +60,6 @@ double ms(Ms value) {
 // alone into a folder of its own, named after its Source 1 file. (The
 // Python app gives a batch its folder and puts a single job's files
 // straight into the output folder, where the files of two single jobs mix.)
-// The subtitle rows of a layout that ask for what the subtitle step cannot do yet, each with what it asks: a
-// track read by OCR, and an image track whose delay is to be put into the track itself (part J6). Empty: every
-// subtitle row can be done.
-std::vector<std::string> unbuilt_subtitle_work(const std::vector<jobs::LayoutItem> &rows, bool delay_into_tracks) {
-    std::vector<std::string> out;
-    for (const jobs::LayoutItem &row : rows) {
-        if (row.type != "subtitles") continue;
-        std::vector<std::string> asked;
-        if (row.perform_ocr) asked.push_back("OCR");
-        const std::string codec = py::upper_ascii(row.codec_id);
-        if (delay_into_tracks && !row.perform_ocr && (codec.contains("PGS") || codec.contains("VOBSUB")))
-            asked.push_back("an image track's delay put into the track");
-        if (asked.empty()) continue;
-        std::string all;
-        for (const std::string &one : asked) all += (all.empty() ? "" : ", ") + one;
-        out.push_back(std::format("{} subtitle track {} ({})", row.source, row.id, all));
-    }
-    return out;
-}
-
 std::string job_folder(const std::string &output, bool batch, const std::string &source1) {
     std::error_code ec;
     const std::filesystem::path file = std::filesystem::absolute(source1, ec);
@@ -111,13 +91,17 @@ Status Engine::analyze_sources(const std::vector<std::string> &paths) {
     return finish("analyze", run_queue({QueueEntry{found->batch, std::move(found->jobs)}}));
 }
 
-Status Engine::merge(const std::vector<QueueEntry> &queue, const std::string &stop_after, bool skip_unconfigured) {
+Status Engine::merge(const std::vector<QueueEntry> &queue, const std::string &stop_after, bool skip_unconfigured,
+                     const std::string &ocr_answers) {
     begin();
+    merge_ocr_answers_ = ocr_answers;
     return finish("merge", run_queue(queue, &stop_after, skip_unconfigured));
 }
 
-Status Engine::merge_sources(const std::vector<std::string> &paths, const std::string &stop_after) {
+Status Engine::merge_sources(const std::vector<std::string> &paths, const std::string &stop_after,
+                             const std::string &ocr_answers) {
     begin();
+    merge_ocr_answers_ = ocr_answers;
     Result<jobs::Found> found = jobs::discover_jobs(paths);
     if (!found) {
         log_error(found.error());
@@ -304,21 +288,6 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
             close();
             return done;
         }
-        // a subtitle row that asks for what the subtitle step does, which is not built yet
-        if (const std::vector<std::string> asked =
-                unbuilt_subtitle_work(run.layout, settings_.get_bool("subtitle.time_based_use_raw_values") ||
-                                                      settings_.get_text("subtitle.sync_mode") != "time-based");
-            whole && !asked.empty()) {
-            std::string all;
-            for (const std::string &one : asked) all += (all.empty() ? "" : "; ") + one;
-            fail(Msg::JobStepNotBuilt,
-                 std::format("[ERROR] This job asks for subtitle work that is not built in this app yet: {}. "
-                             "Nothing is merged.",
-                             all));
-            done.error = "The job asks for subtitle work that is not built yet: " + all;
-            close();
-            return done;
-        }
     }
 
     // ---- the job's work folder ----
@@ -462,8 +431,7 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     say("[Validation] Audio processing phase validated successfully.");
     if (last("audio")) return done;
 
-    // ---- the subtitle step (subtitle_step.cpp): text tracks. A row that asks for OCR, or for an image track
-    // moved in the app, has ended the job before it started (part J6). ----
+    // ---- the subtitle step (subtitle_step.cpp) ----
     say("--- Subtitle Processing Phase ---");
     if (ended(subtitle_step(run), "Subtitle processing")) return done;
     say("[Validation] Subtitle processing phase validated successfully.");

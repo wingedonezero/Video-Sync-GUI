@@ -1509,7 +1509,7 @@ int main(int argc, char **argv) {
     if (command == "track-list") status = engine.track_list(args[0], role);
     if (command == "jobs") status = engine.jobs(args);
     if (command == "analyze") status = engine.analyze_sources(args);
-    if (command == "merge") status = engine.merge_sources(args, stop_after);
+    if (command == "merge") status = engine.merge_sources(args, stop_after, ocr_work.answers_in);
     if (command == "setup") status = engine.setup_sources(args, job_number, steps_path);
     if (command == "layout") status = engine.layout_sources(args, job_number);
     if (command == "layout-states") status = engine.layout_states_sources(args);

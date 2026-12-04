@@ -19,6 +19,7 @@
 #include "jobs/layout.h"
 #include "media/video_properties.h"
 #include "mux/plan.h"
+#include "subtitles/bitmap_audit.h"
 #include "subtitles/duration_audit.h"
 #include "subtitles/frame_audit.h"
 #include "subtitles/frame_grid.h"
@@ -104,6 +105,23 @@ struct Engine::JobRun {
     std::map<std::string, media::VideoProperties> video_properties;
     // every moved track's frame audit, by "<Source 1's name>_<source>_t<id>" (for the final audit)
     std::map<std::string, subtitles::FrameAudit> frame_audits;
+    // ---- image tracks moved in the app ----
+    // what the move of one image track did (the Python app's BitmapAuditResult), by "<source>_t<id>" (for the
+    // final audit)
+    struct BitmapAudit {
+        std::string track_label;
+        std::string format_tag;        // "PGS" or "VobSub"
+        std::string delay_source_kind; // "zero", "correlation", "vv-frame", "vv-correlation-fallback"
+        double requested_delay_ms = 0;
+        int64_t applied_delay_ms = 0;
+        std::optional<double> target_fps;
+        subtitles::Tier1Sanity tier1;
+        std::optional<subtitles::Tier2FrameAlignment> tier2;
+        bool frame_alignment_audit_enabled = false;
+    };
+    std::map<std::string, BitmapAudit> bitmap_audits;
+    // an OCR'd track's debug folder, by track id (empty: none was written)
+    std::map<int64_t, std::string> ocr_debug_dirs;
     // ---- what the steps of the merge itself leave ----
     std::vector<std::string> attachments; // the files attached to the output (fonts), in order
     std::vector<std::string> tokens;      // mkvmerge's options, "--output <file>" first once the merge is run

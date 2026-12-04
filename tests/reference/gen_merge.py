@@ -82,6 +82,15 @@ CASES = [
      [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 1", 2]}, {"add": ["Source 1", 3]}, NO_CHAPTERS]),
     ("video-verified: everything moved later", [gen_job.P1, gen_job.P2], gen_job.VERIFIED,
      [VIDEO, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 1", 2]}, NO_CHAPTERS]),
+    ("image tracks read by OCR: the text, the original kept beside it, the user's font attached", [S1, S2],
+     {"sync_mode": "allow_negative", "ocr_font_name": "Find Alpha"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 6]}, {"add": ["Source 2", 7]}, {"options": [2, {"perform_ocr": True}]},
+      {"options": [3, {"perform_ocr": True}]}, {"name": 2}, {"attachments": ["Source 1"]}, NO_CHAPTERS]),
+    ("video-verified: image tracks moved by whole frames, a frame more than the sound", [gen_job.P1, "p2_frame.mkv"],
+     {**gen_job.VERIFIED, "sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 3]}, {"add": ["Source 2", 4]}, NO_CHAPTERS]),
+    ("the delay put into image tracks, everything moved later", [S1, S2, S3], {"time_based_use_raw_values": True},
+     [VIDEO, {"add": ["Source 3", 0]}, {"add": ["Source 2", 6]}, {"add": ["Source 2", 7]}, NO_CHAPTERS]),
     ("an AC-3 track with a broken frame: mkvmerge warns, and the job fails", [S1, "s2_damaged.mkv"], {"sync_mode": "allow_negative"},
      [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]}, NO_CHAPTERS]),
 ]
@@ -93,6 +102,7 @@ def neutral(text: str, temp: str | None, out: Path) -> str:
 
 def main() -> None:
     driver = gen_job.Driver()
+    ocr = gen_job.OcrStandIn()
     held: dict = {}
 
     def look(output_file, context, runner, log_callback):
@@ -113,6 +123,9 @@ def main() -> None:
         out = WORK / "merged" / f"{number:02d}"
         shutil.rmtree(out, ignore_errors=True)
         shutil.rmtree(WORK / "temp", ignore_errors=True)
+        shutil.rmtree(WORK / "logs", ignore_errors=True)
+        (WORK / "logs").mkdir(parents=True)
+        ocr.answers.clear()
         held.clear()
         lines: list[str] = []
         result = pipeline.JobPipeline(settings, lines.append, lambda value: None).run_job(
@@ -125,7 +138,7 @@ def main() -> None:
         say = lambda text: neutral(text, temp, out)  # noqa: E731
         case = {"name": name, "files": files, "settings": changed, "steps": json.loads(gen_job.neutral(json.dumps(steps))),
                 "saved_layout": json.loads(gen_job.neutral(json.dumps(saved))), "chapter_source": chapter_source, "attachment_sources": attachment_sources,
-                "row_edits": {str(row): fields for row, fields in ROW_EDITS.get(name, {}).items()},
+                "row_edits": {str(row): fields for row, fields in ROW_EDITS.get(name, {}).items()}, "ocr_answers": dict(ocr.answers),
                 "log": [say(line) for line in lines],
                 "result": {"status": result.status, "name": result.name, "output": say(result.output) if result.output else None, "error": say(result.error) if result.error else None,
                            "delays": result.delays, "flac_conversions": result.flac_conversions, "flac_conversion_skips": result.flac_conversion_skips,

@@ -90,6 +90,10 @@ const std::vector<SettingDef> &table() {
          "Cut subtitle lines that outlast Source 1's video: a line that ends after it ends at the video's end,\n"
          "a line that starts after it is dropped. Comments are left alone.",
          false},
+        {"subtitle", "bitmap_frame_alignment_audit", SettingKind::Bool, "true", 0, 0, {},
+         "When an image subtitle track (PGS, VobSub) is moved and Source 1 has a frame grid, record where every\n"
+         "start and end lands on Source 1's frames. The move itself keeps them on their frames either way.",
+         false},
         {"subtitle", "time_based_use_raw_values", SettingKind::Bool, "false", 0, 0, {},
          "Put a text track's delay into its lines (the unrounded delay) instead of leaving it to mkvmerge.", false},
         {"analysis", "correlation_method", SettingKind::Choice, "Phase Correlation (GCC-PHAT)", 0, 0,

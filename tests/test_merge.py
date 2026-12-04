@@ -27,7 +27,7 @@ import pytest
 
 from helpers import FFMPEG, ROOT
 from test_gpu_correlate import needs_gpu
-from test_job import lines_of, neutral, vsg
+from test_job import answers_of, lines_of, neutral, vsg, without_ocr_notes
 
 sys.path.insert(0, str(ROOT / "tests" / "reference"))
 import job_media  # noqa: E402
@@ -64,7 +64,7 @@ def said(events: list[dict], media: Path, folder: str | None) -> tuple[list[str]
     texts = [e["text"] for e in events if e["event"] == "log"]
     temps = {found for text in texts for found in re.findall(r"(/\S*?/orch_[^/\s']+_\d+)", text)}
     temp = temps.pop() if len(temps) == 1 else None
-    lines = lines_of([neutral(text.replace(folder, "{OUT}") if folder else text, media, temp) for text in texts])
+    lines = without_ocr_notes(lines_of([neutral(text.replace(folder, "{OUT}") if folder else text, media, temp) for text in texts]))
     first = lines.index("--- Analysis Phase ---") if "--- Analysis Phase ---" in lines else 0
     last = lines.index("=== Job Finished ===") if "=== Job Finished ===" in lines else len(lines)
     return lines[first:last], temp
@@ -75,8 +75,8 @@ def gpu_if_needed(case: dict):
 
 
 def test_the_reference_is_whole():
-    assert len(CASES) == 15
-    assert [c["result"]["status"] for c in CASES].count("Merged") == 14
+    assert len(CASES) == 18
+    assert [c["result"]["status"] for c in CASES].count("Merged") == 17
     failed, = [c for c in CASES if c["result"]["status"] == "Failed"]
     # (mkvmerge ends with a warning for the broken AC-3 frame, and the Python job takes that for a failure)
     assert failed["result"]["error"] == "mkvmerge execution failed." and "output" not in failed
@@ -95,13 +95,13 @@ def test_the_reference_is_whole():
 def test_the_merge_goes_as_the_python_merge_goes(case, media, tmp_path):
     sources = [str(media / file) for file in case["files"]]
     set_up(case["steps"], sources, media, tmp_path, case.get("row_edits"))
-    code, events = vsg(tmp_path, "merge", *sources, settings=case["settings"])
+    code, events = vsg(tmp_path, *answers_of(case, tmp_path), "merge", *sources, settings=case["settings"])
     done = next(e for e in events if e["event"] == "job_finished")
     want_result = case["result"]
 
     # the lines
     got, temp = said(events, media, done["folder"])
-    want = lines_of(case["log"])
+    want = lines_of([neutral(line, media, None) for line in case["log"]])
     first, last = want.index("--- Analysis Phase ---"), want.index("=== Job Finished ===")
     assert got == want[first:last]
 
@@ -141,28 +141,6 @@ def test_a_job_that_asks_for_chapters_is_merged_without_them_and_says_so(media, 
     assert done["notes"] == ["no chapters in the output: chapters are not built yet", "the output was not checked: the final audit is not built yet"]
     facts = job_media.output_facts(Path(done["output"]), tmp_path / "apart")
     assert facts["chapters"] == [] and [t["type"] for t in facts["tracks"]] == ["video", "audio"]
-
-
-@pytest.mark.parametrize("option, settings, asked", [({"perform_ocr": True}, {}, "OCR"),
-                                                     ({}, {"time_based_use_raw_values": True}, "an image track's delay put into the track"),
-                                                     ({}, {"subtitle_sync_mode": "video-verified"}, "an image track's delay put into the track")])
-def test_a_job_that_asks_for_subtitle_work_that_is_not_built_is_not_started(media, tmp_path, option, settings, asked):
-    """A track read by OCR and an image track moved in the app are not built yet: rather than an output whose subtitles
-    are not what was asked for, none."""
-    sources = [str(media / "s2.mkv")]
-    track = 6  # (the Blu-ray image track)
-    set_up([{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}, {"add": ["Source 1", track]}, *([{"options": [2, option]}] if option else [])],
-           sources, media, tmp_path)
-    code, events = vsg(tmp_path, "merge", *sources, settings=settings)
-    done = next(e for e in events if e["event"] == "job_finished")
-    assert code == 1 and done["status"] == "Failed" and done["output"] is None
-    assert done["error"] == f"The job asks for subtitle work that is not built yet: Source 1 subtitle track {track} ({asked})"
-    assert [e["level"] for e in events if e["event"] == "log" and e["code"] == STEP_NOT_BUILT] == ["error"]
-    assert not any(e["event"] == "log" and "--- Analysis Phase ---" in e["text"] for e in events)  # (before anything is measured)
-    assert [p.suffix for p in Path(done["folder"]).iterdir()] == [".log"] and not list((tmp_path / "temp").glob("orch_*"))
-    # ... and such a job still goes as far as a step it was asked to end after
-    code, events = vsg(tmp_path, "--stop-after", "extract", "merge", *sources, settings=settings)
-    assert code == 0 and next(e for e in events if e["event"] == "job_finished")["status"] == "Partial"
 
 
 def test_the_output_never_replaces_one_of_the_jobs_own_sources(media, tmp_path):

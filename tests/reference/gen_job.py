@@ -61,8 +61,11 @@ WORK = ROOT / "build" / "reference-work" / "job"
 MEDIA = WORK / "media"
 # The step the reference stops before: everything before it has run. It moves on as the native steps are built.
 STOP_BEFORE = "ChaptersStep"
-# ... but a job with a row the native subtitle step cannot do yet (a track read by OCR: part J6) is stopped before it
-STOP_EARLY = {"two sources": "SubtitlesStep"}
+# ... but for these (none since the subtitle step is whole): a job with a row a native step cannot do yet
+STOP_EARLY: dict = {}
+# OCR: the rules and word lists, the fonts folder, and (in OcrStandIn) answers in the model's place
+OCR_FOLDER = ROOT / "tests" / "data" / "ocr_fixups" / "rules"
+FONTS = ROOT / "tests" / "data" / "fonts" / "find"
 # The style editor's records put on a row after the layout was read (no step of the set-up window makes them: they are
 # the editor's): by case, the row (in the user's order) and its fields.
 STYLE_PATCH = {"Default": {"fontname": "Test Sans", "fontsize": 60.0, "primary_color": "#FF00FF00", "bold": False}, "Signs": {"outline": 3.0, "italic": True}}
@@ -168,6 +171,25 @@ CASES = [
      [], True),
     ("video-verified: everything moved later", [P1, "p2_frame.mkv"], VERIFIED,
      [VIDEO, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 1", 2]}], [], True),
+    # ---- image subtitle tracks: read by OCR, or moved in the app ----
+    ("image tracks read by OCR, the user's font attached", [S1, S2], {"sync_mode": "allow_negative", "ocr_font_name": "Find Alpha"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 6]}, {"add": ["Source 2", 7]}, {"options": [2, {"perform_ocr": True}]},
+      {"options": [3, {"perform_ocr": True}]}, {"name": 2}, {"attachments": ["Source 1"]}], [], True),
+    ("an image track read by OCR, with the debug folder and a font no one has", [S2], {"ocr_debug_output": True, "ocr_font_name": "Nobody"},
+     [VIDEO, {"add": ["Source 1", 6]}, {"options": [1, {"perform_ocr": True}]}], [], True),
+    ("the delay put into image tracks", [S1, S2], {"sync_mode": "allow_negative", "time_based_use_raw_values": True},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 6]}, {"add": ["Source 2", 7]}], [], True),
+    ("a file's own image tracks, on its own frames", [S2], {"time_based_use_raw_values": True}, [VIDEO, {"add": ["Source 1", 6]}, {"add": ["Source 1", 7]}], [], True),
+    ("video-verified: image tracks moved by whole frames", [P1, P2], {**VERIFIED, "sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 3]}, {"add": ["Source 2", 4]}], [], True),
+    ("video-verified: image tracks, a frame more than the sound", [P1, "p2_frame.mkv"], {**VERIFIED, "sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 3]}, {"add": ["Source 2", 4]}], [], True),
+    ("video-verified: image tracks, everything moved later", [P1, P2], VERIFIED, [VIDEO, {"add": ["Source 2", 1]}, {"add": ["Source 2", 3]}, {"add": ["Source 2", 4]}],
+     [], True),
+    ("video-verified: an image track read by OCR, another kept as it is", [P1, P2], {**VERIFIED, "sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 2", 3]}, {"add": ["Source 2", 4]}, {"options": [1, {"perform_ocr": True}]}], [], True),
+    ("video-verified, MPEG-2 pictures: image tracks keep the sound's delay", [S1, S2], {**VERIFIED, "sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 2", 6]}, {"add": ["Source 2", 7]}], [], True),
 ]
 
 
@@ -265,8 +287,41 @@ class Driver:
         return sources, steps, saved, manual_layout, attachment_sources, source_settings, chapter_source
 
 
+class OcrStandIn:
+    """OCR without the model, as gen_ocr_command.py has it: the app's backend class is given, in place of the network's
+    output, an answer written for every subtitle of the track that is read; everything else of the app's OCR runs.
+    The answers are kept by the track's file name: the native job is run from them (`vsg merge --answers <folder>`)."""
+
+    def __init__(self) -> None:
+        import enchant
+        import gen_ocr_command as stand_in
+        from vsg_core.subtitles import ocr as ocr_package
+        from vsg_core.subtitles.ocr import dictionaries, postprocess, vlm_backends
+        from vsg_core.subtitles.ocr import report as report_mod
+
+        self.answers: dict = {}
+        # (no spell checker: the same on every machine)
+        enchant.dict_exists = lambda tag: False
+        postprocess.ENCHANT_AVAILABLE = report_mod.ENCHANT_AVAILABLE = False
+        rules = WORK / "ocr"
+        shutil.rmtree(rules, ignore_errors=True)
+        shutil.copytree(OCR_FOLDER, rules)
+        dictionaries.get_dictionaries(rules)
+        real = ocr_package.run_ocr_unified
+
+        def read(subtitle_path, lang, runner, tool_paths, settings, **more):
+            answers = stand_in.answers_for(Path(subtitle_path)) or []
+            self.answers[Path(subtitle_path).name] = [{"index": a[0], "spotting": a[1], "text_only": a[2]} for a in answers]
+            vlm_backends.get_vlm_backend = lambda engine: stand_in.SequenceBackend([a[1:] for a in answers])
+            return real(subtitle_path, lang, runner, tool_paths, settings, **more)
+
+        ocr_package.run_ocr_unified = read
+
+
 def settings_with(changed: dict) -> AppSettings:
     settings = AppSettings()
+    settings.fonts_directory = str(FONTS)
+    settings.ocr_run_in_subprocess = False
     settings.temp_root = str(WORK / "temp")
     settings.output_folder = str(WORK / "out")
     settings.logs_folder = str(WORK / "logs")
@@ -278,6 +333,7 @@ def settings_with(changed: dict) -> AppSettings:
 
 def main() -> None:
     driver = Driver()
+    ocr = OcrStandIn()
     real = {step: getattr(orchestrator, step) for step in {STOP_BEFORE, *STOP_EARLY.values()}}
     cases = []
     only = sys.argv[1:]
@@ -292,6 +348,9 @@ def main() -> None:
             setattr(orchestrator, step, Stopper if step == stop_before else its_own)
         lines: list[str] = []
         shutil.rmtree(WORK / "temp", ignore_errors=True)
+        shutil.rmtree(WORK / "logs", ignore_errors=True)
+        (WORK / "logs").mkdir(parents=True)  # (the app's logs folder is there; an OCR report that cannot be written fails the reading)
+        ocr.answers.clear()
         ctx, error, kind = None, None, None
         try:
             if manual_layout is None:
@@ -311,6 +370,7 @@ def main() -> None:
         temp = str(temps[0]) if temps else None
         case = {"name": name, "files": files, "settings": changed, "steps": json.loads(neutral(json.dumps(steps))), "by_hand": by_hand, "has_layout": has_layout,
                 "stop_before": stop_before, "row_edits": {str(row): fields for row, fields in ROW_EDITS.get(name, {}).items()},
+                "ocr_answers": dict(ocr.answers), "logs_folder": sorted(p.name for p in (WORK / "logs").rglob("*")) if (WORK / "logs").exists() else [],
                 "saved_layout": json.loads(neutral(json.dumps(saved))) if saved else None,
                 "manual_layout": json.loads(neutral(json.dumps(manual_layout))) if manual_layout is not None else None,
                 "attachment_sources": attachment_sources, "source_settings": source_settings, "chapter_source": chapter_source,

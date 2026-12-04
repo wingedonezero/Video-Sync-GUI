@@ -24,9 +24,11 @@
 // is the order.
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <numeric>
 
 #include "base/log.h"
@@ -36,13 +38,17 @@
 #include "media/run_tool.h"
 #include "media/track_list.h"
 #include "media/video_properties.h"
+#include "ocr/track.h"
 #include "subtitles/diagnostics.h"
 #include "subtitles/duration_audit.h"
 #include "subtitles/editor.h"
 #include "subtitles/files.h"
+#include "subtitles/font_file.h"
 #include "subtitles/json_form.h"
+#include "subtitles/pgs_timing.h"
 #include "subtitles/style_ops.h"
 #include "subtitles/sync.h"
+#include "subtitles/vobsub_timing.h"
 
 namespace vsg {
 
@@ -123,7 +129,8 @@ const subtitles::FrameGrid *Engine::source1_grid(JobRun &run, const subtitles::F
     return table;
 }
 
-Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optional<double> video_duration_ms) {
+Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optional<double> video_duration_ms,
+                                    std::optional<subtitles::Data> read_by_ocr) {
     const auto failed = [](std::string why) { return fail(Msg::JobStepFailed, std::move(why)); };
     const int64_t id = item.track.id;
     const std::string path = *item.extracted_path;
@@ -131,47 +138,54 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
     const bool ass = kind == ".ass" || kind == ".ssa";
     const std::string &source1 = run.job->sources.front().path;
 
-    // ---- 1: the track read ----
-    say(std::format("[SubtitleData] Loading track {}: {}", id, py::path_name(path)));
-    std::vector<subtitles::RawTimes> written;
-    if (ass) {
-        // the first lines' times as they stand in the file, to see that reading and writing lose nothing
-        written = subtitles::read_raw_ass_timestamps(path, 3);
-        if (!written.empty()) say("[DIAG] Original file first 3 event timestamps:");
-        for (size_t i = 0; i < written.size(); ++i) {
-            say(std::format("[DIAG]   Event {}: start='{}'({}ms) end='{}'({}ms) style='{}'", i, written[i].start,
-                            num(subtitles::parse_ass_time_text(written[i].start)), written[i].end,
-                            num(subtitles::parse_ass_time_text(written[i].end)), written[i].style));
-            if (const int64_t digits = subtitles::timestamp_precision(written[i].start); digits != 2) {
-                say(std::format("[DIAG] WARNING: Non-standard timestamp precision detected! Found {} fractional "
-                                "digits (expected 2 for centiseconds)",
-                                digits));
-                say("[DIAG] This could cause timing loss during load/save cycle!");
+    // ---- 1: the track read, or handed over by OCR ----
+    subtitles::Data data;
+    if (read_by_ocr) {
+        data = std::move(*read_by_ocr);
+        say(std::format("[SubtitleData] Using OCR SubtitleData for track {}", id));
+        say(std::format("[SubtitleData] {} events, OCR metadata preserved", data.events.size()));
+    } else {
+        say(std::format("[SubtitleData] Loading track {}: {}", id, py::path_name(path)));
+        std::vector<subtitles::RawTimes> written;
+        if (ass) {
+            // the first lines' times as they stand in the file, to see that reading and writing lose nothing
+            written = subtitles::read_raw_ass_timestamps(path, 3);
+            if (!written.empty()) say("[DIAG] Original file first 3 event timestamps:");
+            for (size_t i = 0; i < written.size(); ++i) {
+                say(std::format("[DIAG]   Event {}: start='{}'({}ms) end='{}'({}ms) style='{}'", i, written[i].start,
+                                num(subtitles::parse_ass_time_text(written[i].start)), written[i].end,
+                                num(subtitles::parse_ass_time_text(written[i].end)), written[i].style));
+                if (const int64_t digits = subtitles::timestamp_precision(written[i].start); digits != 2) {
+                    say(std::format("[DIAG] WARNING: Non-standard timestamp precision detected! Found {} fractional "
+                                    "digits (expected 2 for centiseconds)",
+                                    digits));
+                    say("[DIAG] This could cause timing loss during load/save cycle!");
+                }
             }
         }
-    }
-    auto read = subtitles::read_file(path);
-    if (!read) {
-        say("[SubtitleData] ERROR: Failed to load: " + read.error().text);
-        return failed(read.error().text);
-    }
-    subtitles::Data data = std::move(*read);
-    say(std::format("[SubtitleData] Loaded {} events, {} styles", data.events.size(), data.styles.size()));
-    if (!written.empty() && !data.events.empty()) {
-        say("[DIAG] Parsed SubtitleData first 3 event timestamps:");
-        for (size_t i = 0; i < std::min<size_t>(3, data.events.size()); ++i)
-            say(std::format("[DIAG]   Event {}: start={}ms end={}ms style='{}'", i, num(data.events[i].start_ms),
-                            num(data.events[i].end_ms), data.events[i].style));
-        for (size_t i = 0; i < std::min(written.size(), std::min<size_t>(3, data.events.size())); ++i) {
-            const double raw_start = subtitles::parse_ass_time_text(written[i].start);
-            const double raw_end = subtitles::parse_ass_time_text(written[i].end);
-            if (std::abs(raw_start - data.events[i].start_ms) <= 0.001 &&
-                std::abs(raw_end - data.events[i].end_ms) <= 0.001)
-                continue;
-            say(std::format("[DIAG] WARNING: Timestamp mismatch at event {}!", i));
-            say(std::format("[DIAG]   Raw: start={}ms, end={}ms", num(raw_start), num(raw_end)));
-            say(std::format("[DIAG]   Parsed: start={}ms, end={}ms", num(data.events[i].start_ms),
-                            num(data.events[i].end_ms)));
+        auto read = subtitles::read_file(path);
+        if (!read) {
+            say("[SubtitleData] ERROR: Failed to load: " + read.error().text);
+            return failed(read.error().text);
+        }
+        data = std::move(*read);
+        say(std::format("[SubtitleData] Loaded {} events, {} styles", data.events.size(), data.styles.size()));
+        if (!written.empty() && !data.events.empty()) {
+            say("[DIAG] Parsed SubtitleData first 3 event timestamps:");
+            for (size_t i = 0; i < std::min<size_t>(3, data.events.size()); ++i)
+                say(std::format("[DIAG]   Event {}: start={}ms end={}ms style='{}'", i, num(data.events[i].start_ms),
+                                num(data.events[i].end_ms), data.events[i].style));
+            for (size_t i = 0; i < std::min(written.size(), std::min<size_t>(3, data.events.size())); ++i) {
+                const double raw_start = subtitles::parse_ass_time_text(written[i].start);
+                const double raw_end = subtitles::parse_ass_time_text(written[i].end);
+                if (std::abs(raw_start - data.events[i].start_ms) <= 0.001 &&
+                    std::abs(raw_end - data.events[i].end_ms) <= 0.001)
+                    continue;
+                say(std::format("[DIAG] WARNING: Timestamp mismatch at event {}!", i));
+                say(std::format("[DIAG]   Raw: start={}ms, end={}ms", num(raw_start), num(raw_end)));
+                say(std::format("[DIAG]   Parsed: start={}ms, end={}ms", num(data.events[i].start_ms),
+                                num(data.events[i].end_ms)));
+            }
         }
     }
 
@@ -458,6 +472,14 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
     else
         say("[SubtitleData] WARNING: Could not save JSON: " + saved.error().text);
 
+    if (item.perform_ocr && settings_.get_bool("ocr.debug_output") && !run.ocr_debug_dirs[id].empty()) {
+        const std::string copy = py::path_join(run.ocr_debug_dirs[id], "subtitle_data.json");
+        if (const auto saved = subtitles::save_json(data, copy); saved)
+            say("[SubtitleData] OCR debug JSON saved: " + copy);
+        else
+            say("[SubtitleData] WARNING: Could not save OCR debug JSON: " + saved.error().text);
+    }
+
     // ---- 7: the file written, the one place where times are rounded ----
     const std::string output = py::path_with_suffix(path, output_format);
     const std::string rounding = settings_.get_text("subtitle.rounding");
@@ -639,6 +661,249 @@ void Engine::video_verified_pass(JobRun &run) {
     say(rule + "\n");
 }
 
+std::optional<subtitles::Data> Engine::ocr_row(JobRun &run, mux::PlanItem &item, std::vector<mux::PlanItem> &kept) {
+    // (subtitles/ocr/wrapper.process_ocr_with_preservation)
+    const std::string path = *item.extracted_path;
+    const std::string input = ending(path) == ".sup" ? path : py::path_with_suffix(path, ".idx");
+    Ocr work;
+    work.input = input;
+    work.language = item.track.lang;
+    work.logs_folder = where().logs; // (the report, and the debug folder when that is set, go to the app's logs)
+    if (!merge_ocr_answers_.empty())
+        work.answers_in = py::path_join(merge_ocr_answers_, py::path_name(input) + ".answers.json");
+    const auto began = std::chrono::steady_clock::now();
+    OcrRun how;
+    Result<ocr::TrackOutcome> outcome = ocr_track(work, false, how);
+    if (cancel_.load()) return std::nullopt;
+    if (!outcome) {
+        log_line({LogLevel::Error, outcome.error().code, {}, outcome.error().text, false});
+        log_msg(Msg::OcrTrackFailed, LogLevel::Error, "[OCR] ERROR: OCR failed for track {}", item.track.id);
+        say("[OCR] Keeping original image-based subtitle");
+        item.perform_ocr = false;
+        return std::nullopt;
+    }
+    ocr_said(*outcome, std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
+    run.ocr_debug_dirs[item.track.id] = outcome->debug_dir;
+
+    // the image track itself is kept beside the text, as "Original"
+    mux::PlanItem original = item;
+    original.is_preserved = true;
+    original.track.name = item.track.name.empty() ? "Original" : item.track.name + " (Original)";
+    kept.push_back(std::move(original));
+
+    item.extracted_path = py::path_with_suffix(path, ".ass");
+    item.track.codec_id = "S_TEXT/ASS";
+
+    // The user's default OCR font: the styles are named with it already; here its file is put among the row's
+    // font replacements, the one way a font of the fonts folder gets attached. A replacement the style editor
+    // made for a style stands.
+    const std::string font = py::strip(settings_.get_text("ocr.font_name"));
+    if (font.empty()) return std::move(outcome->track);
+    const std::optional<std::string> file = subtitles::find_font_file(font, where().fonts);
+    if (!file) {
+        log_msg(Msg::JobRowLeftOut, LogLevel::Warning,
+                "[OCR] WARNING: Default OCR font '{}' not found in the fonts folder; output names it but cannot "
+                "attach it.",
+                font);
+        return std::move(outcome->track);
+    }
+    std::vector<subtitles::FontReplacement> existing;
+    if (set(item.font_replacements))
+        if (auto parsed = subtitles::font_replacements_of(item.font_replacements)) existing = std::move(*parsed);
+    std::vector<subtitles::FontReplacement> merged;
+    std::string applied;
+    for (const char *style : {"Default", "Top"}) {
+        const auto own = std::find_if(existing.begin(), existing.end(),
+                                      [&](const subtitles::FontReplacement &one) { return one.style == style; });
+        if (own != existing.end()) {
+            merged.push_back(*own);
+            continue;
+        }
+        merged.push_back({style, font, font, *file});
+        applied += (applied.empty() ? "" : ", ") + std::string(style);
+    }
+    for (const subtitles::FontReplacement &one : existing)
+        if (one.style != "Default" && one.style != "Top") merged.push_back(one);
+    item.font_replacements = subtitles::font_replacements_json(merged);
+    if (!applied.empty())
+        say(std::format("[OCR] Default font '{}' -> {} (attaching {})", font, applied, py::path_name(*file)));
+    else
+        say(std::format("[OCR] Default font '{}' overridden in Style Editor for all styles; not applied.", font));
+    return std::move(outcome->track);
+}
+
+void Engine::image_track(JobRun &run, mux::PlanItem &item, bool pgs) {
+    // (subtitles_step._shift_pgs_track, _shift_vobsub_track, _resolve_bitmap_delay, _lookup_frame_mapping)
+    const std::string &source1 = run.job->sources.front().path;
+    const std::string label = std::format("{} / track {} / {} / {}", item.track.source, item.track.id,
+                                          pgs ? "PGS" : "VobSub", item.track.lang.empty() ? "und" : item.track.lang);
+    const std::string path = *item.extracted_path;
+    const std::string idx_path = py::path_with_suffix(path, ".idx");
+    std::error_code ec;
+    if (!pgs && !fs::exists(idx_path, ec)) {
+        say(std::format("[BitmapShifter] {}: companion .idx not found at {} — falling back to mkvmerge --sync", label,
+                        idx_path));
+        return;
+    }
+
+    // ---- the delay, and where it comes from ----
+    const std::optional<std::string> source_key =
+        item.track.source == "External" ? item.sync_to : std::optional(item.track.source);
+    double delay_ms = 0.0;
+    std::string kind = "zero";
+    const JobRun::VideoVerified *verified = nullptr;
+    if (source_key && *source_key != "Source 1") {
+        if (const auto found = run.video_verified.find(*source_key); found != run.video_verified.end()) {
+            verified = &found->second;
+            delay_ms = verified->corrected_delay_ms;
+            kind = verified->fallback ? "vv-correlation-fallback" : "vv-frame";
+        } else if (const auto raw = run.analysis.raw_delays.find(*source_key); raw != run.analysis.raw_delays.end()) {
+            delay_ms = raw->second;
+            kind = "correlation";
+        } else if (const auto whole = run.analysis.delays.find(*source_key); whole != run.analysis.delays.end()) {
+            delay_ms = static_cast<double>(whole->second.value);
+            kind = "correlation";
+        }
+    }
+
+    // ---- Source 1's video (looked at once in a job), and where the track's times belong on its frames ----
+    if (!run.source1_properties) {
+        run.source1_properties = media::detect_video_properties(source1, tool_path("ffprobe", true), mediainfo_path(),
+                                                                tool_log_options(), &cancel_);
+        if (cancel_.load()) return;
+    }
+    const std::optional<double> video_duration_ms =
+        run.source1_properties->duration_ms > 0 ? std::optional(run.source1_properties->duration_ms) : std::nullopt;
+    run.source1_clock.reset();
+    if (const auto rate = media::frame_clock_rate(*run.source1_properties))
+        run.source1_clock.emplace(rate->first, rate->second);
+    const subtitles::FrameClock *clock = run.source1_clock ? &*run.source1_clock : nullptr;
+    const subtitles::FrameGrid *grid = source1_grid(run, clock);
+    if (cancel_.load()) return;
+    std::optional<subtitles::FrameMapping> mapping;
+    if (grid) {
+        subtitles::FrameMapping found;
+        found.source = found.target = grid;
+        if (clock) found.fps = Rational(clock->num(), clock->den());
+        found.whole_frame_delay = kind == "vv-frame";
+        // a frame match that both videos' real frame times bear out gives the exact offset in frames
+        const auto *target = dynamic_cast<const subtitles::FrameTable *>(grid);
+        if (target && verified && !verified->fallback && run.analysis.raw_global_shift_ms == 0.0 &&
+            verified->details.reason == "sliding-matched") {
+            std::string source_video;
+            for (const jobs::Source &source : run.job->sources)
+                if (source.name == *source_key) source_video = source.path;
+            const subtitles::FrameTable *source = source_video.empty() ? nullptr : job_frame_table(run, source_video);
+            if (cancel_.load()) return;
+            if (source) {
+                std::vector<std::string> lines;
+                const auto matched =
+                    subtitles::matched_frame_range(*source, *target, verified->details, false, false, lines);
+                say_all(lines);
+                if (matched) {
+                    found.source = source;
+                    found.frame_offset = matched->frames;
+                    found.whole_frame_delay = false;
+                }
+            }
+        }
+        mapping = found;
+    }
+    const bool audit = mapping && settings_.get_bool("subtitle.bitmap_frame_alignment_audit");
+    say(std::format("[BitmapShifter] {}: delay = {:+.3f} ms ({}), frame_audit = {} {}", label, delay_ms, kind,
+                    audit ? "True" : "False",
+                    mapping ? std::format("(Source 1 grid: {})", mapping->target->label())
+                            : std::string("(no Source 1 frame grid - plain rounding)")));
+
+    JobRun::BitmapAudit result;
+    result.track_label = label;
+    result.format_tag = pgs ? "PGS" : "VobSub";
+    result.delay_source_kind = kind;
+    result.requested_delay_ms = delay_ms;
+    if (mapping) result.target_fps = 1000.0 / mapping->target->frame_duration_ms();
+    result.frame_alignment_audit_enabled = audit;
+    const auto bytes_of = [](const std::string &file) -> std::optional<std::vector<uint8_t>> {
+        std::ifstream in(file, std::ios::binary);
+        if (!in) return std::nullopt;
+        return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+    const auto write = [](const std::string &file, std::span<const uint8_t> bytes) {
+        std::ofstream out(file, std::ios::binary);
+        out.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        return static_cast<bool>(out.flush());
+    };
+    const std::string folder = fs::path(path).parent_path().string();
+    std::vector<std::string> lines;
+    std::vector<subtitles::BitmapEvent> events;
+    std::string out_path, done;
+    if (pgs) {
+        const auto raw = bytes_of(path);
+        auto shifted = raw ? subtitles::shift_pgs(*raw, delay_ms, mapping ? &*mapping : nullptr, audit, true, &lines)
+                           : Result<subtitles::PgsShift>(fail(Msg::FileUnreadable, path + " cannot be read"));
+        out_path = py::path_join(folder, "bitmap_shifted_" + py::path_name(path));
+        say_all(lines);
+        if (!shifted || !write(out_path, shifted->data)) {
+            say(std::format("[BitmapShifter] {}: shift failed ({}) — falling back to mkvmerge --sync", label,
+                            shifted ? "the file could not be written" : shifted.error().text));
+            return;
+        }
+        const subtitles::PgsSegments after = subtitles::walk_pgs_segments(shifted->data);
+        for (const subtitles::PgsDisplayEvent &event : subtitles::extract_pgs_events(after.segments, shifted->data))
+            events.push_back({static_cast<double>(event.start_pts_ticks) / subtitles::kPgsTicksPerMs,
+                              event.end_pts_ticks
+                                  ? std::optional(static_cast<double>(*event.end_pts_ticks) / subtitles::kPgsTicksPerMs)
+                                  : std::nullopt,
+                              std::format("pcs#{}", event.start_segment_index)});
+        result.applied_delay_ms = shifted->applied_delay_ms;
+        result.tier1 = subtitles::tier1_sanity(events, video_duration_ms, shifted->events_dropped);
+        result.tier2 = shifted->tier2;
+        done = std::format("shifted {} segment(s), dropped {} event(s)", shifted->segments_shifted,
+                           shifted->events_dropped);
+    } else {
+        // only the .idx is written anew; the .sub goes along unchanged (mkvmerge takes the pictures' times from
+        // the index)
+        const auto idx = bytes_of(idx_path);
+        const auto sub = bytes_of(path);
+        if (!idx) {
+            say(std::format("[BitmapShifter] {}: shift failed ({} cannot be read) — falling back to mkvmerge --sync",
+                            label, idx_path));
+            return;
+        }
+        const std::string idx_text(idx->begin(), idx->end()); // (bytes as they are: Python reads it as latin-1)
+        const subtitles::VobSubShift shifted = subtitles::shift_vobsub(
+            idx_text, mapping && sub ? std::optional<std::span<const uint8_t>>(*sub) : std::nullopt, delay_ms,
+            mapping ? &*mapping : nullptr, audit, true, &lines);
+        say_all(lines);
+        const std::string stem = fs::path(path).stem().string();
+        const std::string out_idx = py::path_join(folder, "bitmap_shifted_" + stem + ".idx");
+        out_path = py::path_join(folder, "bitmap_shifted_" + stem + ".sub");
+        const std::span<const uint8_t> new_idx(reinterpret_cast<const uint8_t *>(shifted.idx_text.data()),
+                                               shifted.idx_text.size());
+        if (!sub || !write(out_idx, new_idx) || !write(out_path, *sub)) {
+            say(std::format("[BitmapShifter] {}: write failed ({}) — falling back to mkvmerge --sync", label,
+                            sub ? "the files could not be written" : path + " cannot be read"));
+            return;
+        }
+        const std::vector<subtitles::IdxTimestamp> entries = subtitles::parse_idx_timestamps(shifted.idx_text);
+        const subtitles::IdxEndTimes ends =
+            subtitles::infer_idx_end_times(entries, std::optional<std::span<const uint8_t>>(*sub));
+        for (size_t i = 0; i < entries.size(); ++i)
+            events.push_back(
+                {static_cast<double>(entries[i].timestamp_ms),
+                 i < ends.end_ms.size() ? std::optional(static_cast<double>(ends.end_ms[i])) : std::nullopt,
+                 std::format("idx#{}", entries[i].index)});
+        result.applied_delay_ms = shifted.applied_delay_ms;
+        result.tier1 = subtitles::tier1_sanity(events, video_duration_ms, shifted.entries_dropped);
+        result.tier2 = shifted.tier2;
+        done =
+            std::format("shifted {} entry(s), dropped {} entry(s)", shifted.entries_shifted, shifted.entries_dropped);
+    }
+    run.bitmap_audits[std::format("{}_t{}", item.track.source, item.track.id)] = std::move(result);
+    item.extracted_path = out_path;
+    item.frame_adjusted = true; // (the delay is in the track: mkvmerge is told none)
+    say(std::format("[BitmapShifter] {}: ✓ {}", label, done));
+}
+
 Engine::StepEnd Engine::subtitle_step(JobRun &run) {
     const std::string &source1 = run.job->sources.front().path;
     const bool any = std::any_of(run.items.begin(), run.items.end(), [](const mux::PlanItem &item) {
@@ -660,8 +925,15 @@ Engine::StepEnd Engine::subtitle_step(JobRun &run) {
         if (run.source1_properties->duration_ms > 0) video_duration_ms = run.source1_properties->duration_ms;
     }
 
+    std::vector<mux::PlanItem> kept; // the image tracks kept beside their OCR'd text: added at the end
     for (mux::PlanItem &item : run.items) {
         if (item.track.type != mux::TrackType::Subtitles) continue;
+        std::optional<subtitles::Data> read_by_ocr;
+        if (item.perform_ocr && item.extracted_path) {
+            read_by_ocr = ocr_row(run, item, kept);
+            if (cancel_.load()) return StepEnd{Status::Cancelled, false, Msg::JobStopped, {}};
+            if (!read_by_ocr) continue; // (the reading failed: the image track stays, moved by mkvmerge)
+        }
         if (subtitle_row_passed_on(item)) {
             say(std::format("[Subtitles] Track {}: BYPASS mode - passing through unchanged for mkvmerge --sync",
                             item.track.id));
@@ -670,19 +942,23 @@ Engine::StepEnd Engine::subtitle_step(JobRun &run) {
         }
         if (!item.extracted_path) continue;
         const std::string kind = ending(*item.extracted_path);
-        if (kind == ".ass" || kind == ".ssa" || kind == ".srt" || kind == ".vtt") {
-            const auto done = subtitle_track(run, item, video_duration_ms);
+        if (kind == ".ass" || kind == ".ssa" || kind == ".srt" || kind == ".vtt" || read_by_ocr) {
+            const auto done = subtitle_track(run, item, video_duration_ms, std::move(read_by_ocr));
             if (cancel_.load()) return StepEnd{Status::Cancelled, false, Msg::JobStopped, {}};
             if (!done) {
                 say(std::format("[Subtitles] ERROR processing track {}: {}", item.track.id, done.error().text));
                 return StepEnd{Status::Failed, false, Msg::JobStepFailed, done.error().text};
             }
-        } else if (kind != ".sup" && kind != ".sub") {
-            // (an image track is moved in the app, or read by OCR: part J6; a job that asks for it is not started)
+        } else if (kind == ".sup" || kind == ".sub") {
+            // an image track's delay is put into the track itself, in the app
+            image_track(run, item, kind == ".sup");
+            if (cancel_.load()) return StepEnd{Status::Cancelled, false, Msg::JobStopped, {}};
+        } else {
             say(std::format("[Subtitles] Track {}: Bitmap format {} - using mkvmerge --sync for delay", item.track.id,
                             kind));
         }
     }
+    run.items.insert(run.items.end(), std::make_move_iterator(kept.begin()), std::make_move_iterator(kept.end()));
 
     // ---- the check (StepValidator.validate_subtitles): a row converted to ASS is ASS; every row has its file ----
     std::string errors;

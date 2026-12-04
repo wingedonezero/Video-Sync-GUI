@@ -1388,6 +1388,15 @@ Result<ocr::TrackOutcome> Engine::ocr_track(const Ocr &work, bool no_files, OcrR
     return std::move(*outcome);
 }
 
+void Engine::ocr_said(const ocr::TrackOutcome &outcome, double took) {
+    log_text(LogLevel::Info, "[OCR] Successfully processed {} subtitles in {:.1f}s", outcome.subtitle_count, took);
+    if (outcome.report_path.empty()) return;
+    log_text(LogLevel::Info, "[OCR] Average confidence: {:.1f}%", py::round_digits(outcome.average_confidence, 2));
+    if (outcome.total_fixes > 0) log_text(LogLevel::Info, "[OCR] Fixes applied: {} total", outcome.total_fixes);
+    if (outcome.unknown_words > 0) log_text(LogLevel::Info, "[OCR] Unknown words: {} unique", outcome.unknown_words);
+    log_text(LogLevel::Info, "[OCR] Report saved: {}", py::path_name(outcome.report_path));
+}
+
 Status Engine::ocr(const Ocr &work) {
     begin();
     const auto failed = [&](const Error &error) {
@@ -1413,14 +1422,7 @@ Status Engine::ocr(const Ocr &work) {
             return failed(written.error());
 
     const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
-    log_text(LogLevel::Info, "[OCR] Successfully processed {} subtitles in {:.1f}s", outcome->subtitle_count, took);
-    if (!outcome->report_path.empty()) {
-        log_text(LogLevel::Info, "[OCR] Average confidence: {:.1f}%", py::round_digits(outcome->average_confidence, 2));
-        if (outcome->total_fixes > 0) log_text(LogLevel::Info, "[OCR] Fixes applied: {} total", outcome->total_fixes);
-        if (outcome->unknown_words > 0)
-            log_text(LogLevel::Info, "[OCR] Unknown words: {} unique", outcome->unknown_words);
-        log_text(LogLevel::Info, "[OCR] Report saved: {}", py::path_name(outcome->report_path));
-    }
+    ocr_said(*outcome, took);
 
     EventOcr event;
     event.input = run.input;

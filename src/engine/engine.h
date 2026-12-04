@@ -101,9 +101,12 @@ class Engine {
     // left can be looked at; empty: the whole job.
     // skip_unconfigured: a job that was never set up is passed over (the
     // queue window's way); else it fails.
+    // ocr_answers: a folder of what the OCR model said of each image track ("<track file name>.answers.json",
+    // as `ocr --answers-out` writes it), read instead of asking the model (for the tests).
     Status merge(const std::vector<QueueEntry> &queue, const std::string &stop_after = {},
-                 bool skip_unconfigured = false);
-    Status merge_sources(const std::vector<std::string> &paths, const std::string &stop_after = {});
+                 bool skip_unconfigured = false, const std::string &ocr_answers = {});
+    Status merge_sources(const std::vector<std::string> &paths, const std::string &stop_after = {},
+                         const std::string &ocr_answers = {});
     // The same for the jobs the sources give (jobs/discover.h): one job, or a folder's as a batch.
     Status analyze_sources(const std::vector<std::string> &paths);
     // ---- a job's set-up and its layout (jobs/setup.h, jobs/layout.h) ----
@@ -414,6 +417,11 @@ class Engine {
         bool replayed = false;
     };
     Result<ocr::TrackOutcome> ocr_track(const Ocr &work, bool no_files, OcrRun &run);
+    // the lines a finished OCR run ends with (how many subtitles, the report's short form)
+    void ocr_said(const ocr::TrackOutcome &outcome, double took);
+    // a merge's OCR rows are read from answers kept in this folder ("<track file name>.answers.json") instead
+    // of by the model: for the tests
+    std::string merge_ocr_answers_;
     Status edit_ready(EditTrack work);
     Result<EditTrack> edit_work_of(const jobs::Setup &setup, size_t row, const std::string &folder);
     // a track's styles, the track taken out of its file for it (jobs::TrackStylesProbe)
@@ -494,9 +502,15 @@ class Engine {
     // the frame audit of a track whose lines were moved onto Source 1's frames
     void frame_audit(JobRun &run, const subtitles::Data &data, const subtitles::FrameGrid *grid, double offset_ms,
                      const std::string &job_name);
-    Result<void> subtitle_track(JobRun &run, mux::PlanItem &item, std::optional<double> video_duration_ms);
+    Result<void> subtitle_track(JobRun &run, mux::PlanItem &item, std::optional<double> video_duration_ms,
+                                std::optional<subtitles::Data> read_by_ocr = std::nullopt);
     bool subtitle_row_passed_on(const mux::PlanItem &item) const;
     const subtitles::FrameGrid *source1_grid(JobRun &run, const subtitles::FrameClock *clock);
+    // an image track read by OCR (the original kept beside the text, the default OCR font put in); nothing when
+    // the reading failed (the image track then stays as it is)
+    std::optional<subtitles::Data> ocr_row(JobRun &run, mux::PlanItem &item, std::vector<mux::PlanItem> &kept);
+    // an image track (PGS, VobSub) moved by its delay in the app, and its audit
+    void image_track(JobRun &run, mux::PlanItem &item, bool pgs);
     // merge.cpp: the fonts of the sources chosen for it taken out; the plan made mkvmerge's options, with the
     // check that every file they name is there; mkvmerge run and the output put in its place
     StepEnd attachments_step(JobRun &run);

@@ -24,7 +24,7 @@ Three sources of one programme, as a job has them:
            (taken from an AVI, the one kind of MPEG-4 part 2 track mkvextract can write again), the sound, an ASS
            and a SubRip track
   p2.mkv   those pictures six frames later (250 ms at 24 frames a second) with the sound 250 ms later: pictures
-           and sound agree; an ASS track
+           and sound agree; an ASS track, a Blu-ray image track and a DVD one
   p2_frame.mkv  the pictures seven frames later with the same sound: the pictures say one frame more than the sound
   s2_damaged.mkv  s2.mkv with one byte of its FLAC track changed (the track
            does not decode any more) and one of its AC-3 track (a frame
@@ -194,8 +194,9 @@ def build(folder: Path, ffmpeg: Path, mkvmerge: str = "mkvmerge") -> None:
             "-c:v", "mpeg4", "-q:v", "4", "-an", parts / f"{name}.avi")
     run(mkvmerge, "-q", "-o", folder / "p1.mkv", parts / "film.avi", "--language", "0:jpn", sounds / "one.wav", "--language", "0:eng", texts / "full.ass",
         "--language", "0:fre", texts / "plain.srt")
-    run(mkvmerge, "-q", "-o", folder / "p2.mkv", parts / "film_6_later.avi", "--language", "0:eng", later, "--language", "0:eng", texts / "full.ass")
-    run(mkvmerge, "-q", "-o", folder / "p2_frame.mkv", parts / "film_7_later.avi", "--language", "0:eng", later, "--language", "0:eng", texts / "full.ass")
+    for name, film in (("p2.mkv", "film_6_later.avi"), ("p2_frame.mkv", "film_7_later.avi")):
+        run(mkvmerge, "-q", "-o", folder / name, parts / film, "--language", "0:eng", later, "--language", "0:eng", texts / "full.ass",
+            "--language", "0:jpn", parts / "pgs_plain.sup", "--language", "0:eng", parts / "vob_text.idx")
     # one byte inside the FLAC track changed (found by what stands around it in the FLAC file)
     flac, whole = (parts / "later.flac").read_bytes(), bytearray((folder / "s2.mkv").read_bytes())
     around = flac[len(flac) // 2:len(flac) // 2 + 24]

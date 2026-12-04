@@ -15,7 +15,8 @@ the reference ran it (`vsg merge --stop-after <step>`). The native run must
 
 What is set aside in the comparison (as for the analysis, tests/test_gpu_analyze.py): the lines that run a program,
 the "[Tools]", "[Audit]" and "[Cleanup]" lines, the time of day, how long the windows and the frame matcher took, the line saying the
-correlation runs in a process of its own; a signs track's copy, which the Python job names with an object's
+correlation runs in a process of its own; what an OCR run says as it goes and of the lists it loaded (without_ocr_notes);
+a signs track's copy, which the Python job names with an object's
 address and the native job with a count; a video's frame index (its name holds the file's time); and the serial
 number of an Ogg file, which mkvextract draws anew at every run (job_media.file_sum).
 
@@ -26,6 +27,7 @@ skipped without them.
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -54,7 +56,8 @@ SETTINGS = {"sync_mode": "analysis.sync_mode", "apply_dialog_norm_gain": "mux.ap
             "subtitle_rounding": "subtitle.rounding", "subtitle_clamp_to_video_end": "subtitle.clamp_to_video_end",
             "subtitle_sync_mode": "subtitle.sync_mode", "video_verified_backend": "video_verified.backend",
             # (the pictures are always described by the GPU worker here: there is nothing to set)
-            "video_verified_run_in_subprocess": None}
+            "video_verified_run_in_subprocess": None, "ocr_font_name": "ocr.font_name", "ocr_debug_output": "ocr.debug_output"}
+OCR_FOLDER, FONTS = ROOT / "tests" / "data" / "ocr_fixups" / "rules", ROOT / "tests" / "data" / "fonts" / "find"
 NO_LAYOUT, STEP_FAILED, ROW_LEFT_OUT = 565, 566, 568
 FLAC_KEPT, CUT_KEPT, ROUTE_CAVEAT = 607, 608, 609
 ROW_FIELDS = ("source", "id", "type", "is_default", "is_forced_display", "apply_track_name", "perform_ocr", "convert_to_ass", "convert_to_flac", "rescale",
@@ -71,8 +74,14 @@ def media(tmp_path_factory) -> Path:
 def vsg(work: Path, *args: str, settings: dict | None = None) -> tuple[int, list[dict]]:
     sets = [a for name, value in (settings or {}).items() if SETTINGS[name]
             for a in ("--set", f"{SETTINGS[name]}={str(value).lower() if isinstance(value, bool) else value}")]
+    # OCR as the reference ran it: its rules and word lists (a copy: a run may add to them), no spell checker (the
+    # same on every machine), the fonts folder the default OCR font is looked for in
+    rules = work / "ocr_rules"
+    if not rules.exists():
+        shutil.copytree(OCR_FOLDER, rules)
+    ocr = ["--set", f"ocr.config_dir={rules}", "--set", "ocr.spell_checker=false", "--set", f"fonts.directory={FONTS}"]
     done = subprocess.run([str(VSG), "--json", "--config", str(work / "vsg.toml"), "--set", f"paths.output_folder={work / 'out'}",
-                           "--set", f"paths.temp_root={work / 'temp'}", *sets, *args], capture_output=True, text=True, timeout=900,
+                           "--set", f"paths.temp_root={work / 'temp'}", *ocr, *sets, *args], capture_output=True, text=True, timeout=900,
                           env={**os.environ, "HIP_VISIBLE_DEVICES": os.environ.get("HIP_VISIBLE_DEVICES", "0")})
     return done.returncode, [json.loads(line) for line in done.stdout.split("\n") if line.strip()]
 
@@ -80,7 +89,11 @@ def vsg(work: Path, *args: str, settings: dict | None = None) -> tuple[int, list
 def neutral(text: str, media: Path, temp: str | None) -> str:
     if temp:
         text = text.replace(temp, "{TEMP}")
-    return re.sub(r"0x[0-9a-f]{6,}", "0xN", re.sub(r"_generated_\w+\.", "_generated_N.", text.replace(str(media), "{MEDIA}")))
+    text = re.sub(r"0x[0-9a-f]{6,}", "0xN", re.sub(r"_generated_\w+\.", "_generated_N.", text.replace(str(media), "{MEDIA}")))
+    # (an OCR report and an OCR debug folder carry the time of day in their names, and lie in the logs folder: the
+    # reference's and this run's)
+    text = re.sub(r"(_ocr_(?:report|debug)_)\d{8}_\d{6}", r"\1STAMP", text)
+    return re.sub(r"(?:\{WORK\}/logs|/\S*/logs)(/\S*_ocr_debug_STAMP)", r"{LOGS}\1", text)
 
 
 def lines_of(messages: list[str]) -> list[str]:
@@ -95,6 +108,12 @@ def lines_of(messages: list[str]) -> list[str]:
             # (how long the frame matcher's passes took)
             if line.startswith("[SlidingVerified]"):
                 line = re.sub(r"(load time: |Total time: |\()[0-9]+\.[0-9]+s( \([0-9.]+s/position\))?", r"\1Ns", line)
+            # (how long an OCR run took; and what the run says as it goes, "... (18%)": the model's own business,
+            # which a run from kept answers has none of)
+            if line.startswith("[OCR] "):
+                if re.search(r"\(\d+%\)$", line):
+                    continue
+                line = re.sub(r"subtitles in [0-9.]+s$", "subtitles in Ns", line)
             out.append(line)
     return out
 
@@ -128,13 +147,40 @@ def set_up(case: dict, media: Path, work: Path) -> list[str]:
     return sources
 
 
+def without_ocr_notes(lines: list[str]) -> list[str]:
+    """The native job's lines without what its OCR run says of its own doings: that it reads from kept answers, the
+    word lists and rules it loaded and which of them it left out, a font it did not find. (The Python app writes
+    those to its application log, not into the job's.)"""
+    out, reading = [], False
+    for line in lines:
+        if line.startswith("[OCR] Language: "):
+            reading = True
+        elif reading and line.startswith(("[OCR] Successfully processed", "[OCR] ERROR")):
+            reading = False
+        elif reading:
+            continue
+        out.append(line)
+    return out
+
+
+def answers_of(case: dict, work: Path) -> list[str]:
+    """What the reference's OCR stand-in answered for each image track, as files a merge reads in the model's place."""
+    if not case.get("ocr_answers"):
+        return []
+    folder = work / "answers"
+    folder.mkdir(exist_ok=True)
+    for track, answers in case["ocr_answers"].items():
+        (folder / f"{track}.answers.json").write_text(json.dumps({"answers": answers}), encoding="utf-8")
+    return ["--answers", str(folder)]
+
+
 def gpu_if_needed(case: dict):
     return pytest.param(case, id=case["name"].replace(" ", "_"), marks=[needs_gpu] if len(case["files"]) > 1 and case["has_layout"] else [])
 
 
 def test_the_reference_is_whole():
-    assert len(CASES) == 41 and REFERENCE["stop_before"] == "ChaptersStep"
-    assert {c["name"]: c["stop_before"] for c in CASES if c["stop_before"] != "ChaptersStep"} == {"two sources": "SubtitlesStep"}
+    assert len(CASES) == 50 and REFERENCE["stop_before"] == "ChaptersStep"
+    assert all(c["stop_before"] == "ChaptersStep" for c in CASES)
     ended = {c["name"]: c["error"] for c in CASES if c["error"]}
     assert ended == {"a track its file has not": "Extraction incomplete: Expected 3 tracks, got 2. Some tracks may have failed to extract.",
                      "no layout": "Manual layout required for merge.",
@@ -149,7 +195,16 @@ def test_the_reference_is_whole():
     assert any(item["container_delay_ms"] for c in CASES for item in c.get("items", [])) and any(c.get("delays", {}).get("global_shift_ms") for c in CASES)
     # the audio step: every way a track goes, every kind of cut, both ends, every list
     results = [r for c in CASES for r in c.get("audio", {}).get("results", [])]
-    assert len(results) == 89
+    assert len(results) == 94
+    # image subtitle tracks: read by OCR (the original kept beside the text, the user's font put in, a font no one
+    # has), and moved in the app (by the sound's delay, by whole frames, on Source 1's own frames)
+    items = [item for c in CASES for item in c.get("items", [])]
+    assert sum(1 for item in items if item["is_preserved"]) >= 5 and all(item["name"] == "Original" for item in items if item["is_preserved"])
+    assert any(item["font_replacements"] and item["perform_ocr"] for item in items)
+    for part in ("[OCR] Default font 'Find Alpha' -> Default, Top (attaching alpha.ttf)", "[OCR] WARNING: Default OCR font 'Nobody' not found",
+                 "[SubtitleData] OCR debug JSON saved: ", "(vv-frame), frame_audit = True", "(correlation), frame_audit = False", "(zero), frame_audit = True",
+                 "(vv-correlation-fallback)", "[PGSTiming] frame audit", "[VobSubTiming] frame audit"):
+        assert any(part in line for c in CASES for line in c["log"]), part
     # video-verified sync: pictures matched (to the frame, and a frame off the sound), and pictures left alone
     said = [line for c in CASES for line in c["log"]]
     for part in ("[VideoVerified] ✓ Source 2 → Source 1: -291.667ms (audio: -250.000ms, delta: -41.667ms)", "skipping frame matching, using audio correlation",
@@ -174,15 +229,15 @@ def test_the_reference_is_whole():
 def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
     sources = set_up(case, media, tmp_path)
     step = STEPS[case["stop_before"]]
-    code, events = vsg(tmp_path, "--stop-after", step, "merge", *sources, settings=case["settings"])
+    code, events = vsg(tmp_path, *answers_of(case, tmp_path), "--stop-after", step, "merge", *sources, settings=case["settings"])
     done = next(e for e in events if e["event"] == "job_finished")
     plans = [e for e in events if e["event"] == "job_plan"]
     temp = plans[0]["work_folder"] if plans else None
     # the lines: the Python job's, to where the reference stopped it
-    want = lines_of(case["log"])
+    want = lines_of([neutral(line, media, None) for line in case["log"]])
     if want and want[-1] == NEXT_PHASE[step]:
         want.pop()
-    got = lines_of([neutral(e["text"], media, temp) for e in events if e["event"] == "log"])
+    got = without_ocr_notes(lines_of([neutral(e["text"], media, temp) for e in events if e["event"] == "log"]))
     # (the job's own first and last lines, and the queue's summary around them, are the queue's and not the steps')
     first = got.index("--- Analysis Phase ---") if "--- Analysis Phase ---" in got else 0
     last = got.index("=== Job Finished ===") if "=== Job Finished ===" in got else len(got)
@@ -221,13 +276,22 @@ def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
         if path.is_file() and path.parent.name != "ffindex":
             left[neutral(str(path.relative_to(temp)), media, None)] = job_media.file_sum(path)
     want_left = dict(case["files_left"])
-    if any("font_replacements" in fields for fields in case.get("row_edits", {}).values()):
+    if any("font_replacements" in fields for fields in case.get("row_edits", {}).values()) or case.get("ocr_answers"):
         # (set aside: the dump of everything a track holds, where a row has font replacements. The Python job hands
         # that operation the row's whole record, the font file's path in it, and so writes it into the dump; here
-        # the operation is handed what it works on, a font name for each style. The plan, "Python behaviour kept".)
+        # the operation is handed what it works on, a font name for each style. The plan, "Python behaviour kept".
+        # And the dump of a track read by OCR: the Python app lists a line's unknown words in the order of a set,
+        # which is another at every run. What such a dump holds is held against Python by tests/test_ocr_command.py.)
         left = {name: held for name, held in left.items() if not name.startswith("subtitle_data_track_")}
         want_left = {name: held for name, held in want_left.items() if not name.startswith("subtitle_data_track_")}
     assert left == want_left
+    # an OCR run's report, and its debug folder when that is set, lie in the logs folder under the names the
+    # Python app gives them
+    if case.get("ocr_answers"):
+        logs = Path(next(e for e in events if e["event"] == "job_plan")["work_folder"]).parents[1] / "logs"
+        mine = sorted(re.sub(r"\d{8}_\d{6}", "STAMP", p.name) for p in logs.iterdir() if "_ocr_" in p.name)
+        want_logs = sorted({re.sub(r"\d{8}_\d{6}", "STAMP", name) for name in case["logs_folder"] if re.search(r"_ocr_(report|debug)_\d", name)})
+        assert mine == want_logs
 
 
 def test_a_job_can_end_after_a_step_there_is(media, tmp_path):
