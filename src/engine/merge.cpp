@@ -1,19 +1,27 @@
-// The steps of a merge after the analysis. So far: the extraction (the
-// tracks the layout names taken out of their files, each row made a plan
-// item) and the check after it.
+// The steps of a merge after the analysis, the audio step apart
+// (audio_step.cpp): the extraction (the tracks the layout names taken out of
+// their files, each row made a plan item), the attachments (the fonts of the
+// sources chosen for it), the plan made mkvmerge's options, and the merge
+// itself (mkvmerge run, the output put in its place); each with its check.
 //
 // A port of the Python app's vsg_core/orchestrator/steps/extract_step.py
-// (ExtractStep) and of the extraction's check in orchestrator/validation.py
-// (StepValidator.validate_extraction). The log lines are the Python app's.
-// What the step calls is in src/media and src/mux; here is the order of the
-// calls and what a row of the layout becomes.
+// (ExtractStep), attachments_step.py (AttachmentsStep), mux_step.py
+// (MuxStep), of their checks in orchestrator/validation.py (StepValidator),
+// and of the end of a job in vsg_core/pipeline.py (JobPipeline.run_job: the
+// options file, mkvmerge, the output moved to its place). The log lines are
+// the Python app's. What the steps call is in src/media and src/mux; here
+// is the order of the calls and what a row of the layout becomes.
 
 #include <algorithm>
+#include <cerrno>
+#include <cstring>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <map>
 
 #include "base/log.h"
+#include "base/pyjson.h"
 #include "base/pytext.h"
 #include "engine/engine.h"
 #include "engine/job_run.h"
@@ -21,6 +29,7 @@
 #include "media/run_tool.h"
 #include "media/track_list.h"
 #include "mux/extract.h"
+#include "mux/options.h"
 
 namespace vsg {
 
@@ -282,6 +291,113 @@ Engine::StepEnd Engine::extraction_step(JobRun &run) {
     return {};
 }
 
+Engine::StepEnd Engine::attachments_step(JobRun &run) {
+    // (AttachmentsStep. Not here yet: the font files a row's font replacements name, copied in beside the
+    // sources' fonts. They belong to the subtitle step's rows, and come with it.)
+    const mux::ExtractTools tools = extract_tools();
+    for (const std::string &name : run.attachment_sources) {
+        const auto source = std::find_if(run.job->sources.begin(), run.job->sources.end(),
+                                         [&](const jobs::Source &one) { return one.name == name; });
+        if (source == run.job->sources.end()) continue;
+        say(std::format("Extracting attachments from {}...", name));
+        auto taken = mux::extract_attachments(source->path, run.temp, tools, name, tool_log_options(), &cancel_);
+        if (cancel_.load()) return StepEnd{Status::Cancelled, false, Msg::JobStopped, {}};
+        // (a step that fails is passed over by the job: it goes on without these fonts)
+        if (!taken) return StepEnd{Status::Failed, false, Msg::JobStepFailed, taken.error().text};
+        run.attachments.insert(run.attachments.end(), taken->begin(), taken->end());
+    }
+    return {};
+}
+
+Engine::StepEnd Engine::plan_step(JobRun &run) {
+    // ---- the plan made mkvmerge's options (MuxStep) ----
+    mux::MergePlan plan;
+    plan.items = run.items;
+    for (const auto &[source, delay] : run.analysis.delays)
+        plan.delays.source_delays_ms[source] = static_cast<double>(delay.value);
+    plan.delays.raw_source_delays_ms = run.analysis.raw_delays;
+    plan.delays.global_shift = run.analysis.global_shift;
+    plan.attachments = run.attachments;
+    mux::MuxSettings settings;
+    settings.apply_dialog_norm_gain = settings_.get_bool("mux.apply_dialog_norm_gain");
+    settings.disable_track_statistics_tags = settings_.get_bool("mux.disable_track_statistics_tags");
+    settings.disable_header_compression = settings_.get_bool("mux.disable_header_compression");
+    auto options = mux::build_mkvmerge_options(plan, settings);
+    if (!options) return StepEnd{Status::Failed, false, Msg::JobStepFailed, options.error().text};
+    run.tokens = std::move(options->tokens);
+
+    // ---- the check: every file the options name is there (StepValidator.validate_mux) ----
+    const auto unfit = [](std::string why) {
+        return StepEnd{Status::Failed, true, Msg::JobStepFailed, std::move(why)};
+    };
+    if (run.tokens.empty()) return unfit("Merge planning failed: No mkvmerge command tokens generated");
+    std::string missing;
+    std::error_code ec;
+    bool in_parens = false;
+    for (size_t i = 0; i < run.tokens.size(); ++i) {
+        const std::string &token = run.tokens[i];
+        if (token == "(" || token == ")") {
+            in_parens = token == "(";
+            continue;
+        }
+        const bool named = i > 0 && (run.tokens[i - 1] == "--chapters" || run.tokens[i - 1] == "--attach-file");
+        if ((named || in_parens) && !fs::exists(token, ec))
+            missing += "\n  - Input file missing from mux command: " + token;
+    }
+    if (!missing.empty()) return unfit("Merge planning validation failed:" + missing);
+    return {};
+}
+
+Engine::StepEnd Engine::merge_output(JobRun &run, const std::string &folder) {
+    // (JobPipeline.run_job, from its step 8: these failures are the job's own, said without a phase)
+    const auto failed = [](std::string why) {
+        return StepEnd{Status::Failed, true, Msg::JobStepFailed, std::move(why)};
+    };
+    const std::string name = py::path_name(run.job->sources.front().path);
+    const std::string final_path = py::path_join(folder, name);
+    const std::string merged = py::path_join(run.temp, "temp_" + name);
+    run.tokens.insert(run.tokens.begin(), {"--output", merged});
+
+    // ---- mkvmerge's options, as a file ----
+    const std::string options_path = py::path_join(run.temp, "opts.json");
+    {
+        std::ofstream file(options_path, std::ios::binary);
+        file << mux::options_file_text(run.tokens);
+        if (!file.flush())
+            return failed(std::format("Failed to write mkvmerge options file: {}", std::strerror(errno)));
+    }
+    if (settings_.get_bool("log.show_options_json")) {
+        py::JsonWriter json(false);
+        json.open('[');
+        for (const std::string &token : run.tokens) json.item(), json.text(token);
+        json.close(']');
+        say("--- mkvmerge options (json) ---\n" + json.out + "\n-------------------------------");
+    }
+    if (settings_.get_bool("log.show_options_pretty")) {
+        std::string pretty;
+        for (const std::string &token : run.tokens) pretty += (pretty.empty() ? "" : " \\\n  ") + token;
+        say("--- mkvmerge options (pretty) ---\n" + pretty + "\n-------------------------------");
+    }
+
+    // ---- the merge ----
+    const auto ran = media::run_tool({extract_tools().mkvmerge, "@" + options_path}, tool_log_options(), &cancel_);
+    if (cancel_.load()) return StepEnd{Status::Cancelled, false, Msg::JobStopped, {}};
+    if (!ran) return failed("mkvmerge execution failed.");
+
+    // ---- the output in its place (an older file of that name is replaced) ----
+    std::error_code ec;
+    fs::rename(merged, final_path, ec);
+    if (ec) {
+        // (another disk: copied, then the copy in the work folder removed)
+        fs::copy_file(merged, final_path, fs::copy_options::overwrite_existing, ec);
+        if (ec) return failed(std::format("The output could not be moved to {}: {}", final_path, ec.message()));
+        fs::remove(merged, ec);
+    }
+    run.output = final_path;
+    say(std::format("[SUCCESS] Output file created: {}", final_path));
+    return {};
+}
+
 EventJobPlan Engine::plan_event(const JobRun &run, const std::string &step) const {
     EventJobPlan plan;
     plan.name = py::path_name(run.job->sources.front().path);
@@ -298,6 +414,8 @@ EventJobPlan Engine::plan_event(const JobRun &run, const std::string &step) cons
     plan.flac_conversion_failures = run.flac_conversion_failures;
     plan.passthrough_cut_failures = run.passthrough_cut_failures;
     plan.passthrough_warnings = run.passthrough_warnings;
+    plan.attachments = run.attachments;
+    plan.tokens = run.tokens;
     return plan;
 }
 

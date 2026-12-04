@@ -99,7 +99,7 @@ def test_a_folder_becomes_a_batch_and_a_file_a_job_of_its_own(files, tmp_path):
     assert [source["cells"] for source in single["children"]] == [["Source 1", "", "", str(files / "Movie" / "Movie BD.mkv")],
                                                                  ["Source 2", "", "", str(files / "Movie" / "Movie DVD.mkv")]]
     assert both["queue_label"] == "Queue: 5 job(s), 1 batch(es)"
-    assert both["buttons"] == {"add": True, "remove": True, "clear": True, "up": True, "down": False, "settings": True, "analyze": True, "run": False,
+    assert both["buttons"] == {"add": True, "remove": True, "clear": True, "up": True, "down": False, "settings": True, "analyze": True, "run": True,
                                "stop": False}
 
 

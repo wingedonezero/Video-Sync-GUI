@@ -1,0 +1,137 @@
+"""Reference for a whole merge (src/engine: `vsg merge` to its end): the Python app's own job, run on made files to its
+output file, gives the answers.
+
+    cd python && HIP_VISIBLE_DEVICES=0 QT_QPA_PLATFORM=offscreen <python with the app's packages> ../tests/reference/gen_merge.py
+
+Writes tests/data/merge.json. With words after it, only the cases whose names hold one of them are run, what each logged
+is printed, and nothing is written. The files are job_media's, the set-up is done as gen_job.py does it (the Python
+app's own set-up window, the layout read back as its queue reads it). For every case the job is run as the Python
+worker runs it (JobPipeline.run_job with and_merge), and written down are
+
+  * every line the job logged (a file's folder written as {MEDIA}, the work folder as {TEMP}, the output folder as
+    {OUT});
+  * mkvmerge's options as the job handed them over;
+  * the result the job gave (its status, its output, its delays, what was made FLAC, what was not, its error);
+  * the output file taken apart again (job_media.output_facts): what mkvmerge lists of it, and every track's data
+    and block times;
+  * that nothing of the work folder is left.
+
+The cases stay inside what the native job does so far: no subtitle row that asks for more than to be passed on, no
+chapters (the set-up says "None"). The final audit is not run: where the Python job runs it, the reference takes its
+look at the job (the options) and hands back "no issues". It moves on with the native steps, as STOP_BEFORE of
+gen_job.py does.
+
+The correlation needs the GPU. It is run inside this process, held to 12 GiB, as gen_job.py does (imported here).
+
+`vsg --json merge` on the same files and the same set-up must log the same lines, hand mkvmerge the same options and
+leave an output that comes apart into the same pieces.
+"""
+
+import copy
+import json
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gen_job  # noqa: E402  (the environment, the set-up's driver, the made files)
+import job_media  # noqa: E402
+import torch  # noqa: E402
+import vsg_core.pipeline as pipeline  # noqa: E402
+
+ROOT, WORK, MEDIA = gen_job.ROOT, gen_job.WORK, gen_job.MEDIA
+S1, S2, S3, CODECS, VIDEO = gen_job.S1, gen_job.S2, gen_job.S3, gen_job.CODECS, gen_job.VIDEO
+NO_CHAPTERS = {"chapters": "None"}
+# name, the files of Source 1, 2, ..., settings that differ from the defaults (by the Python names), the set-up's steps
+CASES = [
+    ("one file: pictures, sound, its font", [S1], {},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 1", 2]}, {"attachments": ["Source 1"]}, NO_CHAPTERS]),
+    ("pictures alone", [S1], {}, [VIDEO, NO_CHAPTERS]),
+    ("two sources: what is ticked on a row, names and languages, fonts of both", [S1, S2], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]}, {"add": ["Source 1", 2]},
+      {"options": [1, {"convert_to_flac": True, "custom_name": "Japanisch"}]}, {"options": [2, {"custom_lang": "jpn", "custom_name": "Später"}]},
+      {"default": 3}, {"name": 5}, {"attachments": ["Source 1", "Source 2"]}, NO_CHAPTERS]),
+    ("three sources, everything moved later, the end trimmed", [S1, S2, S3], {"trim_audio_to_video_duration": True},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 1", 2]}, {"add": ["Source 2", 1]}, {"add": ["Source 2", 3]}, {"add": ["Source 3", 0]},
+      {"add": ["Source 3", 1]}, {"add": ["Source 3", 2]}, {"add": ["Source 3", 3]}, {"options": [3, {"convert_to_flac": True}]}, NO_CHAPTERS]),
+    ("every codec, cut at the start", [S1, CODECS], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}] + [{"add": ["Source 2", n]} for n in range(1, 12)] + [{"options": [n, {"convert_to_flac": True}]} for n in (8, 11)]
+     + [NO_CHAPTERS]),
+    ("every codec, moved later", [S1, CODECS, S3], {}, [VIDEO] + [{"add": ["Source 2", n]} for n in range(1, 12)] + [{"add": ["Source 3", 0]}, NO_CHAPTERS]),
+    ("dialogue normalisation: taken out by the app where it cuts", [S1, CODECS], {"sync_mode": "allow_negative", "apply_dialog_norm_gain": True},
+     [VIDEO, {"add": ["Source 1", 2]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]}, NO_CHAPTERS]),
+    ("subtitle rows that are passed on as they are", [S1, S2], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 1", 3]}, {"add": ["Source 1", 4]}, {"add": ["Source 2", 4]}, {"add": ["Source 2", 5]},
+      {"add": ["Source 2", 6]}, {"add": ["Source 2", 7]}, {"external": "{MEDIA}/outside.srt"}, {"add": ["External", 0]}, {"sync-to": [8, "Source 2"]},
+      {"default": 4}, {"forced": 3}, {"name": 4}, NO_CHAPTERS]),
+    ("subtitle rows moved later with the rest", [S1, S2], {},
+     [VIDEO, {"add": ["Source 2", 1]}, {"add": ["Source 1", 3]}, {"add": ["Source 2", 4]}, {"add": ["Source 2", 6]}, NO_CHAPTERS]),
+    ("mkvmerge's options shown in the log", [S1], {"log_show_options_json": True, "log_show_options_pretty": True},
+     [VIDEO, {"add": ["Source 1", 2]}, {"attachments": ["Source 1"]}, NO_CHAPTERS]),
+    ("an AC-3 track with a broken frame: mkvmerge warns, and the job fails", [S1, "s2_damaged.mkv"], {"sync_mode": "allow_negative"},
+     [VIDEO, {"add": ["Source 1", 1]}, {"add": ["Source 2", 2]}, {"add": ["Source 2", 3]}, NO_CHAPTERS]),
+]
+
+
+def neutral(text: str, temp: str | None, out: Path) -> str:
+    return gen_job.neutral(text.replace(str(out), "{OUT}"), temp)
+
+
+def main() -> None:
+    driver = gen_job.Driver()
+    held: dict = {}
+
+    def look(output_file, context, runner, log_callback):
+        """In the final audit's place: the job as it stands once its output is written."""
+        held.update(tokens=list(context.tokens), temp=str(context.temp_dir), output_there=Path(output_file).is_file(),
+                    attachments=[str(a) for a in (context.attachments or [])])
+        return 0, []
+
+    pipeline.ResultAuditor.audit_output = staticmethod(look)
+    cases = []
+    only = sys.argv[1:]
+    for number, (name, files, changed, steps) in enumerate(CASES):
+        if only and not any(word in name for word in only):
+            continue
+        sources, steps, saved, manual_layout, attachment_sources, source_settings, chapter_source = driver.set_up(name, files, steps, [], True)
+        settings = gen_job.settings_with(changed)
+        out = WORK / "merged" / f"{number:02d}"
+        shutil.rmtree(out, ignore_errors=True)
+        shutil.rmtree(WORK / "temp", ignore_errors=True)
+        held.clear()
+        lines: list[str] = []
+        result = pipeline.JobPipeline(settings, lines.append, lambda value: None).run_job(
+            sources=sources, and_merge=True, output_dir_str=str(out), manual_layout=copy.deepcopy(manual_layout),
+            attachment_sources=attachment_sources, source_settings=source_settings, chapter_source=chapter_source)
+        temp = held.get("temp")
+        if temp is None:
+            temps = [line.split("Trail created: ")[1] for line in lines if "[Audit] Trail created: " in line]
+            temp = str(Path(temps[0]).parent) if temps else None
+        say = lambda text: neutral(text, temp, out)  # noqa: E731
+        case = {"name": name, "files": files, "settings": changed, "steps": json.loads(gen_job.neutral(json.dumps(steps))),
+                "saved_layout": json.loads(gen_job.neutral(json.dumps(saved))), "chapter_source": chapter_source, "attachment_sources": attachment_sources,
+                "log": [say(line) for line in lines],
+                "result": {"status": result.status, "name": result.name, "output": say(result.output) if result.output else None, "error": say(result.error) if result.error else None,
+                           "delays": result.delays, "flac_conversions": result.flac_conversions, "flac_conversion_skips": result.flac_conversion_skips,
+                           "flac_conversion_failures": [say(entry) for entry in result.flac_conversion_failures]},
+                "tokens": [say(token) for token in held.get("tokens", [])] or None,
+                "attachments": [say(a) for a in held.get("attachments", [])],
+                "work_folder_left": bool(temp and Path(temp).exists()),
+                "files_in_output_folder": sorted(p.name for p in out.iterdir()) if out.exists() else []}
+        if result.status == "Merged":
+            assert held["output_there"] and Path(result.output).is_file(), name
+            case["output"] = job_media.output_facts(Path(result.output), WORK / "apart" / f"{number:02d}")
+        cases.append(case)
+        print(f"  {name:70s} {result.status}{': ' + (result.error or '').splitlines()[0][:60] if result.error else ''}")
+        if only:
+            print("\n".join(case["log"]), json.dumps(case["tokens"]), sep="\n")
+    if only:
+        return
+    target = ROOT / "tests" / "data" / "merge.json"
+    target.write_text(json.dumps({"made_with": {"torch": torch.__version__, "card": torch.cuda.get_device_name(0)}, "cases": cases}, indent=1, ensure_ascii=False) + "\n",
+                      encoding="utf-8")
+    print(f"{len(cases)} cases -> {target} ({target.stat().st_size // 1024} KiB)")
+
+
+if __name__ == "__main__":
+    main()

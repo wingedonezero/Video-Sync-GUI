@@ -87,13 +87,22 @@ class Engine {
         std::vector<jobs::Job> jobs;
     };
     Status analyze(const std::vector<QueueEntry> &queue);
-    // The whole job for every job of the queue: the analysis, then the steps
-    // of a merge as far as they are built (the extraction so far), each
-    // job by its saved layout (a job that was never set up fails). An
-    // EventJobPlan after the last step that ran. stop_after: a step's name
-    // ("extract") to end every job after, its work folder kept so that what
-    // the step left can be looked at; empty: every step there is.
-    Status merge(const std::vector<QueueEntry> &queue, const std::string &stop_after = {});
+    // The whole job for every job of the queue, each by its saved layout:
+    // the analysis, the tracks taken out, the audio made ready, the fonts
+    // taken out, mkvmerge run, the output put into the job's folder under
+    // Source 1's file name (an older file of that name is replaced; a file
+    // that is one of the job's own sources never is). An EventJobPlan
+    // after the last step that ran. Not built yet, and said by every job
+    // they would have touched: the subtitle step (a subtitle row goes in as
+    // it was taken out, moved by mkvmerge; a job with a row that asks for
+    // more is not started), chapters (the output has none), the final audit.
+    // stop_after: a step's name ("extract", "audio", "attachments", "plan")
+    // to end every job after, its work folder kept so that what the step
+    // left can be looked at; empty: the whole job.
+    // skip_unconfigured: a job that was never set up is passed over (the
+    // queue window's way); else it fails.
+    Status merge(const std::vector<QueueEntry> &queue, const std::string &stop_after = {},
+                 bool skip_unconfigured = false);
     Status merge_sources(const std::vector<std::string> &paths, const std::string &stop_after = {});
     // The same for the jobs the sources give (jobs/discover.h): one job, or a folder's as a batch.
     Status analyze_sources(const std::vector<std::string> &paths);
@@ -460,7 +469,8 @@ class Engine {
     struct StepOutcome;
     struct StepEnd;
     struct JobRun;
-    Status run_queue(const std::vector<QueueEntry> &queue, const std::string *merge = nullptr);
+    Status run_queue(const std::vector<QueueEntry> &queue, const std::string *merge = nullptr,
+                     bool skip_unconfigured = false);
     EventJobFinished run_job(const QueueEntry &entry, int64_t entry_at, int64_t job_at, int64_t number, int64_t total,
                              const std::string *merge);
     StepOutcome analysis_step(const jobs::Job &job, const std::vector<jobs::LayoutItem> &rows);
@@ -468,6 +478,11 @@ class Engine {
     StepEnd extraction_step(JobRun &run);
     // audio_step.cpp: every audio track sent its way (into FLAC, cut in its codec, left as it is)
     StepEnd audio_step(JobRun &run);
+    // merge.cpp: the fonts of the sources chosen for it taken out; the plan made mkvmerge's options, with the
+    // check that every file they name is there; mkvmerge run and the output put in its place
+    StepEnd attachments_step(JobRun &run);
+    StepEnd plan_step(JobRun &run);
+    StepEnd merge_output(JobRun &run, const std::string &folder);
     // a video's real frame times, read once in a job (its index kept in the job's work folder); null when they
     // cannot be read, which is said
     const subtitles::FrameTable *job_frame_table(JobRun &run, const std::string &video);

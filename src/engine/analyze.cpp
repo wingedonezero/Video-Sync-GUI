@@ -17,6 +17,7 @@
 // audit trail, the batch report.
 
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <map>
 
@@ -59,6 +60,32 @@ double ms(Ms value) {
 // alone into a folder of its own, named after its Source 1 file. (The
 // Python app gives a batch its folder and puts a single job's files
 // straight into the output folder, where the files of two single jobs mix.)
+// The subtitle rows of a layout that ask for what the subtitle step does (not built yet: a text track read by
+// OCR, converted, restyled, filtered into a signs track), each with what it asks. Empty: every subtitle row
+// goes into the output as it is taken out.
+std::vector<std::string> unbuilt_subtitle_work(const std::vector<jobs::LayoutItem> &rows) {
+    std::vector<std::string> out;
+    const auto set = [](const std::string &record) { return !record.empty() && record != "{}" && record != "null"; };
+    for (const jobs::LayoutItem &row : rows) {
+        if (row.type != "subtitles") continue;
+        std::vector<std::string> asked;
+        if (row.is_generated) asked.push_back("a signs track");
+        if (row.perform_ocr) asked.push_back("OCR");
+        if (row.convert_to_ass) asked.push_back("conversion to ASS");
+        if (row.rescale) asked.push_back("Rescale");
+        if (row.size_multiplier != 0.0 && std::abs(row.size_multiplier - 1.0) > 1e-6)
+            asked.push_back("a size multiplier");
+        if (set(row.style_patch)) asked.push_back("style changes");
+        if (set(row.font_replacements)) asked.push_back("font replacements");
+        if (set(row.script_edits)) asked.push_back("script edits");
+        if (asked.empty()) continue;
+        std::string all;
+        for (const std::string &one : asked) all += (all.empty() ? "" : ", ") + one;
+        out.push_back(std::format("{} subtitle track {} ({})", row.source, row.id, all));
+    }
+    return out;
+}
+
 std::string job_folder(const std::string &output, bool batch, const std::string &source1) {
     std::error_code ec;
     const std::filesystem::path file = std::filesystem::absolute(source1, ec);
@@ -90,9 +117,9 @@ Status Engine::analyze_sources(const std::vector<std::string> &paths) {
     return finish("analyze", run_queue({QueueEntry{found->batch, std::move(found->jobs)}}));
 }
 
-Status Engine::merge(const std::vector<QueueEntry> &queue, const std::string &stop_after) {
+Status Engine::merge(const std::vector<QueueEntry> &queue, const std::string &stop_after, bool skip_unconfigured) {
     begin();
-    return finish("merge", run_queue(queue, &stop_after));
+    return finish("merge", run_queue(queue, &stop_after, skip_unconfigured));
 }
 
 Status Engine::merge_sources(const std::vector<std::string> &paths, const std::string &stop_after) {
@@ -111,13 +138,35 @@ Status Engine::merge_sources(const std::vector<std::string> &paths, const std::s
     return finish("merge", run_queue({QueueEntry{found->batch, std::move(found->jobs)}}, &stop_after));
 }
 
-Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string *merge) {
+Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string *merge, bool skip_unconfigured) {
+    // a merge that passes over the jobs that were never set up (the Python queue window's way: it hands its
+    // worker the configured jobs only): they are not counted among the jobs to run
+    std::vector<std::vector<bool>> passed_over(queue.size());
     int64_t total = 0;
-    for (const QueueEntry &entry : queue) total += static_cast<int64_t>(entry.jobs.size());
+    for (size_t e = 0; e < queue.size(); ++e)
+        for (const jobs::Job &job : queue[e].jobs) {
+            bool skip = false;
+            if (merge && skip_unconfigured && !job.sources.empty()) {
+                const auto saved = jobs::load_layout(layouts_folder(), jobs::job_id(job));
+                skip = !saved || !*saved;
+            }
+            passed_over[e].push_back(skip);
+            total += skip ? 0 : 1;
+        }
     int64_t number = 0, analyzed = 0, failed = 0, noted = 0;
     bool stopped = false;
     for (size_t e = 0; e < queue.size() && !stopped; ++e) {
         for (size_t j = 0; j < queue[e].jobs.size(); ++j) {
+            if (passed_over[e][j]) {
+                EventJobFinished skipped;
+                skipped.entry = static_cast<int64_t>(e);
+                skipped.job = static_cast<int64_t>(j);
+                skipped.name = py::path_name(queue[e].jobs[j].sources.front().path);
+                skipped.status = "Skipped";
+                skipped.error = "Not configured: the job has no layout.";
+                send(skipped);
+                continue;
+            }
             ++number;
             if (cancel_.load()) {
                 log_msg(Msg::JobStopped, LogLevel::Warning, "[WORKER] Cancelled by user, stopping at job {}/{}", number,
@@ -244,6 +293,35 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
                          });
         run.attachment_sources = (*saved)->attachment_sources;
         run.chapter_source = (*saved)->chapter_source;
+
+        // ---- what a job is not started for (neither is the Python job's: see the plan, "The job after the
+        // analysis") ----
+        const bool whole = merge->empty() || (*merge != "extract" && *merge != "audio");
+        // the output takes Source 1's file name: never over one of the job's own sources
+        const std::string output = py::path_join(done.folder, done.name);
+        for (const jobs::Source &source : job.sources) {
+            if (!whole || !std::filesystem::exists(output, ec) || !std::filesystem::equivalent(output, source.path, ec))
+                continue;
+            fail(Msg::JobOutputIsSource,
+                 std::format("[ERROR] The output file would replace {} of this job ({}). Choose another output "
+                             "folder.",
+                             source.name, output));
+            done.error = std::format("The output file would replace {} of this job.", source.name);
+            close();
+            return done;
+        }
+        // a subtitle row that asks for what the subtitle step does, which is not built yet
+        if (const std::vector<std::string> asked = unbuilt_subtitle_work(run.layout); whole && !asked.empty()) {
+            std::string all;
+            for (const std::string &one : asked) all += (all.empty() ? "" : "; ") + one;
+            fail(Msg::JobStepNotBuilt,
+                 std::format("[ERROR] This job asks for subtitle work that is not built in this app yet: {}. "
+                             "Nothing is merged.",
+                             all));
+            done.error = "The job asks for subtitle work that is not built yet: " + all;
+            close();
+            return done;
+        }
     }
 
     // ---- the job's work folder ----
@@ -387,13 +465,80 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     say("[Validation] Audio processing phase validated successfully.");
     if (last("audio")) return done;
 
-    // (the steps after the audio step come with their parts: the plan, "The job after the analysis")
-    EventJobPlan plan = plan_event(run, done.reached);
+    // ---- the subtitle step: not built yet. A subtitle row goes into the output as it was taken out, and
+    // mkvmerge moves it by its source's delay: what the Python step does with a row that asks for nothing more
+    // (its lines). A row that asks for more has ended the job before it started. ----
+    say("--- Subtitle Processing Phase ---");
+    for (const mux::PlanItem &item : run.items) {
+        if (item.track.type != mux::TrackType::Subtitles) continue;
+        say(std::format("[Subtitles] Track {}: BYPASS mode - passing through unchanged for mkvmerge --sync",
+                        item.track.id));
+        say("[Subtitles]   (No OCR, style ops, stepping, or format conversion needed)");
+    }
+    say("[Validation] Subtitle processing phase validated successfully.");
+
+    // ---- chapters: not built yet. The output has none, which is said unless none were asked for. ----
+    say("--- Chapters Phase ---");
+    if (run.chapter_source == "None") {
+        say("[Chapters] chapter_source = None — skipping chapters entirely.");
+    } else {
+        log_msg(Msg::JobStepNotBuilt, LogLevel::Warning,
+                "[Chapters] Chapters are not built in this app yet: the output has none (asked for: those of {}).",
+                run.chapter_source);
+        done.notes.push_back("no chapters in the output: chapters are not built yet");
+    }
+    say("[Validation] Chapters phase completed.");
+
+    say("--- Attachments Phase ---");
+    send(EventProgress{"attachments", 0.60});
+    if (const StepEnd end = attachments_step(run); end.status == Status::Cancelled) {
+        if (ended(end, "Attachments")) return done;
+    } else if (end.status == Status::Failed) {
+        // (a failure here does not end the job: it goes on without the fonts)
+        log_msg(end.code, LogLevel::Warning, "[WARNING] Attachments phase had issues (non-fatal): {}", end.error);
+    } else {
+        say("[Validation] Attachments phase completed.");
+    }
+    if (last("attachments")) return done;
+
+    say("--- Merge Planning Phase ---");
+    send(EventProgress{"plan", 0.75});
+    if (ended(plan_step(run), "Merge planning")) return done;
+    say("[Validation] Merge planning phase validated successfully.");
+    if (last("plan")) return done;
+    send(EventProgress{"merge", 0.80});
+
+    // ---- the merge itself (JobPipeline.run_job: its failures are the job's, said without a phase) ----
+    if (const StepEnd end = merge_output(run, done.folder); end.status == Status::Cancelled) {
+        if (ended(end, "Merge")) return done;
+    } else if (end.status == Status::Failed) {
+        done.status = "Failed";
+        done.error = end.error;
+        log_line({LogLevel::Error, end.code, {}, "[FATAL ERROR] Job failed: " + done.error, false});
+        close();
+        return done;
+    }
+
+    // ---- the final audit: not built yet ----
+    log_msg(Msg::JobStepNotBuilt, LogLevel::Warning,
+            "[Audit] The final audit is not built in this app yet: the output was not checked against the plan.");
+    done.notes.push_back("the output was not checked: the final audit is not built yet");
+
+    done.status = "Merged";
+    done.reached.clear();
+    done.output = run.output;
+    done.flac_conversions = run.flac_conversions;
+    done.flac_conversion_skips = run.flac_conversion_skips;
+    done.flac_conversion_failures = run.flac_conversion_failures;
+    for (const std::string &track : run.flac_conversion_skips) done.notes.push_back("not made a FLAC: " + track);
+    for (const std::string &track : run.flac_conversion_failures)
+        done.notes.push_back("FLAC failed, the original is kept: " + track);
+    for (const std::string &track : run.passthrough_cut_failures)
+        done.notes.push_back("not cut by the app, left to mkvmerge: " + track);
+    EventJobPlan plan = plan_event(run, "merge");
     plan.entry = entry_at, plan.job = job_at;
     send(std::move(plan));
-    log_msg(Msg::JobStepNotBuilt, LogLevel::Warning,
-            "The job ends after the step '{}': the steps after it are not built yet. Nothing is merged.", done.reached);
-    done.notes.push_back(std::format("ended after the step '{}': the steps after it are not built yet", done.reached));
+    send(EventProgress{"merge", 1.0});
     close();
     return done;
 }

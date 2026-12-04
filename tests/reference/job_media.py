@@ -33,10 +33,11 @@ arithmetic), so the delays the analysis has to find are known; the text
 tracks are edit_media's; the image tracks are those of tests/data/image_subs.
 
 build(folder, ffmpeg, mkvmerge) makes them all. file_sum(path) is a file's size and SHA-256 for holding two runs'
-files against each other.
+files against each other; output_facts(path, work) is a merged file taken apart again.
 """
 
 import hashlib
+import json
 import shutil
 import subprocess
 import sys
@@ -71,6 +72,40 @@ def file_sum(path: Path) -> list:
         assert at == len(held), f"{path.name}: not Ogg pages to its end"
         data = bytes(held)
     return [len(data), hashlib.sha256(data).hexdigest()]
+
+
+def output_facts(path: Path, work: Path, mkvmerge: str = "mkvmerge", mkvextract: str = "mkvextract") -> dict:
+    """A merged file taken apart again, for holding two merges against each other: what mkvmerge lists of it (the
+    container, every track with its properties, the attachments, the chapters and tags), and of every track the data
+    taken out again and the time of every block. Left out is only what mkvmerge draws or stamps at every run: the
+    unique ids and the dates."""
+    work.mkdir(parents=True, exist_ok=True)
+
+    def said(*args) -> str:
+        done = subprocess.run([str(a) for a in args], capture_output=True, text=True)
+        assert done.returncode in (0, 1), f"{args[0]} failed: {done.stdout[-600:]}{done.stderr[-600:]}"
+        return done.stdout
+
+    def lasting(properties: dict) -> dict:
+        return {k: v for k, v in properties.items() if "uid" not in k and "date" not in k}
+
+    info = json.loads(said(mkvmerge, "-J", path))
+    facts = {"container": lasting(info["container"]["properties"]), "tracks": [], "attachments": [],
+             "chapters": info.get("chapters", []), "global_tags": info.get("global_tags", []), "track_tags": info.get("track_tags", [])}
+    for track in info["tracks"]:
+        data, times = work / f"track_{track['id']}.bin", work / f"track_{track['id']}.times"
+        said(mkvextract, path, "tracks", f"{track['id']}:{data}")
+        said(mkvextract, path, "timestamps_v2", f"{track['id']}:{times}")
+        # (a VobSub track comes out as two files, named by mkvextract)
+        pieces = {other.suffix: file_sum(other) for other in sorted(work.glob(f"track_{track['id']}.*")) if other != times}
+        assert pieces, f"track {track['id']} of {path.name} was not taken out"
+        facts["tracks"].append({"id": track["id"], "type": track["type"], "codec": track["codec"], "properties": lasting(track["properties"]),
+                                "data": pieces, "times": file_sum(times)})
+    for attachment in info.get("attachments", []):
+        data = work / f"attachment_{attachment['id']}.bin"
+        said(mkvextract, path, "attachments", f"{attachment['id']}:{data}")
+        facts["attachments"].append({k: v for k, v in attachment.items() if k != "properties"} | {"data": file_sum(data)})
+    return facts
 
 
 def build(folder: Path, ffmpeg: Path, mkvmerge: str = "mkvmerge") -> None:

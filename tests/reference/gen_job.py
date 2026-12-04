@@ -180,45 +180,62 @@ def files_of(temp: Path) -> dict:
     return out
 
 
-def main() -> None:
-    shutil.rmtree(WORK / "temp", ignore_errors=True)
-    shutil.rmtree(WORK / "layouts", ignore_errors=True)
-    job_media.build(MEDIA, ROOT / "dist" / "debug" / "ffmpeg")
-    manager = JobLayoutManager(str(WORK / "layouts"), log_callback=lambda message: None)
-    runner = CommandRunner(AppSettings(), lambda message: None)
-    tools = {t: shutil.which(t) for t in ["mkvmerge", "mkvextract", "ffmpeg", "ffprobe"]}
-    gen_layouts.dialog_ui.quick_probe = gen_layouts.compat.quick_probe  # the real one: the files are real
-    setattr(orchestrator, STOP_BEFORE, Stopper)
-    logic = JobQueueLogic.__new__(JobQueueLogic)
-    cases = []
-    only = sys.argv[1:]
-    for name, files, changed, steps, by_hand, has_layout in CASES:
-        if only and not any(word in name for word in only):
-            continue
+class Driver:
+    """What sets a job up as a user does: the Python app's set-up window, its layout manager, its queue."""
+
+    def __init__(self) -> None:
+        shutil.rmtree(WORK / "temp", ignore_errors=True)
+        shutil.rmtree(WORK / "layouts", ignore_errors=True)
+        job_media.build(MEDIA, ROOT / "dist" / "debug" / "ffmpeg")
+        self.manager = JobLayoutManager(str(WORK / "layouts"), log_callback=lambda message: None)
+        self.runner = CommandRunner(AppSettings(), lambda message: None)
+        self.tools = {t: shutil.which(t) for t in ["mkvmerge", "mkvextract", "ffmpeg", "ffprobe"]}
+        gen_layouts.dialog_ui.quick_probe = gen_layouts.compat.quick_probe  # the real one: the files are real
+        self.logic = JobQueueLogic.__new__(JobQueueLogic)
+
+    def set_up(self, name: str, files: list, steps: list, by_hand: list, has_layout: bool) -> tuple:
+        """The sources, the steps as done, the saved layout's file, and what the queue hands the job (its rows in the
+        user's order, the sources of its attachments, its source settings, where its chapters come from)."""
         sources = {f"Source {i + 1}": str(MEDIA / file) for i, file in enumerate(files)}
         steps = json.loads(json.dumps(steps).replace("{MEDIA}", str(MEDIA)))
         saved = None
         manual_layout, attachment_sources, source_settings, chapter_source = None, [], {}, "Source 1"
         if has_layout:
-            info = get_track_info_for_dialog(sources, runner, tools)
-            done = gen_layouts.run_setup(manager, name, info, steps, sources=sources)
+            info = get_track_info_for_dialog(sources, self.runner, self.tools)
+            done = gen_layouts.run_setup(self.manager, name, info, steps, sources=sources)
             assert done["refused"] == [], (name, done["refused"])
             saved = done["file"]
-            layout = manager.load_job_layout(manager.generate_job_id(sources))
+            layout = self.manager.load_job_layout(self.manager.generate_job_id(sources))
             assert layout is not None, name
             # (the queue: the saved rows in the user's order, as its window takes them)
-            manual_layout = logic._convert_enhanced_to_dialog_format(layout["enhanced_layout"]) + copy.deepcopy(by_hand)
+            manual_layout = self.logic._convert_enhanced_to_dialog_format(layout["enhanced_layout"]) + copy.deepcopy(by_hand)
             attachment_sources = layout.get("attachment_sources", [])
             source_settings = layout.get("source_settings", {})
             chapter_source = layout.get("chapter_source", "Source 1")
+        return sources, steps, saved, manual_layout, attachment_sources, source_settings, chapter_source
 
-        settings = AppSettings()
-        settings.temp_root = str(WORK / "temp")
-        settings.output_folder = str(WORK / "out")
-        settings.logs_folder = str(WORK / "logs")
-        settings.correlation_run_in_subprocess = False
-        for key, value in changed.items():
-            setattr(settings, key, value)
+
+def settings_with(changed: dict) -> AppSettings:
+    settings = AppSettings()
+    settings.temp_root = str(WORK / "temp")
+    settings.output_folder = str(WORK / "out")
+    settings.logs_folder = str(WORK / "logs")
+    settings.correlation_run_in_subprocess = False
+    for key, value in changed.items():
+        setattr(settings, key, value)
+    return settings
+
+
+def main() -> None:
+    driver = Driver()
+    setattr(orchestrator, STOP_BEFORE, Stopper)
+    cases = []
+    only = sys.argv[1:]
+    for name, files, changed, steps, by_hand, has_layout in CASES:
+        if only and not any(word in name for word in only):
+            continue
+        sources, steps, saved, manual_layout, attachment_sources, source_settings, chapter_source = driver.set_up(name, files, steps, by_hand, has_layout)
+        settings = settings_with(changed)
         lines: list[str] = []
         shutil.rmtree(WORK / "temp", ignore_errors=True)
         ctx, error, kind = None, None, None

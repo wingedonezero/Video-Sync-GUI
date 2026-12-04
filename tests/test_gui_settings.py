@@ -44,7 +44,7 @@ NOT_BUILT = {
     "Chapters": ["rename_chapters", "snap_chapters", "snap_mode", "snap_threshold_ms", "snap_starts_only"],
     "OCR": ["ocr_enabled", "ocr_engine_vobsub", "ocr_engine_pgs", "ocr_language", "ocr_output_format"],
     "Merge Behavior": ["post_mux_normalize_timestamps", "post_mux_strip_tags", "verify_passthrough_frames"],
-    "Logging": ["log_show_options_pretty", "log_show_options_json"],
+    "Logging": [],
 }
 
 # The native settings the Python window has no control for, and the tab each is shown in.
@@ -124,9 +124,10 @@ def test_what_is_not_built_is_greyed_out_and_says_what_it_will_be(opened):
             assert row["tooltip"] == ("Not built yet." + ("\n\n" + tips[row["python"]] if tips[row["python"]] else ""))
         python = sum(1 for r in tab["rows"] if r["python"])
         assert tab["summary"] == (f"None of the {python} settings of this tab is built yet." if len(missing) == python
+                                  else f"All {python} settings of this tab are here." if not missing
                                   else f"{len(missing)} of the {python} settings of this tab are not built yet (greyed out).")
-    assert sum(len(v) for v in NOT_BUILT.values()) == 56
-    assert opened["settings"]["footer"].startswith("85 of the Python app's 141 settings are here; 56 are not built yet.")
+    assert sum(len(v) for v in NOT_BUILT.values()) == 54
+    assert opened["settings"]["footer"].startswith("87 of the Python app's 141 settings are here; 54 are not built yet.")
 
 
 def test_the_buttons_that_open_other_windows_are_there_and_not_built(opened):
@@ -186,7 +187,7 @@ def test_a_number_box_holds_what_is_typed_to_its_range_and_decimals(tmp_path):
 def test_every_setting_of_the_engine_is_in_the_window_once_with_its_value(opened):
     engine = {e["name"]: e for e in opened["engine"]}
     built = [(tab["title"], r) for tab in opened["settings"]["tabs"] for r in tab["rows"] if r["built"]]
-    assert sorted(r["native"] for _, r in built) == sorted(engine) and len(engine) == 106
+    assert sorted(r["native"] for _, r in built) == sorted(engine) and len(engine) == 108
     for title, row in built:
         setting = engine[row["native"]]
         assert row["enabled"] is True and row["value"] == setting["value"] and row["kind"] == setting["kind"], row["native"]

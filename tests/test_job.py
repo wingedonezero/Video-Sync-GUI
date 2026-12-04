@@ -46,7 +46,8 @@ NEXT_PHASE = {"extract": "--- Audio Processing Phase ---", "audio": "--- Subtitl
 OWN_PROCESS = "[Correlation] Running dense correlation in subprocess (GPU isolation)..."
 # the Python names of the settings the cases change
 SETTINGS = {"sync_mode": "analysis.sync_mode", "apply_dialog_norm_gain": "mux.apply_dialog_norm_gain",
-            "trim_audio_to_video_duration": "mux.trim_audio_to_video_duration"}
+            "trim_audio_to_video_duration": "mux.trim_audio_to_video_duration", "log_show_options_json": "log.show_options_json",
+            "log_show_options_pretty": "log.show_options_pretty"}
 NO_LAYOUT, STEP_FAILED, ROW_LEFT_OUT = 565, 566, 568
 FLAC_KEPT, CUT_KEPT, ROUTE_CAVEAT = 607, 608, 609
 ROW_FIELDS = ("source", "id", "type", "is_default", "is_forced_display", "apply_track_name", "perform_ocr", "convert_to_ass", "convert_to_flac", "rescale",
@@ -198,19 +199,17 @@ def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
     assert left == case["files_left"]
 
 
-def test_a_job_that_is_not_stopped_ends_where_the_steps_end(media, tmp_path):
-    """Without --stop-after the job runs every step there is, says that the rest is not built, and leaves nothing behind."""
+def test_a_job_can_end_after_a_step_there_is(media, tmp_path):
+    """--stop-after <step>: the job ends there and its work folder stays. (A job that is not stopped is merged:
+    tests/test_merge.py.)"""
     case = next(c for c in CASES if c["name"] == "pictures alone")
     sources = set_up(case, media, tmp_path)
-    code, events = vsg(tmp_path, "merge", *sources)
-    done = next(e for e in events if e["event"] == "job_finished")
-    assert code == 0 and done["status"] == "Partial" and done["reached"] == STEP
-    assert [e["code"] for e in events if e["event"] == "log" and e["level"] == "warning"] == [567]
-    assert len([e for e in events if e["event"] == "job_plan"]) == 1 and not list((tmp_path / "temp").glob("orch_*"))
+    for step in ("extract", "audio", "attachments", "plan"):
+        code, events = vsg(tmp_path, "--stop-after", step, "merge", *sources)
+        done = next(e for e in events if e["event"] == "job_finished")
+        plan, = [e for e in events if e["event"] == "job_plan"]
+        assert code == 0 and done["status"] == "Partial" and done["reached"] == step and plan["step"] == step and Path(plan["work_folder"]).is_dir()
     assert next(e for e in events if e["event"] == "result") == {"event": "result", "command": "merge", "status": "ok"}
-    # a step there is none of
-    code, events = vsg(tmp_path, "--stop-after", "nowhere", "merge", *sources)
-    assert next(e for e in events if e["event"] == "job_finished")["status"] == "Partial"
 
 
 @needs_gpu

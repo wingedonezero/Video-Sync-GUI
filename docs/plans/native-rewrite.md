@@ -87,6 +87,7 @@ Started 2026-11-13.
 | GUI, step 18 (the job's set-up, part 8h). An image track in the style editor (`src/engine/edit.cpp`, `engine.cpp`: `ocr_track`; `src/gui/SetupDialog`, `MainWindow`) | A VobSub or PGS row with "Perform OCR" ticked is read by OCR before the editor opens, and the editor then works on that text like on any track (styles, fonts, filter, script edits; its result is the row's and the layout's). The reading is the OCR command's own (`Engine::ocr` split in two: `ocr_track` reads the track, `ocr` writes its files), with the ocr settings in effect and in the track's own language, as the job will read it; neither the report nor the debug folder is written. The text is kept in the visit's folder (never beside a file of the user's) and read from there when the row is opened again in the same set-up; the folder goes when the set-up closes. While it is read the set-up window says how far it is ("Reading the track with OCR… 42%") and has a "Stop"; a stopped reading leaves the set-up as it was ("Stopped."). Without the tick the window says the Python window's words ("This is an image-based subtitle..."). New: `vsg --ocr [--lang <l>] [--answers <file>] edit-track <track file>`; `vsg --answers <file> --row <n> edit-row <sources>`. **Same as the OCR command, and so as the Python app's OCR, for the same answers of the model**: the editor's script is the track `vsg ocr` writes, on a PGS and a VobSub track, given as files and taken out of a Matroska file; the window's lines are the command's and its picture is `vsg sub-frame`'s byte for byte. "Stop" was pressed on the real model's reading (the test is skipped where the model or the graphics card is not there). 12 of 12 deliberate breaks were caught by a test. Not checked by a test: the line that says how far the reading is (it is gone when the reading ends) |
 | The job, part J1. The frame of a merge job, and its extraction step (`src/engine/analyze.cpp`: `run_job`, `merge`; `src/engine/merge.cpp`: `extraction_step`; `src/engine/job_run.h`; `src/mux/plan.h`) | `vsg merge <sources>` (`Engine::merge`, `merge_sources`): every job by its saved layout (none: "Manual layout required for merge."), the rows in the user's order; the analysis told which tracks are merged (whether a global shift is needed, and a delay required for every source); then the steps of a merge as far as they are built, each with its check, a failure said as the Python job says it. So far the extraction: pictures of another source than Source 1 left out, every source's container delays (Source 1's sound from where its pictures start) and the shape its pictures are shown in, the tracks the rows name taken out, a subtitle file from outside copied in, every row a plan item with what is ticked on it and the style editor's records (the script edits among them), a signs track given a copy of the track it is made of; the check that every row has its file. `--stop-after <step>` ends every job after a step and keeps its work folder; without it the job runs every step there is, says that the rest is not built, and leaves nothing. An `EventJobPlan` after the last step that ran; the job's result is "Partial" with the step it reached. A stepped source whose sound is merged gets one delay and a warning until stepping correction is ported (the maintainer, 2026-12-03). **Same as the Python job's own steps** (`tests/reference/gen_job.py`: the set-up made in the Python window, the layout read as its queue reads it, `Orchestrator.run` stopped before the audio step) on 16 jobs over made sources with MPEG-2 pictures, PCM, AC-3 and FLAC sound, ASS, SSA, SubRip, PGS and VobSub tracks, fonts and chapters: 1,166 log lines in order, 46 plan items field for field, the delays and container delays, and the 49 files left in the work folder byte for byte; three jobs end with the Python job's error. 3 of 3 deliberate breaks were caught by a test (a handful from here on, and the part's own tests only: the maintainer, 2026-12-03; the whole suite is run once at the end of the job's steps). Not checked by a test: Stop pressed during the extraction; a signs track taking over a delay or a "Sync to" from the track it is made of (no made file gives a subtitle track either); a size multiplier of 0 in a layout file |
 | The job, part J2. The audio step (`src/engine/audio_step.cpp`: `audio_step`, `job_frame_table`; `src/audio/route`: the rules it asks) | Every audio track of a merge goes one way, as in the Python job: into **FLAC** with its whole delay in the samples (a track the user ticked that can be one, or a FLAC that needs a change: a cut at the start or digital silence, and with "Trim audio to the video end" the end cut at the sample where Source 1's pictures end), **cut in its own codec** by whole units with what is left of the delay for mkvmerge (AC-3 and E-AC-3, with the dialogue normalisation taken out when that is set; TrueHD, DTS, AAC, MPEG audio; PCM and Opus to the sample), or **left as it was taken out** (Vorbis, a codec the app does not cut, a FLAC that needs nothing). A track that was to be FLAC and cannot be is listed with the reason; a failed encode keeps the original, cut in its codec, and is listed; a refused cut leaves the track to mkvmerge and is listed; the cut file is held against mkvmerge's reading of the file it was cut from. Source 1's frame times are read once in a job, their index kept in the work folder (`job_frame_table`, for the later steps too). The check after it: one outcome for every audio track, a converted track has its FLAC and its original, a ticked track is converted or listed. The rules are a module's (`src/audio/route`: whether a track may be FLAC and why not, where Source 1's audio starts after its pictures, where the pictures end in the output, a track's exact delay and what mkvmerge would have made of it, the cut file's check); the step is their order. `vsg merge --stop-after audio`; `EventJobPlan` carries every track's outcome and the step's lists. Two settings came with it: `mux.trim_audio_to_video_duration` and `analysis.drift_correction_enabled` (which only words a log line, as in the Python app); their rows of the settings window are live. In the analysis a drifting source whose audio is merged is now noted for the step to say, as the Python job does, and a stepped source is no longer said to give "no audio or subtitle tracks" when it does. **Same as the Python job's own steps** (`tests/reference/gen_job.py`, moved on to stop before the subtitle step) on 27 jobs over made sources, among them one file with the sound in eleven codecs, one whose FLAC track does not decode and whose AC-3 track has a broken frame, and a source that runs past the pictures' end: 3,093 log lines in order, 121 plan items field for field, the outcome of 81 audio tracks (the way, the delay, the samples cut or added, the units dropped at either end), the five lists, and the 162 files left in the work folder byte for byte, the FLACs and the cut files among them (an Ogg file without its serial number, which mkvextract draws anew at every run). The rules alone: the same answers as the Python step's own functions on 2,091 questions (`tests/reference/gen_audio_route.py`). 5 of 5 deliberate breaks were caught by a test. Run for this part: its own tests and those of what it touched (110), not the whole suite. Not checked by a test: the line for a drifting source (no made sound drifts and still matches: with the noise the sources are made of, a track at another speed matches in no window); Stop pressed during the step; frame times that cannot be read (the warning, and no trim); a real cut file that mkvmerge reads otherwise than its extraction (the rule is held on 144 made listings); E-AC-3 with Atmos, whose dialogue normalisation is kept (no made file has Atmos); the new warning for a stepped source that gives only subtitles (no made stepped file has any) |
+| The job, part J3. Attachments, the merge, the output: the first whole merged file (`src/engine/merge.cpp`: `attachments_step`, `plan_step`, `merge_output`; `src/engine/analyze.cpp`: the rest of `run_job`; `src/gui/MainWindow`: Run Queue) | `vsg merge <sources>` now ends in an output file: after the audio step the fonts of the sources chosen for it are taken out, the plan is made mkvmerge's options (the builder of 3c) with the check that every file they name is there, the options are written as `opts.json` (and into the log when `log.show_options_json` or `log.show_options_pretty` is set), mkvmerge is run, and its file is moved into the job's folder under Source 1's file name (an older file of that name is replaced). The result is "Merged" with the output's path and the audio step's lists; an `EventJobPlan` with mkvmerge's options ends every merged job; `--stop-after attachments` and `plan` end a job there. **Not built yet, and what a job does about each:** the subtitle step (a subtitle row goes into the output as it was taken out and mkvmerge moves it, which is what the Python step does with a row that asks for nothing more; a job with a row that asks for more (OCR, conversion to ASS, Rescale, a size multiplier, style or font changes, script edits, a signs track) is not started, and says which row), chapters (the output has none; said, and noted on the job, unless the set-up asked for none), the final audit (said, and noted on every merged job). **Guard**: a job whose output would be written over one of its own sources is not started (the maintainer, 2026-12-03). **Run Queue** in the window is switched on: every job of the queue that is set up is merged, a job that is not is passed over and says so on its row (`Engine::merge(..., skip_unconfigured)`), the status bar counts both, a merged job's panel shows its output. **Same as the Python job** (`tests/reference/gen_merge.py`: the Python worker's own `JobPipeline.run_job` to its output file, the final audit's place taken by a look at the job) on 11 made jobs, with no chapters asked for and no subtitle row that asks for more than to be passed on: 1,718 log lines in order, mkvmerge's options (793 tokens), the result, and the output file taken apart again: what mkvmerge lists of it (the container, 65 tracks with every property but the unique ids and the dates, 4 attachments, no chapters), every track's data taken out again byte for byte and the time of every block. Among them one file with eleven audio codecs merged twice (cut at the start; moved later), text and image subtitle tracks passed on, a job whose end is trimmed, and a job the Python app fails: mkvmerge ends with a warning for a broken AC-3 frame, and the job is failed and its output dropped. 5 of 5 deliberate breaks were caught by a test. Run for this part: its own tests and those of what it touched (143), not the whole suite. Not checked by a test: Stop pressed while mkvmerge runs; an output folder on another disk than the work folder (the copy instead of the rename); an attachments step that fails; a batch run from the window (the window's test has jobs added alone) |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -524,7 +525,7 @@ times).
 |---|---|---|
 | J1 | ~~The job's frame, and extraction~~ **done 2026-12-03** | what the steps hand to each other, the plan items made from a layout, the checks between steps, `vsg merge <sources>` that runs as far as it is built (`--stop-after <step>`), the extraction step |
 | J2 | ~~Audio processing~~ **done 2026-12-03** | the routes but the corrected one, the delay each gets, the end trim; the result lists |
-| J3 | Attachments, the merge, the output | the fonts, the plan into options, mkvmerge run, the file in its place, the "Merged" result; Run Queue in the window. **The first whole job**: a file with video and audio (subtitle rows only where they pass through untouched) |
+| J3 | ~~Attachments, the merge, the output~~ **done 2026-12-03** | the fonts, the plan into options, mkvmerge run, the file in its place, the "Merged" result; Run Queue in the window. **The first whole job**: a file with video and audio (subtitle rows only where they pass through untouched) |
 | J4 | Subtitles: text tracks | one track's whole way, time-based sync, the script edits, the style changes, Rescale, the size multiplier, the rounding |
 | J5 | Subtitles: video-verified in the job | the per-source pass, its gate and its fallback, the dispatcher |
 | J6 | Subtitles: image tracks | OCR in the job with the original kept and the font put in; PGS and VobSub moved in the app |
@@ -794,12 +795,19 @@ first, so the rewrite is nearly whole, then come back to these.
   keeps the sanitizer's own report), so `./build.sh test` does not exercise
   it; its test runs only against a release build. `./build.sh` has no
   one-step "test the release build" yet.
-- **The job's steps**: the frame, the extraction and the audio step are
-  there (parts J1 and J2); the steps after them, the merge itself and
-  the final audit are parts J3 to J9 ("The job after the analysis"). Run
-  Queue in the window stays switched off until a job can be merged (J3).
-  The audio step's corrected way (a stepped source) waits for stepping
-  correction.
+- **The job's steps**: a job is merged into its output file (parts J1
+  to J3: the frame, the extraction, the audio step, the attachments,
+  mkvmerge, the output in its place), and Run Queue in the window is on.
+  Still to come ("The job after the analysis", J4 to J9): the subtitle
+  step (until then a subtitle row is passed on as it is, and a job that
+  asks for more is not started), chapters (until then the output has
+  none), the final audit, the result in full. The audio step's corrected
+  way (a stepped source) waits for stepping correction. With the
+  subtitle step come two things left out of J3 on purpose: the font
+  files a row's font replacements name, copied in beside the sources'
+  fonts (the Python attachments step does it; its set of files has no
+  fixed order), and the lines its look at Source 1's video properties
+  writes ("[VideoProps]", "[ContentType]").
 - **The main window**: Run queue, Configure, Copy and Paste Layout are
   there and switched off.
   The queue is not kept between runs; rows are moved with the buttons,
@@ -1919,6 +1927,21 @@ a mistake or a doubtful choice. None is changed without a decision.
     whenever such a source gives audio, also with stepping correction
     switched off, where nothing is corrected. Not said natively (the
     correction is not built; with it switched on a warning says so).
+169. **A warning from mkvmerge fails the job.** mkvmerge ends with exit
+    code 1 when it finished and has warnings (2 is an error). The
+    Python job takes any code but 0 for a failure: "mkvmerge execution
+    failed.", the job is Failed and the file mkvmerge wrote is removed
+    with the work folder. Seen on the made AC-3 track with one broken
+    frame, left to mkvmerge after the app refused to cut it ("This
+    audio track contains 768 bytes of invalid data which were
+    skipped"): no output. Ported as it is.
+170. **A font goes into the output under its work-folder name**:
+    "Source 1_att_1_Test Sans.ttf" for the attachment "Test Sans.ttf"
+    of Source 1 (the file is attached as it was taken out, and no
+    name is given to mkvmerge). Players go by the font's own names,
+    not the file's.
+171. **The result of a failed job holds no delays**, though they were
+    measured. Here they stay in the result.
 
 ### Fixed here: the Python app is wrong
 
@@ -2157,6 +2180,17 @@ that's fine").
 
 ### Differences from the Python app, on purpose
 
+- **Run Queue passes over a job that is not set up without a message
+  window.** The Python queue window puts up "N job(s) are not configured
+  and will be skipped." before it starts. Here such a job's row says
+  "Not run: not set up" and the status bar counts them at the end; with
+  no job set up nothing runs and the rows say why.
+- **A job is not started when it asks for what is not built** (a
+  subtitle row that needs the subtitle step), and a merged job says what
+  was left out of it (chapters, the final audit). Both go away with the
+  parts that build them.
+- **A job never writes its output over one of its own sources**
+  (maintainer, 2026-12-03). The Python job would.
 - **A layout is pasted only inside a batch** (maintainer, 2026-12-02):
   onto jobs that were added together from the same folders as the job it
   was copied from. The Python queue pastes onto any selected job. The

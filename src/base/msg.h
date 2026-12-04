@@ -78,6 +78,7 @@ enum class Msg : int {
     JobStepFailed = 566,              // a step of a merge failed, or what it left did not pass its check
     JobStepNotBuilt = 567,            // the job ends before its last step: the steps after are not built yet
     JobRowLeftOut = 568,              // a row of the layout is not taken (pictures of another source, no file for it)
+    JobOutputIsSource = 569,          // the output would be written over one of the job's own sources: not started
     // 570: a job's layout and its set-up
     LayoutUnreadable = 570,     // a layout file cannot be read or is not JSON
     LayoutRefused = 571,        // a layout file does not hold what a layout must (the text says what)

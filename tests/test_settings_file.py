@@ -14,6 +14,8 @@ DEFAULTS = {
     "log.level": "info",
     "log.compact": "true",
     "log.autoscroll": "true",
+    "log.show_options_pretty": "false",
+    "log.show_options_json": "false",
     "log.tail_lines": "0",
     "log.error_tail": "20",
     "log.progress_step": "20",

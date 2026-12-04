@@ -79,9 +79,9 @@ class MainWindow : public QMainWindow {
         // failed, what wants a look (the engine's notes) and how steady each
         // source's delays were. Kept with the queue, not on disk: the job's
         // log is the record that stays.
-        QString delays, folder, logFile, error;
+        QString delays, folder, logFile, error, output;
         QStringList notes, stability;
-        QString result; // "Analyzed", "Failed", "Stopped"; empty before a run
+        QString result; // "Analyzed", "Merged", "Failed", "Stopped", "Skipped"; empty before a run
     };
     // One row at the top of the queue: a job added alone, or a batch.
     struct QueueEntry {
@@ -103,7 +103,9 @@ class MainWindow : public QMainWindow {
     template <class Call> void ask(Call call); // one command, in the engine's thread
     void jobsDone(vsg::Status status);
     void startAnalyze(); // every job of the queue, top to bottom
-    void stopQueue();    // the running job ends, the rest are not started
+    void startMerge();   // the same, each job merged by its layout (a job without one is passed over)
+    void startQueue(bool merge);
+    void stopQueue(); // the running job ends, the rest are not started
     void jobStarted(const vsg::EventJobStarted &started);
     void jobFinished(const vsg::EventJobFinished &finished);
     void queueDone(vsg::Status status);
@@ -182,8 +184,9 @@ class MainWindow : public QMainWindow {
     bool autoscroll_ = true; // the log follows its newest line (the setting log.autoscroll)
     bool running_ = false;   // the queue is being worked through: it cannot be changed meanwhile
     bool stopping_ = false;  // Stop was pressed
-    int analyzed_ = 0, failed_ = 0;
-    int stopAtJob_ = 0; // the tests: press Stop as this job (counted from 1) begins
+    int analyzed_ = 0, failed_ = 0, skipped_ = 0;
+    bool merging_ = false; // the run that is going, or the last one, was a merge
+    int stopAtJob_ = 0;    // the tests: press Stop as this job (counted from 1) begins
     // a file's tracks, once read; and the files asked for, in the order asked
     QHash<QByteArray, QStringList> tracks_;
     QList<QByteArray> trackRequests_;
@@ -193,7 +196,8 @@ class MainWindow : public QMainWindow {
     QPlainTextEdit *details_ = nullptr;
     QPlainTextEdit *log_ = nullptr;
     QPushButton *removeButton_ = nullptr, *clearButton_ = nullptr, *upButton_ = nullptr, *downButton_ = nullptr;
-    QPushButton *addButton_ = nullptr, *settingsButton_ = nullptr, *analyzeButton_ = nullptr, *stopButton_ = nullptr;
+    QPushButton *addButton_ = nullptr, *settingsButton_ = nullptr, *analyzeButton_ = nullptr, *stopButton_ = nullptr,
+                *runButton_ = nullptr;
     QAction *add_ = nullptr, *settings_ = nullptr;
     QAction *remove_ = nullptr, *clear_ = nullptr, *up_ = nullptr, *down_ = nullptr;
     QAction *configure_ = nullptr, *copyLayout_ = nullptr, *pasteLayout_ = nullptr;

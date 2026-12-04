@@ -75,6 +75,10 @@ struct Engine::JobRun {
     // was refused; and what is to be known of a track that went through
     std::vector<std::string> flac_conversion_skips, flac_conversion_failures, passthrough_cut_failures,
         passthrough_warnings;
+    // ---- what the steps of the merge itself leave ----
+    std::vector<std::string> attachments; // the files attached to the output (fonts), in order
+    std::vector<std::string> tokens;      // mkvmerge's options, "--output <file>" first once the merge is run
+    std::string output;                   // the output file in its place
 };
 
 } // namespace vsg

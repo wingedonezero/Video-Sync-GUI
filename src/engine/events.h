@@ -229,6 +229,8 @@ struct EventJobPlan {
     std::vector<audio::TrackOutcome> audio_results;
     std::vector<std::string> flac_conversions, flac_conversion_skips, flac_conversion_failures,
         passthrough_cut_failures, passthrough_warnings;
+    // what the steps of the merge itself left (empty before them): the files attached, mkvmerge's options
+    std::vector<std::string> attachments, tokens;
 };
 
 // A job of the queue begins.                                (JSON "job_started")
@@ -244,8 +246,14 @@ struct EventJobStarted {
 struct EventJobFinished {
     int64_t entry = 0, job = 0;
     std::string name;
-    std::string status; // "Analyzed", "Failed", "Stopped"; "Partial": a merge that ended after the step `reached`
+    // "Analyzed", "Merged", "Failed", "Stopped"; "Partial": a merge that was asked to end after the step
+    // `reached`; "Skipped": a job of a merge that has no layout, where such jobs are passed over
+    std::string status;
     std::string reached;
+    std::string output; // a merged job's output file
+    // a merged job's audio: the tracks made FLAC, those that were to be and are not (with the reason), those
+    // whose encode failed (the original is kept)
+    std::vector<std::string> flac_conversions, flac_conversion_skips, flac_conversion_failures;
     std::string error; // why it failed
     struct SourceDelay {
         std::string source;

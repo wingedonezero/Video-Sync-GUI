@@ -70,9 +70,11 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              the source settings of the job's set-up; a merge job by its
              layout: what its steps hand to each other (job_run.h) and the
              steps after the analysis as far as they are built (merge.cpp:
-             the extraction; audio_step.cpp: every audio track sent its
-             way; later: the others), a job's set-up and its
-             layout as commands, a subtitle
+             the extraction, the attachments, the plan made mkvmerge's
+             options, mkvmerge run and the output put in its place;
+             audio_step.cpp: every audio track sent its way; later: the
+             subtitle step, chapters, the final audit), a job's set-up
+             and its layout as commands, a subtitle
              row's track made ready for the style editor (an image track
              read by OCR first, as the job will read it; taken out once,
              then held in memory), the editor's preview kept open for one
@@ -237,11 +239,17 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   order; the reference for a step is the Python job itself, run on made
   files (`tests/reference/gen_analyze.py`; for a merge
   `tests/reference/gen_job.py`, which stops the Python job before the
-  first step that is not built: move `STOP_BEFORE` on with each step).
+  first step that is not built: move `STOP_BEFORE` on with each step;
+  for a merge to its output file `tests/reference/gen_merge.py`, whose
+  cases stay inside what is built and whose outputs are taken apart
+  again, `job_media.output_facts`).
 - **A step of a merge** is a function of the engine that takes the job's
   record (`src/engine/job_run.h`) and says how it ended; its check comes
   with it; `vsg merge --stop-after <step>` ends a job after it and keeps
-  the work folder. What a step works out belongs in a module.
+  the work folder. What a step works out belongs in a module. A step
+  that is not built yet is said by the job (message 567), never passed
+  over in silence: a job that asks for it is not started, or its result
+  carries a note.
 - **A set-up is changed through the engine's rules** (`src/engine/setup.h`:
   plain calls, they hold nothing and run nothing). The window is given a
   set-up by `Engine::setup`, every click asks a rule what it means, and

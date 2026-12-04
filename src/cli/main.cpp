@@ -107,10 +107,14 @@ commands:
                              extracted or merged
   merge <source 1> [<source 2> ...]
                              the whole job for the jobs these sources give, each by its saved
-                             layout (see setup): the analysis, then the steps of a merge as far
-                             as they are built (so far: the extraction; nothing is merged yet).
-                             --stop-after <step> ends every job after that step (extract) and
-                             keeps its work folder, so that what the step left can be looked at
+                             layout (see setup): the analysis, the tracks taken out, the audio
+                             made ready, the fonts, mkvmerge; the output goes into the job's
+                             folder under Source 1's file name. Not built yet: subtitle work
+                             (a subtitle row goes in as it is; a job that asks for more is not
+                             started), chapters, the final audit.
+                             --stop-after <step> ends every job after that step (extract,
+                             audio, attachments, plan) and keeps its work folder, so that what
+                             the step left can be looked at
   extract <file> <folder>    extract tracks into a folder (--role, --tracks)
   attachments <file> <folder>
                              extract the font attachments into a folder (--role)
@@ -821,6 +825,10 @@ json to_json(const vsg::EventJobFinished &e) {
             {"name", e.name},
             {"status", e.status},
             {"reached", e.reached.empty() ? json(nullptr) : json(e.reached)},
+            {"output", e.output.empty() ? json(nullptr) : json(e.output)},
+            {"flac_conversions", e.flac_conversions},
+            {"flac_conversion_skips", e.flac_conversion_skips},
+            {"flac_conversion_failures", e.flac_conversion_failures},
             {"error", e.error},
             {"delays", std::move(delays)},
             {"global_shift_ms", e.global_shift.value},
@@ -1094,6 +1102,8 @@ json to_json(const vsg::EventJobPlan &e) {
             {"flac_conversion_failures", e.flac_conversion_failures},
             {"passthrough_cut_failures", e.passthrough_cut_failures},
             {"passthrough_warnings", e.passthrough_warnings},
+            {"attachments", e.attachments},
+            {"tokens", e.tokens},
             {"entry", e.entry},
             {"job", e.job},
             {"name", e.name},

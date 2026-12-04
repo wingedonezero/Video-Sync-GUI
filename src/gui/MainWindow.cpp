@@ -97,8 +97,10 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
     QPushButton *analyzeButton = button(tr("Analyze Only"), "analyze");
     QPushButton *runButton = button(tr("Run Queue"), "run");
     QPushButton *stopButton = button(tr("Stop"), "stop");
-    runButton->setEnabled(false);
-    runButton->setToolTip(tr("Not built yet"));
+    runButton->setToolTip(tr("Merge every job of the queue that is set up, top to bottom: the output goes into the "
+                             "job's folder.\nA job that is not set up is passed over.\nNot built yet, and said by "
+                             "every job: subtitle work (a job that asks for it is not started), chapters, the final "
+                             "audit."));
     analyzeButton->setToolTip(tr("Measure the delay of every other source against Source 1, for every job of the "
                                  "queue.\nNothing is extracted or merged."));
     stopButton->setToolTip(tr("End the job that is running and start no other."));
@@ -106,7 +108,9 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
     settingsButton_ = settingsButton;
     analyzeButton_ = analyzeButton;
     stopButton_ = stopButton;
+    runButton_ = runButton;
     connect(analyzeButton, &QPushButton::clicked, this, &MainWindow::startAnalyze);
+    connect(runButton, &QPushButton::clicked, this, &MainWindow::startMerge);
     connect(stopButton, &QPushButton::clicked, this, &MainWindow::stopQueue);
 
     // ---- the queue ----
@@ -519,7 +523,7 @@ void MainWindow::onEvent(const vsg::Event &event) {
         }
         if (result->command == "layout") layoutCopied(result->status);
         if (result->command == "layout-paste") layoutPasted(result->status, lastError);
-        if (result->command == "analyze") queueDone(result->status);
+        if (result->command == "analyze" || result->command == "merge") queueDone(result->status);
         if (start_.smokeTest) QApplication::exit(result->status == vsg::Status::Ok ? 0 : 1);
         if (testing_) scheduleTest();
         return;
@@ -545,6 +549,14 @@ void MainWindow::jobsDone(vsg::Status status) {
 // ---------------------------------------------------------- running the queue
 
 void MainWindow::startAnalyze() {
+    startQueue(false);
+}
+
+void MainWindow::startMerge() {
+    startQueue(true);
+}
+
+void MainWindow::startQueue(bool merge) {
     if (running_ || !ready_ || queue_.isEmpty()) return;
     std::vector<vsg::Engine::QueueEntry> queue;
     for (QueueEntry &entry : queue_) {
@@ -558,16 +570,21 @@ void MainWindow::startAnalyze() {
             job.notes.clear();
             job.stability.clear();
             job.result.clear();
+            job.output.clear();
         }
         queue.push_back(std::move(one));
     }
     running_ = true;
     stopping_ = false;
-    analyzed_ = failed_ = 0;
+    merging_ = merge;
+    analyzed_ = failed_ = skipped_ = 0;
     QList<Place> selected;
     for (const QTreeWidgetItem *item : tree_->selectedItems()) selected.append(placeOf(item));
     fillTree(selected);
-    ask([host = host_, queue] { host->runAnalyze(queue); });
+    if (merge)
+        ask([host = host_, queue] { host->runMerge(queue); });
+    else
+        ask([host = host_, queue] { host->runAnalyze(queue); });
 }
 
 void MainWindow::stopQueue() {
@@ -594,6 +611,7 @@ void MainWindow::paintJob(QTreeWidgetItem *row, const QueueJob &job) const {
     const QColor colour = job.result == QLatin1String("Failed")     ? QColor(0xd0, 0x30, 0x30)
                           : !job.notes.isEmpty()                    ? QColor(0xb0, 0x80, 0x00)
                           : job.result == QLatin1String("Analyzed") ? QColor(0x20, 0x90, 0x40)
+                          : job.result == QLatin1String("Merged")   ? QColor(0x20, 0x90, 0x40)
                                                                     : QColor();
     row->setData(C_STATUS, Qt::ForegroundRole, colour.isValid() ? QVariant(colour) : QVariant());
     // the tip: why it failed, what wants a look, or (before a run) what of its layout does not fit: the engine's words
@@ -606,13 +624,22 @@ void MainWindow::paintJob(QTreeWidgetItem *row, const QueueJob &job) const {
 }
 
 QString MainWindow::batchStatus(const QueueEntry &entry) const {
-    int analyzed = 0, failed = 0, noted = 0;
+    int analyzed = 0, merged = 0, failed = 0, noted = 0, skipped = 0;
     for (const QueueJob &job : entry.jobs) {
         analyzed += job.result == QLatin1String("Analyzed") ? 1 : 0;
+        merged += job.result == QLatin1String("Merged") ? 1 : 0;
         failed += job.result == QLatin1String("Failed") ? 1 : 0;
+        skipped += job.result == QLatin1String("Skipped") ? 1 : 0;
         noted += job.notes.isEmpty() ? 0 : 1;
     }
     QString said = tr("%1 job(s)").arg(entry.jobs.size());
+    if (merged + skipped > 0) {
+        said += tr(": %1 merged").arg(merged);
+        if (noted > 0) said += tr(", %1 with notes").arg(noted);
+        if (failed > 0) said += tr(", %1 failed").arg(failed);
+        if (skipped > 0) said += tr(", %1 not set up").arg(skipped);
+        return said;
+    }
     if (analyzed + failed == 0) {
         // before a run: how many are set up
         int configured = 0;
@@ -631,7 +658,7 @@ void MainWindow::jobStarted(const vsg::EventJobStarted &started) {
     const Place place{static_cast<int>(started.entry), static_cast<int>(started.job), -1};
     if (place.entry >= count(queue_) || place.job >= count(queue_[place.entry].jobs)) return;
     QueueJob &job = queue_[place.entry].jobs[place.job];
-    job.status = tr("Analyzing…");
+    job.status = merging_ ? tr("Merging…") : tr("Analyzing…");
     job.folder = text(started.folder);
     job.logFile = text(started.log_file);
     showJob(place);
@@ -645,6 +672,14 @@ void MainWindow::jobFinished(const vsg::EventJobFinished &finished) {
     QueueJob &job = queue_[place.entry].jobs[place.job];
     job.result = text(finished.status);
     job.error = text(finished.error);
+    job.output = text(finished.output);
+    if (finished.status == "Skipped") {
+        // a job of a merge that was never set up: passed over, and it says so
+        ++skipped_;
+        job.status = tr("Not run: not set up");
+        showJob(place);
+        return;
+    }
     job.notes.clear();
     for (const std::string &note : finished.notes) job.notes.append(text(note));
     // the status says when something wants a look; the panel says what
@@ -683,7 +718,7 @@ void MainWindow::jobFinished(const vsg::EventJobFinished &finished) {
                               .arg(text(delay.source), delay.delay.value >= 0 ? QStringLiteral("+") : QString())
                               .arg(delay.delay.value));
     job.delays = delays.join(QStringLiteral(",  "));
-    if (finished.status == "Analyzed") {
+    if (finished.status == "Analyzed" || finished.status == "Merged") {
         ++analyzed_;
         if (finished.delays.empty()) job.delays = tr("(only Source 1)");
     }
@@ -701,9 +736,12 @@ void MainWindow::queueDone(vsg::Status status) {
     QList<Place> selected;
     for (const QTreeWidgetItem *item : tree_->selectedItems()) selected.append(placeOf(item));
     fillTree(selected);
-    statusBar()->showMessage(status == vsg::Status::Cancelled
-                                 ? tr("Stopped: %1 analyzed, %2 failed").arg(analyzed_).arg(failed_)
-                                 : tr("Done: %1 analyzed, %2 failed").arg(analyzed_).arg(failed_));
+    QString said = (status == vsg::Status::Cancelled ? tr("Stopped: %1 %2, %3 failed") : tr("Done: %1 %2, %3 failed"))
+                       .arg(analyzed_)
+                       .arg(merging_ ? tr("merged") : tr("analyzed"))
+                       .arg(failed_);
+    if (skipped_ > 0) said += tr(", %1 not set up (passed over)").arg(skipped_);
+    statusBar()->showMessage(said);
 }
 
 void MainWindow::openSettings() {
@@ -1145,6 +1183,7 @@ void MainWindow::updateControls() {
         : !pasteTargets() ? tr("The copied layout (of %1) is pasted onto jobs of its own batch.").arg(copiedFrom_)
                           : tr("Paste the layout of %1 onto the selected job(s).").arg(copiedFrom_));
     analyzeButton_->setEnabled(free && ready_ && !queue_.isEmpty());
+    runButton_->setEnabled(free && ready_ && !queue_.isEmpty());
     stopButton_->setEnabled(running_ && !stopping_);
 }
 
@@ -1197,6 +1236,7 @@ void MainWindow::updateDetails() {
             lines << QString() << tr("The layout no longer fits the files:");
             for (const QString &issue : job.issues) lines << QStringLiteral("  ") + issue;
         }
+        if (!job.output.isEmpty()) lines << tr("Output: %1").arg(job.output);
         if (!job.delays.isEmpty()) lines << tr("Delays: %1").arg(job.delays);
         if (!job.notes.isEmpty()) {
             lines << QString() << tr("To look at:");

@@ -92,7 +92,7 @@ def test_the_queue_is_analysed_top_to_bottom_and_each_row_says_what_was_found(fi
     assert before["tree"][0]["cells"][1] == "3 job(s)" and after["tree"][0]["cells"][1] == "3 job(s): 3 analyzed, 2 with notes"
     assert after["status"] == "Done: 4 analyzed, 1 failed"
     # the queue can be changed again once the run is over
-    assert after["buttons"] == {"add": True, "remove": True, "clear": True, "up": True, "down": False, "settings": True, "analyze": True, "run": False,
+    assert after["buttons"] == {"add": True, "remove": True, "clear": True, "up": True, "down": False, "settings": True, "analyze": True, "run": True,
                                 "stop": False}
     # every job wrote into its place: the batch's into the batch's folder, a job added alone into its own
     out = tmp_path / "out"

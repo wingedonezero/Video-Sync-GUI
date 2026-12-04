@@ -277,7 +277,8 @@ std::string text_of(const EventJobPlan &e) {
     for (const std::string &entry : e.flac_conversion_skips) out += "\n  not made a FLAC: " + entry;
     for (const std::string &entry : e.flac_conversion_failures) out += "\n  FLAC failed: " + entry;
     for (const std::string &entry : e.passthrough_cut_failures) out += "\n  not cut: " + entry;
-    out += std::format("\n  work folder: {}", e.work_folder);
+    // (after a whole merge the work folder is gone)
+    if (e.step != "merge") out += std::format("\n  work folder: {}", e.work_folder);
     return out;
 }
 
@@ -301,6 +302,7 @@ std::string text_of(const EventJobStarted &e) {
 std::string text_of(const EventJobFinished &e) {
     std::string out = std::format("{}: {}", e.name, e.status);
     if (!e.error.empty()) out += std::format("\n  {}", e.error.substr(0, e.error.find('\n')));
+    if (!e.output.empty()) out += std::format("\n  output: {}", e.output);
     for (const EventJobFinished::SourceDelay &d : e.delays)
         out += std::format("\n  {}: {:+d} ms (raw {:+.6f})", d.source, d.delay.value, d.raw_ms);
     if (!e.delays.empty()) out += std::format("\n  global shift: +{} ms", e.global_shift.value);

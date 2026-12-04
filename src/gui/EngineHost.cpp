@@ -63,6 +63,11 @@ void EngineHost::runAnalyze(const std::vector<vsg::Engine::QueueEntry> &queue) {
     engine_->analyze(queue);
 }
 
+void EngineHost::runMerge(const std::vector<vsg::Engine::QueueEntry> &queue) {
+    // (a job that was never set up is passed over, as the Python queue passes over it)
+    engine_->merge(queue, {}, true);
+}
+
 void EngineHost::runSetup(const vsg::jobs::Job &job) {
     engine_->setup(job);
 }
