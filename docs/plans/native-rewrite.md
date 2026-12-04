@@ -733,7 +733,7 @@ with J9's first part"): the audit trail file; the greyed settings rows
   own, by the output file's name).
 - 2 belong to things that are not ported: `video_verified_ssim_input_size`
   (a picture size, 128 to 512, for the SSIM way of comparing frames:
-  one of the frame matcher's five other backends, D below) and
+  one of the frame matcher's four other backends, D below) and
   `video_verified_visual_verify` (the visual check, D below).
 
 Python settings its window has no row for, and no setting here: the
@@ -756,9 +756,9 @@ in "Set aside for later" below or in the kept list):
   the preview's non-square pixels and colour matrix;
 - the Post-Merge switches; the debug folders' zips;
 - the visual check of video-verified sync (1,152 lines);
-- the frame matcher's other backends (Python has seven: ISC, SSCD large,
-  SSCD mixup, pHash, dHash, SSIM and a base; two are ported, the two in
-  use);
+- the frame matcher's other backends (Python has six: ISC, SSCD large,
+  SSCD mixup, pHash, dHash, SSIM; two are ported, SSCD mixup and pHash,
+  the two in use);
 - the other audio separation models (the Roformers); the other OCR
   engines (not wanted for now);
 - the questions about how things are computed: exact or fast OCR, the
