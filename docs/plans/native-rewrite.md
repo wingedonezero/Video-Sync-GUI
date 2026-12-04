@@ -744,10 +744,17 @@ hold the detail of each; this is the whole of it in one place.
   `src/gui/SettingsLayout.cpp`): the three renamed, the two engine
   lists, the two subprocess switches, "Enable OCR".
 
-**B. Waiting on the maintainer's word**: four greyed rows he asked
-about, explained to him on 2026-12-04 (C below): "Log Audio Drift
-Metric", the custom word list path, the OCR language, the OCR output
-format.
+- The four greyed rows he asked about go as well, once explained
+  ("Yes, take them out"): "Log Audio Drift Metric" (read by nothing;
+  drift is always looked for and logged), the custom word list path
+  (stored, never read; a user's own words are the OCR folder's user
+  dictionary and names list), the OCR language (a job reads a track in
+  its own language) and the OCR output format (a job's OCR result is
+  always ASS). **Twelve rows are left out now; 29 are greyed: 25 of
+  stepping correction, the two Post-Merge switches, and the SSIM size
+  and the visual check, which belong to things that are not ported.**
+
+**B. Waiting on the maintainer's word**: nothing.
 
 **C. The 41 settings rows still greyed, each accounted for**
 

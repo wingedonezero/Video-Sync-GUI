@@ -23,6 +23,13 @@ const char *const kLeftOut[] = {
     "video_verified_run_in_subprocess",
     // read by nothing in the Python app either: a row's own "Perform OCR" tick decides
     "ocr_enabled",
+    // read by nothing in the Python app either: drift is always looked for and logged
+    "log_audio_drift",
+    // stored by the Python app and never read: a user's own words are the OCR folder's user dictionary and names
+    "ocr_custom_wordlist_path",
+    // not used by a job, there or here: a track is read in its own language, and what OCR makes of it is ASS
+    "ocr_language",
+    "ocr_output_format",
 };
 
 const NativePlace kNative[] = {
