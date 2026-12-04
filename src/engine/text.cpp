@@ -295,6 +295,31 @@ std::string text_of(const EventFavoriteColors &e) {
     return out;
 }
 
+std::string text_of(const EventOcrDictionaries &e) {
+    std::string out = std::format("the OCR dictionaries in {}", e.folder);
+    for (size_t i = 0; i < e.answers.size(); ++i) {
+        if (e.answers[i].empty()) out += std::format("\n  step {}: done", i + 1);
+        for (const ocr::DictMessage &message : e.answers[i])
+            out += std::format("\n  step {}: {} \"{}\": {}", i + 1, message.kind, message.title, message.text);
+    }
+    out += std::format("\n  replacement rules: {}", e.view.rules.count);
+    for (const ocr::RuleRow &row : e.view.rules.rows)
+        out += std::format("\n    {}  {}  {} -> {}{}{}", row.source, row.type, row.pattern, row.replacement,
+                           row.gated == "Yes" ? "  (only when the reading is unsure)" : "",
+                           row.description.empty() ? "" : "  # " + row.description);
+    out += std::format("\n  user dictionary: {}", e.view.user.stats);
+    out += std::format("\n  names: {}", e.view.names.stats);
+    out += std::format("\n  Subtitle Edit's files ({}): {}", e.view.se.folder, e.view.se.stats);
+    for (const ocr::SeFileRow &file : e.view.se.files)
+        out += std::format("\n    {}  {}  {}", file.status, file.type, file.file);
+    out += std::format("\n  word lists: {}", e.view.lists.status);
+    for (const ocr::ListRow &row : e.view.lists.rows)
+        out += std::format("\n    {:>4}  {}  ({}, {} words){}{}{}", row.order, row.name, row.source, row.words,
+                           row.validates ? "  validates" : "", row.protects ? "  protects" : "",
+                           row.accept ? "  accepted as a fix" : "");
+    return out;
+}
+
 std::string text_of(const EventLogsArchived &e) {
     return std::format("{} log(s) of {} are in {}", e.files.size(), e.folder, e.zip);
 }

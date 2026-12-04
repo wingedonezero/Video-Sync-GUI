@@ -99,6 +99,15 @@ commands:
                              the favourite colours (kept for a subtitle style's colours in the
                              style editor): the list, or one added, changed or removed. A colour
                              is #AARRGGBB or #RRGGBB
+  ocr-dict                   the OCR dictionary editor on the OCR folder (see folders): what its
+                             tabs show (the replacement rules, the user dictionary, the names,
+                             Subtitle Edit's files, the word lists). With --steps <file> the
+                             steps of that file are done first, as the window's buttons do them
+                             (a JSON object with a list "steps": add_rule, update_rule,
+                             delete_rule, import_rules, export_rules, reset_rules, add_word,
+                             delete_words, import_words, export_words, clear_words, se_type,
+                             list_flag, move_list, reset_lists; and "show": which rules, "user",
+                             "se" or "all", and the texts of the two word filters)
   analyze <source 1> <source 2> [<source 3> ...]
                              a job's first step for the jobs these sources give (see jobs): the
                              delay of every other source against Source 1, by their audio (or by
@@ -1027,6 +1036,62 @@ json to_json(const vsg::EventFavoriteColors &e) {
             {"touched", e.touched.empty() ? json(nullptr) : json(e.touched)}};
 }
 
+json to_json(const vsg::EventOcrDictionaries &e) {
+    json answers = json::array(), rules = json::array(), files = json::array(), lists = json::array();
+    for (const auto &step : e.answers) {
+        json said = json::array();
+        for (const vsg::ocr::DictMessage &m : step)
+            said.push_back({{"kind", m.kind}, {"title", m.title}, {"text", m.text}});
+        answers.push_back(std::move(said));
+    }
+    for (const vsg::ocr::RuleRow &row : e.view.rules.rows)
+        rules.push_back({{"user", row.user},
+                         {"source", row.source},
+                         {"pattern", row.pattern},
+                         {"replacement", row.replacement},
+                         {"type", row.type},
+                         {"gated", row.gated},
+                         {"description", row.description},
+                         {"form",
+                          {{"pattern", row.form.pattern},
+                           {"replacement", row.form.replacement},
+                           {"type", row.form.type ? json(*row.form.type) : json(nullptr)},
+                           {"gated", row.form.gated},
+                           {"description", row.form.description}}}});
+    const auto words = [](const vsg::ocr::WordsView &view, const std::string &filter) {
+        return json{{"filter", filter}, {"words", view.words}, {"shown", view.shown}, {"stats", view.stats}};
+    };
+    for (const vsg::ocr::SeFileRow &file : e.view.se.files)
+        files.push_back({{"file", file.file}, {"type", file.type}, {"status", file.status}});
+    for (const vsg::ocr::ListRow &row : e.view.lists.rows)
+        lists.push_back({{"order", row.order},
+                         {"name", row.name},
+                         {"source", row.source},
+                         {"words", row.words},
+                         {"validates", row.validates},
+                         {"protects", row.protects},
+                         {"accept", row.accept}});
+    const vsg::ocr::SeConfig &types = e.view.se.types;
+    return {{"event", "ocr_dictionaries"},
+            {"folder", e.folder},
+            {"answers", answers},
+            {"rules", {{"filter", e.view.rules.filter}, {"count", e.view.rules.count}, {"rows", rules}}},
+            {"user", words(e.view.user, e.show.user_filter)},
+            {"names", words(e.view.names, e.show.names_filter)},
+            {"subtitle_edit",
+             {{"folder", e.view.se.folder},
+              {"types",
+               {{"ocr_fix", types.ocr_fix_enabled},
+                {"names", types.names_enabled},
+                {"no_break", types.no_break_enabled},
+                {"spell_words", types.spell_words_enabled},
+                {"interjections", types.interjections_enabled},
+                {"word_split", types.word_split_enabled}}},
+              {"files", files},
+              {"stats", e.view.se.stats}}},
+            {"word_lists", {{"rows", lists}, {"status", e.view.lists.status}}}};
+}
+
 json to_json(const vsg::EventJobPlan &e) {
     json delays = json::object(), container = json::object(), items = json::array();
     for (const auto &[source, delay] : e.delays) delays[source] = delay.value;
@@ -1245,6 +1310,7 @@ const Command kCommands[] = {
     {"track-names", 0, 3, "track-names takes nothing, or add <name>, rename <old> <new>, remove <name> or find <text>"},
     {"favorite-colors", 0, 4,
      "favorite-colors takes nothing, or add <name> <colour>, update <id> <name> [<colour>] or remove <id>"},
+    {"ocr-dict", 0, 0, "ocr-dict takes no arguments (what to do and what to show: --steps <file>)"},
     {"mux-options", 1, 1, "mux-options takes one file"},
     {"extract", 2, 2, "extract takes a file and a folder"},
     {"attachments", 2, 2, "attachments takes a file and a folder"},
@@ -1578,6 +1644,15 @@ int main(int argc, char **argv) {
         if (!fits) return usage_error(known->usage);
         status = engine.favorite_colors(action, args.size() > 1 ? args[1] : "", args.size() > 2 ? args[2] : "",
                                         args.size() > 3 ? args[3] : "");
+    }
+    if (command == "ocr-dict") {
+        std::string request;
+        if (!steps_path.empty()) {
+            std::ifstream in(steps_path, std::ios::binary);
+            request.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+            if (!in || request.empty()) return usage_error("--steps: the file cannot be read: " + steps_path);
+        }
+        status = engine.ocr_dictionaries(request);
     }
     if (command == "layout-paste") {
         if (paste_from == 0) return usage_error(known->usage);

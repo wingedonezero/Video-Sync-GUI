@@ -228,6 +228,18 @@ const WordList *ValidationManager::word_list_by_name(const std::string &name) co
     return nullptr;
 }
 
+std::unordered_set<std::string> load_list_words(const std::string &config_dir, const WordListConfig &config,
+                                                Notes *notes) {
+    // the spell checker's own list has no words to load
+    if (config.source == "system" || !config.file_path || config.file_path->empty()) return {};
+    const std::string path = py::path_join(config_dir, *config.file_path);
+    if (config.file_path->ends_with(".txt")) return load_text_wordlist(path, notes);
+    if (py::lower(*config.file_path).find("names.xml") != std::string::npos)
+        return load_se_names_xml(path, notes).first;
+    if (config.file_path->ends_with(".xml")) return load_se_xml_wordlist(path, "word", notes);
+    return {};
+}
+
 void ValidationManager::initialize(SpellChecker *spell_checker, Notes *notes,
                                    const std::vector<std::pair<std::string, std::string>> *languages) {
     lists_.clear();
@@ -249,18 +261,7 @@ void ValidationManager::initialize(SpellChecker *spell_checker, Notes *notes,
                           std::format("[WordLists] Loaded {} protection language(s): {}", count, loaded)});
 
     for (WordListConfig &config : load_config(notes)) {
-        std::unordered_set<std::string> words;
-        if (config.source == "system") {
-            // the spell checker's own: no words to load
-        } else if (config.file_path && !config.file_path->empty()) {
-            const std::string path = py::path_join(config_dir_, *config.file_path);
-            if (config.file_path->ends_with(".txt"))
-                words = load_text_wordlist(path, notes);
-            else if (py::lower(*config.file_path).find("names.xml") != std::string::npos)
-                words = load_se_names_xml(path, notes).first;
-            else if (config.file_path->ends_with(".xml"))
-                words = load_se_xml_wordlist(path, "word", notes);
-        }
+        std::unordered_set<std::string> words = load_list_words(config_dir_, config, notes);
         add_word_list(std::move(config), std::move(words));
     }
     if (notes) {

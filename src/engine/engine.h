@@ -211,6 +211,14 @@ class Engine {
     // warning and the list stays as it is.
     Status favorite_colors(const std::string &action, const std::string &first = {}, const std::string &second = {},
                            const std::string &third = {});
+    // The OCR dictionary editor (ocr/dict_edit.h) on the OCR folder of the
+    // settings in effect. `request`: a steps file's text ({"steps": [...],
+    // "show": {...}}), or nothing to only show the folder. The steps are
+    // done in turn, to the first that is refused (message 863); then an
+    // EventOcrDictionaries says what each done step answered and what the
+    // editor's tabs show now. Showing the folder makes what is missing in
+    // it (an empty rule file, the two word lists, Subtitle Edit's folder).
+    Status ocr_dictionaries(const std::string &request = {});
     // Extracts tracks (all, or the given ids) into out_dir, named for role ("Source 2").
     Status extract(const std::string &path, const std::string &out_dir, const std::string &role,
                    const std::optional<std::vector<int64_t>> &track_ids);

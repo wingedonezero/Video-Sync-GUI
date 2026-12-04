@@ -38,6 +38,7 @@
 #include "mux/chapters.h"
 #include "mux/extract.h"
 #include "mux/options.h"
+#include "ocr/dict_edit.h"
 #include "subtitles/data.h"
 #include "subtitles/editor.h"
 #include "subtitles/frame_grid.h"
@@ -212,6 +213,16 @@ struct EventFavoriteColors {
     std::vector<One> colors;
     bool changed = false;
     std::string touched; // the id of the one added or changed; empty for none
+};
+
+// The OCR dictionary editor: the message boxes each step asked of it
+// answers with, and what its tabs show of the OCR folder after them.
+//                                                   (JSON "ocr_dictionaries")
+struct EventOcrDictionaries {
+    std::string folder;                                 // the OCR folder
+    std::vector<std::vector<ocr::DictMessage>> answers; // one list a step that was done
+    ocr::DictShow show;                                 // what was asked to be shown
+    ocr::DictView view;
 };
 
 // A merge job's plan as a step leaves it: the tracks of the output with
@@ -540,12 +551,12 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
-                 EventJobPlan, EventFavoriteColors, EventExternalSubtitles, EventEditTrack, EventJobStarted,
-                 EventLogsArchived, EventJobFinished, EventExtracted, EventAttachments, EventAudioDelay,
-                 EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation,
-                 EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties, EventVideoComparison,
-                 EventFrameTable, EventSubtitleFrame, EventFonts, EventPreview, EventPreviewFrame, EventToolOutput,
-                 EventResult>;
+                 EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventExternalSubtitles, EventEditTrack,
+                 EventJobStarted, EventLogsArchived, EventJobFinished, EventExtracted, EventAttachments,
+                 EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded,
+                 EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
+                 EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventFonts, EventPreview, EventPreviewFrame,
+                 EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

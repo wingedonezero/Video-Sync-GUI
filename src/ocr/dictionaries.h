@@ -4,7 +4,7 @@
 // Port of the reading half of python/vsg_core/subtitles/ocr/dictionaries.py
 // (OCRDictionaries: _ensure_defaults, load_replacements, _load_wordlist).
 // Its other half, changing these files (add, remove, import, export, the
-// backups), belongs to the dictionary editor of the GUI and comes with it.
+// backups), is the dictionary editor's: dict_edit.h.
 
 #ifndef VSG_OCR_DICTIONARIES_H
 #define VSG_OCR_DICTIONARIES_H

@@ -83,7 +83,8 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              row's track made ready for the style editor (an image track
              read by OCR first, as the job will read it; taken out once,
              then held in memory), the editor's preview kept open for one
-             picture after another, the fonts of the user's fonts folder
+             picture after another, the fonts of the user's fonts folder,
+             the OCR dictionary editor as a command (dictionaries.cpp)
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing, a video's frame index (ffms2), its
              pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
@@ -138,7 +139,10 @@ src/ocr/     an image subtitle track into text: the OCR model's answer
              drawn with OpenCV, saved as PNG with zlib), a whole track
              turned into text (track: every subtitle read, fixed up,
              recorded, made into a track), the spell checker (the
-             host's enchant): the only module that includes PCRE2,
+             host's enchant), the dictionary editor's rules (dict_edit:
+             what its tabs show of the OCR folder, what each of its
+             buttons does to the folder's files; its steps as a file):
+             the only module that includes PCRE2,
              enchant, OpenCV and zlib (the model runs in vsg-gpu; its
              answers come in as functions)
 src/mux/     the merge plan, mkvmerge's options for it, extraction,

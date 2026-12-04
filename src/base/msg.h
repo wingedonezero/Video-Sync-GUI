@@ -186,9 +186,11 @@ enum class Msg : int {
     OcrReportNotWritten = 858, // the OCR report could not be written
     OcrTrackFailed =
         859, // an image subtitle track could not be turned into text (unreadable, empty, no answer for a subtitle)
-    OcrCancelled = 860,    // the OCR run was stopped
-    OcrFontNotFound = 861, // the OCR font is not in the fonts folder: positioned lines keep their size
-    OcrModelMissing = 862, // the OCR model's files are not where the settings say
+    OcrCancelled = 860,       // the OCR run was stopped
+    OcrFontNotFound = 861,    // the OCR font is not in the fonts folder: positioned lines keep their size
+    OcrModelMissing = 862,    // the OCR model's files are not where the settings say
+    OcrDictStepRefused = 863, // a step of the dictionary editor is not one there is, lacks what it needs, or names a
+                              // row that is not there
 
     // 900: command line
     UsageError = 900,

@@ -90,6 +90,12 @@ std::unordered_set<std::string> load_se_xml_wordlist(const std::string &path, co
 std::pair<std::unordered_set<std::string>, std::unordered_set<std::string>> load_se_names_xml(const std::string &path,
                                                                                               Notes *notes = nullptr);
 
+// The words of a list as its settings name them: a text file, a Subtitle
+// Edit names file (without its blacklist), another XML list; none for the
+// spell checker's list and for a list with no file.
+std::unordered_set<std::string> load_list_words(const std::string &config_dir, const WordListConfig &config,
+                                                Notes *notes = nullptr);
+
 class ValidationManager {
   public:
     // The languages whose dictionaries protect foreign words, with their names for the log.
