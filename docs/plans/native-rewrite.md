@@ -534,35 +534,54 @@ Stepping correction (order of work, 8) comes after these, with the
 corrected route of J2, the stepping branch of J4 and the stepping check
 of J8.
 
-**To be settled by the maintainer before or as the parts come** (put to
-him 2026-12-03, each with what is proposed):
+**Settled with the maintainer, 2026-12-03** (what was put to him, and his
+answer):
 
-1. **A stepped source before stepping correction is ported.** Proposed:
-   the job treats it as the Python job does with stepping correction
-   switched off (detected, said, the delay the analysis chose used for
-   the whole track), with a warning in the log and on the job's row.
+1. **A stepped source before stepping correction is ported**: "we can
+   wait on stepping". Until then the job treats it as the Python job does
+   with stepping correction switched off (detected, said, the delay the
+   analysis chose used for the whole track), with a warning in the log
+   and on the job's row.
 2. **Where the chapter XML is read and written.** The only XML reader is
-   in `src/ocr` (expat is allowed nowhere else). Proposed: the reader
-   moves down to `src/base`, where both can use it, a small writer is
-   added, and the rule becomes "expat only in `src/base`".
-3. **The output file.** The Python job moves the merged file onto
-   `<output folder>/<Source 1's name>` without looking; with the output
-   folder set to Source 1's own folder that replaces the source.
-   Proposed: an older output of the same name is replaced as now; a
-   file that is one of the job's sources is never written over (the job
-   fails before it starts).
-4. **"Normalize timestamps" and "Strip tags"** (both off by default; the
-   second only does anything inside the first). Proposed: set aside
-   until the rest runs, unless they are in use.
-5. **The audit trail file** is written into the work folder and removed
-   with it at the end of every job, so nobody can ever have read one.
-   Proposed: not ported.
-6. **The zips** (logs of a batch, debug folders). Proposed: set aside;
-   debug output stays where each piece writes it.
-7. **Stop inside a job.** The Python app stops between two jobs only;
-   the native analysis already stops inside one. Proposed: every long
-   step (taking tracks out, an encode, mkvmerge) can be stopped, and the
-   work folder is removed.
+   in `src/ocr` (expat is allowed nowhere else). The maintainer: a
+   reader of its own for the chapters that uses the library is fine.
+   Either way is his; what is proposed for J7 is the one reader moved
+   down to `src/base`, where both can use it (one copy of the code, the
+   rule then "expat only in `src/base`"), with a small writer beside it.
+3. **The output file**: an older output of the same name is replaced, as
+   it always was ("that hasn't been a problem": a batch's folder is
+   named after the sources' folder, and a single job now has a folder of
+   its own). Kept as a guard on top: a file that is one of the job's own
+   sources is never written over; the job fails before it starts.
+4. **The two "Post-Merge Finalization" switches** of the options window:
+   "Rebase timestamps to fix thumbnails (requires FFmpeg)"
+   (`post_mux_normalize_timestamps`: when the output's video does not
+   start at 0, which a global shift makes, the file is copied through
+   FFmpeg so that it does, and the chapters are put back) and "Strip
+   ENCODER tag added by FFmpeg" (`post_mux_strip_tags`: takes out the tag
+   that copy adds, so it only does anything after it). Neither is the
+   style editor's "Strip Tags" nor the chapters' tidy-up, which the
+   maintainer took them for; both are off in his installed settings, and
+   his jobs run without a global shift, where the first never runs.
+   Proposed: set aside until the rest runs. Explained to him 2026-12-03;
+   set aside unless he says otherwise.
+5. **The audit trail file** (`pipeline_audit_trail.json`): every timing
+   value at every step, written into the work folder and removed with it
+   at the end of every job; nothing reads it. The maintainer: it was
+   added to see that the delays do not change between steps. Open, for
+   J9: left out, or written into the job's own folder beside the log,
+   where it can be read. Until then the values it holds are what the
+   steps hand to each other, and the final audit holds the output's real
+   delays against them.
+6. **The zips.** "Archive logs" is ticked in his installed app (a
+   batch's logs zipped into one file, the single logs removed): it is in
+   use, so it is ported with J9. The debug folders' zips: set aside.
+7. **Stop inside a job**: "stopping should happen at the end of its
+   current step I guess so it doesn't keep going"; the button is for a
+   queue that was set up wrong. So: a job is stopped between two steps
+   at the latest, and earlier where a step already can be (a tool that
+   is running is ended, as in the analysis); no half-written output is
+   left, and the work folder is removed.
 
 **Found by the first pass, to be looked at again in their parts** (each
 is ported as it is and recorded, or put to the maintainer, when its part
