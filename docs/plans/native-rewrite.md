@@ -1934,12 +1934,24 @@ a mistake or a doubtful choice. None is changed without a decision.
     with the work folder. Seen on the made AC-3 track with one broken
     frame, left to mkvmerge after the app refused to cut it ("This
     audio track contains 768 bytes of invalid data which were
-    skipped"): no output. Ported as it is.
+    skipped"): no output. Ported as it is. The maintainer, 2026-12-03:
+    that is right, "there should be no warnings, and a broken AC-3
+    frame is an issue". Settled: kept.
 170. **A font goes into the output under its work-folder name**:
     "Source 1_att_1_Test Sans.ttf" for the attachment "Test Sans.ttf"
     of Source 1 (the file is attached as it was taken out, and no
     name is given to mkvmerge). Players go by the font's own names,
-    not the file's.
+    not the file's. The maintainer, 2026-12-03: wants this fixed, and
+    with it the same font attached twice (the Python job sometimes
+    does); open is how two font files are known to be the same font,
+    since "sometimes they are the same font but they don't hash the
+    same", which was never looked into. Put to him: the attachment
+    given its own name again (the prefix only keeps two sources'
+    files apart in the work folder), a file that is byte for byte one
+    already attached left out, and two files of one name that differ
+    both kept and said in the log; a rule for "the same font in
+    another file" only after a real pair has been looked at. Not
+    built until he says so.
 171. **The result of a failed job holds no delays**, though they were
     measured. Here they stay in the result.
 
