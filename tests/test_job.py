@@ -1,0 +1,206 @@
+"""A whole job's steps (`vsg merge`, src/engine/analyze.cpp and merge.cpp) against the Python app's own job, on the
+cases of tests/data/job.json (made by tests/reference/gen_job.py).
+
+The files are made again here (tests/reference/job_media.py): three sources of one programme with pictures, sound in
+several codecs, text and image subtitles, fonts and chapters. For every case the job is set up with the case's steps
+(`vsg --steps <file> setup`; the reference did the same steps in the Python app's own set-up window) and run as far as
+the reference ran it (`vsg merge --stop-after <step>`). The native run must
+
+  * log the lines the Python job logged, in the same order;
+  * leave the same plan: every track with its file and what is to be done with it, the delays;
+  * leave the same files in the job's work folder, byte for byte;
+  * or end with the same error.
+
+What is set aside in the comparison (as for the analysis, tests/test_gpu_analyze.py): the lines that run a program,
+the "[Tools]", "[Audit]" and "[Cleanup]" lines, the time of day, how long the windows took, the line saying the
+correlation runs in a process of its own; and a signs track's copy, which the Python job names with an object's
+address and the native job with a count.
+
+The jobs with more than one source need the GPU worker and a usable GPU (the analysis measures their sound) and are
+skipped without them.
+"""
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from helpers import FFMPEG, ROOT, VSG
+from test_gpu_correlate import needs_gpu
+
+sys.path.insert(0, str(ROOT / "tests" / "reference"))
+import job_media  # noqa: E402
+
+REFERENCE = json.loads((ROOT / "tests" / "data" / "job.json").read_text(encoding="utf-8"))
+CASES = REFERENCE["cases"]
+STEP = {"AudioProcessingStep": "extract"}[REFERENCE["stop_before"]]  # the last step the reference ran
+NEXT_PHASE = {"extract": "--- Audio Processing Phase ---"}[STEP]     # (the Python job says the next one before it starts it)
+OWN_PROCESS = "[Correlation] Running dense correlation in subprocess (GPU isolation)..."
+SETTINGS = {"sync_mode": "analysis.sync_mode"}  # the Python names of the settings the cases change
+NO_LAYOUT, STEP_FAILED, ROW_LEFT_OUT = 565, 566, 568
+ROW_FIELDS = ("source", "id", "type", "is_default", "is_forced_display", "apply_track_name", "perform_ocr", "convert_to_ass", "convert_to_flac", "rescale",
+              "size_multiplier", "custom_lang", "custom_name", "is_generated", "source_track_id", "sync_to")
+
+
+@pytest.fixture(scope="module")
+def media(tmp_path_factory) -> Path:
+    folder = tmp_path_factory.mktemp("job") / "media"
+    job_media.build(folder, FFMPEG)
+    return folder
+
+
+def vsg(work: Path, *args: str, settings: dict | None = None) -> tuple[int, list[dict]]:
+    sets = [a for name, value in (settings or {}).items() for a in ("--set", f"{SETTINGS[name]}={value}")]
+    done = subprocess.run([str(VSG), "--json", "--config", str(work / "vsg.toml"), "--set", f"paths.output_folder={work / 'out'}",
+                           "--set", f"paths.temp_root={work / 'temp'}", *sets, *args], capture_output=True, text=True, timeout=900,
+                          env={**os.environ, "HIP_VISIBLE_DEVICES": os.environ.get("HIP_VISIBLE_DEVICES", "0")})
+    return done.returncode, [json.loads(line) for line in done.stdout.split("\n") if line.strip()]
+
+
+def neutral(text: str, media: Path, temp: str | None) -> str:
+    if temp:
+        text = text.replace(temp, "{TEMP}")
+    return re.sub(r"_generated_\w+\.", "_generated_N.", text.replace(str(media), "{MEDIA}"))
+
+
+def lines_of(messages: list[str]) -> list[str]:
+    """Log messages as the lines that are compared."""
+    out = []
+    for message in messages:
+        for line in message.split("\n"):
+            line = re.sub(r"^\[\d\d:\d\d:\d\d\] ?", "", line).rstrip()
+            if not line or line.startswith(("$ ", "[Audit] ", "[Cleanup] ", "[Tools] ", "[Stopped after ")) or line == OWN_PROCESS:
+                continue
+            out.append(re.sub(r"windows in [0-9.]+s \([0-9.,]+ windows/s\)", "windows in Ns", line))
+    return out
+
+
+def set_up(case: dict, media: Path, work: Path) -> list[str]:
+    """The job set up as the reference set it up, and its sources."""
+    work.mkdir(parents=True, exist_ok=True)
+    sources = [str(media / file) for file in case["files"]]
+    if not case["has_layout"]:
+        return sources
+    steps = work / "steps.json"
+    steps.write_text(json.dumps({"steps": case["steps"]}).replace("{MEDIA}", str(media)), encoding="utf-8")
+    code, events = vsg(work, "--steps", str(steps), "setup", *sources)
+    assert code == 0, events[-3:]
+    rows = next(e for e in events if e["event"] == "layout")["layout"]["enhanced_layout"]
+    rows.sort(key=lambda row: row["user_order_index"])
+    # the same blueprint on both sides: the rows the Python window made are the rows this set-up made
+    want = [row for row in case["manual_layout"] if row not in case["by_hand"]]
+    assert [[row.get(f) for f in ROW_FIELDS] for row in rows] == [[row.get(f) for f in ROW_FIELDS] for row in want]
+    if case["by_hand"]:
+        # rows no set-up window makes, written into the layout's file
+        file, = (work / "temp" / "job_layouts").glob("*.json")
+        held = json.loads(file.read_text(encoding="utf-8"))
+        for row in case["by_hand"]:
+            held["enhanced_layout"].append({**held["enhanced_layout"][-1], **row, "original_path": sources[int(row["source"][-1]) - 1],
+                                            "user_order_index": len(held["enhanced_layout"]), "is_default": False})
+        file.write_text(json.dumps(held, ensure_ascii=False, indent=2), encoding="utf-8")
+    return sources
+
+
+def gpu_if_needed(case: dict):
+    return pytest.param(case, id=case["name"].replace(" ", "_"), marks=[needs_gpu] if len(case["files"]) > 1 and case["has_layout"] else [])
+
+
+def test_the_reference_is_whole():
+    assert len(CASES) == 16 and REFERENCE["stop_before"] == "AudioProcessingStep"
+    ended = {c["name"]: c["error"] for c in CASES if c["error"]}
+    assert ended == {"a track its file has not": "Extraction incomplete: Expected 3 tracks, got 2. Some tracks may have failed to extract.",
+                     "no layout": "Manual layout required for merge.",
+                     "a source without sound to measure": "Analysis incomplete: No delay calculated for Source 2. Audio correlation may have failed."}
+    # Source 1's sound is given from where its pictures start
+    late = next(c for c in CASES if c["name"] == "Source 1's pictures start late")
+    assert late["container_delays"] == {"Source 1": {"0": 40, "1": 80}} and [i["container_delay_ms"] for i in late["items"]] == [40, 80]
+    kinds = {(item["type"], item["codec_id"]) for c in CASES for item in c.get("items", [])}
+    assert {("video", "V_MPEG2"), ("audio", "A_PCM/INT/LIT"), ("audio", "A_AC3"), ("audio", "A_FLAC"), ("subtitles", "S_TEXT/ASS"), ("subtitles", "S_TEXT/UTF8"),
+            ("subtitles", "S_HDMV/PGS"), ("subtitles", "S_VOBSUB")} <= kinds
+    assert any(item["is_generated"] for c in CASES for item in c.get("items", [])) and any(item["source"] == "External" for c in CASES for item in c.get("items", []))
+    assert any(item["container_delay_ms"] for c in CASES for item in c.get("items", [])) and any(c.get("delays", {}).get("global_shift_ms") for c in CASES)
+
+
+@pytest.mark.parametrize("case", [gpu_if_needed(c) for c in CASES])
+def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
+    sources = set_up(case, media, tmp_path)
+    code, events = vsg(tmp_path, "--stop-after", STEP, "merge", *sources, settings=case["settings"])
+    done = next(e for e in events if e["event"] == "job_finished")
+    plans = [e for e in events if e["event"] == "job_plan"]
+    temp = plans[0]["work_folder"] if plans else None
+    # the lines: the Python job's, to where the reference stopped it
+    want = lines_of(case["log"])
+    if want and want[-1] == NEXT_PHASE:
+        want.pop()
+    got = lines_of([neutral(e["text"], media, temp) for e in events if e["event"] == "log"])
+    # (the job's own first and last lines, and the queue's summary around them, are the queue's and not the steps')
+    first = got.index("--- Analysis Phase ---") if "--- Analysis Phase ---" in got else 0
+    last = got.index("=== Job Finished ===") if "=== Job Finished ===" in got else len(got)
+    if case["error_kind"] == "refused":
+        assert [line for line in got if line.startswith("[ERROR]")] == want
+    else:
+        assert got[first:last] == [line for line in want if not line.startswith("[FATAL ERROR] Job failed")] + \
+            ([f"[FATAL ERROR] Job failed: {case['error']}"] if case["error"] else [])
+
+    if case["error"]:
+        assert code == 1 and done["status"] == "Failed" and done["error"] == case["error"] and not plans
+        # (nothing is left of a job that failed)
+        assert not list((tmp_path / "temp").glob("orch_*"))
+        return
+    assert code == 0 and done["status"] == "Partial" and done["reached"] == STEP and len(plans) == 1
+    plan = plans[0]
+    assert plan["step"] == STEP and plan["delays"] == case["delays"]["source_delays_ms"] and plan["global_shift_ms"] == case["delays"]["global_shift_ms"]
+    assert plan["container_delays"] == case["container_delays"]
+    # the plan: every track with its file and what is to be done with it
+    mine = json.loads(neutral(json.dumps(plan["items"]), media, temp))
+    for item in mine:
+        assert item.pop("script_edits") is None  # (not the Python app's: no case has any)
+    assert mine == case["items"]
+    # the files the steps left, byte for byte
+    left = {}
+    for path in sorted(Path(temp).rglob("*")):
+        if path.is_file():
+            left[neutral(str(path.relative_to(temp)), media, None)] = [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()]
+    assert left == case["files_left"]
+
+
+def test_a_job_that_is_not_stopped_ends_where_the_steps_end(media, tmp_path):
+    """Without --stop-after the job runs every step there is, says that the rest is not built, and leaves nothing behind."""
+    case = next(c for c in CASES if c["name"] == "pictures alone")
+    sources = set_up(case, media, tmp_path)
+    code, events = vsg(tmp_path, "merge", *sources)
+    done = next(e for e in events if e["event"] == "job_finished")
+    assert code == 0 and done["status"] == "Partial" and done["reached"] == STEP
+    assert [e["code"] for e in events if e["event"] == "log" and e["level"] == "warning"] == [567]
+    assert len([e for e in events if e["event"] == "job_plan"]) == 1 and not list((tmp_path / "temp").glob("orch_*"))
+    assert next(e for e in events if e["event"] == "result") == {"event": "result", "command": "merge", "status": "ok"}
+    # a step there is none of
+    code, events = vsg(tmp_path, "--stop-after", "nowhere", "merge", *sources)
+    assert next(e for e in events if e["event"] == "job_finished")["status"] == "Partial"
+
+
+@needs_gpu
+def test_a_stepped_source_is_merged_with_one_delay_until_stepping_correction_is_built(media, tmp_path):
+    """Not the Python job's way (it corrects such a source): the maintainer's ruling of 2026-12-03, until that correction is ported."""
+    sources = [str(media / "s1.mkv"), str(media / "analysis" / "stepped.mkv")]
+    steps = tmp_path / "steps.json"
+    steps.write_text(json.dumps({"steps": [{"add": ["Source 1", 0]}, {"add": ["Source 2", 1]}]}), encoding="utf-8")
+    assert vsg(tmp_path, "--steps", str(steps), "setup", *sources)[0] == 0
+    code, events = vsg(tmp_path, "--set", "analysis.stepping_enabled=true", "--stop-after", STEP, "merge", *sources)
+    done = next(e for e in events if e["event"] == "job_finished")
+    said = [e["text"] for e in events if e["event"] == "log" and e["code"] == 567]
+    assert code == 0 and done["status"] == "Partial" and done["stepping_sources"] == ["Source 2"]
+    assert len(said) == 1 and said[0].startswith("[Stepping] Source 2: delays in steps, and stepping correction is not built in this app yet")
+    # ... and with no sound of that source in the output nothing is said of it (the Python job's own lines stand)
+    other = tmp_path / "subs"
+    other.mkdir()
+    steps.write_text(json.dumps({"steps": [{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}]}), encoding="utf-8")
+    assert vsg(other, "--steps", str(steps), "setup", *sources)[0] == 0
+    code, events = vsg(other, "--set", "analysis.stepping_enabled=true", "--stop-after", STEP, "merge", *sources)
+    assert code == 0 and not [e for e in events if e["event"] == "log" and e["code"] == 567]
+

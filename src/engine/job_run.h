@@ -1,0 +1,64 @@
+// What a job's steps hand to each other: the engine's own, seen by the files
+// of its steps (analyze.cpp: the queue, a job's shell, the analysis;
+// merge.cpp: the steps of a merge after it). A port of the Python app's
+// Context (vsg_core/orchestrator/steps/context.py), holding what the steps
+// built so far write and read.
+
+#ifndef VSG_ENGINE_JOB_RUN_H
+#define VSG_ENGINE_JOB_RUN_H
+
+#include <map>
+#include <string>
+#include <vector>
+
+#include "analysis/sync_stability.h"
+#include "base/msg.h"
+#include "base/types.h"
+#include "engine/engine.h"
+#include "jobs/layout.h"
+#include "mux/plan.h"
+
+namespace vsg {
+
+// What the analysis step leaves: every source's delay, or why there is none.
+struct Engine::StepOutcome {
+    Status status = Status::Ok;
+    std::string error; // the reason, as the Python app's exception words it
+    Msg code = Msg::JobFailed;
+    std::map<std::string, Ms> delays;
+    std::map<std::string, double> raw_delays;
+    Ms global_shift{0};
+    double raw_global_shift_ms = 0;
+    std::vector<std::string> stepping_sources, stepping_detected_disabled, stepping_detected_separated;
+    std::vector<analysis::SyncStability> stability; // of every source measured by its audio whose check ran
+};
+
+// How a step of a merge ended. A failure is either the step's own (a tool
+// that failed, a file that could not be copied) or the check after it
+// (what the step left is not what the next one needs).
+struct Engine::StepEnd {
+    Status status = Status::Ok;
+    bool check = false; // the failure is the check's, not the step's
+    Msg code = Msg::JobFailed;
+    std::string error;
+};
+
+// A merge job as it goes from step to step.
+struct Engine::JobRun {
+    const jobs::Job *job = nullptr;
+    // the layout: the rows in the user's order (the extraction leaves out a row it does not take), and what
+    // else the set-up said
+    std::vector<jobs::LayoutItem> layout;
+    std::vector<std::string> attachment_sources;
+    std::string chapter_source = "Source 1";
+    std::string temp;     // the job's work folder
+    StepOutcome analysis; // the delays
+    // every source's container delays by track id, as the extraction reads them (Source 1's audio relative
+    // to its pictures)
+    std::map<std::string, std::map<int64_t, Ms>> container_delays;
+    std::vector<mux::PlanItem> items; // the tracks of the output, in order
+};
+
+} // namespace vsg
+
+#endif

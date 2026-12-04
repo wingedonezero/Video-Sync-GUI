@@ -260,6 +260,19 @@ std::string text_of(const EventEditTrack &e) {
     return out;
 }
 
+std::string text_of(const EventJobPlan &e) {
+    std::string out = std::format("{}: the plan after the step '{}' ({} track(s)):", e.name, e.step, e.items.size());
+    for (const mux::PlanItem &item : e.items) {
+        out += std::format("\n  {} {} #{} {} [{}]", mux::track_type_name(item.track.type), item.track.source,
+                           item.track.id, item.track.codec_id, item.track.lang);
+        if (!item.track.name.empty()) out += " \"" + item.track.name + "\"";
+        if (item.is_generated) out += " (signs track)";
+        out += std::format("\n      {}", item.extracted_path.value_or("(no file)"));
+    }
+    out += std::format("\n  work folder: {}", e.work_folder);
+    return out;
+}
+
 std::string text_of(const EventTrackNames &e) {
     std::string out = std::format("{} saved track name(s){}:", e.names.size(), e.changed ? " (changed)" : "");
     for (const std::string &name : e.names) out += "\n  " + name;

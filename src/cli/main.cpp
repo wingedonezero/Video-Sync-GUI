@@ -105,6 +105,12 @@ commands:
                              their pictures when the method set is VideoDiff). Each job gets a
                              folder under the output folder and its own log there. Nothing is
                              extracted or merged
+  merge <source 1> [<source 2> ...]
+                             the whole job for the jobs these sources give, each by its saved
+                             layout (see setup): the analysis, then the steps of a merge as far
+                             as they are built (so far: the extraction; nothing is merged yet).
+                             --stop-after <step> ends every job after that step (extract) and
+                             keeps its work folder, so that what the step left can be looked at
   extract <file> <folder>    extract tracks into a folder (--role, --tracks)
   attachments <file> <folder>
                              extract the font attachments into a folder (--role)
@@ -814,6 +820,7 @@ json to_json(const vsg::EventJobFinished &e) {
             {"job", e.job},
             {"name", e.name},
             {"status", e.status},
+            {"reached", e.reached.empty() ? json(nullptr) : json(e.reached)},
             {"error", e.error},
             {"delays", std::move(delays)},
             {"global_shift_ms", e.global_shift.value},
@@ -997,6 +1004,56 @@ json to_json(const vsg::EventFavoriteColors &e) {
             {"touched", e.touched.empty() ? json(nullptr) : json(e.touched)}};
 }
 
+json to_json(const vsg::EventJobPlan &e) {
+    json delays = json::object(), container = json::object(), items = json::array();
+    for (const auto &[source, delay] : e.delays) delays[source] = delay.value;
+    for (const auto &[source, tracks] : e.container_delays) {
+        json of_source = json::object();
+        for (const auto &[id, delay] : tracks) of_source[std::to_string(id)] = delay.value;
+        container[source] = std::move(of_source);
+    }
+    const auto record = [](const std::string &text) { return text.empty() ? json(nullptr) : json::parse(text); };
+    for (const vsg::mux::PlanItem &item : e.items)
+        items.push_back({{"source", item.track.source},
+                         {"id", item.track.id},
+                         {"type", vsg::mux::track_type_name(item.track.type)},
+                         {"codec_id", item.track.codec_id},
+                         {"lang", item.track.lang},
+                         {"name", item.track.name},
+                         {"file", item.extracted_path ? json(*item.extracted_path) : json(nullptr)},
+                         {"container_delay_ms", item.container_delay_ms},
+                         {"aspect_ratio", item.aspect_ratio.empty() ? json(nullptr) : json(item.aspect_ratio)},
+                         {"is_default", item.is_default},
+                         {"is_forced_display", item.is_forced_display},
+                         {"apply_track_name", item.apply_track_name},
+                         {"perform_ocr", item.perform_ocr},
+                         {"convert_to_ass", item.convert_to_ass},
+                         {"convert_to_flac", item.convert_to_flac},
+                         {"rescale", item.rescale},
+                         {"size_multiplier", item.size_multiplier},
+                         {"style_patch", record(item.style_patch)},
+                         {"font_replacements", record(item.font_replacements)},
+                         {"script_edits", record(item.script_edits)},
+                         {"sync_to", item.sync_to ? json(*item.sync_to) : json(nullptr)},
+                         {"custom_lang", item.custom_lang},
+                         {"custom_name", item.custom_name},
+                         {"is_generated", item.is_generated},
+                         {"source_track_id", item.source_track_id ? json(*item.source_track_id) : json(nullptr)},
+                         {"filter_config", record(item.filter_config)},
+                         {"original_style_list", item.original_style_list},
+                         {"is_preserved", item.is_preserved}});
+    return {{"event", "job_plan"},
+            {"entry", e.entry},
+            {"job", e.job},
+            {"name", e.name},
+            {"step", e.step},
+            {"work_folder", e.work_folder},
+            {"global_shift_ms", e.global_shift.value},
+            {"delays", delays},
+            {"container_delays", container},
+            {"items", items}};
+}
+
 json to_json(const vsg::EventTrackNames &e) {
     return {{"event", "track_names"}, {"file", e.file}, {"names", e.names}, {"changed", e.changed}};
 }
@@ -1091,6 +1148,7 @@ const Command kCommands[] = {
     {"track-list", 1, 1, "track-list takes one file"},
     {"folders", 0, 1, "folders takes nothing, or the word make"},
     {"analyze", 1, 64, "analyze takes Source 1 and the other sources (each a file or a folder)"},
+    {"merge", 1, 64, "merge takes Source 1 and the other sources (each a file or a folder)"},
     {"jobs", 0, 64, "jobs takes Source 1 and, if wanted, more sources (each a file or a folder)"},
     {"setup", 1, 64, "setup takes Source 1 and the other sources"},
     {"layout", 1, 64, "layout takes Source 1 and the other sources"},
@@ -1167,6 +1225,7 @@ int main(int argc, char **argv) {
     int64_t job_number = 0, paste_from = 0;
     std::optional<int64_t> edit_row;
     bool edit_ocr = false;
+    std::string stop_after; // merge: the step every job ends after
     vsg::Engine::SubFrame sub_frame;
     std::string edit_folder;
     std::vector<int64_t> paste_onto;
@@ -1276,6 +1335,10 @@ int main(int argc, char **argv) {
             const char *v = value("--fonts");
             if (!v) return 2;
             sub_frame.fonts_folder = v;
+        } else if (arg == "--stop-after") {
+            const char *v = value("--stop-after");
+            if (!v) return 2;
+            stop_after = v;
         } else if (arg == "--ocr") {
             edit_ocr = true;
         } else if (arg == "--report-folder") {
@@ -1382,6 +1445,7 @@ int main(int argc, char **argv) {
     if (command == "track-list") status = engine.track_list(args[0], role);
     if (command == "jobs") status = engine.jobs(args);
     if (command == "analyze") status = engine.analyze_sources(args);
+    if (command == "merge") status = engine.merge_sources(args, stop_after);
     if (command == "setup") status = engine.setup_sources(args, job_number, steps_path);
     if (command == "layout") status = engine.layout_sources(args, job_number);
     if (command == "layout-states") status = engine.layout_states_sources(args);

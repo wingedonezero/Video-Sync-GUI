@@ -211,6 +211,21 @@ struct EventFavoriteColors {
     std::string touched; // the id of the one added or changed; empty for none
 };
 
+// A merge job's plan as a step leaves it: the tracks of the output with
+// their files and what is to be done with each, the delays. Sent after the
+// last step that ran.                                        (JSON "job_plan")
+struct EventJobPlan {
+    int64_t entry = 0, job = 0;
+    std::string name;
+    std::string step;        // the step that left it: "extract", ...
+    std::string work_folder; // where the files are (kept only for a run with --stop-after)
+    Ms global_shift{0};
+    std::vector<std::pair<std::string, Ms>> delays;
+    // every source's container delays by track id
+    std::vector<std::pair<std::string, std::vector<std::pair<int64_t, Ms>>>> container_delays;
+    std::vector<mux::PlanItem> items;
+};
+
 // A job of the queue begins.                                (JSON "job_started")
 struct EventJobStarted {
     int64_t entry = 0, job = 0;    // its place in the queue: which row, and which job of that row
@@ -224,8 +239,9 @@ struct EventJobStarted {
 struct EventJobFinished {
     int64_t entry = 0, job = 0;
     std::string name;
-    std::string status; // "Analyzed", "Failed", "Stopped"
-    std::string error;  // why it failed
+    std::string status; // "Analyzed", "Failed", "Stopped"; "Partial": a merge that ended after the step `reached`
+    std::string reached;
+    std::string error; // why it failed
     struct SourceDelay {
         std::string source;
         Ms delay{0};       // for mkvmerge
@@ -490,11 +506,11 @@ struct EventResult {
 using Event =
     std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
                  EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
-                 EventFavoriteColors, EventExternalSubtitles, EventEditTrack, EventJobStarted, EventJobFinished,
-                 EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus, EventAudioCut,
-                 EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr,
-                 EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable, EventSubtitleFrame,
-                 EventFonts, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
+                 EventJobPlan, EventFavoriteColors, EventExternalSubtitles, EventEditTrack, EventJobStarted,
+                 EventJobFinished, EventExtracted, EventAttachments, EventAudioDelay, EventAudioFrames, EventAudioOpus,
+                 EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch,
+                 EventOcr, EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable,
+                 EventSubtitleFrame, EventFonts, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

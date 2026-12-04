@@ -25,6 +25,7 @@
 #include "base/log.h"
 #include "base/pytext.h"
 #include "engine/engine.h"
+#include "engine/job_run.h"
 #include "engine/text.h"
 #include "jobs/discover.h"
 #include "media/mkv_info.h"
@@ -68,19 +69,6 @@ std::string job_folder(const std::string &output, bool batch, const std::string 
 
 } // namespace
 
-// What the analysis step leaves: every source's delay, or why there is none.
-struct Engine::StepOutcome {
-    Status status = Status::Ok;
-    std::string error; // the reason, as the Python app's exception words it
-    Msg code = Msg::JobFailed;
-    std::map<std::string, Ms> delays;
-    std::map<std::string, double> raw_delays;
-    Ms global_shift{0};
-    double raw_global_shift_ms = 0;
-    std::vector<std::string> stepping_sources, stepping_detected_disabled, stepping_detected_separated;
-    std::vector<analysis::SyncStability> stability; // of every source measured by its audio whose check ran
-};
-
 Status Engine::analyze(const std::vector<QueueEntry> &queue) {
     begin();
     return finish("analyze", run_queue(queue));
@@ -102,7 +90,28 @@ Status Engine::analyze_sources(const std::vector<std::string> &paths) {
     return finish("analyze", run_queue({QueueEntry{found->batch, std::move(found->jobs)}}));
 }
 
-Status Engine::run_queue(const std::vector<QueueEntry> &queue) {
+Status Engine::merge(const std::vector<QueueEntry> &queue, const std::string &stop_after) {
+    begin();
+    return finish("merge", run_queue(queue, &stop_after));
+}
+
+Status Engine::merge_sources(const std::vector<std::string> &paths, const std::string &stop_after) {
+    begin();
+    Result<jobs::Found> found = jobs::discover_jobs(paths);
+    if (!found) {
+        log_error(found.error());
+        return finish("merge", Status::Failed);
+    }
+    for (const Error &note : found->left_out) log_line({LogLevel::Warning, note.code, {}, note.text, false});
+    jobs::sort_for_queue(found->jobs);
+    if (found->jobs.empty()) {
+        log_msg(Msg::JobFailed, LogLevel::Error, "No valid jobs found.");
+        return finish("merge", Status::Failed);
+    }
+    return finish("merge", run_queue({QueueEntry{found->batch, std::move(found->jobs)}}, &stop_after));
+}
+
+Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string *merge) {
     int64_t total = 0;
     for (const QueueEntry &entry : queue) total += static_cast<int64_t>(entry.jobs.size());
     int64_t number = 0, analyzed = 0, failed = 0, noted = 0;
@@ -124,10 +133,10 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue) {
                 continue;
             }
             const EventJobFinished done =
-                analyze_job(queue[e], static_cast<int64_t>(e), static_cast<int64_t>(j), number, total);
+                run_job(queue[e], static_cast<int64_t>(e), static_cast<int64_t>(j), number, total, merge);
             send(done);
             say(std::format("--- Job Summary for {}: {} ---", done.name, py::upper_ascii(done.status)));
-            if (done.status == "Analyzed") ++analyzed;
+            if (done.status == "Analyzed" || done.status == "Partial" || done.status == "Merged") ++analyzed;
             if (!done.notes.empty()) ++noted;
             if (done.status == "Failed") ++failed;
             if (done.status == "Stopped") {
@@ -144,8 +153,8 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue) {
     return stopped ? Status::Cancelled : failed > 0 ? Status::Failed : Status::Ok;
 }
 
-EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, int64_t job_at, int64_t number,
-                                     int64_t total) {
+EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int64_t job_at, int64_t number,
+                                 int64_t total, const std::string *merge) {
     const jobs::Job &job = entry.jobs[static_cast<size_t>(job_at)];
     const std::string &source1 = job.sources.front().path;
     EventJobFinished done;
@@ -179,9 +188,10 @@ EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, 
     }
     send(EventJobStarted{entry_at, job_at, number, total, done.name, done.folder, done.log_file});
     send(EventProgress{std::format("Processing {}/{}: {}", number, total, done.name), 0.0});
-    std::string temp; // the job's work folder, gone when the job ends
+    std::string temp;       // the job's work folder, gone when the job ends
+    bool keep_temp = false; // (a merge that was asked to end after a step: what the step left is to be looked at)
     const auto close = [&] {
-        if (!temp.empty()) std::filesystem::remove_all(temp, ec);
+        if (!temp.empty() && !keep_temp) std::filesystem::remove_all(temp, ec);
         say("=== Job Finished ===");
         if (own_log) log_close_job_files();
     };
@@ -214,6 +224,28 @@ EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, 
         say(std::format("[Tools] {}: {} ({})", tool.name, tool.path, build));
     }
 
+    // ---- a merge is made by the job's layout: a job that was never set up has none ----
+    JobRun run;
+    run.job = &job;
+    if (merge) {
+        auto saved = jobs::load_layout(layouts_folder(), jobs::job_id(job));
+        if (!saved) log_line({LogLevel::Warning, saved.error().code, {}, saved.error().text, false});
+        if (!saved || !*saved) {
+            fail(Msg::JobNoLayout, "[ERROR] Manual layout required for merge.");
+            done.error = "Manual layout required for merge.";
+            close();
+            return done;
+        }
+        // (the rows in the user's order, as the Python queue hands them to the job)
+        run.layout = (*saved)->enhanced_layout;
+        std::stable_sort(run.layout.begin(), run.layout.end(),
+                         [](const jobs::LayoutItem &a, const jobs::LayoutItem &b) {
+                             return a.user_order_index < b.user_order_index;
+                         });
+        run.attachment_sources = (*saved)->attachment_sources;
+        run.chapter_source = (*saved)->chapter_source;
+    }
+
     // ---- the job's work folder ----
     const auto now =
         std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -231,7 +263,7 @@ EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, 
     // ---- the analysis ----
     say("--- Analysis Phase ---");
     send(EventProgress{"analysis", 0.10});
-    StepOutcome step = analysis_step(job);
+    StepOutcome step = analysis_step(job, run.layout);
     if (step.status == Status::Cancelled) {
         log_msg(Msg::JobStopped, LogLevel::Warning, "[STOPPED] The job was stopped.");
         done.status = "Stopped";
@@ -245,7 +277,17 @@ EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, 
         close();
         return done;
     }
-    // (StepValidator.validate_analysis: for a job that is only analysed, no delay may be beyond an hour)
+    // (StepValidator.validate_analysis: a merge needs a delay for every source; no delay may be beyond an hour)
+    if (merge)
+        for (const jobs::Source &source : job.sources) {
+            if (source.name == "Source 1" || step.delays.contains(source.name)) continue;
+            done.error = std::format(
+                "Analysis incomplete: No delay calculated for {}. Audio correlation may have failed.", source.name);
+            log_line({LogLevel::Error, Msg::JobFailed, {}, "[FATAL] Analysis validation failed: " + done.error, false});
+            log_line({LogLevel::Error, Msg::JobFailed, {}, "[FATAL ERROR] Job failed: " + done.error, false});
+            close();
+            return done;
+        }
     for (const auto &[source, delay] : step.delays) {
         if (delay.value >= -3600000 && delay.value <= 3600000) continue;
         done.error = std::format("Unreasonable delay for {}: {}ms. This likely indicates an analysis error.", source,
@@ -256,12 +298,14 @@ EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, 
         return done;
     }
     say("[Validation] Analysis phase validated successfully.");
-    // (said twice in the Python app: by the step runner, and by the job)
-    say("--- Analysis Complete (No Merge) ---");
-    say("--- Analysis Complete (No Merge) ---");
-    send(EventProgress{"analysis", 1.0});
+    if (!merge) {
+        // (said twice in the Python app: by the step runner, and by the job)
+        say("--- Analysis Complete (No Merge) ---");
+        say("--- Analysis Complete (No Merge) ---");
+        send(EventProgress{"analysis", 1.0});
+    }
 
-    done.status = "Analyzed";
+    done.status = merge ? "Partial" : "Analyzed";
     for (const auto &[source, delay] : step.delays) done.delays.push_back({source, delay, step.raw_delays[source]});
     done.global_shift = step.global_shift;
     done.raw_global_shift_ms = step.raw_global_shift_ms;
@@ -286,11 +330,69 @@ EventJobFinished Engine::analyze_job(const QueueEntry &entry, int64_t entry_at, 
                 : std::format("{}: the delay varies between windows (by up to {:.3f} ms, {} window(s) stand out)",
                               stability.source, stability.max_variance_ms, stability.outlier_count));
     }
+    if (!merge) {
+        close();
+        return done;
+    }
+
+    // ---- the steps of a merge, each with its check (merge.cpp) ----
+    run.temp = temp;
+    run.analysis = std::move(step);
+    // a step that failed, or was stopped: the job's end. phase: the step's name in the Python job's lines
+    const auto ended = [&](const StepEnd &end, const std::string &phase) {
+        if (end.status == Status::Ok) return false;
+        if (end.status == Status::Cancelled) {
+            log_msg(Msg::JobStopped, LogLevel::Warning, "[STOPPED] The job was stopped.");
+            done.status = "Stopped";
+        } else {
+            done.status = "Failed";
+            if (end.check) {
+                done.error = end.error;
+                log_line({LogLevel::Error,
+                          end.code,
+                          {},
+                          std::format("[FATAL] {} validation failed: {}", phase, end.error),
+                          false});
+            } else {
+                done.error = std::format("{} phase failed: {}", phase, end.error);
+                log_line({LogLevel::Error, end.code, {}, "[FATAL] " + done.error, false});
+            }
+            log_line({LogLevel::Error, Msg::JobFailed, {}, "[FATAL ERROR] Job failed: " + done.error, false});
+        }
+        close();
+        return true;
+    };
+    // the job ends after this step when that was asked for: its work folder stays
+    const auto last = [&](const std::string &name) {
+        done.reached = name;
+        if (*merge != name) return false;
+        EventJobPlan plan = plan_event(run, name);
+        plan.entry = entry_at, plan.job = job_at;
+        send(std::move(plan));
+        keep_temp = true;
+        say(std::format("[Stopped after {}] The job's work folder is kept: {}", name, temp));
+        close();
+        return true;
+    };
+
+    say("--- Extraction Phase ---");
+    send(EventProgress{"extract", 0.40});
+    if (ended(extraction_step(run), "Extraction")) return done;
+    say("[Validation] Extraction phase validated successfully.");
+    if (last("extract")) return done;
+
+    // (the steps after the extraction come with their parts: the plan, "The job after the analysis")
+    EventJobPlan plan = plan_event(run, done.reached);
+    plan.entry = entry_at, plan.job = job_at;
+    send(std::move(plan));
+    log_msg(Msg::JobStepNotBuilt, LogLevel::Warning,
+            "The job ends after the step '{}': the steps after it are not built yet. Nothing is merged.", done.reached);
+    done.notes.push_back(std::format("ended after the step '{}': the steps after it are not built yet", done.reached));
     close();
     return done;
 }
 
-Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
+Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vector<jobs::LayoutItem> &rows) {
     StepOutcome out;
     const auto failed = [&out](Msg code, std::string why) {
         out.status = Status::Failed;
@@ -300,7 +402,10 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
     };
     const std::string &source1 = job.sources.front().path;
     const std::string mkvmerge = tool_path("mkvmerge", false);
-    const std::vector<analysis::LayoutItem> layout; // no tracks are chosen for a job that is only analysed
+    // which tracks are merged (none for a job that is only analysed): what the global shift and a stepped source
+    // need of the layout
+    std::vector<analysis::LayoutItem> layout;
+    for (const jobs::LayoutItem &row : rows) layout.push_back({row.source, row.type});
     // What the job's set-up says of its sources, when it has one: which audio track of a source is measured, and
     // whether the two are separated first (jobs/setup.h; the Python job is handed these with its layout).
     std::vector<jobs::SourceSettings> source_settings;
@@ -511,8 +616,14 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job) {
                                     "correction won't run)",
                                     delay_mode));
                 }
-                // (with audio of this source in the layout, the first segment's delay is the
-                // source's: that comes with the layout and the correction itself)
+                // (with audio of this source in the layout the Python job takes the first segment's delay and
+                // corrects the rest. The correction is not built yet: until it is, the source is merged with
+                // the one delay chosen for it; the maintainer, 2026-12-03: "we can wait on stepping")
+                if (gives_audio)
+                    log_msg(Msg::JobStepNotBuilt, LogLevel::Warning,
+                            "[Stepping] {}: delays in steps, and stepping correction is not built in this app yet: "
+                            "its audio is merged with one delay for the whole track (delay_selection_mode='{}')",
+                            key, delay_mode);
             } else if (separated) {
                 out.stepping_detected_separated.push_back(key);
                 say(std::format("[Stepping Detected] Found stepping in {}", key));

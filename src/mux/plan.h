@@ -64,6 +64,20 @@ struct PlanItem {
     // The delay is already in the subtitle file's timestamps.
     bool stepping_adjusted = false;
     bool frame_adjusted = false;
+
+    // ---- what the steps before the merge read (the options do not) ----
+    // ticked on the row
+    bool perform_ocr = false;
+    bool convert_to_ass = false;
+    bool convert_to_flac = false;
+    bool rescale = false;
+    double size_multiplier = 1.0;
+    // the style editor's records, each as the layout holds it (JSON; empty for none)
+    std::string style_patch, font_replacements, filter_config, script_edits;
+    // a track made of another's lines (a signs track): the track it is made of
+    bool is_generated = false;
+    std::optional<int64_t> source_track_id;
+    std::vector<std::string> original_style_list;
 };
 
 struct Delays {

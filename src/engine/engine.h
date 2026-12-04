@@ -87,6 +87,14 @@ class Engine {
         std::vector<jobs::Job> jobs;
     };
     Status analyze(const std::vector<QueueEntry> &queue);
+    // The whole job for every job of the queue: the analysis, then the steps
+    // of a merge as far as they are built (the extraction so far), each
+    // job by its saved layout (a job that was never set up fails). An
+    // EventJobPlan after the last step that ran. stop_after: a step's name
+    // ("extract") to end every job after, its work folder kept so that what
+    // the step left can be looked at; empty: every step there is.
+    Status merge(const std::vector<QueueEntry> &queue, const std::string &stop_after = {});
+    Status merge_sources(const std::vector<std::string> &paths, const std::string &stop_after = {});
     // The same for the jobs the sources give (jobs/discover.h): one job, or a folder's as a batch.
     Status analyze_sources(const std::vector<std::string> &paths);
     // ---- a job's set-up and its layout (jobs/setup.h, jobs/layout.h) ----
@@ -447,12 +455,18 @@ class Engine {
     Status videodiff_pair(const std::string &ref_path, const std::string &tgt_path, std::optional<EventVideoDiff> &out,
                           Error &error);
 
-    // analyze.cpp: the queue, a job's shell, the analysis step
+    // analyze.cpp: the queue, a job's shell, the analysis step. merge: null for a queue that is only analysed,
+    // else the step every job ends after (empty: none)
     struct StepOutcome;
-    Status run_queue(const std::vector<QueueEntry> &queue);
-    EventJobFinished analyze_job(const QueueEntry &entry, int64_t entry_at, int64_t job_at, int64_t number,
-                                 int64_t total);
-    StepOutcome analysis_step(const jobs::Job &job);
+    struct StepEnd;
+    struct JobRun;
+    Status run_queue(const std::vector<QueueEntry> &queue, const std::string *merge = nullptr);
+    EventJobFinished run_job(const QueueEntry &entry, int64_t entry_at, int64_t job_at, int64_t number, int64_t total,
+                             const std::string *merge);
+    StepOutcome analysis_step(const jobs::Job &job, const std::vector<jobs::LayoutItem> &rows);
+    // merge.cpp: the steps of a merge after the analysis
+    StepEnd extraction_step(JobRun &run);
+    EventJobPlan plan_event(const JobRun &run, const std::string &step) const;
 };
 
 } // namespace vsg

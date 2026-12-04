@@ -67,8 +67,11 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              kept running for a task that takes many requests), a queue of
              jobs worked through, a job's shell (its folder, its log, its
              work folder) and its first step, the analysis, which follows
-             the source settings of the job's set-up (later: the other
-             steps), a job's set-up and its layout as commands, a subtitle
+             the source settings of the job's set-up; a merge job by its
+             layout: what its steps hand to each other (job_run.h) and the
+             steps after the analysis as far as they are built (merge.cpp:
+             the extraction; later: the others), a job's set-up and its
+             layout as commands, a subtitle
              row's track made ready for the style editor (an image track
              read by OCR first, as the job will read it; taken out once,
              then held in memory), the editor's preview kept open for one
@@ -229,7 +232,13 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   its work folder under the temp folder, removed when the job ends
   (`src/engine/analyze.cpp`). A step's lines are the Python app's, in its
   order; the reference for a step is the Python job itself, run on made
-  files (`tests/reference/gen_analyze.py`).
+  files (`tests/reference/gen_analyze.py`; for a merge
+  `tests/reference/gen_job.py`, which stops the Python job before the
+  first step that is not built: move `STOP_BEFORE` on with each step).
+- **A step of a merge** is a function of the engine that takes the job's
+  record (`src/engine/job_run.h`) and says how it ended; its check comes
+  with it; `vsg merge --stop-after <step>` ends a job after it and keeps
+  the work folder. What a step works out belongs in a module.
 - **A set-up is changed through the engine's rules** (`src/engine/setup.h`:
   plain calls, they hold nothing and run nothing). The window is given a
   set-up by `Engine::setup`, every click asks a rule what it means, and

@@ -74,6 +74,10 @@ enum class Msg : int {
     JobFailed = 562,                  // a job ended without its result (the line says why)
     JobStopped = 563,                 // the queue was stopped: the running job was ended and the rest not started
     AnalysisSourceSkipped = 564,      // a source could not be analysed (no track list, no audio track) and has no delay
+    JobNoLayout = 565,                // a job that is to be merged has no layout (it was never set up)
+    JobStepFailed = 566,              // a step of a merge failed, or what it left did not pass its check
+    JobStepNotBuilt = 567,            // the job ends before its last step: the steps after are not built yet
+    JobRowLeftOut = 568,              // a row of the layout is not taken (pictures of another source, no file for it)
     // 570: a job's layout and its set-up
     LayoutUnreadable = 570,     // a layout file cannot be read or is not JSON
     LayoutRefused = 571,        // a layout file does not hold what a layout must (the text says what)
