@@ -190,6 +190,14 @@ void check_attachments(Check &c) {
             c.log(std::format("[INFO] File contains {} attachment(s) (likely from source files).", actual.size()));
         return;
     }
+    // Not the Python audit's: two attached files that say they are the same font and are not the same file. A
+    // player takes one of them for every track; which one a track was made with cannot be told here. Said so
+    // that a real case is seen (the job's attachments step keeps both).
+    for (const mux::SameFont &pair : c.job.same_fonts)
+        c.report(std::format("The font '{}' is attached twice, in files that differ: '{}' from {} ({} bytes) and '{}' "
+                             "from {} ({} bytes). Both are kept; a player uses one of them for every track",
+                             pair.font, pair.first_name, pair.first_source, with_commas(pair.first_bytes),
+                             pair.second_name, pair.second_source, with_commas(pair.second_bytes)));
     const size_t expected_count = c.job.attachments.size();
     if (actual.size() < expected_count) {
         c.report(std::format("Expected {} attachments but only found {} - some fonts may be missing, which could "

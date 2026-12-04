@@ -24,6 +24,7 @@ import hashlib
 import json
 import re
 import shutil
+import subprocess
 import sys
 import time
 import zipfile
@@ -90,6 +91,8 @@ def said(events: list[dict], media: Path, folder: str | None) -> tuple[list[str]
     temps = {found for text in texts for found in re.findall(r"(/\S*?/orch_[^/\s']+_\d+)", text)}
     temp = temps.pop() if len(temps) == 1 else None
     lines = audit_as_compared(without_ocr_notes(lines_of([neutral(text.replace(folder, "{OUT}") if folder else text, media, temp) for text in texts])))
+    # (what the app's own attachment rules say of a file left out or given another name: not the Python job's lines)
+    lines = [line for line in lines if not line.startswith(("[Attachments] '", "[Attachments] Another file is called", "[Attachments] WARNING: '"))]
     first = lines.index("--- Analysis Phase ---") if "--- Analysis Phase ---" in lines else 0
     last = lines.index("=== Job Finished ===") if "=== Job Finished ===" in lines else len(lines)
     return lines[first:last], temp
@@ -110,6 +113,56 @@ def differing(mine: dict, theirs: dict) -> list[str]:
             else:
                 out.append(f"track {a['id']} {field}: {str(a.get(field))[:200]} | {str(b.get(field))[:200]}")
     return out
+
+
+# A font is attached under the name it had in its source, from a folder of the job's own (src/mux/attachments.h);
+# the Python job attaches the file as it was taken out, under its work name ("Source 1_att_1_Arial.ttf"). What the
+# reference holds of that is read as the native job has it: the names in the audit's lines and in the output, the
+# paths in mkvmerge's options. (How the files are taken out, and so mkvextract's own line, is the same.)
+WORK_NAME = re.compile(r"Source \d+_att_\d+_")
+WORK_PATH = re.compile(r"\{TEMP\}/(?:Source \d+_att_\d+_|replacement_fonts/)")
+
+
+def with_own_font_names(case: dict) -> dict:
+    case = json.loads(json.dumps(case))
+    log = [WORK_NAME.sub("", line) if "Attachment '" in line else line if "mkvextract" in line else WORK_PATH.sub("{TEMP}/attachments/", line)
+           for line in case["log"]]
+    # And a file that is byte for byte one already attached is attached once (the Python job attaches a font of
+    # Source 1 again when the style editor named the same file as a replacement): the second one is taken out of
+    # what the reference holds, in the options, in the output, and in the audit's lines and count.
+    twice = 0
+    for key in ("tokens", "attachments"):
+        if not case.get(key):
+            continue
+        kept, seen = [], set()
+        for value in (WORK_PATH.sub("{TEMP}/attachments/", v) for v in case[key]):
+            if value.startswith("{TEMP}/attachments/") and value in seen:
+                if key == "tokens":
+                    kept.pop()  # its "--attach-file"
+                else:
+                    twice += 1
+                continue
+            seen.add(value)
+            kept.append(value)
+        case[key] = kept
+    if case.get("output"):
+        kept = []
+        for attachment in case["output"]["attachments"]:
+            attachment["file_name"] = WORK_NAME.sub("", attachment["file_name"])
+            if not any((k["file_name"], k["data"]) == (attachment["file_name"], attachment["data"]) for k in kept):
+                kept.append(attachment | {"id": len(kept) + 1})
+        case["output"]["attachments"] = kept
+    if twice:
+        said, seen = [], set()
+        for line in log:
+            if "✓ Attachment '" in line and line.split("] ", 1)[-1] in seen:
+                continue
+            seen.add(line.split("] ", 1)[-1])
+            found = re.search(r"All (\d+) attachment\(s\) verified correctly", line)
+            said.append(line.replace(f"All {found[1]} attachment", f"All {int(found[1]) - twice} attachment") if found else line)
+        log = said
+    case["log"] = log
+    return case
 
 
 def gpu_if_needed(case: dict):
@@ -154,6 +207,7 @@ def test_the_merge_goes_as_the_python_merge_goes(case, media, tmp_path):
     set_up(case["steps"], sources, media, tmp_path, case.get("row_edits"))
     code, events = vsg(tmp_path, *answers_of(case, tmp_path), "merge", *sources, settings=case["settings"])
     done = next(e for e in events if e["event"] == "job_finished")
+    case = with_own_font_names(case)
     want_result = case["result"]
 
     # the lines
@@ -296,6 +350,45 @@ def test_the_output_never_replaces_one_of_the_jobs_own_sources(media, tmp_path):
     code, events = vsg(other, "merge", str(media / "s1.mkv"))
     done = next(e for e in events if e["event"] == "job_finished")
     assert code == 0 and done["status"] == "Merged" and Path(done["output"]).stat().st_size > 100_000
+
+
+def test_fonts_are_attached_once_under_their_own_names_and_the_audit_says_of_a_font_in_two_files(media, tmp_path):
+    """The app's own attachment rules in a whole job (tests/test_attachments.py has them on plain data): a source
+    whose attachments hold a font, the same file again under another name, another font under the first one's
+    name, and the first font in a file that differs by a byte."""
+    regular, medium = (media / "parts" / "Test Sans.ttf").read_bytes(), (media / "parts" / "Test Sans Medium.ttf").read_bytes()
+    made = tmp_path / "made"
+    made.mkdir()
+    for name, data in (("regular.ttf", regular), ("again.ttf", regular), ("medium.ttf", medium), ("saved_again.ttf", regular + b"\0")):
+        (made / name).write_bytes(data)
+    source = made / "fonts.mkv"
+    attach = [part for name, file in (("Test Sans.ttf", "regular.ttf"), ("Same Again.ttf", "again.ttf"), ("Test Sans.ttf", "medium.ttf"),
+                                      ("Saved Again.ttf", "saved_again.ttf"))
+              for part in ("--attachment-mime-type", "font/ttf", "--attachment-name", name, "--attach-file", str(made / file))]
+    built = subprocess.run(["mkvmerge", "-q", "-o", str(source), "--no-attachments", str(media / "s1.mkv"), *attach], capture_output=True, text=True)
+    assert built.returncode == 0, built.stdout
+    set_up([{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}, {"attachments": ["Source 1"]}, {"chapters": "None"}], [str(source)], media, tmp_path)
+    code, events = vsg(tmp_path, "merge", str(source))
+    done = next(e for e in events if e["event"] == "job_finished")
+    assert code == 0 and done["status"] == "Merged"
+    plan, = [e for e in events if e["event"] == "job_plan"]
+    assert [Path(a).name for a in plan["attachments"]] == ["Test Sans.ttf", "Test Sans (Source 1).ttf", "Saved Again.ttf"]
+    assert all(Path(a).parent.name == "attachments" for a in plan["attachments"])
+    # the output: three fonts under those names, each the file it was
+    listed = json.loads(subprocess.run(["mkvmerge", "-J", done["output"]], capture_output=True, text=True).stdout)["attachments"]
+    assert [(a["file_name"], a["size"]) for a in listed] == [("Test Sans.ttf", len(regular)), ("Test Sans (Source 1).ttf", len(medium)),
+                                                             ("Saved Again.ttf", len(regular) + 1)]
+    texts = [e["text"] for e in events if e["event"] == "log"]
+    assert "[Attachments] 'Same Again.ttf' of Source 1 is the same file as 'Test Sans.ttf' of Source 1: attached once." in texts
+    assert "[Attachments] Another file is called 'Test Sans.ttf' too: the one of Source 1 is attached as 'Test Sans (Source 1).ttf'." in texts
+    warned = [e for e in events if e["event"] == "log" and e["code"] == 516]
+    assert len(warned) == 1 and warned[0]["level"] == "warning" and "are both the font 'Test Sans Regular'" in warned[0]["text"]
+    # the final audit says so, as a finding of the job
+    finding = (f"The font 'Test Sans Regular' is attached twice, in files that differ: 'Test Sans.ttf' from Source 1 ({len(regular):,} bytes) and "
+               f"'Saved Again.ttf' from Source 1 ({len(regular) + 1:,} bytes). Both are kept; a player uses one of them for every track")
+    assert [i for i in done["audit"]["issues"] if i["check"] == "Attachments"] == [{"check": "Attachments", "severity": "warning", "message": finding}]
+    assert f"final audit, Attachments: {finding}" in done["notes"]
+    assert "  ✓ Attachment 'Test Sans (Source 1).ttf' verified" in " ".join(texts) and "All 3 attachment(s) verified correctly" not in " ".join(texts)
 
 
 def test_a_merge_can_end_after_its_plan(media, tmp_path):

@@ -21,6 +21,7 @@
 #include "engine/engine.h"
 #include "jobs/layout.h"
 #include "media/video_properties.h"
+#include "mux/attachments.h"
 #include "mux/plan.h"
 #include "subtitles/bitmap_audit.h"
 #include "subtitles/duration_audit.h"
@@ -143,9 +144,10 @@ struct Engine::JobRun {
     };
     ChapterOutcome chapter_outcome;
     // ---- what the steps of the merge itself leave ----
-    std::vector<std::string> attachments; // the files attached to the output (fonts), in order
-    std::vector<std::string> tokens;      // mkvmerge's options, "--output <file>" first once the merge is run
-    std::string output;                   // the output file in its place
+    std::vector<std::string> attachments;  // the files attached to the output (fonts), in order
+    std::vector<mux::SameFont> same_fonts; // attached files that say they are the same font and differ
+    std::vector<std::string> tokens;       // mkvmerge's options, "--output <file>" first once the merge is run
+    std::string output;                    // the output file in its place
 };
 
 } // namespace vsg

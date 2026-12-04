@@ -32,6 +32,7 @@
 #include "analysis/frame_match.h"
 #include "audio/route.h"
 #include "base/types.h"
+#include "mux/attachments.h"
 #include "mux/plan.h"
 #include "subtitles/bitmap_audit.h"
 #include "subtitles/duration_audit.h"
@@ -120,6 +121,8 @@ struct Job {
     Ms global_shift{0};
     std::map<std::string, double> subtitle_delays_ms; // per source, where a sync mode measured its own
     std::vector<std::string> attachments;             // the files attached to the output
+    // attached font files that say they are the same font and differ (mux/attachments.h): both were kept
+    std::vector<mux::SameFont> same_fonts;
     // ---- the audio step ----
     std::vector<audio::TrackOutcome> audio_results;
     std::vector<std::string> flac_conversion_failures, flac_conversion_skips;

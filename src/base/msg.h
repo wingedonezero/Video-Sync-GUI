@@ -63,10 +63,11 @@ enum class Msg : int {
     ExtractFailed = 511,
     ExtractVerificationFailed = 512,
     ExtractAcmFailed = 513,
-    ZipWriteFailed = 514, // a zip file could not be written (a file to put in it cannot be read, it is too large)
-    GzipUnreadable = 515, // a gzip file cannot be opened, is no gzip file, is cut short or damaged
-    AuditFinding = 520,   // a check of the final audit found something in the output (the line says what)
-    AuditRemark = 521,    // a warning or an error the final audit says that is not counted as a finding
+    ZipWriteFailed = 514,     // a zip file could not be written (a file to put in it cannot be read, it is too large)
+    GzipUnreadable = 515,     // a gzip file cannot be opened, is no gzip file, is cut short or damaged
+    FontSameInTwoFiles = 516, // two font files of a job say they are the same font and differ: both are attached
+    AuditFinding = 520,       // a check of the final audit found something in the output (the line says what)
+    AuditRemark = 521,        // a warning or an error the final audit says that is not counted as a finding
 
     // 550: jobs
     JobsSource1Missing = 550,         // no path was given for Source 1

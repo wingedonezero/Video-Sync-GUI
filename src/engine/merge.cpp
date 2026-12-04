@@ -28,6 +28,7 @@
 #include "media/mkv_info.h"
 #include "media/run_tool.h"
 #include "media/track_list.h"
+#include "mux/attachments.h"
 #include "mux/extract.h"
 #include "mux/options.h"
 #include "subtitles/editor.h"
@@ -293,7 +294,12 @@ Engine::StepEnd Engine::extraction_step(JobRun &run) {
 }
 
 Engine::StepEnd Engine::attachments_step(JobRun &run) {
-    // (AttachmentsStep)
+    // (AttachmentsStep, and the app's own rules for which of the files are attached and under which names:
+    // mux/attachments.h)
+    struct Found {
+        std::string path, name, source;
+    };
+    std::vector<Found> found;
     const mux::ExtractTools tools = extract_tools();
     for (const std::string &name : run.attachment_sources) {
         const auto source = std::find_if(run.job->sources.begin(), run.job->sources.end(),
@@ -304,7 +310,16 @@ Engine::StepEnd Engine::attachments_step(JobRun &run) {
         if (cancel_.load()) return StepEnd{Status::Cancelled, false, Msg::JobStopped, {}};
         // (a step that fails is passed over by the job: it goes on without these fonts)
         if (!taken) return StepEnd{Status::Failed, false, Msg::JobStepFailed, taken.error().text};
-        run.attachments.insert(run.attachments.end(), taken->begin(), taken->end());
+        for (const std::string &path : *taken) {
+            // the name the attachment had in its source: what follows "<source>_att_<its number>_" of the work file's
+            std::string own = py::path_name(path);
+            const std::string prefix = name + "_att_";
+            if (own.starts_with(prefix)) {
+                const size_t after = own.find('_', prefix.size());
+                if (after != std::string::npos) own = own.substr(after + 1);
+            }
+            found.push_back({path, own, name});
+        }
     }
 
     // ---- the font files the rows' font replacements name (the style editor's Fonts tab), copied into the work
@@ -319,30 +334,74 @@ Engine::StepEnd Engine::attachments_step(JobRun &run) {
                 std::find(files.begin(), files.end(), *one.font_file_path) == files.end())
                 files.push_back(*one.font_file_path);
     }
-    if (files.empty()) return {};
-    std::sort(files.begin(), files.end());
-    say(std::format("[Font] Copying {} replacement font(s)...", files.size()));
-    const std::string folder = py::path_join(run.temp, "replacement_fonts");
     std::error_code ec;
-    fs::create_directories(folder, ec);
-    int64_t copied = 0;
-    for (const std::string &file : files) {
-        if (!fs::exists(file, ec)) {
-            log_msg(Msg::JobRowLeftOut, LogLevel::Warning, "[Font] WARNING: Font file not found: {}", file);
-            continue;
+    if (!files.empty()) {
+        std::sort(files.begin(), files.end());
+        say(std::format("[Font] Copying {} replacement font(s)...", files.size()));
+        const std::string folder = py::path_join(run.temp, "replacement_fonts");
+        fs::create_directories(folder, ec);
+        int64_t copied = 0;
+        for (const std::string &file : files) {
+            if (!fs::exists(file, ec)) {
+                log_msg(Msg::JobRowLeftOut, LogLevel::Warning, "[Font] WARNING: Font file not found: {}", file);
+                continue;
+            }
+            const std::string copy = py::path_join(folder, py::path_name(file));
+            fs::copy_file(file, copy, fs::copy_options::overwrite_existing, ec);
+            if (ec) {
+                log_msg(Msg::JobRowLeftOut, LogLevel::Warning, "[Font] WARNING: Failed to copy {}: {}",
+                        py::path_name(file), ec.message());
+                continue;
+            }
+            found.push_back({copy, py::path_name(file), "the replacement fonts"});
+            ++copied;
+            say("[Font] Copied: " + py::path_name(file));
         }
-        const std::string copy = py::path_join(folder, py::path_name(file));
-        fs::copy_file(file, copy, fs::copy_options::overwrite_existing, ec);
-        if (ec) {
-            log_msg(Msg::JobRowLeftOut, LogLevel::Warning, "[Font] WARNING: Failed to copy {}: {}", py::path_name(file),
-                    ec.message());
-            continue;
-        }
-        run.attachments.push_back(copy);
-        ++copied;
-        say("[Font] Copied: " + py::path_name(file));
+        if (copied) say(std::format("[Font] Added {} replacement font(s) to attachments.", copied));
     }
-    if (copied) say(std::format("[Font] Added {} replacement font(s) to attachments.", copied));
+    if (found.empty()) return {};
+
+    // ---- which of them are attached, and under which names ----
+    std::vector<mux::FontCandidate> candidates;
+    for (const Found &one : found) {
+        mux::FontCandidate font;
+        font.path = one.path;
+        font.name = one.name;
+        font.source = one.source;
+        font.sha256 = sha256_of(one.path);
+        const auto size = fs::file_size(one.path, ec);
+        font.bytes = ec ? 0 : static_cast<int64_t>(size);
+        // the font by its own names (a file that is no font has none, and is never taken for another's twin)
+        if (const subtitles::FontNames names = subtitles::read_font_names(one.path); names.is_valid) {
+            font.faces.push_back(py::lower(names.family_name) + "|" + py::lower(names.subfamily));
+            font.font = names.subfamily.empty() ? names.family_name : names.family_name + " " + names.subfamily;
+        }
+        candidates.push_back(std::move(font));
+    }
+    const mux::AttachmentPlan plan = mux::plan_attachments(candidates);
+    for (const std::string &line : plan.log) {
+        if (line.find("WARNING") != std::string::npos)
+            log_msg(Msg::FontSameInTwoFiles, LogLevel::Warning, "{}", line);
+        else
+            say(line);
+    }
+    // each under its name in a folder of its own: mkvmerge attaches a file under the name it has
+    const std::string folder = py::path_join(run.temp, "attachments");
+    fs::create_directories(folder, ec);
+    for (const mux::Attached &one : plan.attached) {
+        const std::string placed = py::path_join(folder, one.name);
+        fs::rename(candidates[one.candidate].path, placed, ec);
+        if (ec) {
+            fs::copy_file(candidates[one.candidate].path, placed, fs::copy_options::overwrite_existing, ec);
+            if (ec) {
+                log_msg(Msg::JobRowLeftOut, LogLevel::Warning, "[Attachments] WARNING: {} could not be made ready: {}",
+                        one.name, ec.message());
+                continue;
+            }
+        }
+        run.attachments.push_back(placed);
+    }
+    run.same_fonts = plan.same_font;
     return {};
 }
 

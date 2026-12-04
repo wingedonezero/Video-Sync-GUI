@@ -160,7 +160,9 @@ src/ocr/     an image subtitle track into text: the OCR model's answer
 src/mux/     the merge plan, mkvmerge's options for it, extraction,
              which source can give the output its chapters, a chapter
              file made ready for the output (moved, snapped to
-             keyframes, tidied up, renamed)
+             keyframes, tidied up, renamed), which font files a job
+             attaches and under which names (attachments: own names, a
+             file once, one font in two files handed to the audit)
 src/audit/   the final audit of a merged output: the output's track list,
              stream list, packets, chapters and (when asked) its cut
              audio tracks taken out again, held against the plan and

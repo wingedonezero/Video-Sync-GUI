@@ -34,6 +34,7 @@ audit::Outcome Engine::audit_step(JobRun &run) {
     job.global_shift = run.analysis.global_shift;
     job.subtitle_delays_ms = run.subtitle_delays_ms;
     job.attachments = run.attachments;
+    job.same_fonts = run.same_fonts;
     job.audio_results = run.audio_results;
     job.flac_conversion_failures = run.flac_conversion_failures;
     job.flac_conversion_skips = run.flac_conversion_skips;
