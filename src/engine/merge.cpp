@@ -518,6 +518,9 @@ EventJobPlan Engine::plan_event(const JobRun &run, const std::string &step) cons
     plan.chapter_source_requested = run.chapter_outcome.requested;
     plan.chapter_source_used = run.chapter_outcome.actual;
     plan.chapter_source_reason = run.chapter_outcome.reason;
+    for (const auto &[source, edl] : run.stepping_edls)
+        plan.stepping_edls.push_back({source, edl, run.stepping_corrections.contains(source)});
+    plan.stepping_issues = run.stepping_issues;
     return plan;
 }
 

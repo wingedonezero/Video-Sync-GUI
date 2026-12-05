@@ -271,6 +271,16 @@ struct EventRomaji {
     ocr::RomajiStatus status;
 };
 
+// What about a stepped source's correction wants a look: a place that does
+// not line up with Source 1, a correction longer than its silence, a
+// correction that was not made.
+struct SteppingIssue {
+    std::string source;
+    std::string issue_type; // "boundary_mismatch", "silence_overflow", "correction_not_applied"
+    std::string severity;   // "high", "medium"
+    std::string message;
+};
+
 // A merge job's plan as a step leaves it: the tracks of the output with
 // their files and what is to be done with each, the delays. Sent after the
 // last step that ran.                                        (JSON "job_plan")
@@ -294,6 +304,16 @@ struct EventJobPlan {
     // asked for and whose are used, and why when they are not the same
     std::optional<std::string> chapters_xml;
     std::string chapter_source_requested, chapter_source_used, chapter_source_reason;
+    // What stepping correction left (empty before the audio step): every stepped source's edit list (the first
+    // part's delay, then each place with the delay after it), whether the source's audio is corrected by it
+    // (its trial track matched Source 1) or only its subtitles are moved by it, and what wants a look.
+    struct SteppingEdl {
+        std::string source;
+        std::vector<stepping::Segment> segments;
+        bool audio = false;
+    };
+    std::vector<SteppingEdl> stepping_edls;
+    std::vector<SteppingIssue> stepping_issues;
 };
 
 // A job of the queue begins.                                (JSON "job_started")

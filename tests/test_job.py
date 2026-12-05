@@ -45,6 +45,7 @@ CASES = REFERENCE["cases"]
 # the last step the reference ran, by the step it was stopped before (a job with a row the native subtitle step cannot
 # do yet is stopped a step earlier than the rest)
 STEPS = {"AudioProcessingStep": "extract", "SubtitlesStep": "audio", "ChaptersStep": "subtitles", "AttachmentsStep": "chapters"}
+# (a stepped source's jobs are in tests/test_gpu_job_stepping.py)
 STEP = STEPS[REFERENCE["stop_before"]]
 # (the Python job says the next one before it starts it)
 NEXT_PHASE = {"extract": "--- Audio Processing Phase ---", "audio": "--- Subtitle Processing Phase ---", "subtitles": "--- Chapters Phase ---",
@@ -63,7 +64,16 @@ SETTINGS = {"sync_mode": "analysis.sync_mode", "apply_dialog_norm_gain": "mux.ap
             "snap_starts_only": "chapters.snap_starts_only", "rename_chapters": "chapters.rename_chapters",
             # a stepped source's jobs (tests/test_gpu_job_stepping.py)
             "stepping_enabled": "analysis.stepping_enabled", "dense_window_s": "analysis.dense_window_s", "dense_hop_s": "analysis.dense_hop_s",
-            "stepping_quality_mode": "analysis.stepping_quality_mode", "stepping_min_cluster_duration_s": "analysis.stepping_min_cluster_duration_s"}
+            "stepping_quality_mode": "analysis.stepping_quality_mode", "stepping_min_cluster_duration_s": "analysis.stepping_min_cluster_duration_s",
+            # (the pictures of frame refinement are always described by the GPU worker here)
+            "stepping_frame_refinement_run_in_subprocess": None,
+            **{name: f"analysis.{name}" for name in (
+                "stepping_silero_vad_enabled", "stepping_scene_detection_enabled", "stepping_noise_recovery_enabled", "stepping_transient_detection_enabled",
+                "stepping_frame_refinement_enabled", "stepping_snap_to_video_frames", "stepping_video_snap_max_offset_s", "stepping_silence_threshold_db",
+                "stepping_silence_min_duration_ms", "stepping_silence_search_window_s", "stepping_corrected_track_label", "stepping_preserved_track_label",
+                "stepping_qa_threshold", "stepping_qa_min_accepted_pct", "stepping_adjust_subtitles", "stepping_adjust_subtitles_no_audio",
+                "stepping_boundary_mode")},
+            "analysis_lang_source1": "analysis.lang_source1", "analysis_lang_others": "analysis.lang_others"}
 OCR_FOLDER, FONTS = ROOT / "tests" / "data" / "ocr_fixups" / "rules", ROOT / "tests" / "data" / "fonts" / "find"
 NO_LAYOUT, STEP_FAILED, ROW_LEFT_OUT = 565, 566, 568
 FLAC_KEPT, CUT_KEPT, ROUTE_CAVEAT = 607, 608, 609
@@ -78,7 +88,8 @@ def media(tmp_path_factory) -> Path:
     return folder
 
 
-def vsg(work: Path, *args: str, settings: dict | None = None) -> tuple[int, list[dict]]:
+def vsg(work: Path, *args: str, settings: dict | None = None, program: Path | None = None) -> tuple[int, list[dict]]:
+    """program: a copy of vsg in a folder of its own (a test that gives the app a model folder of its own)."""
     sets = [a for name, value in (settings or {}).items() if SETTINGS[name]
             for a in ("--set", f"{SETTINGS[name]}={str(value).lower() if isinstance(value, bool) else value}")]
     # OCR as the reference ran it: its rules and word lists (a copy: a run may add to them), no spell checker (the
@@ -87,7 +98,7 @@ def vsg(work: Path, *args: str, settings: dict | None = None) -> tuple[int, list
     if not rules.exists():
         shutil.copytree(OCR_FOLDER, rules)
     ocr = ["--set", f"ocr.config_dir={rules}", "--set", "ocr.spell_checker=false", "--set", f"fonts.directory={FONTS}"]
-    done = subprocess.run([str(VSG), "--json", "--config", str(work / "vsg.toml"), "--set", f"paths.output_folder={work / 'out'}",
+    done = subprocess.run([str(program or VSG), "--json", "--config", str(work / "vsg.toml"), "--set", f"paths.output_folder={work / 'out'}",
                            "--set", f"paths.temp_root={work / 'temp'}", *ocr, *sets, *args], capture_output=True, text=True, timeout=900,
                           env={**os.environ, "HIP_VISIBLE_DEVICES": os.environ.get("HIP_VISIBLE_DEVICES", "0")})
     return done.returncode, [json.loads(line) for line in done.stdout.split("\n") if line.strip()]
@@ -250,12 +261,13 @@ def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
     the_job_goes_as_the_python_job_goes(case, media, tmp_path)
 
 
-def the_job_goes_as_the_python_job_goes(case: dict, media: Path, tmp_path: Path, set_aside: tuple = ()) -> list[dict]:
+def the_job_goes_as_the_python_job_goes(case: dict, media: Path, tmp_path: Path, set_aside: tuple = (), program: Path | None = None) -> list[dict]:
     """The comparison itself (also for the jobs of another reference file: tests/test_gpu_job_stepping.py). set_aside:
-    the message numbers of lines that are this app's own and not compared. Gives the run's events back."""
+    the message numbers of lines that are this app's own and not compared. program: see vsg(). Gives the run's events
+    back."""
     sources = set_up(case, media, tmp_path)
     step = STEPS[case["stop_before"]]
-    code, events = vsg(tmp_path, *answers_of(case, tmp_path), "--stop-after", step, "merge", *sources, settings=case["settings"])
+    code, events = vsg(tmp_path, *answers_of(case, tmp_path), "--stop-after", step, "merge", *sources, settings=case["settings"], program=program)
     done = next(e for e in events if e["event"] == "job_finished")
     plans = [e for e in events if e["event"] == "job_plan"]
     temp = plans[0]["work_folder"] if plans else None
@@ -270,8 +282,9 @@ def the_job_goes_as_the_python_job_goes(case: dict, media: Path, tmp_path: Path,
     if case["error_kind"] == "refused":
         assert [line for line in got if line.startswith("[ERROR]")] == want
     else:
+        # (an error of several lines is several lines of the log)
         assert got[first:last] == [line for line in want if not line.startswith("[FATAL ERROR] Job failed")] + \
-            ([f"[FATAL ERROR] Job failed: {case['error']}"] if case["error"] else [])
+            (lines_of([f"[FATAL ERROR] Job failed: {case['error']}"]) if case["error"] else [])
 
     if case["error"]:
         assert code == 1 and done["status"] == "Failed" and done["error"] == case["error"] and not plans
@@ -342,25 +355,3 @@ def test_a_job_can_end_after_a_step_there_is(media, tmp_path):
         plan, = [e for e in events if e["event"] == "job_plan"]
         assert code == 0 and done["status"] == "Partial" and done["reached"] == step and plan["step"] == step and Path(plan["work_folder"]).is_dir()
     assert next(e for e in events if e["event"] == "result") == {"event": "result", "command": "merge", "status": "ok"}
-
-
-@needs_gpu
-def test_a_job_says_that_a_stepped_source_is_not_corrected_yet(media, tmp_path):
-    """The correction of a stepped source is not in the job yet (what the analysis does for it is: tests/test_gpu_job_stepping.py)."""
-    sources = [str(media / "s1.mkv"), str(media / "analysis" / "stepped.mkv")]
-    steps = tmp_path / "steps.json"
-    steps.write_text(json.dumps({"steps": [{"add": ["Source 1", 0]}, {"add": ["Source 2", 1]}]}), encoding="utf-8")
-    assert vsg(tmp_path, "--steps", str(steps), "setup", *sources)[0] == 0
-    code, events = vsg(tmp_path, "--set", "analysis.stepping_enabled=true", "--stop-after", STEP, "merge", *sources)
-    done = next(e for e in events if e["event"] == "job_finished")
-    said = [e["text"] for e in events if e["event"] == "log" and e["code"] == 567]
-    assert code == 0 and done["status"] == "Partial" and done["stepping_sources"] == ["Source 2"]
-    assert len(said) == 1 and said[0].startswith("[Stepping] Source 2: the correction of a stepped source is not built into the job yet")
-    # ... and with no sound of that source in the output nothing is said of it (the Python job's own lines stand)
-    other = tmp_path / "subs"
-    other.mkdir()
-    steps.write_text(json.dumps({"steps": [{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}]}), encoding="utf-8")
-    assert vsg(other, "--steps", str(steps), "setup", *sources)[0] == 0
-    code, events = vsg(other, "--set", "analysis.stepping_enabled=true", "--stop-after", STEP, "merge", *sources)
-    assert code == 0 and not [e for e in events if e["event"] == "log" and e["code"] == 567]
-

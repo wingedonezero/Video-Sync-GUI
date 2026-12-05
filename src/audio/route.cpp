@@ -12,8 +12,6 @@ namespace {
 
 using nlohmann::json;
 
-constexpr int64_t kFlacMaxChannels = 8;
-
 // mkvmerge codec ids whose decode gives the samples back exactly. An
 // A_MS/ACM track is taken out as WAV, so it is plain PCM by the time it is
 // looked at.

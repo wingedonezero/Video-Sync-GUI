@@ -14,9 +14,14 @@
 //                what is left of the delay (0 or more).
 //   untouched    a codec the app does not cut: merged as it was taken out,
 //                with mkvmerge's --sync as before.
-//   corrected    a stepped source's track: not built yet (the plan, order of
-//                work, stepping correction); such a source's audio goes one
-//                of the ways above with the one delay the analysis chose.
+//   corrected    a stepped source's track, when the correction step
+//                (correction_step.cpp, run first) left a verified edit list
+//                for the source: one checked FLAC encode makes every edit
+//                of the list (the start's delay, a cut or silence at each
+//                place), mkvmerge applies no delay, and the original track
+//                is kept beside it, cut in its own codec like any other.
+//                A track whose encode fails keeps its original, with the
+//                first part's delay, and the job's result says so.
 //
 // A request for FLAC is never lost without a word: a track that cannot be
 // one is listed with the reason, and a failed encode keeps the original
@@ -43,6 +48,7 @@
 #include "engine/job_run.h"
 #include "media/mkv_info.h"
 #include "media/run_tool.h"
+#include "stepping/edits.h"
 
 namespace vsg {
 
@@ -80,6 +86,13 @@ class AudioStep {
         audio::JobDelays delays;
         // Source 1's frame times, read once in a job; null: they cannot be read
         std::function<const subtitles::FrameTable *()> source1_frames;
+        // ---- a stepped source's tracks ----
+        // the verified edit lists, by source (null: none)
+        const std::map<std::string, std::vector<stepping::Segment>> *corrections = nullptr;
+        Ms source1_audio_delay{0}; // Source 1's measured audio track against its pictures
+        // put after a corrected track's name, and after the name of the original kept beside it
+        std::string corrected_label, preserved_label;
+        std::vector<SteppingIssue> *issues = nullptr;
     };
 
     AudioStep(Needs needs, std::vector<std::string> &skips, std::vector<std::string> &failures,
@@ -88,10 +101,35 @@ class AudioStep {
         : n_(std::move(needs)), skips_(skips), failures_(failures), conversions_(conversions),
           cut_failures_(cut_failures), warnings_(warnings) {}
 
+    // The originals kept beside corrected tracks, to be put after the job's other tracks.
+    std::vector<mux::PlanItem> kept_originals;
+
+    // An original kept beside a corrected track keeps its codec and gets the same cut as any track, so
+    // mkvmerge never cuts it itself.
+    Result<audio::TrackOutcome> keep_original(mux::PlanItem &item) {
+        auto outcome = passthrough(item, "original kept beside the corrected track");
+        if (outcome) outcome->preserved_original = true;
+        return outcome;
+    }
+
     // AudioProcessingStep._process
     Result<audio::TrackOutcome> process(mux::PlanItem &item) {
         const std::string label = label_of(item);
         const std::string codec_id = item.track.codec_id;
+        if (n_.corrections && !item.is_corrected)
+            if (const auto edl = n_.corrections->find(item.track.source); edl != n_.corrections->end())
+                return stepping_route(item, edl->second);
+        if (item.is_corrected) {
+            const std::string detail = "already corrected (FLAC from a corrector)";
+            if (item.convert_to_flac) skips_.push_back(label + ": " + detail);
+            say(std::format("[AudioProcessing] {} ({}) -> corrected: {}", label, codec_id, detail));
+            audio::TrackOutcome outcome;
+            outcome.label = label;
+            outcome.route = "corrected";
+            outcome.codec_id = codec_id;
+            outcome.detail = detail;
+            return outcome;
+        }
         const bool is_flac = py::upper_ascii(codec_id).contains("A_FLAC");
         if (!(item.convert_to_flac || is_flac)) return passthrough(item, "FLAC conversion not requested");
 
@@ -373,7 +411,8 @@ class AudioStep {
     // AudioProcessingStep._flac_failed: the original track is kept in its codec, cut by the app (so mkvmerge never
     // cuts it), and why is said
     Result<audio::TrackOutcome> flac_failed(mux::PlanItem &item, double delay_ms, Ms sync,
-                                            const std::vector<std::string> &problems, const std::string &what) {
+                                            const std::vector<std::string> &problems, const std::string &what,
+                                            const char *route = "flac") {
         const std::string label = label_of(item);
         const std::string all = joined(problems, "; ");
         log_msg(Msg::AudioFlacKept, LogLevel::Error, "[ERROR] [AudioProcessing] {}: {}. Keeping the original track.",
@@ -383,7 +422,7 @@ class AudioStep {
         if (!kept) return kept;
         audio::TrackOutcome outcome;
         outcome.label = label;
-        outcome.route = "flac";
+        outcome.route = route;
         outcome.codec_id = item.track.codec_id;
         outcome.ok = false;
         outcome.detail = what + ", original kept" + (kept->cut ? " and cut in its codec" : "");
@@ -391,6 +430,125 @@ class AudioStep {
         outcome.mkvmerge_delay = kept->cut ? item.mux_sync : std::optional(sync);
         outcome.problems = problems;
         outcome.cut = std::move(kept->cut);
+        return outcome;
+    }
+
+    // ---- a stepped source's track ----
+
+    // AudioProcessingStep._stepping: a verified edit list made on this track in one finisher encode
+    Result<audio::TrackOutcome> stepping_route(mux::PlanItem &item, const std::vector<stepping::Segment> &edl) {
+        const std::string label = label_of(item);
+        const std::string codec_id = item.track.codec_id;
+        const std::string src = *item.extracted_path;
+        // The edit list is on the time line of Source 1's audio; that audio sits at its container offset from
+        // the pictures, and the pictures are moved by the whole-ms global shift.
+        const double offset_ms = static_cast<double>(n_.source1_audio_delay.value + n_.delays.global_shift.value);
+        const Ms mkvmerge_ms = n_.source1_audio_delay;
+        const auto failed = [&](const std::vector<std::string> &problems, const std::string &what) {
+            if (n_.issues)
+                n_.issues->push_back({item.track.source, "correction_not_applied", "high",
+                                      std::format("Stepping correction failed for {} ({}); the original track is "
+                                                  "muxed with the first segment's delay",
+                                                  label, joined(problems, "; "))});
+            return flac_failed(item, offset_ms + edl.front().delay_raw, mkvmerge_ms, problems, what, "corrected");
+        };
+
+        say(std::format("[AudioProcessing] {} ({}, {}) -> corrected: stepping EDL ({} segments), one verified encode",
+                        label, codec_id, py::path_name(src), edl.size()));
+        const auto stream = probe(item.extracted_path);
+        if (cancelled()) return stopped();
+        if (!stream) return failed({"ffprobe could not read the extracted track"}, "not processed");
+        if (stream->channels > audio::kFlacMaxChannels)
+            return failed(
+                {std::format("{} channels exceed FLAC's limit of {}", stream->channels, audio::kFlacMaxChannels)},
+                "not processed");
+        if (py::lower_ascii(stream->profile).contains("atmos") || py::upper_ascii(stream->profile).contains("DTS:X"))
+            say(std::format("  note:   object audio ({}): only its {}-channel bed is kept (stepping edits decoded "
+                            "audio)",
+                            stream->profile, stream->channels));
+        if (stream->sample_rate <= 0) return fail(Msg::JobStepFailed, "'sample_rate'");
+        const int64_t rate = stream->sample_rate;
+
+        std::vector<std::string> lines;
+        const auto edits = stepping::edl_to_edits(edl, rate, offset_ms, lines);
+        for (std::string &line : lines) say(std::move(line));
+        if (!edits) return failed({edits.error().text}, "not processed");
+        const auto cap = end_cap(item, rate);
+        if (cancelled()) return stopped();
+        if (!cap) return failed({cap.error().text}, "not processed");
+        const auto plan = audio::EditPlan::make(edits->ops, *cap);
+        if (!plan) return failed({plan.error().text}, "not processed");
+
+        const std::string out = py::path_join(n_.temp, "corrected_" + fs::path(src).stem().string() + ".flac");
+        const audio::FlacTools tools{n_.ffmpeg, n_.ffprobe, n_.log, n_.cancel};
+        auto res = audio::finish(
+            src, 0, *plan, out,
+            [&](const audio::ExpectedOutput &expected) -> Result<audio::Tags> {
+                return audio::edit_tags(edits->start_delay_ms, *plan, codec_id, expected.source_samples);
+            },
+            tools);
+        if (cancelled()) return stopped();
+        if (!res) return failed({res.error().text}, "not processed");
+        const audio::SourceFormat &fmt = res->format;
+        int64_t trimmed_end = 0;
+        for (const auto &[key, value] : res->tags)
+            if (key == "VSG_SAMPLES_TRIMMED_END") trimmed_end = py::to_int(value).value_or(0);
+
+        say(std::format("  delay:  start {:+.6f} ms (mkvmerge used to get {:+d} ms for this track)",
+                        edits->start_delay_ms, mkvmerge_ms.value));
+        say(std::format("  edits:  {}", plan->to_string()));
+        if (!edits->ignored_steps.empty()) {
+            std::vector<std::string> steps;
+            for (const stepping::IgnoredStep &step : edits->ignored_steps)
+                steps.push_back(std::format("+{:.3f} ms @ {:.3f}s", step.step_ms, step.at_s));
+            say("  note:   ignored step(s) <= 10 ms: " + joined(steps, ", "));
+        }
+        if (plan->max_output_samples())
+            say(std::format("  end:    trimmed {} samples ({:.3f} ms) at the video end", trimmed_end,
+                            static_cast<double>(trimmed_end * 1000) / static_cast<double>(rate)));
+        say(format_line(*res));
+        if (!res->ok())
+            return failed(res->check ? res->check->problems : std::vector<std::string>{"FLAC encode failed"},
+                          "verification failed");
+        say(std::format("  verify: {} samples identical to the edited source; STREAMINFO total + MD5 OK; mkvmerge "
+                        "gets --sync 0",
+                        res->expected.output_samples.value));
+
+        // swap_in_corrected_track: the original is kept as it was taken out (merged with its analysis delay), and
+        // the row is now the corrected FLAC, with its whole delay in its samples
+        const std::string own_name = item.track.name;
+        const auto named = [&](const std::string &tag) {
+            if (tag.empty()) return own_name;
+            return own_name.empty() ? tag : std::format("{} ({})", own_name, tag);
+        };
+        mux::PlanItem original = item;
+        original.is_preserved = true;
+        original.is_default = false;
+        original.track.name = named(n_.preserved_label);
+        kept_originals.push_back(std::move(original));
+        item.extracted_path = out;
+        item.is_corrected = true;
+        item.delay_baked = true;
+        item.container_delay_ms = 0;
+        item.track.codec_id = "FLAC"; // (as the Python job writes it)
+        item.track.name = named(n_.corrected_label);
+        say(std::format("[SUCCESS] Stepping correction applied for {}", own_name.empty() ? "track" : own_name));
+
+        audio::TrackOutcome outcome;
+        outcome.label = label;
+        outcome.route = "corrected";
+        outcome.codec_id = codec_id;
+        outcome.detail = "stepping corrected, delay baked";
+        outcome.delay_raw_ms = edits->start_delay_ms;
+        outcome.mkvmerge_delay = mkvmerge_ms;
+        outcome.samples_trimmed_start = std::max<int64_t>(-edits->start_samples.value, 0);
+        outcome.silence_samples_added = plan->silence_samples().value;
+        outcome.samples_trimmed_end = trimmed_end;
+        outcome.output_samples = res->expected.output_samples.value;
+        outcome.sample_rate = rate;
+        outcome.channels = fmt.channels;
+        outcome.channel_layout = fmt.channel_layout.value_or("");
+        outcome.native_layout = res->native_layout();
         return outcome;
     }
 
@@ -515,8 +673,20 @@ Engine::StepEnd Engine::audio_step(JobRun &run) {
                         "its audio keeps the analysis delay and will drift. See docs/plans/drift-correction.md.",
                         drift.kind, drift.source, drift.rate,
                         settings_.get_bool("analysis.drift_correction_enabled") ? "on" : "off");
-    // (a stepped source's correction would run here: not built yet. The analysis has said so, and its audio goes
-    // on with the one delay chosen for it.)
+    // ---- a stepped source's edit list found and checked (correction_step.cpp), and its check
+    // (StepValidator.validate_correction): a source whose subtitles alone were to be moved has one ----
+    if (settings_.get_bool("analysis.stepping_enabled") && !run.analysis.stepping_plans.empty()) {
+        say("--- Advanced Audio Correction ---");
+        if (StepEnd end = correction_step(run); end.status != Status::Ok) return end;
+        std::string missing;
+        for (const StepOutcome::SteppingPlan &plan : run.analysis.stepping_plans)
+            if (plan.subs_only && !run.stepping_edls.contains(plan.source))
+                missing += std::format("\n  - Stepping correction (subs-only) failed for {}: No EDL stored for "
+                                       "subtitle adjustment",
+                                       plan.source);
+        if (!missing.empty())
+            return StepEnd{Status::Failed, true, Msg::JobStepFailed, "Audio correction validation failed:" + missing};
+    }
 
     std::vector<size_t> audio;
     for (size_t at = 0; at < run.items.size(); ++at)
@@ -536,6 +706,11 @@ Engine::StepEnd Engine::audio_step(JobRun &run) {
         needs.delays = {run.analysis.delays, run.analysis.raw_delays, run.analysis.global_shift,
                         run.analysis.raw_global_shift_ms};
         needs.source1_frames = [this, &run] { return job_frame_table(run, run.job->sources.front().path); };
+        needs.corrections = &run.stepping_corrections;
+        needs.source1_audio_delay = run.analysis.source1_audio_delay;
+        needs.corrected_label = settings_.get_text("analysis.stepping_corrected_track_label");
+        needs.preserved_label = settings_.get_text("analysis.stepping_preserved_track_label");
+        needs.issues = &run.stepping_issues;
         AudioStep step(std::move(needs), run.flac_conversion_skips, run.flac_conversion_failures, run.flac_conversions,
                        run.passthrough_cut_failures, run.passthrough_warnings);
 
@@ -546,6 +721,15 @@ Engine::StepEnd Engine::audio_step(JobRun &run) {
                         strict));
         for (const size_t at : audio) {
             auto outcome = step.process(run.items[at]);
+            if (cancel_.load()) return StepEnd{Status::Cancelled, false, Msg::JobStopped, {}};
+            if (!outcome) return failed(outcome.error().text);
+            run.audio_results.push_back(std::move(*outcome));
+        }
+        // the originals kept beside corrected tracks: after the job's other tracks, each cut in its own codec
+        for (mux::PlanItem &original : step.kept_originals) run.items.push_back(std::move(original));
+        for (mux::PlanItem &item : run.items) {
+            if (item.track.type != mux::TrackType::Audio || !item.is_preserved) continue;
+            auto outcome = step.keep_original(item);
             if (cancel_.load()) return StepEnd{Status::Cancelled, false, Msg::JobStopped, {}};
             if (!outcome) return failed(outcome.error().text);
             run.audio_results.push_back(std::move(*outcome));
@@ -598,9 +782,24 @@ Engine::StepEnd Engine::audio_step(JobRun &run) {
         errors.push_back(std::format("{} audio tracks but {} audio processing outcomes", audio.size(), outcomes));
     for (const size_t at : audio) {
         const mux::PlanItem &item = run.items[at];
-        if (item.delay_baked && !item.flac_converted)
-            errors.push_back(audio::track_label(item.track.source, item.track.id, item.is_preserved) +
-                             ": delay baked but not a converted FLAC");
+        const std::string label = audio::track_label(item.track.source, item.track.id, item.is_preserved);
+        if (item.delay_baked && !(item.flac_converted || item.is_corrected))
+            errors.push_back(label + ": delay baked but not a converted FLAC");
+        if (!run.stepping_corrections.contains(item.track.source)) continue;
+        // (of two outcomes with one label the later one counts)
+        const audio::TrackOutcome *outcome = nullptr;
+        for (const audio::TrackOutcome &result : run.audio_results)
+            if (result.label == label) outcome = &result;
+        if (!outcome || outcome->route != "corrected") {
+            errors.push_back(label + ": stepping EDL ready but not applied");
+        } else if (!outcome->ok) {
+            if (!std::any_of(run.flac_conversion_failures.begin(), run.flac_conversion_failures.end(),
+                             [&](const std::string &entry) { return entry.starts_with(label + ":"); }))
+                errors.push_back(label + ": stepping correction failed without a report");
+        } else if (!(item.delay_baked && item.extracted_path && fs::exists(*item.extracted_path, ec))) {
+            errors.push_back(
+                std::format("{}: stepping-corrected FLAC missing at {}", label, item.extracted_path.value_or("None")));
+        }
     }
     if (!errors.empty()) {
         std::string all = "Audio processing validation failed:";

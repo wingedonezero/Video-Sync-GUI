@@ -56,6 +56,9 @@ struct PlanItem {
     // The track's whole delay is already in its samples (the FLAC finisher):
     // mkvmerge must apply none.
     bool delay_baked = false;
+    // A stepped source's track with every part put right (a FLAC, its codec
+    // id written "FLAC" as the Python job writes it).
+    bool is_corrected = false;
     // A track the app cut in its own codec: the delay mkvmerge uses instead of
     // the analysis delay.
     std::optional<Ms> mux_sync;

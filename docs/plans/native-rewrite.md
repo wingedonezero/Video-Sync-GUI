@@ -109,6 +109,7 @@ Started 2026-11-13.
 | Stepping correction, part S5: frame refinement (`src/stepping/frame_refine`; `vsg stepping refine`) | A place to cut made exact by the two videos' pictures. Five seconds of the source's frames ending three seconds before the place, and five beginning three seconds after it, are each slid over Source 1's frames around where the audio's delay puts them (60 frames either way): the best mean likeness says how many frames the source is from Source 1 before the place, and after it. Both must be sure (0.85) and their difference the audio's jump within a frame. The frames between are then sorted: matching Source 1 at the "before" distance and not the other is before the seam, the other way round after it; the first "after" frame is the seam, and when its time lies in the place's silence the place becomes that time. Everything else leaves the audio's place and says why (eight ways). Only for two progressive videos of one frame rate, neither MPEG-1/2. The pictures are the frame matcher's (the native frame reader), their descriptors the worker's pHash (32 x 32 bits, batches of 32): each value is +1/32 or -1/32, so a likeness is an exact count of agreeing bits and comes out the same in any order of adding. `vsg stepping refine <cuts file> <Source 1's file> <source file> [<cuts file>]` does it for the places of a cuts file, which now carries what the refinement found. The Python app runs the pass in a process of its own to keep torch out of the window's process; here that is the GPU worker. | `tests/test_stepping_refine.py` over `tests/data/stepping_refine.json` (237 cases, `tests/reference/gen_stepping_refine.py`: the Python pass itself, with made clips in the videos' stead and a picture's descriptor made from its number): 25 pairs of videos at the gate, 42 windows slid, 69 tables of likenesses sorted (the limits 0.85 and 0.55 as 32-bit numbers hold them), and **101 runs of the whole pass**: a seam found with the audio's place early, late, at the silence's edges; jumps up, down, of one frame, of none; the audio a frame off and two; pictures 76 and 77 bits off (0.8516 and 0.8496); black at the seam; a poor copy after it; places too near the ends; and every gate. **All identical**, likenesses to the bit, the frames asked for and the log lines included. Native only: videos that do not open, a descriptor the worker does not give. `tests/test_gpu_stepping_refine.py`: the command on two videos made here (every frame its own grid of grey blocks, lossless), the second without frames 240 to 275: the pictures say 0 and +36 frames, likeness 1.0, and put the place at frame 240 from 0.3 s late; a silence the seam is not in, a jump the audio gets wrong, a place too near the start, two frame rates. Deliberate breaks, each caught: of places as good the last taken; a jump two frames from the audio's trusted; the seam at the silence's very end counted as outside it; a likeness exactly on the lower limit counted as under it; a delay half way between two frames rounded up (the last two not caught at first: 0.55 is a limit no 32-bit likeness sits on, and at 23.976 frames a second no made delay was exactly half way; cases with limits of 0.75 and 0.5 and with delays at 25 frames a second were added). **On the real pair** (Zetman, 61 s, both 1080p videos): the first cut is confirmed by the pictures (the source is -7 frames from Source 1 before it and +29 after: 36, the audio's jump; sure to 0.957 and 0.948) and moved from 602.685 s to **604.145 s** (frame 14,485: the first picture after the black, still inside the silence); the second and third keep the audio's place, because one of their two windows is not sure (0.500 after the second, 0.574 before the third). **The Python app's own pass** (VapourSynth, its pHash backend on the GPU) on the same files and places gives the same in every figure and every log line. |
 | Stepping correction, part S6: the two checks against Source 1 (`src/stepping/verify`; `vsg stepping verify`, `vsg stepping trial`) | **Each cut**: a second of the source 5, 3 and 1 s before a cut must line up with Source 1's audio at the delay before it, and 1, 3 and 5 s after it at the delay after it (the best match within 50 ms, under 3 ms off and over 30 %); a window that does not, and matches over 10 %, is a failure of its side, said with its lag, and a cut with failures becomes a note for the job's report (grave from three windows on). It stops nothing. Not checked, and said: Source 1 without an audio stream or one that does not decode, a source whose audio is at another rate than the 48 kHz Source 1's is decoded at. **The trial track**: the source's audio with the edit list's edits made, one channel, written as a FLAC, and correlated against Source 1 as the analysis correlates (one method, from 5 % to 95 % of the file whatever the analysis' own range); the correction passes when enough windows match (`stepping_qa_min_accepted_pct` of them, ten at least), their median delay is within 20 ms of 0 and they scatter by 15 ms at most. The lines are the Python app's. The two settings are the command's two last arguments until the job declares them (S7). | `tests/test_stepping_verify.py` over `tests/data/stepping_verify.json` (223 cases, `tests/reference/gen_stepping_verify.py`): 62 windows matched one against another, 66 runs of the check on made stepped audio (delays right, 2, 3, 5 and 70 ms off, the cut early and late, near the file's ends, silence around it, other limits), 6 runs of the job's lines around it at 48 kHz, 20 trial tracks made (their samples by SHA-256, ffmpeg's arguments), 69 verdicts (every limit at and beside its edge). **All identical** in lags, lines and verdicts. A window's match is where the two go different ways (the Python code takes it through scipy's Fourier transform, the native code adds the products up): the made audio is whole numbers whose sums are exact, the reference holds the exact match worked out in whole numbers, the native figure is that one **to the bit**, and the Python figure is within a part in a thousand million of it. The commands on audio made here: a right cut lines up, a delay 8 ms off is said with its three windows; a right correction's trial track passes with every window at 0 ms, a wrong one is turned down (`tests/test_gpu_stepping_trial.py`, on the GPU). Deliberate breaks, each caught: a window exactly 3 ms off counted as lined up; a window that matches nothing counted as a failure; the lag at the far end of the reach looked at too; a trial track exactly 20 ms off failing; nine windows enough for a short file (not caught at first: in the made case the share asked for already needed ten; cases where only the least of ten decides were added). **On the real pair** (Zetman; 15 s and 7 s): every one of the three cuts lines up with Source 1 on both sides (17 of 18 windows at 100 % and no lag; the one left over lies in the silence and says nothing); and the trial track, checked with his own limits (60 %, 90 %): **636 of 636 windows at +0 ms, no scatter: passed**. So on this pair the commands, one after the other (correlate, zones, cuts, refine, verify, trial), make of a source in four parts a track that sits on Source 1 all the way through. |
 | Stepping correction, part S7a: the job's analysis does what the Python job's does for a stepped source (`src/engine/analyze.cpp`, the pair correlation's `after_diagnosis`) | With stepping correction on, the source not separated and audio of it in the output, **the source's delay is its first part's** (`find_first_stable_segment_delay`, asked twice as the Python step asks it, with its lines) and not the delay most windows have; without its audio in the output the usual choice stands. **The source is noted for its correction** whether or not the switch is on (the correction looks at the switch): with the track its delays were measured on (`Source 2_1`), the groups of delays that passed the checks, and whether its subtitles alone are to be moved (none of its audio in the output, subtitles of it are); a source nothing is taken from is passed over and said. **What the analysis found is kept in the job's work folder** (`stepping_data/Source_2_<track>.json`, the Python app's file byte for byte) for the correction. The job's end event carries the notes (`stepping_noted`). The correction itself is not in the job yet (S7b on): a job that asks for it still says so (message 567). The setting `stepping_adjust_subtitles_no_audio` is read as on until S7b declares it. | `tests/test_gpu_job_stepping.py`: 8 jobs on made stepped sources (`tests/reference/stepping_job_media.py`: a programme later by one amount up to a silence and by another after it; two parts with the pictures stepped too, three parts with only the sound edited, no steps), run by the Python job up to the audio step (`tests/reference/gen_job_stepping.py`, which reuses `gen_job.py`'s run of a case): the lines, the plan, the delays, the files in the work folder byte for byte, and what was noted are the same. 5 deliberate breaks, all caught. `tests/test_job.py`, `tests/test_gpu_analyze.py`, `tests/test_correlate.py` as before |
+| Stepping correction, parts S7b to S7e: the correction in the job (`src/engine/correction_step.cpp`, `audio_step.cpp`: the corrected route, `subtitle_step.cpp`, `stepping_sessions.h`) | **The correction step** runs at the start of the audio step, for every stepped source the analysis noted, in the Python coordinator's order over the parts S1 to S6: the kept analysis read, the stretches in which the delay changes (the source's own chapter marks give a small group back), the measured track decoded (taken out now when the output has none of it), the place to cut in each stretch (silence, scene cuts where the video is of a kind that is read, a keyframe of Source 1 when that is set, every audio track of the source looked at and asked for speech when the model is there), each place made exact by the two videos' pictures, each place checked against Source 1's audio, the edit list built, a trial track made with it and correlated against Source 1. A source that passes has its edit list handed to the audio step; one whose trial track is turned down keeps the one delay the analysis gave it, and the job's result says so. With none of the source's audio in the output the edit list is made for its subtitles alone. **The audio step's corrected route**: every audio track of a corrected source goes through the finisher once with the edit list's edits (the start's delay, a cut or silence at each place, the end trimmed when that is set), on the time line of Source 1's audio (its container delay and the global shift added); mkvmerge applies no delay to it; the original track is kept beside it, after the job's other tracks, cut in its own codec like any track, never the default track; both can be given a label after their names. A track whose encode fails keeps its original. **The subtitles**: a stepped source's text tracks are moved part by part by the edit list (a line across a place by its start, by the part most of it is in, or by its middle) and then not synced. **18 settings** declared, with the Python window's ranges; the settings window's Stepping Correction tab has no greyed row left (118 of the Python app's 141 settings are here, 4 are not built, 19 are left out: 7 more, see below). **The job's result**: a note for every source put right or moved, and for everything that wants a look (a place that does not line up, a cut longer than its silence, a correction not made); the plan event carries the edit lists and the notes (`stepping`). The lines "not built" are gone from the job; the final audit still names its stepping check as not built (S8). | `tests/test_gpu_job_stepping.py`: **28 jobs** on made stepped sources, each run by the Python job up to the attachments step (`tests/reference/gen_job_stepping.py`; the speech model is this machine's copy, handed to the Python app in place of its own look-up, which would fetch one): two and three parts, pictures stepped too or only the sound, positive-only and negative delays, Source 1's sound starting late, the pictures ending early, the measured track another one, each of the correction's switches, labels, the subtitles' three boundary modes and both of their switches, video-verified sync beside it, a source whose end is another recording (the trial track is turned down), sound where Source 1 is silent (a cut longer than its silence). **Same as Python** in every line, the plan, each audio track's outcome, the edit lists, the notes, and every file of the work folder byte for byte (the trial track, the corrected FLACs, the cut originals, the moved subtitle files). **Against ground truth**: on five jobs the corrected track is decoded and held against the made programme sample for sample; it is the programme, but for the one sample of item 205. 7 deliberate breaks, all caught. Not checked by a test: a job stopped during the correction; a source whose video scene detection reads (H.264 and the like: our ffmpeg has no encoder for one; the rules have the committed clip of S3); a failed encode of a corrected track in a job |
 
 ### Direction (maintainer, 2026-12-01)
 
@@ -871,11 +872,11 @@ whose `STOP_BEFORE` moves on with them):
 | | What | State |
 |---|---|---|
 | S7a | The analysis: the first part's delay, the source noted with its measured track, the analysis kept in the work folder | built |
-| S7b | The correction step (`run.py`'s order over the parts S1 to S6), its settings declared | next |
-| S7c | The audio step's corrected route: one checked encode with the edits, the original kept beside it | |
-| S7d | The source's subtitles moved by the edit list | |
-| S7e | The job's result and notes, the checks, the lines "not built" gone | |
-| S7f | Zetman as a whole job; the settings window's rows | |
+| S7b | The correction step (`run.py`'s order over the parts S1 to S6), its settings declared | built |
+| S7c | The audio step's corrected route: one checked encode with the edits, the original kept beside it | built |
+| S7d | The source's subtitles moved by the edit list | built |
+| S7e | The job's result and notes, the checks, the lines "not built" gone | built |
+| S7f | A stepped job merged to its output file; Zetman as a whole job | next |
 
 The Python job runs the correction inside its audio step, so S7b and
 S7c are held against it together (the reference then stops before the
@@ -946,8 +947,10 @@ hold the detail of each; this is the whole of it in one place.
    checksum.
 4. **Stepping correction: taken up 2026-12-04** (the breakdown is in
    "Stepping correction: what there is to build" above; parts S1 to
-   S6 of eight are built, as commands; of the job, S7, the analysis'
-   part is built, S7a: the correction itself is not in the job yet). As it stood (order of work, 8; `correction/stepping/`,
+   S6 of eight are built, as commands, and the job runs them, S7a to
+   S7e: a stepped source's audio is put right and its subtitles are
+   moved. Left: a stepped job merged to its file and the real pair as
+   a whole job, S7f, and the final audit's stepping check, S8). As it stood (order of work, 8; `correction/stepping/`,
    about 4,900 lines): the corrected audio route, a stepped source's
    subtitles, the audit's stepping check, its 25 settings, the Silero
    speech model. Until then a stepped source gets one delay and a
@@ -1008,6 +1011,13 @@ hold the detail of each; this is the whole of it in one place.
   left out of the settings window** (`kLeftOut` in
   `src/gui/SettingsLayout.cpp`): the three renamed, the two engine
   lists, the two subprocess switches, "Enable OCR".
+- With stepping correction in the job (2026-12-05) seven rows of the
+  Stepping Correction tab are left out as well, by the same reasons
+  and his word that drift stays for later: "Triage Std Dev" (read by
+  nothing in the Python app), frame refinement's "run in subprocess"
+  (the pictures are always described in the worker), and the five
+  rows of the drift corrections' resampler (`segment_*`: nothing runs
+  it). Nineteen rows are left out in all; four are greyed.
 
 - The four greyed rows he asked about go as well, once explained
   ("Yes, take them out"): "Log Audio Drift Metric" (read by nothing;
@@ -2757,6 +2767,60 @@ a mistake or a doubtful choice. None is changed without a decision.
     (h) The median is of the windows' whole milliseconds. (i) The trial
     track is one channel of the track the analysis used, encoded to
     FLAC and decoded again before it is correlated. Ported as they are.
+
+204. **A stepped track with "convert to FLAC" ticked fails the job.**
+    The corrected track is a FLAC, but the audio step's check counts a
+    ticked row as done only when the FLAC route made it or it is listed
+    as skipped or failed, and the corrected route does neither: the job
+    ends with "flagged for FLAC conversion but neither converted nor
+    recorded as skipped/failed". Found with a made job
+    (`tests/data/job_stepping.json`, "a stepped track asked to be
+    FLAC"). And, read in the code and reached by no made job: with none
+    of a stepped source's audio in the output, a correction that ends
+    without an edit list (no place found, one part only) fails the job
+    too ("Stepping correction (subs-only) failed ... No EDL stored for
+    subtitle adjustment"). Ported as they are; the maintainer decides.
+
+205. **A cut at a silence's start lands one sample before the silence.**
+    The place found at a silence's start is moved to the nearest zero
+    crossing, and that is the crossing between the last sample of sound
+    and the silence's first sample: the cut is one sample (0.02 ms)
+    before the silence. With a removal the last sample of sound before
+    the silence is cut away; with an inserted silence it is left on the
+    far side of the insert. Found by holding corrected tracks against
+    the made programme sample for sample
+    (`tests/test_gpu_job_stepping.py`, `TRUTH`); where the pictures, a
+    keyframe or a missing silence put the cut elsewhere the track is
+    the programme to the sample. On real audio that sample is the last
+    one before a stretch already quiet enough to count as silence.
+    Ported as it is.
+
+206. **A stepped source's moved subtitles lose the source's own delay.**
+    A line is moved by how much the delay has changed since the first
+    part; the sync is then left out, and mkvmerge is told to apply no
+    delay to the track ("delay embedded in subtitle file"). So the
+    first part's delay is in the track only when it is 0, as in a job
+    whose global shift makes this source's delay 0; with negative
+    delays allowed, or another source the earliest, every line is the
+    first part's delay off (250 ms on the made job; the relative moves
+    between the parts are right). Found by reading the written file
+    (`tests/test_gpu_job_stepping.py`, `LINES_AS_WRITTEN`). The Python
+    file says of the operation that it needs review; the maintainer's
+    own settings have both subtitle switches off. Ported as it is; the
+    maintainer decides.
+
+207. **Stepping in the job: what else the order of the Python step
+    means.** (a) The other audio tracks of the source are looked at
+    where a cut falls (their level, and the speech model's word) only
+    when the speech model is there: with "Silero VAD" off, or no model,
+    neither look is made. (b) The correction detects both videos'
+    properties itself, and video-verified sync detects them again (the
+    lines appear twice). (c) The source is noted for correction, and
+    its analysis kept, whether or not stepping correction is on. (d) A
+    corrected track's codec id is written "FLAC", not "A_FLAC". (e) The
+    edit list is found on the track the delays were measured on and
+    made on every audio track of the source, whatever its codec or its
+    own container delay. Ported as they are.
 
 ### Fixed here: the Python app is wrong
 

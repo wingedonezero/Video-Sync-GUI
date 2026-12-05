@@ -45,6 +45,7 @@ audit::Outcome Engine::audit_step(JobRun &run) {
     for (const StepOutcome::Drift &drift : run.analysis.drift)
         (drift.kind == "PAL" ? job.pal_drift : job.linear_drift).push_back({drift.source + "_", drift.rate});
     job.stepping_flags = run.analysis.stepping_flags;
+    for (const auto &[source, edl] : run.stepping_corrections) job.stepping_corrections.push_back(source);
     job.stepping_detected_separated = run.analysis.stepping_detected_separated;
     job.frame_grid_notes = run.frame_grid_notes;
     for (const std::string &key : run.frame_audit_order) job.frame_audits.emplace_back(key, run.frame_audits.at(key));

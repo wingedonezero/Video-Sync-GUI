@@ -23,6 +23,7 @@
 #include "media/video_properties.h"
 #include "mux/attachments.h"
 #include "mux/plan.h"
+#include "stepping/types.h"
 #include "subtitles/bitmap_audit.h"
 #include "subtitles/duration_audit.h"
 #include "subtitles/frame_audit.h"
@@ -37,6 +38,9 @@ struct Engine::StepOutcome {
     Msg code = Msg::JobFailed;
     std::map<std::string, Ms> delays;
     std::map<std::string, double> raw_delays;
+    // Source 1's measured audio track against its pictures, as its container says (a stepped source's edit
+    // list is on that audio's time line)
+    Ms source1_audio_delay{0};
     Ms global_shift{0};
     double raw_global_shift_ms = 0;
     std::vector<std::string> stepping_sources, stepping_detected_disabled, stepping_detected_separated;
@@ -48,8 +52,8 @@ struct Engine::StepOutcome {
         double rate = 0; // ms of delay gained per second
     };
     std::vector<Drift> drift;
-    // a source whose delays come in steps and that the Python job marks for correction ("<source>_<track id>";
-    // subs_only: none of its audio is merged). Nothing corrects it yet: the final audit says what was done.
+    // a source whose delays come in steps and that the job marks for correction ("<source>_<track id>";
+    // subs_only: none of its audio is merged), for the final audit
     std::vector<audit::SteppingFlag> stepping_flags;
     // The same sources with what the correction needs of each (the Python job's segment_flags): the track
     // the delays were measured on, the groups that passed the checks, and the file the analysis was kept in.
@@ -100,6 +104,14 @@ struct Engine::JobRun {
     // was refused; and what is to be known of a track that went through
     std::vector<std::string> flac_conversion_skips, flac_conversion_failures, passthrough_cut_failures,
         passthrough_warnings;
+    // ---- what stepping correction leaves (correction_step.cpp) ----
+    // A stepped source's edit list (the first part's delay, then every place with the delay after it): for its
+    // subtitles, and, once a trial track made with it matched Source 1, for its audio.
+    std::map<std::string, std::vector<stepping::Segment>> stepping_edls, stepping_corrections;
+    // the places a verified correction is made at, by "<source>_<track id>" (for the final audit)
+    std::map<std::string, std::vector<stepping::SplicePoint>> stepping_places;
+    // what about a correction wants a look (the Python job's stepping_quality_issues)
+    std::vector<SteppingIssue> stepping_issues;
     // ---- what the subtitle step leaves ----
     // Source 1's video as it was looked at (its length, its frame rate), once in a job
     std::optional<media::VideoProperties> source1_properties;

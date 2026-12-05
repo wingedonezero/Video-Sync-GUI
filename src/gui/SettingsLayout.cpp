@@ -30,6 +30,16 @@ const char *const kLeftOut[] = {
     // not used by a job, there or here: a track is read in its own language, and what OCR makes of it is ASS
     "ocr_language",
     "ocr_output_format",
+    // read by nothing in the Python app either
+    "stepping_triage_std_dev_ms",
+    // always so here: the pictures are described in the worker program
+    "stepping_frame_refinement_run_in_subprocess",
+    // the drift corrections' resampler, which nothing runs (drift is found and reported, not corrected)
+    "segment_resample_engine",
+    "segment_rb_pitch_correct",
+    "segment_rb_transients",
+    "segment_rb_smoother",
+    "segment_rb_pitchq",
 };
 
 const NativePlace kNative[] = {

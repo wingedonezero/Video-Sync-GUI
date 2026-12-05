@@ -774,6 +774,9 @@ Status Engine::correlate_pair(const PairWork &work, std::optional<EventCorrelati
     filter.audio_bandlimit_hz = settings_.get_int("analysis.audio_bandlimit_hz");
     filter.filter_lowpass_taps = settings_.get_int("analysis.filter_lowpass_taps");
     std::vector<analysis::Note> filter_log = analysis::apply_filtering(ref->samples, tgt->samples, rate, filter);
+    // (the line that names the filter is the analysis step's; a trial track's check filters without it)
+    if (work.qa_min_match)
+        std::erase_if(filter_log, [](const analysis::Note &note) { return note.text.starts_with("Applying "); });
     log_notes(filter_log);
     // (the measurement always runs in the worker, a process of its own; a job says so, as the Python app's does)
     if (work.step_lines) say("[Correlation] Running dense correlation in subprocess (GPU isolation)...");

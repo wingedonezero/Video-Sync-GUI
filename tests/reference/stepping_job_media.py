@@ -8,14 +8,20 @@ audio track is other noise with the same silences, as AC-3.
 
   step1.mkv        Source 1: MPEG-4 pictures (24 frames a second, said to be progressive), the programme, the second
                    track, chapters at the silences
+  step1_late.mkv   the same with its sound starting 120 ms into the file
+  step1_short.mkv  the same with pictures that end at 30 s (the sound goes on to 40 s)
   step2.mkv        the programme 250 ms later up to the first silence and 500 ms later after it (that silence is a
                    quarter of a second longer): its pictures six frames later, and six frames more from there on.
                    Both audio tracks (the second with a container delay), an ASS and a SubRip track with lines
                    before, across and after the place
   step2_three.mkv  three parts: 500 ms later, then 250 ms later (the first silence a quarter of a second shorter),
                    then 400 ms later (the second one longer). Its pictures twelve frames later all through: only the
-                   sound was edited
+                   sound was edited. It has chapter marks of its own
   step2_plain.mkv  no steps: the programme 250 ms later all through
+  step2_other_end.mkv  step2.mkv's first track, but from 30 s on another recording altogether: a correction of it
+                   cannot match Source 1 there
+  step2_filled.mkv the two parts again, but where Source 1 is silent this source has a second of quiet sound of its
+                   own (from 13.9 s): the silence a cut can be made in is shorter than the cut
 
 What a correction should make of each is known to the sample: the programme again, as Source 1 has it.
 """
@@ -117,8 +123,14 @@ def build(folder: Path, ffmpeg: Path, mkvmerge: str = "mkvmerge") -> None:
         assert done.returncode in (0, 1), f"{args[0]} failed: {done.stdout[-600:]}{done.stderr[-600:]}"  # (mkvmerge: 1 is a warning)
 
     one, two = programme("stepping-job-one"), programme("stepping-job-two")
+    other_end = stepped(one, TWO_PARTS)
+    other_end[30 * RATE:] = gpu_signals.noise("stepping-job-elsewhere", N - 30 * RATE)
+    filled = gpu_signals.shifted(one, ms(250))[:round(13.9 * RATE)] + [v >> 3 for v in gpu_signals.noise("stepping-job-filler", RATE)] + \
+        [0] * round(0.1 * RATE) + gpu_signals.shifted(one, ms(500))[15 * RATE:]
+    assert len(filled) == N
     sounds = {"one": one, "two": two, "one_two_parts": stepped(one, TWO_PARTS), "two_two_parts": stepped(two, TWO_PARTS),
-              "one_three_parts": stepped(one, THREE_PARTS), "one_later": gpu_signals.shifted(one, ms(250))}
+              "one_three_parts": stepped(one, THREE_PARTS), "one_later": gpu_signals.shifted(one, ms(250)), "one_other_end": other_end,
+              "one_filled": filled}
     for name, samples in sounds.items():
         analyze_media.write_wav(parts / f"{name}.wav", samples)
     for name in ("two", "two_two_parts"):
@@ -141,13 +153,20 @@ def build(folder: Path, ffmpeg: Path, mkvmerge: str = "mkvmerge") -> None:
 
     run(mkvmerge, "-q", "-o", folder / "step1.mkv", "--chapters", parts / "chapters.txt", parts / "film.avi", "--language", "0:jpn", parts / "one.wav",
         "--language", "0:eng", parts / "two.ac3")
+    run(ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", film, "-vf", f"trim=end_frame={30 * FPS}", *codec, parts / "film_short.avi")
+    run(mkvmerge, "-q", "-o", folder / "step1_short.mkv", parts / "film_short.avi", "--language", "0:jpn", parts / "one.wav")
+    run(mkvmerge, "-q", "-o", folder / "step1_late.mkv", "--chapters", parts / "chapters.txt", parts / "film.avi", "--language", "0:jpn", "--sync", "0:120",
+        parts / "one.wav", "--language", "0:eng", "--sync", "0:120", parts / "two.ac3")
     run(mkvmerge, "-q", "-o", folder / "step2.mkv", parts / "film_stepped.avi", "--language", "0:jpn", parts / "one_two_parts.wav",
         "--language", "0:eng", "--track-name", "0:Commentary", "--sync", "0:80", parts / "two_two_parts.ac3",
         "--language", "0:eng", parts / "lines.ass", "--language", "0:fre", parts / "lines.srt")
-    run(mkvmerge, "-q", "-o", folder / "step2_three.mkv", parts / "film_12_later.avi", "--language", "0:jpn", parts / "one_three_parts.wav",
+    run(mkvmerge, "-q", "-o", folder / "step2_three.mkv", "--chapters", parts / "chapters.txt", parts / "film_12_later.avi", "--language", "0:jpn", parts / "one_three_parts.wav",
         "--language", "0:eng", parts / "lines.ass")
     run(mkvmerge, "-q", "-o", folder / "step2_plain.mkv", parts / "film_6_later.avi", "--language", "0:jpn", parts / "one_later.wav",
         "--language", "0:eng", parts / "lines.ass")
+    for name, sound in (("step2_other_end.mkv", "one_other_end"), ("step2_filled.mkv", "one_filled")):
+        run(mkvmerge, "-q", "-o", folder / name, parts / "film_stepped.avi", "--language", "0:jpn", parts / f"{sound}.wav", "--language", "0:eng",
+            parts / "lines.ass")
     # these pictures are said to be progressive (an AVI's track says nothing of it)
-    for name in ("step1.mkv", "step2.mkv", "step2_three.mkv", "step2_plain.mkv"):
+    for name in ("step1.mkv", "step1_late.mkv", "step1_short.mkv", "step2.mkv", "step2_three.mkv", "step2_plain.mkv", "step2_other_end.mkv", "step2_filled.mkv"):
         run("mkvpropedit", "-q", folder / name, "--edit", "track:v1", "--set", "interlaced=2")

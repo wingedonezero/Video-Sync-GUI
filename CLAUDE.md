@@ -74,7 +74,10 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              steps after the analysis as far as they are built (merge.cpp:
              the extraction, the attachments, the plan made mkvmerge's
              options, mkvmerge run and the output put in its place;
-             audio_step.cpp: every audio track sent its way;
+             audio_step.cpp: every audio track sent its way, a stepped
+             source's put right by its edit list; correction_step.cpp:
+             every stepped source's edit list found and checked, at the
+             audio step's start;
              subtitle_step.cpp: every subtitle row's way (a text track
              read, changed and written, in both sync modes; an image
              track read by OCR, or moved in the app); chapters_step.cpp:
@@ -135,8 +138,9 @@ src/stepping/  stepping correction (a source whose delay against Source 1
              seam); the two checks against Source 1 (verify: a second of
              the source on either side of each cut matched against Source
              1's audio; the trial track made of the edit list, and the
-             verdict on its windows); the job comes next
-             (docs/plans/native-rewrite.md, "Stepping correction")
+             verdict on its windows); the job runs them in the Python
+             coordinator's order (src/engine/correction_step.cpp;
+             docs/plans/native-rewrite.md, "Stepping correction")
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
              passthrough cuts, the FLAC finisher, which way a job's audio

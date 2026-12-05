@@ -484,6 +484,18 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     send(EventProgress{"audio", 0.45});
     if (ended(audio_step(run), "Audio processing")) return done;
     say("[Validation] Audio processing phase validated successfully.");
+    // what stepping correction did, and what of it wants a look (the Python app's batch report lists the same)
+    for (const auto &[source, edl] : run.stepping_edls)
+        done.notes.push_back(run.stepping_corrections.contains(source)
+                                 ? std::format("{}: stepping corrected in {} parts; each corrected track has its "
+                                               "original kept beside it",
+                                               source, edl.size())
+                                 : std::format("{}: its subtitles are moved in {} parts (none of its audio is in the "
+                                               "output)",
+                                               source, edl.size()));
+    for (const SteppingIssue &issue : run.stepping_issues)
+        done.notes.push_back(
+            std::format("stepping correction, {} ({}): {}", issue.source, issue.severity, issue.message));
     if (last("audio")) return done;
 
     // ---- the subtitle step (subtitle_step.cpp) ----
@@ -664,6 +676,7 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
         log_notes(choice.log);
         if (choice.track) {
             source1_audio_delay = container->audio_delay(choice.track->track_id);
+            out.source1_audio_delay = source1_audio_delay;
             if (source1_audio_delay.value != 0)
                 say(std::format("[Container Delay] Audio track {} relative delay (audio relative to video): {:+.1f}ms. "
                                 "This will be added to all "
@@ -939,8 +952,8 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
             for (const analysis::LayoutItem &item : layout)
                 gives_subtitles = gives_subtitles || (item.type == "subtitles" && item.source == key);
             const std::string flag_key = std::format("{}_{}", key, target.track->track_id);
-            // (stepping_adjust_subtitles_no_audio, which is on unless set off: declared with the correction step)
-            const bool subtitles_alone = !gives_audio && gives_subtitles;
+            const bool subtitles_alone =
+                !gives_audio && gives_subtitles && settings_.get_bool("analysis.stepping_adjust_subtitles_no_audio");
             if (gives_audio) {
                 out.stepping_flags.push_back({flag_key, false});
                 say(std::format("[Stepping] Stepping correction will be applied to audio tracks from {}.", key));
@@ -971,12 +984,6 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
                 say(std::format("[Stepping] Dense analysis data saved to {}", py::path_name(*saved)));
             }
             out.stepping_plans.push_back(std::move(plan));
-            // (the correction itself is not in the job yet: said, so that a job that asks for it is not silent)
-            if (stepping_enabled)
-                log_msg(Msg::JobStepNotBuilt, LogLevel::Warning,
-                        "[Stepping] {}: the correction of a stepped source is not built into the job yet: its {} "
-                        "the first part's delay for the whole track",
-                        key, subtitles_alone ? "subtitles are moved by" : "audio is merged with");
             break;
         }
         }

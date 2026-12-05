@@ -141,8 +141,9 @@ commands:
                              tracks read by OCR or moved in the app), the chapters, the fonts,
                              mkvmerge, the final audit; the output goes into the job's folder
                              under Source 1's file name. A merged batch's logs are zipped
-                             (log.archive_logs). Not built yet: stepping correction (a
-                             stepped source gets one delay, and the job says so).
+                             (log.archive_logs). With analysis.stepping_enabled a source
+                             whose delay changes at a few places is put right (the plan,
+                             "Stepping correction"; `vsg stepping ...` runs its parts alone).
                              --stop-after <step> ends every job after that step (extract,
                              audio, subtitles, chapters, attachments, plan) and keeps its work
                              folder, so that what the step left can be looked at
@@ -1507,29 +1508,45 @@ json to_json(const vsg::EventJobPlan &e) {
                          {"cut", std::move(cut)},
                          {"preserved_original", r.preserved_original}});
     }
-    return {{"event", "job_plan"},
-            {"audio_results", std::move(audio)},
-            {"flac_conversions", e.flac_conversions},
-            {"flac_conversion_skips", e.flac_conversion_skips},
-            {"flac_conversion_failures", e.flac_conversion_failures},
-            {"passthrough_cut_failures", e.passthrough_cut_failures},
-            {"passthrough_warnings", e.passthrough_warnings},
-            {"attachments", e.attachments},
-            {"tokens", e.tokens},
-            {"chapters_xml", e.chapters_xml ? json(*e.chapters_xml) : json(nullptr)},
-            {"chapter_source",
-             {{"requested", e.chapter_source_requested},
-              {"used", e.chapter_source_used},
-              {"reason", e.chapter_source_reason}}},
-            {"entry", e.entry},
-            {"job", e.job},
-            {"name", e.name},
-            {"step", e.step},
-            {"work_folder", e.work_folder},
-            {"global_shift_ms", e.global_shift.value},
-            {"delays", delays},
-            {"container_delays", container},
-            {"items", items}};
+    json edls = json::object(), corrected = json::array(), issues = json::array();
+    for (const auto &edl : e.stepping_edls) {
+        json segments = json::array();
+        for (const vsg::stepping::Segment &s : edl.segments)
+            segments.push_back(
+                {{"start_s", s.start_s}, {"end_s", s.end_s}, {"delay_ms", s.delay.value}, {"delay_raw", s.delay_raw}});
+        edls[edl.source] = std::move(segments);
+        if (edl.audio) corrected.push_back(edl.source);
+    }
+    for (const vsg::SteppingIssue &issue : e.stepping_issues)
+        issues.push_back({{"source", issue.source},
+                          {"issue_type", issue.issue_type},
+                          {"severity", issue.severity},
+                          {"message", issue.message}});
+    return {
+        {"event", "job_plan"},
+        {"stepping", {{"edls", std::move(edls)}, {"corrected", std::move(corrected)}, {"issues", std::move(issues)}}},
+        {"audio_results", std::move(audio)},
+        {"flac_conversions", e.flac_conversions},
+        {"flac_conversion_skips", e.flac_conversion_skips},
+        {"flac_conversion_failures", e.flac_conversion_failures},
+        {"passthrough_cut_failures", e.passthrough_cut_failures},
+        {"passthrough_warnings", e.passthrough_warnings},
+        {"attachments", e.attachments},
+        {"tokens", e.tokens},
+        {"chapters_xml", e.chapters_xml ? json(*e.chapters_xml) : json(nullptr)},
+        {"chapter_source",
+         {{"requested", e.chapter_source_requested},
+          {"used", e.chapter_source_used},
+          {"reason", e.chapter_source_reason}}},
+        {"entry", e.entry},
+        {"job", e.job},
+        {"name", e.name},
+        {"step", e.step},
+        {"work_folder", e.work_folder},
+        {"global_shift_ms", e.global_shift.value},
+        {"delays", delays},
+        {"container_delays", container},
+        {"items", items}};
 }
 
 json to_json(const vsg::EventTrackNames &e) {

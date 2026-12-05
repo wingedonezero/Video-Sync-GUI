@@ -277,6 +277,14 @@ std::string text_of(const EventJobPlan &e) {
     for (const std::string &entry : e.flac_conversion_skips) out += "\n  not made a FLAC: " + entry;
     for (const std::string &entry : e.flac_conversion_failures) out += "\n  FLAC failed: " + entry;
     for (const std::string &entry : e.passthrough_cut_failures) out += "\n  not cut: " + entry;
+    for (const EventJobPlan::SteppingEdl &edl : e.stepping_edls) {
+        out += std::format("\n  {}: delays in steps, {}:", edl.source,
+                           edl.audio ? "its audio put right" : "its subtitles alone moved");
+        for (const stepping::Segment &s : edl.segments)
+            out += std::format("\n      from {:.3f} s: {:+d} ms", s.start_s, s.delay.value);
+    }
+    for (const SteppingIssue &issue : e.stepping_issues)
+        out += std::format("\n  stepping, {} ({}): {}", issue.source, issue.severity, issue.message);
     // (after a whole merge the work folder is gone)
     if (e.step != "merge") out += std::format("\n  work folder: {}", e.work_folder);
     return out;

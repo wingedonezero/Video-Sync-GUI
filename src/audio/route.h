@@ -65,6 +65,9 @@ double source1_audio_offset_ms(const media::MkvInfo &info, int64_t audio_track_i
 // AudioValueInvalid for fewer than two frames.
 Result<double> output_video_end_ms(std::span<const double> frame_times_ms, double video_delay_ms);
 
+// The most channels a FLAC holds.
+inline constexpr int64_t kFlacMaxChannels = 8;
+
 // A job's delays as the analysis leaves them.
 struct JobDelays {
     std::map<std::string, Ms> source;         // by source, the global shift in it

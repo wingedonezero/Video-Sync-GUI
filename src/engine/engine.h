@@ -586,8 +586,11 @@ class Engine {
     StepOutcome analysis_step(const jobs::Job &job, const std::vector<jobs::LayoutItem> &rows, const std::string &temp);
     // merge.cpp: the steps of a merge after the analysis
     StepEnd extraction_step(JobRun &run);
-    // audio_step.cpp: every audio track sent its way (into FLAC, cut in its codec, left as it is)
+    // audio_step.cpp: every audio track sent its way (into FLAC, cut in its codec, left as it is, or a stepped
+    // source's put right)
     StepEnd audio_step(JobRun &run);
+    // correction_step.cpp: every stepped source's edit list found and checked, at the audio step's start
+    StepEnd correction_step(JobRun &run);
     // the measurement of video_verify: the first backend's pass, and a second backend's as a check on it when
     // the settings name one (a stopped run is told by cancel_)
     struct VideoMatch {
@@ -606,7 +609,7 @@ class Engine {
                      const std::string &job_name);
     Result<void> subtitle_track(JobRun &run, mux::PlanItem &item, std::optional<double> video_duration_ms,
                                 std::optional<subtitles::Data> read_by_ocr = std::nullopt);
-    bool subtitle_row_passed_on(const mux::PlanItem &item) const;
+    bool subtitle_row_passed_on(const JobRun &run, const mux::PlanItem &item) const;
     const subtitles::FrameGrid *source1_grid(JobRun &run, const subtitles::FrameClock *clock);
     // an image track read by OCR (the original kept beside the text, the default OCR font put in); nothing when
     // the reading failed (the image track then stays as it is)
