@@ -15,6 +15,7 @@
 
 #include "EngineHost.h"
 
+class QComboBox;
 class QLabel;
 class QPushButton;
 class QTabWidget;
@@ -33,6 +34,8 @@ class SettingsDialog : public QDialog {
     void stored(const QString &name, const QString &value);
     void setBusy(bool busy);
     void showProblem(const QString &text);
+    // The fonts of the fonts folder (the engine's answer): what "Default Font" offers.
+    void setFonts(const vsg::EventFonts &fonts);
 
     // As if Save were pressed: nothing changed closes the window, else saveRequested().
     void save();
@@ -70,6 +73,8 @@ class SettingsDialog : public QDialog {
     QString valueOf(const Row &row) const;
 
     QList<Row> rows_;
+    QComboBox *fontCombo_ = nullptr; // "Default Font": the fonts folder's fonts, each drawn in itself
+    QLabel *sizeLine_ = nullptr;     // under "Font Size Ratio": what the ratio makes of three picture heights
     QTabWidget *tabs_ = nullptr;
     QLabel *footer_ = nullptr;
     QLabel *problem_ = nullptr;

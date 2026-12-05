@@ -373,10 +373,15 @@ const std::vector<SettingDef> &table() {
         {"ocr", "low_confidence_threshold", SettingKind::Number, "60.0", 0, 0, {},
          "A line read with less confidence than this counts as low: the confidence-gated rules apply to it.", false, 0.0, 100.0},
         {"ocr", "font_size_ratio", SettingKind::Number, "5.8", 0, 0, {},
-         "The font size of the track made, in percent of the picture's height.", false, 0.5, 50.0},
+         "The font size of the track made, in percent of the picture's height (PlayResY): the same\n"
+         "size to the eye whatever the picture's size.\n\n"
+         "At 5.80 %: 480p -> 28, 720p -> 42, 1080p -> 63.",
+         false, 3.0, 10.0},
         {"ocr", "font_name", SettingKind::Text, "", 0, 0, {},
-         "The font the track's styles name. Its file in the fonts folder is measured to size positioned lines\n"
-         "to their boxes on the disc. Empty: Arial, and nothing is measured.",
+         "The font the track's styles name, and the file attached to the output for it. Its file in the\n"
+         "fonts folder is measured to size positioned lines to their boxes on the disc (of a font the\n"
+         "folder has in several versions: the newest). Empty: Arial, and nothing is measured or attached.\n"
+         "A single style can still be given another font in the style editor.",
          false},
         {"ocr", "generate_report", SettingKind::Bool, "true", 0, 0, {},
          "Write a report of the OCR run (every event, the fixes, the unknown words) beside the logs.", false},

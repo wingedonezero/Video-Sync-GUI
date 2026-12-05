@@ -46,6 +46,10 @@ std::string ocr_language(const std::string &code) {
     return code == "chi" ? "chi_sim" : code;
 }
 
+int64_t font_size_for(int64_t picture_height, double ratio_percent) {
+    return py::round_half_even(static_cast<double>(picture_height) * ratio_percent / 100);
+}
+
 Result<TrackOutcome> run_track(const subtitles::ImageParse &parsed, const TrackJob &job, const Recogniser &recogniser,
                                const TrackCallbacks &callbacks) {
     const auto began = std::chrono::steady_clock::now();
@@ -169,7 +173,7 @@ Result<TrackOutcome> run_track(const subtitles::ImageParse &parsed, const TrackJ
     progress("Creating output", 0.92);
     const std::pair<int64_t, int64_t> picture_size = {subtitles.front().frame_width, subtitles.front().frame_height};
     OutputConfig config;
-    config.font_size = py::round_half_even(static_cast<double>(picture_size.second) * job.font_size_ratio / 100);
+    config.font_size = font_size_for(picture_size.second, job.font_size_ratio);
     progress("Font size: " + std::to_string(config.font_size) + "pt (" + py::repr_float(job.font_size_ratio) + "% of " +
                  std::to_string(picture_size.second) + "p)",
              0.93);

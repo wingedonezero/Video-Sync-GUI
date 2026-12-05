@@ -48,6 +48,10 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
   - The settings window's fonts button is the Python window's "Scan", in the
     OCR tab; the Tools menu has the window too. A place beside "Fonts
     Directory" may be the better one.
+  - The lists and the sample are drawn by Qt, so they show a font's shapes,
+    not a subtitle line as libass lays it out. A file that is no font is
+    still offered in "Default Font" under its file name, as in the style
+    editor's list.
   - Not tried on real jobs yet: the first real batch with attachments will
     show what a job keeps.
 - **One settings button**: "Remove Invalid Config Entries".

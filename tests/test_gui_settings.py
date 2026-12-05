@@ -239,7 +239,7 @@ def test_what_the_engine_cannot_store_is_said_and_the_window_stays(tmp_path):
     """The controls leave little to refuse; a settings file that cannot be written is still refused."""
     config = tmp_path / "vsg.toml"
     assert vsg(config, "settings").status == "ok"  # the file is there and up to date
-    steps = [dict(OPEN), {"do": "set-value", "name": "gpu.device", "value": "3"}, {"do": "set-value", "name": "ocr.font_name", "value": "Some Font"},
+    steps = [dict(OPEN), {"do": "set-value", "name": "gpu.device", "value": "3"}, {"do": "set-value", "name": "tools.mediainfo", "value": "some-program"},
              {"do": "save-settings"}, dict(STATE), {"do": "close-settings"}]
     config.chmod(0o444)
     tmp_path.chmod(0o555)  # nothing can be made beside the file either (its logs folder is already there)
@@ -252,7 +252,7 @@ def test_what_the_engine_cannot_store_is_said_and_the_window_stays(tmp_path):
     assert len(problem) == 2 and all("vsg.toml" in line for line in problem)  # every refusal, one a line
     assert refused["settings"]["busy"] is False
     shown = {r["native"]: r["value"] for tab in refused["settings"]["tabs"] for r in tab["rows"] if r["built"]}
-    assert (shown["gpu.device"], shown["ocr.font_name"]) == ("3", "Some Font")  # as set, to be saved again
+    assert (shown["gpu.device"], shown["tools.mediainfo"]) == ("3", "some-program")  # as set, to be saved again
     assert not any(e["changed"] for e in vsg(config, "settings").of("setting"))
 
 

@@ -423,6 +423,9 @@ class Engine {
     // settings), each with its names, and the list the editor's Fonts panel
     // offers of them. An EventFonts.
     Status fonts(const std::string &folder = {});
+    // The font size the OCR gives a track read from pictures of this height, at a ratio in percent
+    // (ocr.font_size_ratio): for a window that shows what a ratio means. Holds nothing, runs nothing.
+    static int64_t ocr_font_size(int64_t picture_height, double ratio_percent);
     // The fonts folder as a library (subtitles/font_library.h): where each
     // font would go and under which name, which files are there twice;
     // with `apply` the fonts are moved there, and with `remove_duplicates`

@@ -21,7 +21,11 @@
 #include <QTabWidget>
 #include <QVBoxLayout>
 
+#include <QStyledItemDelegate>
+
+#include "FontFaces.h"
 #include "SettingsLayout.h"
+#include "engine/engine.h"
 
 namespace {
 
@@ -286,7 +290,18 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
             tip += QLatin1Char('\n') + tr("Setting: %1").arg(row.native);
 
             QWidget *field = nullptr; // what goes into the form
-            if (row.kind == QLatin1String("bool")) {
+            if (row.native == QLatin1String("ocr.font_name")) {
+                // a list of the fonts folder's fonts, each drawn in itself, as the Python window has it; filled
+                // when the engine has listed the folder (setFonts). Until then: none, and the font that is set.
+                auto *box = new QComboBox;
+                box->setProperty("byData", true); // its value is the entry's font name, not the entry's text
+                box->setItemDelegate(new QStyledItemDelegate(box));
+                box->addItem(tr("(none)"), QString());
+                if (!row.original.isEmpty()) box->addItem(row.original, row.original);
+                box->setCurrentIndex(box->count() - 1);
+                fontCombo_ = box;
+                row.editor = field = box;
+            } else if (row.kind == QLatin1String("bool")) {
                 auto *box = new QCheckBox(asked ? QString() : row.label);
                 box->setChecked(row.original == QLatin1String("true"));
                 row.editor = field = box;
@@ -355,6 +370,21 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                 label->setToolTip(tip);
                 form->addRow(label, field);
             }
+            if (auto *ratio = qobject_cast<QDoubleSpinBox *>(row.editor);
+                ratio && row.native == QLatin1String("ocr.font_size_ratio")) {
+                // what the ratio makes of three picture heights, as it is changed (the engine's rule)
+                sizeLine_ = new QLabel;
+                sizeLine_->setStyleSheet(QStringLiteral("color: gray; font-size: 11px;"));
+                const auto show = [this](double percent) {
+                    sizeLine_->setText(tr("480p: %1  |  720p: %2  |  1080p: %3")
+                                           .arg(vsg::Engine::ocr_font_size(480, percent))
+                                           .arg(vsg::Engine::ocr_font_size(720, percent))
+                                           .arg(vsg::Engine::ocr_font_size(1080, percent)));
+                };
+                connect(ratio, &QDoubleSpinBox::valueChanged, this, show);
+                show(ratio->value());
+                form->addRow(QString(), sizeLine_);
+            }
         }
         addButtons();
         column->addStretch();
@@ -417,7 +447,8 @@ QString SettingsDialog::valueOf(const Row &row) const {
     if (!row.built || !row.editor) return {};
     if (const auto *box = qobject_cast<const QCheckBox *>(row.editor))
         return box->isChecked() ? QStringLiteral("true") : QStringLiteral("false");
-    if (const auto *box = qobject_cast<const QComboBox *>(row.editor)) return box->currentText();
+    if (const auto *box = qobject_cast<const QComboBox *>(row.editor))
+        return box->property("byData").toBool() ? box->currentData().toString() : box->currentText();
     if (const auto *box = qobject_cast<const QSpinBox *>(row.editor)) return QString::number(box->value());
     if (const auto *box = qobject_cast<const QDoubleSpinBox *>(row.editor)) {
         // untouched, it is the value as the engine wrote it; changed, the box's number
@@ -436,8 +467,38 @@ SettingsDialog::Changes SettingsDialog::changes() const {
 }
 
 void SettingsDialog::stored(const QString &name, const QString &value) {
-    for (Row &row : rows_)
-        if (row.native == name) row.original = value;
+    for (Row &row : rows_) {
+        if (row.native != name) continue;
+        row.original = value;
+        // (the font list: a font set from the fonts window is shown here at once)
+        if (auto *box = qobject_cast<QComboBox *>(row.editor); box && box->property("byData").toBool()) {
+            if (box->findData(value) < 0) box->addItem(value, value);
+            box->setCurrentIndex(box->findData(value));
+        }
+    }
+}
+
+void SettingsDialog::setFonts(const vsg::EventFonts &fonts) {
+    if (!fontCombo_) return;
+    const QString picked = fontCombo_->currentData().toString();
+    const QSignalBlocker quiet(fontCombo_);
+    fontCombo_->clear();
+    fontCombo_->addItem(tr("(none)"), QString());
+    for (const vsg::subtitles::FontChoice &choice : fonts.choices) {
+        // each font by the name a style names it by, once: of a font there in several versions the first, which
+        // is the newest and the one that is used
+        const QString name = QString::fromStdString(choice.libass_name);
+        if (choice.path.empty() || name.isEmpty() || fontCombo_->findData(name) >= 0) continue;
+        fontCombo_->addItem(name, name);
+        const int entry = fontCombo_->count() - 1;
+        fontCombo_->setItemData(entry, fontFace(QString::fromStdString(choice.path), 12, fontCombo_->font()),
+                                Qt::FontRole);
+        fontCombo_->setItemData(entry, QSize(220, 28), Qt::SizeHintRole);
+        fontCombo_->setItemData(entry, QString::fromStdString(choice.path), Qt::ToolTipRole);
+    }
+    if (!picked.isEmpty() && fontCombo_->findData(picked) < 0)
+        fontCombo_->addItem(tr("%1  (not in the fonts folder)").arg(picked), picked);
+    fontCombo_->setCurrentIndex(std::max(0, fontCombo_->findData(picked)));
 }
 
 void SettingsDialog::setBusy(bool busy) {
@@ -468,8 +529,10 @@ bool SettingsDialog::setValue(const QString &name, const QString &value) {
         if (auto *box = qobject_cast<QCheckBox *>(row.editor)) {
             box->setChecked(value == QLatin1String("true"));
         } else if (auto *choice = qobject_cast<QComboBox *>(row.editor)) {
-            if (choice->findText(value) < 0) return false; // a user cannot pick what is not in the list
-            choice->setCurrentText(value);
+            const bool byData = choice->property("byData").toBool();
+            const int entry = byData ? choice->findData(value) : choice->findText(value);
+            if (entry < 0) return false; // a user cannot pick what is not in the list
+            choice->setCurrentIndex(entry);
         } else if (auto *number = qobject_cast<QSpinBox *>(row.editor)) {
             number->setValue(value.toInt()); // held to the range, as for a user
         } else if (auto *decimal = qobject_cast<QDoubleSpinBox *>(row.editor)) {
@@ -517,6 +580,26 @@ QJsonObject SettingsDialog::state() const {
                                                                      {QStringLiteral("shown"), boxText(row.editor)}})
                                             : QJsonValue(QJsonValue::Null)},
                 {QStringLiteral("tooltip"), row.editor ? row.editor->toolTip() : QString()}});
+            // the font list: what it offers, and which entries are drawn in a font of their own
+            if (const auto *box = qobject_cast<const QComboBox *>(row.editor);
+                box && box->property("byData").toBool()) {
+                QJsonArray offered, drawn;
+                for (int e = 0; e < box->count(); ++e) {
+                    offered.append(box->itemText(e));
+                    if (box->itemData(e, Qt::FontRole).isValid())
+                        drawn.append(box->itemData(e, Qt::FontRole).value<QFont>().family());
+                }
+                QJsonObject last = rows.last().toObject();
+                last.insert(QStringLiteral("offered"), offered);
+                last.insert(QStringLiteral("drawn_in"), drawn);
+                last.insert(QStringLiteral("shown"), box->currentText());
+                rows[rows.size() - 1] = last;
+            }
+            if (sizeLine_ && row.native == QLatin1String("ocr.font_size_ratio")) {
+                QJsonObject last = rows.last().toObject();
+                last.insert(QStringLiteral("line_below"), sizeLine_->text());
+                rows[rows.size() - 1] = last;
+            }
         }
         QJsonArray buttons;
         for (const Button &button : buttons_)

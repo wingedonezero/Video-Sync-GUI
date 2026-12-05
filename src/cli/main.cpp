@@ -917,6 +917,7 @@ json details_json(const vsg::subtitles::LibraryFont &font) {
             {"version_text", d.version_text},
             {"date", d.date},
             {"glyphs", d.glyphs},
+            {"libass_name", font.libass_name},
             {"valid", d.is_valid}};
 }
 
@@ -931,9 +932,9 @@ json to_json(const vsg::EventFontLibrary &e) {
     }
     for (const vsg::subtitles::LibraryDuplicate &twice : e.plan.duplicates)
         duplicates.push_back({{"path", twice.path}, {"same_as", twice.same_as}});
-    return {{"event", "font_library"}, {"folder", e.folder},       {"there", e.there},
-            {"fonts", fonts},          {"duplicates", duplicates}, {"unread", e.plan.unread},
-            {"applied", e.applied},    {"moved", e.moved},         {"removed", e.removed}};
+    return {{"event", "font_library"}, {"ocr_font", e.ocr_font},   {"folder", e.folder},      {"there", e.there},
+            {"fonts", fonts},          {"duplicates", duplicates}, {"unread", e.plan.unread}, {"applied", e.applied},
+            {"moved", e.moved},        {"removed", e.removed}};
 }
 
 json to_json(const vsg::EventFontsAdded &e) {

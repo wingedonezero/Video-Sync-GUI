@@ -33,6 +33,7 @@ add_executable(vsg-gui
     OcrDictionaryDialog.cpp OcrDictionaryDialog.h
     ModelsDialog.cpp ModelsDialog.h
     FontsDialog.cpp FontsDialog.h
+    FontFaces.cpp FontFaces.h
     EngineHost.cpp EngineHost.h)
 
 # The GUI sees the engine's headers (and base's, which they use); it has no

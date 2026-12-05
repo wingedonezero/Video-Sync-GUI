@@ -92,6 +92,10 @@ struct TrackOutcome {
 // The language name the track and the report carry for a three-letter code ("chi" is "chi_sim"; most are themselves).
 std::string ocr_language(const std::string &code);
 
+// The font size a track read from pictures of this height gets: the ratio, in percent, of the height (a half
+// goes to the even neighbour, as in the Python app).
+int64_t font_size_for(int64_t picture_height, double ratio_percent);
+
 Result<TrackOutcome> run_track(const subtitles::ImageParse &parsed, const TrackJob &job, const Recogniser &recogniser,
                                const TrackCallbacks &callbacks);
 
