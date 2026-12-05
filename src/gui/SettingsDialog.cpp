@@ -293,14 +293,11 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
             const vsg::EventSetting setting = byName.value(row.native);
             row.kind = text(setting.kind);
             row.original = text(setting.value);
-            // What the row is for, as the Python window says it, then what this app does with it in its own words
-            // (they differ in places: another tool, another folder); the app's words alone where the Python tip
-            // would mislead here, and where the Python window has none.
-            QString tip = row.pythonTip.isEmpty() || tipIsNativeOnly(row.python)
-                              ? text(setting.help)
-                              : row.pythonTip + QLatin1String("\n\n") + tr("In this app: %1").arg(text(setting.help));
-            tip += QLatin1String("\n\n") +
-                   tr("Default: %1").arg(setting.default_value.empty() ? tr("(empty)") : text(setting.default_value));
+            // what the option does, its choices and what to leave it at: the engine's help, one text for the
+            // window, the command line and the settings file
+            QString tip =
+                text(setting.help) + QLatin1String("\n\n") +
+                tr("Default: %1").arg(setting.default_value.empty() ? tr("(empty)") : text(setting.default_value));
             if (!setting.least.empty())
                 tip += QLatin1Char('\n') + tr("From %1 to %2").arg(text(setting.least), text(setting.most));
             tip += QLatin1Char('\n') + tr("Setting: %1").arg(row.native);

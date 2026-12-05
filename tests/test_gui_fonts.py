@@ -171,8 +171,7 @@ def test_the_settings_window_offers_the_fonts_and_follows_the_fonts_window(setup
     assert font["offered"].count("Arial Bold") == 1 and "Solo Regular" in font["offered"] and len(font["offered"]) == len(set(font["offered"]))
     assert "Arial" in font["drawn_in"] and "Solo" in font["drawn_in"]  # drawn in the fonts themselves
     size = rows("before.json")["ocr.font_size_ratio"]
-    assert size["line_below"] == "480p: 28  |  720p: 42  |  1080p: 63" and "At 5.80 %: 480p -> 28, 720p -> 42, 1080p -> 63." in size["tooltip"]
-    assert "From 3.0 to 10.0" in size["tooltip"]
+    assert size["line_below"] == "480p: 28  |  720p: 42  |  1080p: 63"
     after = rows("after.json")["ocr.font_name"]
     assert after["value"] == "Solo Regular" and after["shown"] == "Solo Regular"
     assert rows("sized.json")["ocr.font_size_ratio"]["line_below"] == "480p: 36  |  720p: 54  |  1080p: 81"

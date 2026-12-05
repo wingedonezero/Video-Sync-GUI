@@ -44,10 +44,6 @@ QString noteUnderHeading(const QString &heading);
 QString noteBefore(const QString &python);
 // A whole number the Python window offers as a list ("8", "16", ...); empty: a number box.
 QStringList numberList(const QString &python);
-// The Python window's tip of this row says what is not so in this app (another tool, another place, models this
-// app does not run): the app's own help is shown alone.
-bool tipIsNativeOnly(const QString &python);
-
 // Every control of the Python window, in its order, and its buttons.
 std::span<const LayoutRow> pythonLayout();
 std::span<const LayoutButton> pythonButtons();

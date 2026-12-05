@@ -112,19 +112,6 @@ QStringList numberList(const QString &python) {
     return {};
 }
 
-bool tipIsNativeOnly(const QString &python) {
-    static const char *const names[] = {
-        "video_verified_backend",      // names four backends this app does not run, and a default that is another
-        "source_separation_model",     // the audio-separator package's models
-        "source_separation_model_dir", // ... and its folder
-        "output_folder",
-        "temp_root", // the app's own folders have defaults of their own
-    };
-    for (const char *name : names)
-        if (python == QLatin1String(name)) return true;
-    return false;
-}
-
 bool leftOut(const QString &python) {
     for (const char *name : kLeftOut)
         if (python == QLatin1String(name)) return true;

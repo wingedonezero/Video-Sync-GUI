@@ -127,9 +127,11 @@ references, so each needs those made again):**
     backends' ids).
   - "Separation Model" lists the app's own separation models (one), not
     every model file a user puts into the folder.
-  - The tips are the Python window's words followed by the app's own
-    ("In this app: ..."): not gone through one by one for places where
-    the two say the same thing twice or the Python words are out of date.
+  - Every setting's tip was written again as one text (what the option
+    does, its choices, what to leave it at), from the Python window's tip
+    and the app's own help. Written in one go and not yet read by the
+    maintainer: a tip that is unclear or wrong is to be said and put right
+    in `src/base/settings.cpp` (the same text is the comment in vsg.toml).
 
 ## 3. To look at when it shows on a real file
 
