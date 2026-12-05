@@ -88,6 +88,9 @@
 //   vsg-unit stepping <cases.json> <work folder>
 //                                 stepping correction from the analysis to the
 //                                 edits in samples (stepping_cases.cpp)
+//   vsg-unit stepping-verify <cases.json>
+//                                 stepping correction's checks against Source 1
+//                                 (stepping_verify_cases.cpp)
 //   vsg-unit stepping-refine <cases.json>
 //                                 stepping correction's frame refinement
 //                                 (stepping_refine_cases.cpp)
@@ -182,6 +185,7 @@ int run_attachment_cases(const char *path);                          // attachme
 int run_stepping_cases(const char *path, const char *work);          // stepping_cases.cpp
 int run_stepping_cuts_cases(const char *path, const char *videos);   // stepping_cuts_cases.cpp
 int run_stepping_refine_cases(const char *path);                     // stepping_refine_cases.cpp
+int run_stepping_verify_cases(const char *path);                     // stepping_verify_cases.cpp
 int run_romaji_cases(const char *path);                              // romaji_cases.cpp
 int run_ocr_dict_edit_cases(const char *path);                       // ocr_dict_edit_cases.cpp
 int run_log_cases(const char *folder);                               // log_cases.cpp
@@ -234,6 +238,7 @@ int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "attachment-plan") == 0) return run_attachment_cases(argv[2]);
     if (argc == 4 && std::strcmp(argv[1], "stepping") == 0) return run_stepping_cases(argv[2], argv[3]);
     if (argc == 3 && std::strcmp(argv[1], "stepping-refine") == 0) return run_stepping_refine_cases(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "stepping-verify") == 0) return run_stepping_verify_cases(argv[2]);
     if ((argc == 3 || argc == 4) && std::strcmp(argv[1], "stepping-cuts") == 0)
         return run_stepping_cuts_cases(argv[2], argc == 4 ? argv[3] : nullptr);
     if (argc == 3 && std::strcmp(argv[1], "app-log") == 0) return run_log_cases(argv[2]);

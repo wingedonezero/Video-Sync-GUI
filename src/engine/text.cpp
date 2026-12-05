@@ -467,6 +467,34 @@ std::string text_of(const EventSteppingRefine &e) {
     return out;
 }
 
+std::string text_of(const EventSteppingVerify &e) {
+    if (!e.checked)
+        return std::format("{} cuts not checked: the source's audio is at {} Hz, Source 1's is taken at 48000 Hz",
+                           e.cuts, e.sample_rate);
+    std::string out = std::format("{} cuts checked against Source 1: {}", e.cuts,
+                                  e.issues.empty() ? "each lines up on both sides"
+                                                   : std::format("{} do not line up", e.issues.size()));
+    for (const stepping::SpliceIssue &issue : e.issues) {
+        out += std::format("\n  cut {} at {:.3f} s: {} of the windows before it and {} after it are off",
+                           issue.transition_index, issue.src2_time_s, issue.before_failures, issue.after_failures);
+        for (const std::string &detail : issue.details) out += "\n    " + detail;
+    }
+    return out;
+}
+
+std::string text_of(const EventSteppingTrial &e) {
+    const stepping::QaOutcome &o = e.outcome;
+    std::string out =
+        std::format("trial track: {} pieces, {} samples at {} Hz", e.segments.size(), e.samples.value, e.sample_rate);
+    if (!e.track.empty()) out += "\n  kept: " + e.track;
+    out += std::format("\n  {} of {} windows match Source 1 at {:.0f} % or more (needed: {:.0f} % of them)", o.accepted,
+                       o.total, e.qa_threshold, e.qa_min_accepted_pct);
+    if (o.reason != "insufficient_accepted" && o.reason != "exception")
+        out += std::format("\n  their delays: median {:+.1f} ms, spread {:.1f} ms", o.median_delay, o.std_dev);
+    out += o.passed ? "\n  the correction passes" : std::format("\n  the correction does not pass ({})", o.reason);
+    return out;
+}
+
 std::string text_of(const EventSteppingEdits &e) {
     std::string out = std::format("{} pieces at {} Hz", e.segments.size(), e.rate);
     for (const stepping::Segment &s : e.segments)

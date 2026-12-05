@@ -314,6 +314,22 @@ class Engine {
     // written.
     Status stepping_refine(const std::string &cuts_file, const std::string &src1_video, const std::string &src2_video,
                            const std::string &cuts_out);
+    // Every cut of a cuts file checked against Source 1's audio
+    // (stepping/verify.h): a second of the source 5, 3 and 1 s before and
+    // after each must line up at the delay of its side. ref_stream,
+    // tgt_stream: which audio stream of each file (tgt_stream none: the
+    // first). Reported; nothing fails for it.
+    Status stepping_verify(const std::string &cuts_file, const std::string &src1_file, int64_t ref_stream,
+                           const std::string &src2_file, int64_t tgt_stream);
+    // The trial track: the source's audio with the edits of a cuts file
+    // made, as a mono FLAC, correlated against Source 1 window by window
+    // (a window counts from qa_threshold on); the correction passes when
+    // qa_min_accepted_pct of the windows count, their median delay is near
+    // 0 and they do not scatter. keep: where the trial track is left;
+    // empty: it is made in the work folder and removed.
+    Status stepping_trial(const std::string &data_file, const std::string &cuts_file, const std::string &src1_file,
+                          int64_t ref_stream, const std::string &src2_file, std::optional<int64_t> tgt_stream,
+                          double qa_threshold, double qa_min_accepted_pct, const std::string &keep);
     // The edit list for the places to cut that a file names, and the edits
     // it makes of samples at `rate`. start_offset_ms: what is added to the
     // first delay (a job's global shift).
@@ -544,6 +560,10 @@ class Engine {
         bool step_lines = false;
         // called once the results' diagnosis is logged, before a delay is chosen from them
         std::function<void(const analysis::Diagnosis &)> after_diagnosis;
+        // The check of a stepping correction's trial track (qa_check.py): one method, the whole file from 5 % to
+        // 95 % whatever the analysis' own range, a window accepted at this match; and only the windows come
+        // back (no diagnosis, no delay chosen).
+        std::optional<double> qa_min_match;
     };
     Status correlate_pair(const PairWork &work, std::optional<EventCorrelation> &out, Error &error);
     Status videodiff_pair(const std::string &ref_path, const std::string &tgt_path, std::optional<EventVideoDiff> &out,

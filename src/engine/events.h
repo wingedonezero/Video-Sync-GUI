@@ -43,6 +43,7 @@
 #include "stepping/edits.h"
 #include "stepping/edl.h"
 #include "stepping/frame_refine.h"
+#include "stepping/verify.h"
 #include "subtitles/data.h"
 #include "subtitles/editor.h"
 #include "subtitles/frame_grid.h"
@@ -403,6 +404,27 @@ struct EventSteppingRefine {
     std::string written; // the cuts file written, when one was asked for
 };
 
+// Every cut checked against Source 1's audio.              (JSON "stepping_verify")
+struct EventSteppingVerify {
+    std::string cuts_file, src1_file, src2_file;
+    int64_t sample_rate = 0; // the source's; the check needs it to be Source 1's (48 kHz)
+    bool checked = false;    // false: the rates differ, nothing was checked
+    int64_t cuts = 0;
+    std::vector<stepping::SpliceIssue> issues;
+    std::vector<stepping::QualityNote> notes;
+};
+
+// The trial track of a correction and the verdict on it.    (JSON "stepping_trial")
+struct EventSteppingTrial {
+    std::string data_file, cuts_file, src1_file, src2_file;
+    std::vector<stepping::Segment> segments;
+    int64_t sample_rate = 0;
+    Samples samples{0}; // of the trial track
+    std::string track;  // where it was kept; empty: made in the work folder and removed
+    double qa_threshold = 0, qa_min_accepted_pct = 0;
+    stepping::QaOutcome outcome;
+};
+
 // An edit list and the edits it makes of a source's samples.  (JSON "stepping_edits")
 struct EventSteppingEdits {
     std::vector<stepping::Segment> segments;
@@ -640,10 +662,10 @@ using Event =
                  EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventRomaji, EventFetched, EventModels,
                  EventExternalSubtitles, EventEditTrack, EventJobStarted, EventLogsArchived, EventJobFinished,
                  EventExtracted, EventAttachments, EventAudioDelay, EventSteppingZones, EventSteppingCuts,
-                 EventSteppingRefine, EventSteppingEdits, EventAudioFrames, EventAudioOpus, EventAudioCut,
-                 EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr,
-                 EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable, EventSubtitleFrame,
-                 EventFonts, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
+                 EventSteppingRefine, EventSteppingVerify, EventSteppingTrial, EventSteppingEdits, EventAudioFrames,
+                 EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff,
+                 EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable,
+                 EventSubtitleFrame, EventFonts, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

@@ -208,6 +208,20 @@ commands:
                              Only for two progressive videos of one frame rate, neither
                              MPEG-1/2; a place it cannot make sure of keeps the audio's time.
                              The pictures are compared on the GPU (pHash)
+  stepping verify <cuts file> <Source 1's file> <source file>
+                             verify: every cut checked against Source 1's audio: a second of the
+                             source 5, 3 and 1 s before a cut must line up with Source 1 at the
+                             delay before it, and after it at the delay after it (--ref-track,
+                             --tgt-track: which audio stream of each file). What does not line
+                             up is said; nothing fails for it
+  stepping trial <data file> <cuts file> <Source 1's file> <source file> [<match %> [<windows %>]]
+                             trial: the source's audio with the cuts' edits made (one channel),
+                             correlated against Source 1 window by window as the analysis does,
+                             on the GPU. The correction passes when enough of the windows match
+                             (a window counts from <match %> on, 85 when not given; <windows %>
+                             of them are needed, 90 when not given), their median delay is
+                             within 20 ms of 0 and they scatter by 15 ms at most. --keep <file>:
+                             the trial track is left there (a FLAC)
   stepping edits <data file> <cuts file> <rate> [<start offset ms>]
                              edits: the edit list for the places to cut that a file names
                              ({"cuts": [{"src2_time_s": 601.5, "delay_after_ms": 1159.9}, ...]},
@@ -277,6 +291,7 @@ options:
   --groups <id,id,...>       stepping zones: only these groups of delays (default: all)
   --chapters-of <file>       stepping zones: the media file whose chapter marks are used
   --snap-to <video>          stepping cuts: Source 1's file, whose keyframes a cut may be moved to
+  --keep <file>              stepping trial: where the trial track is left
   --separate                 correlate: first keep only the voices of both tracks, or
                              everything but them, as analysis.source_separation_mode says
                              (nothing is separated while that setting is "none")
@@ -519,6 +534,50 @@ json to_json(const vsg::EventSteppingRefine &e) {
     return {{"event", "stepping_refine"},  {"cuts_file", e.cuts_file},
             {"src1_video", e.src1_video},  {"src2_video", e.src2_video},
             {"points", std::move(points)}, {"written", e.written.empty() ? json(nullptr) : json(e.written)}};
+}
+
+json to_json(const vsg::EventSteppingVerify &e) {
+    json issues = json::array(), notes = json::array();
+    for (const vsg::stepping::SpliceIssue &issue : e.issues)
+        issues.push_back({{"transition_index", issue.transition_index},
+                          {"src2_time_s", issue.src2_time_s},
+                          {"before_failures", issue.before_failures},
+                          {"after_failures", issue.after_failures},
+                          {"details", issue.details}});
+    for (const vsg::stepping::QualityNote &note : e.notes)
+        notes.push_back({{"issue_type", note.issue_type}, {"severity", note.severity}, {"message", note.message}});
+    return {{"event", "stepping_verify"},
+            {"cuts_file", e.cuts_file},
+            {"src1_file", e.src1_file},
+            {"src2_file", e.src2_file},
+            {"sample_rate", e.sample_rate},
+            {"checked", e.checked},
+            {"cuts", e.cuts},
+            {"issues", std::move(issues)},
+            {"notes", std::move(notes)}};
+}
+
+json to_json(const vsg::EventSteppingTrial &e) {
+    json segments = json::array();
+    for (const vsg::stepping::Segment &s : e.segments)
+        segments.push_back({{"start_s", s.start_s}, {"delay_ms", s.delay.value}, {"delay_raw", s.delay_raw}});
+    return {{"event", "stepping_trial"},
+            {"data_file", e.data_file},
+            {"cuts_file", e.cuts_file},
+            {"src1_file", e.src1_file},
+            {"src2_file", e.src2_file},
+            {"segments", std::move(segments)},
+            {"sample_rate", e.sample_rate},
+            {"samples", e.samples.value},
+            {"track", e.track.empty() ? json(nullptr) : json(e.track)},
+            {"qa_threshold", e.qa_threshold},
+            {"qa_min_accepted_pct", e.qa_min_accepted_pct},
+            {"passed", e.outcome.passed},
+            {"reason", e.outcome.reason},
+            {"accepted", e.outcome.accepted},
+            {"total", e.outcome.total},
+            {"median_delay", e.outcome.median_delay},
+            {"std_dev", e.outcome.std_dev}};
 }
 
 json to_json(const vsg::EventSteppingEdits &e) {
@@ -1587,9 +1646,12 @@ const Command kCommands[] = {
      "audio-finish takes the file, a delay in ms, the FLAC to write and, if wanted, the video's end in ns"},
     {"decode", 1, 2, "decode takes a file and, if wanted, which audio stream (0 is the first)"},
     {"correlate", 2, 2, "correlate takes two files"},
-    {"stepping", 2, 5,
+    {"stepping", 2, 7,
      "stepping takes zones <data file>, cuts <data file> <source file> [<cuts file>], refine <cuts file> <Source 1's "
-     "file> <source file> [<cuts file to write>], or edits <data file> <cuts file> <rate> [<start offset ms>]"},
+     "file> <source file> [<cuts file to write>], verify <cuts file> <Source 1's file> <source file>, trial <data "
+     "file> "
+     "<cuts file> <Source 1's file> <source file> [<match %> [<windows %>]], or edits <data file> <cuts file> <rate> "
+     "[<start offset ms>]"},
     {"sub-info", 1, 1, "sub-info takes one subtitle file"},
     {"sub-convert", 2, 2, "sub-convert takes a subtitle file and the file to write"},
     {"video-props", 1, 2, "video-props takes a video and, if wanted, a second to compare it with"},
@@ -1640,6 +1702,7 @@ int main(int argc, char **argv) {
     std::string model_list;                 // models: a model list of one's own
     std::string stepping_data, chapters_of; // correlate: the file to keep a stepped analysis in; stepping zones
     std::string snap_to;                    // stepping cuts: Source 1's video
+    std::string keep_file;                  // stepping trial: where the trial track is left
     bool tgt_track_given = false;
     std::vector<int64_t> stepping_groups;
     int64_t job_number = 0, paste_from = 0;
@@ -1797,6 +1860,10 @@ int main(int argc, char **argv) {
             const char *v = value("--snap-to");
             if (!v) return 2;
             snap_to = v;
+        } else if (arg == "--keep") {
+            const char *v = value("--keep");
+            if (!v) return 2;
+            keep_file = v;
         } else if (arg == "--model-list") {
             const char *v = value("--model-list");
             if (!v) return 2;
@@ -2016,7 +2083,16 @@ int main(int argc, char **argv) {
                                           args.size() == 4 ? args[3] : std::string(), snap_to);
         } else if (args[0] == "refine" && (args.size() == 4 || args.size() == 5)) {
             status = engine.stepping_refine(args[1], args[2], args[3], args.size() == 5 ? args[4] : std::string());
-        } else if (args[0] == "edits" && args.size() >= 4) {
+        } else if (args[0] == "verify" && args.size() == 4) {
+            status = engine.stepping_verify(args[1], args[2], ref_track, args[3], tgt_track);
+        } else if (args[0] == "trial" && args.size() >= 5) {
+            const auto threshold = args.size() > 5 ? vsg::py::to_float(args[5]) : std::optional<double>(85.0);
+            const auto needed = args.size() > 6 ? vsg::py::to_float(args[6]) : std::optional<double>(90.0);
+            if (!threshold || !needed) return usage_error(known->usage);
+            status = engine.stepping_trial(args[1], args[2], args[3], ref_track, args[4],
+                                           tgt_track_given ? std::optional(tgt_track) : std::nullopt, *threshold,
+                                           *needed, keep_file);
+        } else if (args[0] == "edits" && (args.size() == 4 || args.size() == 5)) {
             const auto rate = vsg::py::to_int(args[3]);
             const auto offset = args.size() > 4 ? vsg::py::to_float(args[4]) : std::optional<double>(0.0);
             if (!rate || !offset) return usage_error(known->usage);

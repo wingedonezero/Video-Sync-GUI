@@ -11,7 +11,9 @@
 
 #include <json.hpp>
 
+#include "analysis/decode.h"
 #include "audio/edit_plan.h"
+#include "base/pytext.h"
 #include "base/shared_block.h"
 #include "engine/engine.h"
 #include "engine/gpu_worker.h"
@@ -29,6 +31,7 @@
 #include "stepping/frame_refine.h"
 #include "stepping/scene.h"
 #include "stepping/speech.h"
+#include "stepping/verify.h"
 
 namespace vsg {
 
@@ -435,6 +438,174 @@ Status Engine::stepping_refine(const std::string &cuts_file, const std::string &
     }
     send(std::move(out));
     return finish("stepping refine", Status::Ok);
+}
+
+Status Engine::stepping_verify(const std::string &cuts_file, const std::string &src1_file, int64_t ref_stream,
+                               const std::string &src2_file, int64_t tgt_stream) {
+    begin();
+    const auto failed = [&](const Error &error) {
+        log_error(error);
+        return finish("stepping verify", cancel_.load() ? Status::Cancelled : Status::Failed);
+    };
+    std::ifstream in(cuts_file, std::ios::binary);
+    if (!in) return failed(Error{Msg::SteppingRequestInvalid, std::format("The cuts cannot be opened: {}", cuts_file)});
+    const auto points = stepping::parse_splice_points(std::string{std::istreambuf_iterator<char>(in), {}});
+    if (!points) return failed(points.error());
+
+    EventSteppingVerify out;
+    out.cuts_file = cuts_file;
+    out.src1_file = src1_file;
+    out.src2_file = src2_file;
+    out.cuts = static_cast<int64_t>(points->size());
+    const std::string ffprobe = tool_path("ffprobe", true), ffmpeg = tool_path("ffmpeg", true);
+    std::vector<std::string> lines;
+    const auto say = [&] {
+        for (const std::string &line : lines) log_text(LogLevel::Info, "{}", line);
+        lines.clear();
+    };
+
+    // the source's track at its own rate, as the place-finding has it
+    const auto probed = media::run_tool(stepping::audio_properties_command(ffprobe, src2_file, tgt_stream),
+                                        tool_log_options(), &cancel_);
+    if (!probed) return failed(probed.error());
+    const auto properties = stepping::audio_properties_of(*probed);
+    if (!properties) return failed(properties.error());
+    out.sample_rate = properties->sample_rate;
+    auto src2 = stepping::decode_to_memory(src2_file, tgt_stream, out.sample_rate, 1, ffmpeg, lines, &cancel_);
+    say();
+    if (!src2) return failed(src2.error());
+
+    // Source 1's as the analysis decodes it, the cuts checked, the result said
+    stepping::SourceOneAudio source1;
+    source1.file_name = py::path_name(src1_file);
+    source1.sample_rate = analysis::kDefaultSampleRate;
+    source1.decode = [&]() -> Result<std::vector<float>> {
+        auto ref = analysis::decode_audio(src1_file, ref_stream, analysis::kDefaultSampleRate,
+                                          settings_.get_bool("analysis.use_soxr"), ffmpeg, &cancel_);
+        if (!ref) return std::unexpected(ref.error());
+        return std::move(ref->samples);
+    };
+    stepping::VerificationRun run = stepping::run_splice_verification(source1, *src2, out.sample_rate, *points, lines);
+    say();
+    if (cancel_.load()) return finish("stepping verify", Status::Cancelled);
+    out.checked = run.checked;
+    out.issues = std::move(run.issues);
+    out.notes = std::move(run.notes);
+    send(std::move(out));
+    return finish("stepping verify", Status::Ok);
+}
+
+Status Engine::stepping_trial(const std::string &data_file, const std::string &cuts_file, const std::string &src1_file,
+                              int64_t ref_stream, const std::string &src2_file, std::optional<int64_t> tgt_stream,
+                              double qa_threshold, double qa_min_accepted_pct, const std::string &keep) {
+    begin();
+    const auto failed = [&](const Error &error) {
+        log_error(error);
+        return finish("stepping trial", cancel_.load() ? Status::Cancelled : Status::Failed);
+    };
+    const auto data = stepping::load_stepping_data(data_file);
+    if (!data) return failed(data.error());
+    std::ifstream in(cuts_file, std::ios::binary);
+    if (!in) return failed(Error{Msg::SteppingRequestInvalid, std::format("The cuts cannot be opened: {}", cuts_file)});
+    const auto cuts = stepping::parse_cuts(std::string{std::istreambuf_iterator<char>(in), {}});
+    if (!cuts) return failed(cuts.error());
+    const auto anchor = stepping::anchor_of(*data);
+    if (!anchor) return failed(Error{Msg::SteppingRequestInvalid, "The stepping data has no group to start from"});
+
+    EventSteppingTrial out;
+    out.data_file = data_file;
+    out.cuts_file = cuts_file;
+    out.src1_file = src1_file;
+    out.src2_file = src2_file;
+    out.qa_threshold = qa_threshold;
+    out.qa_min_accepted_pct = qa_min_accepted_pct;
+    const int64_t track = tgt_stream.value_or(data->track_id);
+    const std::string ffprobe = tool_path("ffprobe", true), ffmpeg = tool_path("ffmpeg", true);
+    std::vector<std::string> lines;
+    const auto say = [&] {
+        for (const std::string &line : lines) log_text(LogLevel::Info, "{}", line);
+        lines.clear();
+    };
+    out.segments = stepping::build_segments(*anchor, *cuts, lines);
+    say();
+
+    const auto probed =
+        media::run_tool(stepping::audio_properties_command(ffprobe, src2_file, track), tool_log_options(), &cancel_);
+    if (!probed) return failed(probed.error());
+    const auto properties = stepping::audio_properties_of(*probed);
+    if (!properties) return failed(properties.error());
+    out.sample_rate = properties->sample_rate;
+    auto pcm = stepping::decode_to_memory(src2_file, track, out.sample_rate, 1, ffmpeg, lines, &cancel_);
+    say();
+    if (!pcm) return failed(pcm.error());
+
+    // the trial track: the edits made, then a FLAC of it (audio_assembly.py's assemble_check_track)
+    std::error_code ec;
+    const std::string folder = py::path_join(where().temp, "stepping_qa");
+    std::filesystem::create_directories(folder, ec);
+    const std::string flac =
+        keep.empty()
+            ? py::path_join(folder, "qa_" + stepping::stepping_data_file_name(data->source_key, track) + ".flac")
+            : keep;
+    const std::string raw = flac + ".s32";
+    const auto cleanup = [&] {
+        std::filesystem::remove(raw, ec);
+        if (keep.empty()) std::filesystem::remove(flac, ec);
+    };
+    const auto samples =
+        stepping::assemble_check_samples(out.segments, *pcm, out.sample_rate, py::path_name(flac), lines);
+    say();
+    if (!samples) return failed(samples.error());
+    out.samples = Samples(static_cast<int64_t>(samples->size()));
+    std::vector<int32_t>().swap(*pcm);
+    {
+        std::ofstream written(raw, std::ios::binary | std::ios::trunc);
+        written.write(reinterpret_cast<const char *>(samples->data()),
+                      static_cast<std::streamsize>(samples->size() * sizeof(int32_t)));
+        written.close();
+        if (!written) {
+            cleanup();
+            return failed(
+                Error{Msg::SteppingCutsNotWritten, std::format("The trial track could not be written: {}", raw)});
+        }
+    }
+    const auto encoded = media::run_tool(stepping::qa_encode_command(ffmpeg, raw, flac, out.sample_rate, 1, "mono"),
+                                         tool_log_options(), &cancel_);
+    std::filesystem::remove(raw, ec);
+    if (!encoded) {
+        log_text(LogLevel::Info, "  [Assembly] ERROR: FLAC encode failed");
+        cleanup();
+        return failed(encoded.error());
+    }
+    log_text(LogLevel::Info, "  [Assembly] ✓ {}", py::path_name(flac));
+    if (!keep.empty()) out.track = keep;
+
+    // the trial track against Source 1, window by window (qa_check.py's verify_correction)
+    log_text(LogLevel::Info, "  [QA] Running dense correlation on corrected audio...");
+    PairWork work;
+    work.ref_path = src1_file;
+    work.ref_stream = ref_stream;
+    work.tgt_path = flac;
+    work.tgt_stream = 0;
+    work.role = data->source_key;
+    work.qa_min_match = qa_threshold;
+    std::optional<EventCorrelation> correlated;
+    Error error;
+    const Status status = correlate_pair(work, correlated, error);
+    cleanup();
+    if (status == Status::Cancelled) return finish("stepping trial", Status::Cancelled);
+    if (status != Status::Ok || !correlated || correlated->methods.empty()) {
+        // (the Python check takes whatever goes wrong here for a failed check)
+        log_text(LogLevel::Info, "  [QA] FAILED with exception: {}", error.text);
+        out.outcome.reason = "exception";
+        send(std::move(out));
+        return finish("stepping trial", Status::Failed);
+    }
+    out.outcome = stepping::evaluate_qa(correlated->methods.front().results, 0, qa_min_accepted_pct, false, lines);
+    say();
+    const bool passed = out.outcome.passed;
+    send(std::move(out));
+    return finish("stepping trial", passed ? Status::Ok : Status::Failed);
 }
 
 Status Engine::stepping_edits(const std::string &data_file, const std::string &cuts_file, int64_t rate,

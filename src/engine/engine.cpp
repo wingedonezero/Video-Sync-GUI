@@ -757,7 +757,7 @@ Status Engine::correlate_pair(const PairWork &work, std::optional<EventCorrelati
     std::optional<EventCorrelation::Separation> separation;
     const std::string separation_mode = settings_.get_text("analysis.source_separation_mode");
     const std::string separation_target = separate ? analysis::separation_target(separation_mode) : std::string();
-    const bool source_separated = !separation_target.empty();
+    const bool source_separated = !separation_target.empty() && !work.qa_min_match;
     if (source_separated) {
         separation = EventCorrelation::Separation{separation_mode,
                                                   settings_.get_text("analysis.source_separation_model"), false};
@@ -809,15 +809,17 @@ Status Engine::correlate_pair(const PairWork &work, std::optional<EventCorrelati
     for (int m = 0; m < analysis::kMethodCount; m++)
         settings.multi_corr[m] = settings_.get_bool(std::string("analysis.multi_corr_") +
                                                     analysis::method_id(static_cast<analysis::Method>(m)));
-    const double min_match = settings_.get_number("analysis.min_match_pct");
+    const double min_match = work.qa_min_match ? *work.qa_min_match : settings_.get_number("analysis.min_match_pct");
 
     const auto started = std::chrono::steady_clock::now();
     const auto seconds = [started] {
         return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     };
-    auto plan = analysis::plan_job(
-        ref_pcm, tgt_pcm, rate, settings, source_separated, settings_.get_bool("analysis.multi_correlation_enabled"),
-        settings_.get_number("analysis.scan_start_percentage"), settings_.get_number("analysis.scan_end_percentage"));
+    auto plan = work.qa_min_match ? analysis::plan_job(ref_pcm, tgt_pcm, rate, settings, false, false, 5.0, 95.0)
+                                  : analysis::plan_job(ref_pcm, tgt_pcm, rate, settings, source_separated,
+                                                       settings_.get_bool("analysis.multi_correlation_enabled"),
+                                                       settings_.get_number("analysis.scan_start_percentage"),
+                                                       settings_.get_number("analysis.scan_end_percentage"));
     if (!plan) return failed(plan.error());
     log_notes(plan->log);
     if (cancel_.load()) return Status::Cancelled;
@@ -888,6 +890,20 @@ Status Engine::correlate_pair(const PairWork &work, std::optional<EventCorrelati
 
     analysis::JobResult job = analysis::finish_job(*plan, values, min_match, seconds());
     log_notes(job.log);
+    if (work.qa_min_match) {
+        EventCorrelation windows;
+        windows.ref_path = ref_path;
+        windows.tgt_path = tgt_path;
+        windows.ref_stream = ref_stream;
+        windows.tgt_stream = tgt_stream;
+        windows.windows = plan->windows;
+        windows.silent_windows = plan->active.silent;
+        windows.device = device;
+        for (size_t m = 0; m < plan->methods.size(); m++)
+            windows.methods.push_back({analysis::method_name(plan->methods[m]), std::move(job.by_method[m])});
+        out = std::move(windows);
+        return Status::Ok;
+    }
 
     // What the results show: one delay, a steady drift, or steps. The drift
     // test wants the first file's video frame rate (film sped up to 25

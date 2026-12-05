@@ -132,7 +132,10 @@ src/stepping/  stepping correction (a source whose delay against Source 1
              exact by the two videos' pictures (frame_refine: windows of
              frames matched by their pHash descriptors, which come in as a
              function; the frames between sorted into before and after the
-             seam); the checks against Source 1 and the job come next
+             seam); the two checks against Source 1 (verify: a second of
+             the source on either side of each cut matched against Source
+             1's audio; the trial track made of the edit list, and the
+             verdict on its windows); the job comes next
              (docs/plans/native-rewrite.md, "Stepping correction")
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
