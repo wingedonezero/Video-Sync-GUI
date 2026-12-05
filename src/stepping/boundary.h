@@ -3,8 +3,9 @@
 // its audio half (silence by loudness, sudden loud moments, the nearest
 // zero crossing, a keyframe of Source 1's video, the other audio tracks'
 // loudness at the place) and the choice among what was found. The video
-// half (scene cuts and black frames) and the speech detector join it with
-// their own parts.
+// half is here too: where a scene cut of the source's video (scene.h) meets
+// a silence, the cut is put there. The speech detector joins it with its
+// own part.
 //
 // For every zone: the stretch of the source around it is looked through for
 // silence (20 ms windows under the threshold; when none is found and the
@@ -111,10 +112,14 @@ struct RefineSettings {
 
 // What the choice is given beside the source's samples.
 struct RefineInputs {
-    // The source's video for scene detection: is there a file, and is it of
-    // a kind the detection reads (progressive, not MPEG-2). The detection
-    // itself is its own part; until it is given, the audio alone decides.
+    // The source's video for scene detection (scene.h): is there a file, is
+    // it of a kind the detection reads (progressive, not MPEG-2), and the
+    // detection itself, asked for the stretch looked through around each
+    // zone. Without all three the audio alone decides.
     bool has_video_path = false;
+    bool video_usable = false;
+    std::function<SceneDetectResult(double scan_start_s, double scan_end_s, std::vector<std::string> &log)>
+        detect_scenes;
     // Source 1's video packets as ffprobe prints them, asked once for every
     // zone when the snap to a keyframe is on; empty function or empty text:
     // no snap.

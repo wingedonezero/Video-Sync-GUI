@@ -66,6 +66,16 @@ struct FrameMarks {
     int field_based = 0;      // 0 a whole picture, 1 two fields bottom first, 2 two fields top first
 };
 
+// A frame's first plane as the clip has it (of a YUV picture: its
+// brightness), rows from the top, no padding; `bytes` to a sample, in this
+// machine's byte order. What numpy sees of `frame[0]` of the plugin's clip.
+struct PlaneFrame {
+    int width = 0;
+    int height = 0;
+    int bytes = 1;
+    std::vector<uint8_t> data;
+};
+
 class FrameReader {
   public:
     // Opens `video` with its index at `index_path` (read, or built and
@@ -88,6 +98,8 @@ class FrameReader {
     Rational fps() const;
     // The pixel format the pictures are decoded to, by FFmpeg's name.
     const std::string &pixel_format() const;
+    // The clip is YUV (not grey, not RGB).
+    bool yuv() const;
 
     // Frame n's time in seconds as the plugin's _AbsoluteTime property has it.
     // (The Python app decodes the frame to read it; here it is the index's.)
@@ -97,6 +109,10 @@ class FrameReader {
     // frame cannot be decoded, or zimg refuses the conversion (a matrix it
     // does not know, RGB marked as the matrix of a YUV picture, ...).
     Result<FrameMarks> read_rgb(int64_t n, RgbFrame &out);
+
+    // Frame n's first plane, not converted. Fails with FrameReadFailed when
+    // n is not a frame or the frame cannot be decoded.
+    Result<void> read_first_plane(int64_t n, PlaneFrame &out);
 
   private:
     struct Impl;

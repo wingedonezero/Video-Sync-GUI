@@ -99,7 +99,7 @@ src/net/     a file fetched from a web address (http, https), written
 src/media/   probing, the tool runner (text, and output streamed in pieces),
              mkvmerge -J, hashing, a video's frame index (ffms2), its
              pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
-             it) and its properties (ffprobe, mediainfo), subtitles drawn
+             it), a frame's first plane as it is decoded, and its properties (ffprobe, mediainfo), subtitles drawn
              on a picture (libass called directly, with fonts of a folder
              and single font files handed over from memory; which frame a
              time means): the only module that includes FFmpeg, ffms2, zimg and
@@ -123,7 +123,10 @@ src/stepping/  stepping correction (a source whose delay against Source 1
              silence, sudden loud moments, the nearest zero crossing, a
              keyframe of Source 1's video, the other audio tracks at the
              place), the track probed and decoded for it (decode); scene
-             cuts, the speech detector and the rest come next
+             cuts and black frames of the source's video (scene: each
+             frame's brightness counted, read through media's frame
+             reader) and the cut put where one meets a silence; the
+             speech detector and the rest come next
              (docs/plans/native-rewrite.md, "Stepping correction")
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the

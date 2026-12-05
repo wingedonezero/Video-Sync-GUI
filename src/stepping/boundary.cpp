@@ -295,10 +295,10 @@ BestPosition find_best_multitrack_position(const TrackStreams &tracks, double zo
 std::vector<SplicePoint> refine_boundaries(std::span<const TransitionZone> zones, std::span<const int32_t> src2_pcm,
                                            int64_t src2_sr, const RefineSettings &settings, const RefineInputs &inputs,
                                            std::vector<std::string> &log) {
-    // The video layer (scene cuts and black frames) is its own part; here
-    // the audio alone decides, and the line the Python app writes for a
-    // source without a video path is written.
-    if (settings.stepping_scene_detection_enabled) {
+    // The video layer (scene cuts and black frames): only for a video the detection reads.
+    const bool use_video = settings.stepping_scene_detection_enabled && inputs.has_video_path && inputs.video_usable &&
+                           inputs.detect_scenes;
+    if (settings.stepping_scene_detection_enabled && !use_video) {
         if (!inputs.has_video_path)
             log.push_back("  [Scene Detect] No Source 2 video path — skipping video layer");
         else
@@ -319,6 +319,29 @@ std::vector<SplicePoint> refine_boundaries(std::span<const TransitionZone> zones
         const double scan_end = gap_end_src2 + scan_pad;
         log.push_back(std::format("    Gap (ref): {:.1f}s - {:.1f}s", zone.ref_start_s, zone.ref_end_s));
         log.push_back(std::format("    Gap (src2): {:.1f}s - {:.1f}s", gap_start_src2, gap_end_src2));
+
+        // ---- scene cuts and black frames of the stretch
+        std::optional<SceneDetectResult> video_result;
+        if (use_video) {
+            video_result = inputs.detect_scenes(scan_start, scan_end, log);
+            for (const BlackZone &bz : video_result->black_zones)
+                log.push_back(
+                    std::format("    [Video] BLACK: {:.3f}s - {:.3f}s ({:.0f}ms)", bz.start_s, bz.end_s, bz.dur_ms));
+            std::vector<const SceneCut *> cuts_in_zone;
+            for (const SceneCut &c : video_result->cuts)
+                if (scan_start <= c.time_s && c.time_s <= scan_end) cuts_in_zone.push_back(&c);
+            if (!cuts_in_zone.empty()) {
+                // (the first five; the rest are counted)
+                for (size_t k = 0; k < cuts_in_zone.size() && k < 5; ++k)
+                    log.push_back(std::format("    [Video] {}: {:.3f}s (diff={:.3f}, mean={:.0f})",
+                                              cuts_in_zone[k]->cut_type, cuts_in_zone[k]->time_s, cuts_in_zone[k]->diff,
+                                              cuts_in_zone[k]->mean));
+                if (cuts_in_zone.size() > 5)
+                    log.push_back(std::format("    [Video] ... and {} more", cuts_in_zone.size() - 5));
+            } else if (video_result->black_zones.empty()) {
+                log.push_back("    [Video] No scene changes detected in zone");
+            }
+        }
 
         // ---- silence
         const double threshold_db = settings.stepping_silence_threshold_db;
@@ -347,7 +370,37 @@ std::vector<SplicePoint> refine_boundaries(std::span<const TransitionZone> zones
         } else {
             log.push_back("    [Audio] No silence zones found");
         }
-        if (!rms_zones.empty()) log.push_back("    [Overlap] Video skipped — using audio silence only");
+
+        // ---- where a scene cut and a silence meet: the first cut that lies in a silence or within half a
+        // second of one; from the cut (or the silence's start) to the silence's end, or to the end of the
+        // black the cut belongs to when that comes first
+        std::optional<double> overlap_start, overlap_end;
+        double overlap_dur = 0.0;
+        if (video_result && !rms_zones.empty()) {
+            for (const SceneCut &vc : video_result->cuts) {
+                for (const SilenceZone &az : rms_zones) {
+                    if (!(az.start_s - 0.5 <= vc.time_s && vc.time_s <= az.end_s + 0.5)) continue;
+                    const double ol_s = std::max(vc.time_s, az.start_s);
+                    double ol_e = az.end_s;
+                    for (const BlackZone &bz : video_result->black_zones)
+                        if (bz.start_s <= vc.time_s && vc.time_s <= bz.end_s + 0.5) ol_e = std::min(ol_e, bz.end_s);
+                    if (ol_e > ol_s || std::fabs(ol_e - ol_s) < 0.05) {
+                        overlap_start = ol_s;
+                        overlap_end = ol_e;
+                        overlap_dur = std::max(0.0, (ol_e - ol_s) * 1000);
+                        break;
+                    }
+                }
+                if (overlap_start) break;
+            }
+        }
+        if (overlap_start)
+            log.push_back(std::format("    [Overlap] Video + Audio: {:.3f}s - {:.3f}s ({:.0f}ms)", *overlap_start,
+                                      *overlap_end, overlap_dur));
+        else if (video_result && !rms_zones.empty())
+            log.push_back("    [Overlap] ⚠ No direct overlap — using best audio silence");
+        else if (!video_result && !rms_zones.empty())
+            log.push_back("    [Overlap] Video skipped — using audio silence only");
 
         // ---- the place: the longest silence that takes the whole correction, else the longest
         std::optional<SilenceZone> best_zone;
@@ -370,10 +423,16 @@ std::vector<SplicePoint> refine_boundaries(std::span<const TransitionZone> zones
 
         double splice_src2 = 0;
         if (best_zone) {
-            splice_src2 = best_zone->start_s;
-            log.push_back(std::format("    [Edit] Position: {:.3f}s src2 | {} {:.1f}ms (at silence zone start)",
-                                      splice_src2, zone.correction_ms > 0 ? "INSERT" : "TRIM",
-                                      std::fabs(zone.correction_ms)));
+            // Where a scene cut meets the silence is where one release
+            // really differs from the other: the cut goes there when that
+            // place is inside the silence chosen, else at the silence's
+            // start (which can be hundreds of ms before the change).
+            const bool at_overlap =
+                overlap_start && best_zone->start_s <= *overlap_start && *overlap_start <= best_zone->end_s;
+            splice_src2 = at_overlap ? *overlap_start : best_zone->start_s;
+            log.push_back(std::format("    [Edit] Position: {:.3f}s src2 | {} {:.1f}ms ({})", splice_src2,
+                                      zone.correction_ms > 0 ? "INSERT" : "TRIM", std::fabs(zone.correction_ms),
+                                      at_overlap ? "at video+audio overlap" : "at silence zone start"));
             log.push_back(std::format("    [Edit] In silence: {:.3f}s - {:.3f}s ({:.0f}ms)", best_zone->start_s,
                                       best_zone->end_s, best_zone->duration_ms));
             if (zone_overflow_ms > 0)
@@ -479,6 +538,10 @@ std::vector<SplicePoint> refine_boundaries(std::span<const TransitionZone> zones
         point.boundary.score = best_zone ? best_zone->duration_ms : 0.0;
         point.boundary.near_transient = near_transient;
         point.boundary.zone_overflow_ms = zone_overflow_ms;
+        point.boundary.video_scene = std::move(video_result);
+        point.boundary.overlap_start_s = overlap_start;
+        point.boundary.overlap_end_s = overlap_end;
+        point.boundary.overlap_dur_ms = overlap_dur;
         splice_points.push_back(std::move(point));
     }
     return splice_points;

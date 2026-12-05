@@ -89,6 +89,28 @@ struct MultitrackResidual {
     double improvement_db_would_be = 0;
 };
 
+// A change of scene in the source's video: a frame whose brightness
+// histogram differs from the frame before it by more than the threshold.
+struct SceneCut {
+    double time_s = 0; // the frame's number over the clip's frame rate
+    int64_t frame = 0;
+    double diff = 0;      // 0 to 1
+    double mean = 0;      // the frame's mean brightness
+    std::string cut_type; // "HARD_CUT", or "BLACK" when the frame is black
+};
+
+// A run of black frames.
+struct BlackZone {
+    double start_s = 0;
+    double end_s = 0;
+    double dur_ms = 0;
+};
+
+struct SceneDetectResult {
+    std::vector<SceneCut> cuts;
+    std::vector<BlackZone> black_zones;
+};
+
 // What choosing the place found, for the log and the final audit.
 struct BoundaryResult {
     std::optional<SilenceZone> zone; // the silence chosen; none: the cut is the zone's middle
@@ -96,6 +118,11 @@ struct BoundaryResult {
     bool near_transient = false;     // a sudden loud moment within 50 ms of the place
     bool overlaps_speech = false;    // some track has speech there (the speech detector's part)
     std::vector<TrackValidation> track_validations;
+    // The video layer: what was found in the stretch (none: not looked at),
+    // and where a scene cut and a silence meet.
+    std::optional<SceneDetectResult> video_scene;
+    std::optional<double> overlap_start_s, overlap_end_s;
+    double overlap_dur_ms = 0;
     // How far the correction is longer than the silence: 0 when the silence
     // takes all of it, above 0 when that many ms of sound are cut or pushed.
     double zone_overflow_ms = 0;

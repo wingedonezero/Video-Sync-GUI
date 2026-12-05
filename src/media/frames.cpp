@@ -217,6 +217,29 @@ Rational FrameReader::fps() const {
 const std::string &FrameReader::pixel_format() const {
     return impl_->format_name;
 }
+bool FrameReader::yuv() const {
+    return impl_->format.family == Family::Yuv;
+}
+
+Result<void> FrameReader::read_first_plane(int64_t n, PlaneFrame &out) {
+    Impl &impl = *impl_;
+    if (n < 0 || n >= impl.frames) return fail(Msg::FrameReadFailed, std::format("{} has no frame {}", impl.video, n));
+    detail::ErrorText e;
+    const FFMS_Frame *frame = FFMS_GetFrame(impl.source.get(), static_cast<int>(n), &e.info);
+    if (!frame)
+        return fail(Msg::FrameReadFailed, std::format("frame {} of {} cannot be decoded: {}", n, impl.video, e.buffer));
+    // (the plugin's OutputFrame: a planar RGB picture is G, B, R in FFmpeg and R, G, B in the clip)
+    const int from = impl.format.family == Family::Rgb ? 2 : 0;
+    out.width = impl.width;
+    out.height = impl.height;
+    out.bytes = impl.format.bytes;
+    const size_t row_bytes = static_cast<size_t>(impl.width) * static_cast<size_t>(impl.format.bytes);
+    out.data.resize(row_bytes * static_cast<size_t>(impl.height));
+    for (int y = 0; y < impl.height; y++)
+        std::memcpy(out.data.data() + static_cast<size_t>(y) * row_bytes,
+                    frame->Data[from] + static_cast<ptrdiff_t>(y) * frame->Linesize[from], row_bytes);
+    return {};
+}
 
 double FrameReader::time_s(int64_t n) const {
     // the plugin's own line: ((double(Num) / 1000) * PTS) / Den

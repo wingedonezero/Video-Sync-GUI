@@ -422,6 +422,12 @@ std::string text_of(const EventSteppingCuts &e) {
                                p.silence_zone->avg_db);
         else
             out += "\n    no silence found: the middle of the stretch";
+        if (p.boundary.overlap_start_s)
+            out += std::format("\n    a scene cut of the video meets a silence from {:.3f} s to {:.3f} s",
+                               *p.boundary.overlap_start_s, *p.boundary.overlap_end_s);
+        else if (p.boundary.video_scene)
+            out += std::format("\n    the video has {} scene cuts and {} black stretches around it, none at a silence",
+                               p.boundary.video_scene->cuts.size(), p.boundary.video_scene->black_zones.size());
         if (p.boundary.zone_overflow_ms > 0)
             out +=
                 std::format("\n    the silence is {:.0f} ms too short for the correction", p.boundary.zone_overflow_ms);

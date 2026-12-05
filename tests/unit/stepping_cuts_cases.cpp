@@ -23,6 +23,7 @@
 #include "media/mkv_info.h"
 #include "stepping/boundary.h"
 #include "stepping/decode.h"
+#include "stepping/scene.h"
 
 namespace {
 
@@ -150,6 +151,27 @@ json refine_case(const json &c) {
     }
     stepping::RefineInputs inputs;
     inputs.has_video_path = c["video"].get<bool>();
+    // a case with a video the detection reads: what the detection gives is the case's own, zone after zone
+    json asked = json::array();
+    size_t next_scene = 0;
+    if (c.contains("scenes")) {
+        inputs.video_usable = c["usable"].get<bool>();
+        inputs.detect_scenes = [&](double scan_start, double scan_end, std::vector<std::string> &) {
+            asked.push_back({to_bits(scan_start), to_bits(scan_end)});
+            const json &made = c["scenes"].at(next_scene++);
+            stepping::SceneDetectResult result;
+            for (const json &cut : made["cuts"]) {
+                const double mean = from_bits(cut[3]);
+                result.cuts.push_back({from_bits(cut[0]), cut[1].get<int64_t>(), from_bits(cut[2]), mean,
+                                       mean < 20.0 ? "BLACK" : "HARD_CUT"});
+            }
+            for (const json &zone : made["black"]) {
+                const double a = from_bits(zone[0]), b = from_bits(zone[1]);
+                result.black_zones.push_back({a, b, (b - a) * 1000.0});
+            }
+            return result;
+        };
+    }
     if (c["snap_ref"].get<bool>()) {
         const std::string packets = c["packets"].is_null() ? std::string() : c["packets"].get<std::string>();
         inputs.ref_video_packets = [packets] { return packets; };
@@ -185,11 +207,49 @@ json refine_case(const json &c) {
                        {"snap_offset", to_bits(p.video_snap_offset_s)},
                        {"residual", residual},
                        {"same_zone", p.boundary.zone.has_value() == p.silence_zone.has_value()}});
+        if (c.contains("scenes")) {
+            const stepping::BoundaryResult &b = p.boundary;
+            out.back()["video"] =
+                b.video_scene ? json{b.video_scene->cuts.size(), b.video_scene->black_zones.size()} : json(nullptr);
+            out.back()["overlap"] = {b.overlap_start_s ? json(to_bits(*b.overlap_start_s)) : json(nullptr),
+                                     b.overlap_end_s ? json(to_bits(*b.overlap_end_s)) : json(nullptr),
+                                     to_bits(b.overlap_dur_ms)};
+        }
     }
+    if (c.contains("scenes")) return {{"points", out}, {"log", log}, {"asked", asked}};
     return {{"points", out}, {"log", log}};
 }
 
-json one(const json &c) {
+json scene_json(const stepping::SceneDetectResult &result, const std::vector<std::string> &log) {
+    json cuts = json::array(), black = json::array();
+    for (const stepping::SceneCut &cut : result.cuts)
+        cuts.push_back({to_bits(cut.time_s), cut.frame, to_bits(cut.diff), to_bits(cut.mean), cut.cut_type});
+    for (const stepping::BlackZone &zone : result.black_zones)
+        black.push_back({to_bits(zone.start_s), to_bits(zone.end_s), to_bits(zone.dur_ms)});
+    return {{"cuts", cuts}, {"black", black}, {"log", log}};
+}
+
+json one(const json &c, const std::string &videos) {
+    const std::string kind = c["op"];
+    if (kind == "probe")
+        return {{"out", stepping::can_detect_scenes(c["text"].get<std::string>())},
+                {"command", stepping::video_probe_command("ffprobe", "the video.mkv")}};
+    if (kind == "scenes" || kind == "no_video") {
+        // the video the test made from the case's recipe; its index beside it
+        const std::string video =
+            videos + "/" + (kind == "scenes" ? c["recipe"]["name"].get<std::string>() : "not there.mkv");
+        stepping::SceneSource source(video, video + ".ffindex");
+        json asks = json::array();
+        if (kind == "no_video") {
+            std::vector<std::string> log;
+            return scene_json(source.detect(0.0, 5.0, log), log);
+        }
+        for (const json &ask : c["asks"]) {
+            std::vector<std::string> log;
+            asks.push_back(scene_json(source.detect(from_bits(ask["start"]), from_bits(ask["end"]), log), log));
+        }
+        return {{"asks", asks}};
+    }
     const std::string op = c["op"];
     if (op == "silence") {
         json out = json::array();
@@ -275,9 +335,9 @@ json one(const json &c) {
 
 } // namespace
 
-int run_stepping_cuts_cases(const char *path) {
+int run_stepping_cuts_cases(const char *path, const char *videos) {
     std::ifstream in(path);
     const json request = json::parse(std::string(std::istreambuf_iterator<char>(in), {}));
-    for (const json &c : request["cases"]) std::printf("%s\n", one(c).dump().c_str());
+    for (const json &c : request["cases"]) std::printf("%s\n", one(c, videos ? videos : "").dump().c_str());
     return 0;
 }

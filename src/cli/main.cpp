@@ -191,9 +191,12 @@ commands:
                              source file's own chapter marks. --tgt-track: which audio stream is
                              decoded (default: the one the analysis was kept for); --groups;
                              --snap-to <Source 1's file>: a cut is moved to a keyframe of that
-                             video when it stays inside the silence. The places are written to
-                             <cuts file> for edits. Not built yet: the source's scene cuts, the
-                             speech detector
+                             video when it stays inside the silence. When the source file has
+                             video the scene detection reads (progressive H.264, H.265, AV1,
+                             VP9), its scene cuts and black frames are looked for too, and a cut
+                             is put where one meets the silence (the video's frame index is kept
+                             in the work folder). The places are written to <cuts file> for
+                             edits. Not built yet: the speech detector
   stepping edits <data file> <cuts file> <rate> [<start offset ms>]
                              edits: the edit list for the places to cut that a file names
                              ({"cuts": [{"src2_time_s": 601.5, "delay_after_ms": 1159.9}, ...]},
@@ -441,18 +444,25 @@ json to_json(const vsg::EventSteppingCuts &e) {
                         {"shift_ms_would_be", r.shift_ms_would_be},
                         {"improvement_db_would_be", r.improvement_db_would_be}};
         }
-        points.push_back({{"ref_time_s", p.ref_time_s},
-                          {"src2_time_s", p.src2_time_s},
-                          {"delay_before_ms", p.delay_before_ms},
-                          {"delay_after_ms", p.delay_after_ms},
-                          {"correction_ms", p.correction_ms},
-                          {"silence", std::move(silence)},
-                          {"score", p.boundary.score},
-                          {"near_transient", p.boundary.near_transient},
-                          {"zone_overflow_ms", p.boundary.zone_overflow_ms},
-                          {"video_snapped", p.video_snapped},
-                          {"video_snap_offset_s", p.video_snap_offset_s},
-                          {"multitrack_residual", std::move(residual)}});
+        points.push_back(
+            {{"ref_time_s", p.ref_time_s},
+             {"src2_time_s", p.src2_time_s},
+             {"delay_before_ms", p.delay_before_ms},
+             {"delay_after_ms", p.delay_after_ms},
+             {"correction_ms", p.correction_ms},
+             {"silence", std::move(silence)},
+             {"score", p.boundary.score},
+             {"near_transient", p.boundary.near_transient},
+             {"zone_overflow_ms", p.boundary.zone_overflow_ms},
+             {"video", p.boundary.video_scene ? json{{"cuts", p.boundary.video_scene->cuts.size()},
+                                                     {"black_zones", p.boundary.video_scene->black_zones.size()}}
+                                              : json(nullptr)},
+             {"overlap_start_s", p.boundary.overlap_start_s ? json(*p.boundary.overlap_start_s) : json(nullptr)},
+             {"overlap_end_s", p.boundary.overlap_end_s ? json(*p.boundary.overlap_end_s) : json(nullptr)},
+             {"overlap_dur_ms", p.boundary.overlap_dur_ms},
+             {"video_snapped", p.video_snapped},
+             {"video_snap_offset_s", p.video_snap_offset_s},
+             {"multitrack_residual", std::move(residual)}});
     }
     return {{"event", "stepping_cuts"},     {"data_file", e.data_file},
             {"media_file", e.media_file},   {"track", e.track},

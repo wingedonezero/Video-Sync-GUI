@@ -4,12 +4,14 @@
 // rule asked, and what it said sent on with its log lines.
 
 #include <cstring>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <iterator>
 
 #include "audio/edit_plan.h"
 #include "engine/engine.h"
+#include "media/frame_index.h"
 #include "media/mkv_info.h"
 #include "media/run_tool.h"
 #include "media/stream_tool.h"
@@ -18,6 +20,7 @@
 #include "stepping/decode.h"
 #include "stepping/edits.h"
 #include "stepping/edl.h"
+#include "stepping/scene.h"
 
 namespace vsg {
 
@@ -129,10 +132,24 @@ Status Engine::stepping_cuts(const std::string &data_file, const std::string &me
     out.samples = Samples(static_cast<int64_t>(pcm->size()));
 
     stepping::RefineSettings settings;
-    // (scene cuts and black frames of the source's video are the next part)
-    settings.stepping_scene_detection_enabled = false;
-    log_text(LogLevel::Info, "  [Scene Detect] The video layer is not built yet: the audio alone decides");
     stepping::RefineInputs inputs;
+    // the source's own video, when it is of a kind the scene detection reads; its frame index is kept in the
+    // work folder
+    inputs.has_video_path = true;
+    std::optional<stepping::SceneSource> scenes;
+    if (const auto said =
+            media::run_tool(stepping::video_probe_command(ffprobe, media_file), tool_log_options(), &cancel_);
+        said && stepping::can_detect_scenes(*said)) {
+        std::error_code made;
+        std::filesystem::create_directories(index_folder(), made);
+        if (const auto index_file = media::frame_index_path(media_file, index_folder())) {
+            scenes.emplace(media_file, *index_file, &cancel_);
+            inputs.video_usable = true;
+            inputs.detect_scenes = [&](double scan_start_s, double scan_end_s, std::vector<std::string> &into) {
+                return scenes->detect(scan_start_s, scan_end_s, into);
+            };
+        }
+    }
     // every audio track of the file is looked at where a cut falls
     if (const auto info = media::read_mkv_info(tool_path("mkvmerge", false), media_file, tool_log_options(), &cancel_))
         inputs.track_streams = stepping::audio_track_map(info->tracks);
