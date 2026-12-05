@@ -128,6 +128,28 @@ struct BoundaryResult {
     double zone_overflow_ms = 0;
 };
 
+// What frame refinement made of one place (frame_refine.h). `mode` says how
+// it ended: "refined" (the place is now the exact first frame of the later
+// part), or why not: "skipped_disabled", "skipped_no_video", "skipped_gate",
+// "skipped_low_confidence", "skipped_jump_mismatch",
+// "fallback_no_first_after", "fallback_outside_silence".
+struct FrameRefinementResult {
+    std::string mode;
+    std::string reason;
+    // how many frames the source's pictures are from Source 1's, before and after the place, and how sure
+    std::optional<int64_t> before_anchor_offset_frames, after_anchor_offset_frames;
+    double before_anchor_score = 0, after_anchor_score = 0;
+    // the jump the audio's delays say there is, the one the pictures show, and whether they agree within a frame
+    std::optional<int64_t> audio_expected_jump_frames, measured_jump_frames;
+    bool jump_confirmed = false;
+    // the frames of the source on either side of the seam
+    std::optional<int64_t> last_before_frame, first_after_frame;
+    double audio_src2_time_s = 0;            // the place the audio gave
+    std::optional<double> video_src2_time_s; // the place the pictures give (when refined)
+    double frame_drift_ms = 0;               // the second less the first
+    std::optional<double> target_fps;
+};
+
 // The place to cut for one transition zone.
 struct SplicePoint {
     double ref_time_s = 0;  // on Source 1's time line
@@ -141,6 +163,7 @@ struct SplicePoint {
     bool video_snapped = false; // moved to a keyframe of Source 1's video
     double video_snap_offset_s = 0;
     std::optional<MultitrackResidual> multitrack_residual;
+    std::optional<FrameRefinementResult> frame_refinement; // none: the refinement did not run
 };
 
 } // namespace vsg::stepping

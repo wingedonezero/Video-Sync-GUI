@@ -16,14 +16,17 @@
 #include "engine/engine.h"
 #include "engine/gpu_worker.h"
 #include "media/frame_index.h"
+#include "media/frames.h"
 #include "media/mkv_info.h"
 #include "media/run_tool.h"
 #include "media/stream_tool.h"
+#include "media/video_properties.h"
 #include "stepping/boundary.h"
 #include "stepping/data_io.h"
 #include "stepping/decode.h"
 #include "stepping/edits.h"
 #include "stepping/edl.h"
+#include "stepping/frame_refine.h"
 #include "stepping/scene.h"
 #include "stepping/speech.h"
 
@@ -76,6 +79,75 @@ class SpeechSession {
   private:
     SpeechSession() = default;
     std::optional<SharedBlock> audio_, output_, request_;
+    std::unique_ptr<GpuSession> session_;
+};
+
+// The pHash descriptors of a video's frames from the worker, the model made
+// ready once (gpu/describe.h): the frame matcher's backend, with the 32 x 32
+// bits and the batches of 32 that frame refinement uses.
+class PictureSession {
+  public:
+    static constexpr int64_t kBatch = 32, kHash = 32, kDim = kHash * kHash;
+
+    static Result<std::unique_ptr<PictureSession>> start(size_t largest_picture_bytes, double memory_share, int device,
+                                                         const std::atomic<bool> &cancel) {
+        auto made = std::unique_ptr<PictureSession>(new PictureSession(cancel));
+        auto frames = SharedBlock::create(largest_picture_bytes * static_cast<size_t>(kBatch), "vsg-refine-frames");
+        if (!frames) return std::unexpected(frames.error());
+        auto output = SharedBlock::create(static_cast<size_t>(kBatch * kDim) * sizeof(float), "vsg-refine-output");
+        if (!output) return std::unexpected(output.error());
+        const std::string text = nlohmann::json{
+            {"backend", "phash"},
+            {"hash_size", kHash},
+            {"memory_share", memory_share},
+            {"frames", frames->path()},
+            {"output",
+             output->path()}}.dump();
+        auto request = SharedBlock::create(text.size(), "vsg-refine-request");
+        if (!request) return std::unexpected(request.error());
+        std::memcpy(request->bytes().data(), text.data(), text.size());
+        made->frames_.emplace(std::move(*frames));
+        made->output_.emplace(std::move(*output));
+        made->request_.emplace(std::move(*request));
+        auto started = GpuSession::start({"describe-session", made->request_->path()}, device, cancel);
+        if (!started) return std::unexpected(started.error());
+        made->session_ = std::move(*started);
+        return made;
+    }
+
+    // The frames' descriptors, the pictures put through 32 at a time in their order, the rest at the end.
+    Result<analysis::FrameDescriptors> describe(media::FrameReader &reader, std::span<const int64_t> frames) {
+        const size_t picture =
+            static_cast<size_t>(3) * static_cast<size_t>(reader.width()) * static_cast<size_t>(reader.height());
+        analysis::FrameDescriptors out;
+        out.dim = kDim;
+        out.values.reserve(frames.size() * static_cast<size_t>(kDim));
+        media::RgbFrame rgb;
+        int64_t held = 0;
+        for (size_t i = 0; i < frames.size(); i++) {
+            if (cancel_) return fail(Msg::GpuWorkerFailed, "cancelled");
+            const auto read = reader.read_rgb(frames[i], rgb);
+            if (!read) return std::unexpected(read.error());
+            std::memcpy(frames_->bytes().data() + static_cast<size_t>(held) * picture, rgb.planes.data(), picture);
+            held++;
+            if (held == kBatch || i + 1 == frames.size()) {
+                const auto reply = session_->ask(
+                    nlohmann::json{{"count", held}, {"width", reader.width()}, {"height", reader.height()}}.dump());
+                if (!reply) return std::unexpected(reply.error());
+                const auto *rows = reinterpret_cast<const float *>(output_->bytes().data());
+                out.values.insert(out.values.end(), rows, rows + held * kDim);
+                held = 0;
+            }
+        }
+        return out;
+    }
+
+    Result<void> finish() { return session_->finish(); }
+
+  private:
+    explicit PictureSession(const std::atomic<bool> &cancel) : cancel_(cancel) {}
+    const std::atomic<bool> &cancel_;
+    std::optional<SharedBlock> frames_, output_, request_;
     std::unique_ptr<GpuSession> session_;
 };
 
@@ -285,6 +357,84 @@ Status Engine::stepping_cuts(const std::string &data_file, const std::string &me
     }
     send(std::move(out));
     return finish("stepping cuts", Status::Ok);
+}
+
+Status Engine::stepping_refine(const std::string &cuts_file, const std::string &src1_video,
+                               const std::string &src2_video, const std::string &cuts_out) {
+    begin();
+    const auto failed = [&](const Error &error) {
+        log_error(error);
+        return finish("stepping refine", cancel_.load() ? Status::Cancelled : Status::Failed);
+    };
+    std::ifstream in(cuts_file, std::ios::binary);
+    if (!in) return failed(Error{Msg::SteppingRequestInvalid, std::format("The cuts cannot be opened: {}", cuts_file)});
+    auto points = stepping::parse_splice_points(std::string{std::istreambuf_iterator<char>(in), {}});
+    if (!points) return failed(points.error());
+
+    EventSteppingRefine out;
+    out.cuts_file = cuts_file;
+    out.src1_video = src1_video;
+    out.src2_video = src2_video;
+
+    // what the two videos are (run.py's _get_or_detect_video_props)
+    stepping::FrameRefineInputs inputs;
+    inputs.has_src1_video = inputs.has_src2_video = true;
+    const std::string ffprobe = tool_path("ffprobe", true);
+    const auto facts_of = [&](const std::string &video) {
+        const media::VideoProperties props =
+            media::detect_video_properties(video, ffprobe, mediainfo_path(), tool_log_options(), &cancel_);
+        return stepping::VideoFacts{props.codec_name.value_or(""), props.content_type, props.fps};
+    };
+    inputs.src1 = facts_of(src1_video);
+    inputs.src2 = facts_of(src2_video);
+
+    // both videos open, and the worker's pHash ready, only when the pass runs
+    std::optional<media::FrameReader> readers[2];
+    std::unique_ptr<PictureSession> pictures;
+    inputs.open = [&]() -> Result<stepping::RefineClips> {
+        std::error_code made;
+        std::filesystem::create_directories(index_folder(), made);
+        size_t largest = 0;
+        for (const int which : {0, 1}) {
+            const std::string &video = which == 0 ? src1_video : src2_video;
+            const auto index_file = media::frame_index_path(video, index_folder());
+            if (!index_file) return std::unexpected(index_file.error());
+            auto reader = media::FrameReader::open(video, *index_file, &cancel_);
+            if (!reader) return std::unexpected(reader.error());
+            readers[which].emplace(std::move(*reader));
+            largest = std::max(largest, static_cast<size_t>(3) * static_cast<size_t>(readers[which]->width()) *
+                                            static_cast<size_t>(readers[which]->height()));
+        }
+        auto started = PictureSession::start(largest, settings_.get_number("gpu.memory_share"),
+                                             static_cast<int>(settings_.get_int("gpu.device")), cancel_);
+        if (!started) return std::unexpected(started.error());
+        pictures = std::move(*started);
+        stepping::RefineClips clips;
+        clips.src1_frames = readers[0]->frames();
+        clips.src2_frames = readers[1]->frames();
+        clips.describe = [&](bool of_src2, std::span<const int64_t> frames) {
+            return pictures->describe(*readers[of_src2 ? 1 : 0], frames);
+        };
+        return clips;
+    };
+
+    std::vector<std::string> lines;
+    out.points = stepping::refine_splice_points(std::move(*points), inputs, lines);
+    for (const std::string &line : lines) log_text(LogLevel::Info, "{}", line);
+    if (pictures)
+        if (const auto ended = pictures->finish(); !ended && !cancel_.load()) log_error(ended.error());
+    if (cancel_.load()) return finish("stepping refine", Status::Cancelled);
+    if (!cuts_out.empty()) {
+        std::ofstream written(cuts_out, std::ios::binary | std::ios::trunc);
+        written << stepping::cuts_text(out.points);
+        written.close();
+        if (!written)
+            return failed(
+                Error{Msg::SteppingCutsNotWritten, std::format("The cuts could not be written: {}", cuts_out)});
+        out.written = cuts_out;
+    }
+    send(std::move(out));
+    return finish("stepping refine", Status::Ok);
 }
 
 Status Engine::stepping_edits(const std::string &data_file, const std::string &cuts_file, int64_t rate,

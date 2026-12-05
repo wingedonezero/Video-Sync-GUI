@@ -128,8 +128,11 @@ src/stepping/  stepping correction (a source whose delay against Source 1
              reader) and the cut put where one meets a silence; every
              audio track asked whether anyone speaks at the place (speech:
              what the Silero model's numbers mean; the model runs in
-             vsg-gpu, its numbers come in as a function); frame
-             refinement and the rest come next
+             vsg-gpu, its numbers come in as a function); a place made
+             exact by the two videos' pictures (frame_refine: windows of
+             frames matched by their pHash descriptors, which come in as a
+             function; the frames between sorted into before and after the
+             seam); the checks against Source 1 and the job come next
              (docs/plans/native-rewrite.md, "Stepping correction")
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the

@@ -307,6 +307,13 @@ class Engine {
     // when that keeps it inside the silence; empty: not done.
     Status stepping_cuts(const std::string &data_file, const std::string &media_file, const std::vector<int64_t> &valid,
                          std::optional<int64_t> track, const std::string &cuts_file, const std::string &ref_video);
+    // Frame refinement (stepping/frame_refine.h): the places of a cuts
+    // file made exact by the two videos' pictures, where the pictures are
+    // sure and the place they give lies in the silence. cuts_out: the
+    // places written again, with what the refinement found; empty: not
+    // written.
+    Status stepping_refine(const std::string &cuts_file, const std::string &src1_video, const std::string &src2_video,
+                           const std::string &cuts_out);
     // The edit list for the places to cut that a file names, and the edits
     // it makes of samples at `rate`. start_offset_ms: what is added to the
     // first delay (a job's global shift).

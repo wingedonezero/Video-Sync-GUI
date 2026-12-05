@@ -42,6 +42,7 @@
 #include "stepping/boundary.h"
 #include "stepping/edits.h"
 #include "stepping/edl.h"
+#include "stepping/frame_refine.h"
 #include "subtitles/data.h"
 #include "subtitles/editor.h"
 #include "subtitles/frame_grid.h"
@@ -394,6 +395,14 @@ struct EventSteppingCuts {
     std::string cuts_file;                     // written when not empty
 };
 
+// The places to cut after frame refinement: each with how the refinement
+// ended for it.                                           (JSON "stepping_refine")
+struct EventSteppingRefine {
+    std::string cuts_file, src1_video, src2_video;
+    std::vector<stepping::SplicePoint> points;
+    std::string written; // the cuts file written, when one was asked for
+};
+
 // An edit list and the edits it makes of a source's samples.  (JSON "stepping_edits")
 struct EventSteppingEdits {
     std::vector<stepping::Segment> segments;
@@ -631,10 +640,10 @@ using Event =
                  EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventRomaji, EventFetched, EventModels,
                  EventExternalSubtitles, EventEditTrack, EventJobStarted, EventLogsArchived, EventJobFinished,
                  EventExtracted, EventAttachments, EventAudioDelay, EventSteppingZones, EventSteppingCuts,
-                 EventSteppingEdits, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded,
-                 EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
-                 EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventFonts, EventPreview, EventPreviewFrame,
-                 EventToolOutput, EventResult>;
+                 EventSteppingRefine, EventSteppingEdits, EventAudioFrames, EventAudioOpus, EventAudioCut,
+                 EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr,
+                 EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable, EventSubtitleFrame,
+                 EventFonts, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

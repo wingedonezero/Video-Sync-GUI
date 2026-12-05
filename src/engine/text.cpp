@@ -443,6 +443,30 @@ std::string text_of(const EventSteppingCuts &e) {
     return out;
 }
 
+std::string text_of(const EventSteppingRefine &e) {
+    std::string out =
+        std::format("{} places, by the pictures of {} and {}", e.points.size(), e.src1_video, e.src2_video);
+    for (size_t i = 0; i < e.points.size(); ++i) {
+        const stepping::SplicePoint &p = e.points[i];
+        out += std::format("\n  cut {}: at {:.6f} s of the source", i + 1, p.src2_time_s);
+        if (!p.frame_refinement) continue;
+        const stepping::FrameRefinementResult &r = *p.frame_refinement;
+        if (r.mode == "refined")
+            out += std::format(": the pictures' place, frame {} ({:+.1f} ms from the audio's {:.6f} s)",
+                               r.first_after_frame.value_or(0), r.frame_drift_ms, r.audio_src2_time_s);
+        else
+            out += std::format(": the audio's place stays ({}{}{})", r.mode, r.reason.empty() ? "" : ": ", r.reason);
+        if (r.before_anchor_offset_frames && r.after_anchor_offset_frames)
+            out +=
+                std::format("\n    the source is {:+d} frames from Source 1 before it (sure to {:.3f}) and {:+d} after "
+                            "(sure to {:.3f})",
+                            *r.before_anchor_offset_frames, r.before_anchor_score, *r.after_anchor_offset_frames,
+                            r.after_anchor_score);
+    }
+    if (!e.written.empty()) out += "\n  written: " + e.written;
+    return out;
+}
+
 std::string text_of(const EventSteppingEdits &e) {
     std::string out = std::format("{} pieces at {} Hz", e.segments.size(), e.rate);
     for (const stepping::Segment &s : e.segments)

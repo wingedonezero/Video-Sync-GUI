@@ -150,6 +150,11 @@ Result<std::vector<SplicePoint>> refine_boundaries(std::span<const TransitionZon
 // them what was found there.
 std::vector<Cut> cuts_of(std::span<const SplicePoint> points);
 std::string cuts_text(std::span<const SplicePoint> points);
+// The places read back from such a file, with what the later parts need of
+// each (its times, delays and silence): for `vsg stepping refine`. A file
+// that names only a cut's time and the delay after it gives places without
+// a silence and with a delay before of 0.
+Result<std::vector<SplicePoint>> parse_splice_points(std::string_view text);
 
 } // namespace vsg::stepping
 

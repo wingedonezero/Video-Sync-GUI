@@ -585,9 +585,63 @@ std::string cuts_text(std::span<const SplicePoint> points) {
                               {"avg_db", p.silence_zone->avg_db}};
         else
             cut["silence"] = nullptr;
+        if (p.frame_refinement) {
+            const FrameRefinementResult &r = *p.frame_refinement;
+            const auto whole = [](const std::optional<int64_t> &v) { return v ? json(*v) : json(nullptr); };
+            cut["frame_refinement"] = {
+                {"mode", r.mode},
+                {"reason", r.reason},
+                {"before_anchor_offset_frames", whole(r.before_anchor_offset_frames)},
+                {"after_anchor_offset_frames", whole(r.after_anchor_offset_frames)},
+                {"before_anchor_score", r.before_anchor_score},
+                {"after_anchor_score", r.after_anchor_score},
+                {"audio_expected_jump_frames", whole(r.audio_expected_jump_frames)},
+                {"measured_jump_frames", whole(r.measured_jump_frames)},
+                {"jump_confirmed", r.jump_confirmed},
+                {"last_before_frame", whole(r.last_before_frame)},
+                {"first_after_frame", whole(r.first_after_frame)},
+                {"audio_src2_time_s", r.audio_src2_time_s},
+                {"video_src2_time_s", r.video_src2_time_s ? json(*r.video_src2_time_s) : json(nullptr)},
+                {"frame_drift_ms", r.frame_drift_ms},
+                {"target_fps", r.target_fps ? json(*r.target_fps) : json(nullptr)}};
+        }
         cuts.push_back(std::move(cut));
     }
     return json{{"cuts", cuts}}.dump(2) + "\n";
+}
+
+Result<std::vector<SplicePoint>> parse_splice_points(std::string_view text) {
+    using nlohmann::json;
+    try {
+        const json raw = json::parse(text);
+        std::vector<SplicePoint> points;
+        for (const json &given : raw.at("cuts")) {
+            SplicePoint p;
+            p.src2_time_s = given.at("src2_time_s").get<double>();
+            p.delay_after_ms = given.at("delay_after_ms").get<double>();
+            p.delay_before_ms = given.value("delay_before_ms", 0.0);
+            p.correction_ms = given.value("correction_ms", p.delay_after_ms - p.delay_before_ms);
+            p.ref_time_s = given.value("ref_time_s", src2_to_ref(p.src2_time_s, p.delay_before_ms));
+            if (given.contains("silence") && !given["silence"].is_null()) {
+                const json &zone = given["silence"];
+                SilenceZone silence;
+                silence.start_s = zone.at("start_s").get<double>();
+                silence.end_s = zone.at("end_s").get<double>();
+                silence.center_s = (silence.start_s + silence.end_s) / 2.0;
+                silence.duration_ms = zone.value("duration_ms", (silence.end_s - silence.start_s) * 1000.0);
+                silence.avg_db = zone.value("avg_db", 0.0);
+                p.silence_zone = silence;
+                p.boundary.zone = silence;
+                p.boundary.score = silence.duration_ms;
+            }
+            p.boundary.near_transient = given.value("near_transient", false);
+            p.boundary.zone_overflow_ms = given.value("zone_overflow_ms", 0.0);
+            points.push_back(std::move(p));
+        }
+        return points;
+    } catch (const json::exception &problem) {
+        return fail(Msg::SteppingRequestInvalid, std::format("the cuts cannot be read: {}", problem.what()));
+    }
 }
 
 } // namespace vsg::stepping

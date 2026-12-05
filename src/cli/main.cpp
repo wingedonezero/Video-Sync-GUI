@@ -199,6 +199,15 @@ commands:
                              (models fetch speech), every audio track is asked whether anyone is
                              speaking where a cut falls; that is said, and the cut stays. The
                              places are written to <cuts file> for edits
+  stepping refine <cuts file> <Source 1's file> <source file> [<cuts file to write>]
+                             refine: the places of a cuts file made exact by the two videos'
+                             pictures (frame refinement): five seconds of the source's frames on
+                             either side of a place are matched against Source 1's, the frames
+                             between are sorted into before and after the seam, and the first
+                             after it is the place, when its time lies in the place's silence.
+                             Only for two progressive videos of one frame rate, neither
+                             MPEG-1/2; a place it cannot make sure of keeps the audio's time.
+                             The pictures are compared on the GPU (pHash)
   stepping edits <data file> <cuts file> <rate> [<start offset ms>]
                              edits: the edit list for the places to cut that a file names
                              ({"cuts": [{"src2_time_s": 601.5, "delay_after_ms": 1159.9}, ...]},
@@ -475,6 +484,41 @@ json to_json(const vsg::EventSteppingCuts &e) {
             {"sample_rate", e.sample_rate}, {"samples", e.samples.value},
             {"tracks", e.tracks},           {"zones", std::move(zones)},
             {"points", std::move(points)},  {"cuts_file", e.cuts_file.empty() ? json(nullptr) : json(e.cuts_file)}};
+}
+
+json to_json(const vsg::EventSteppingRefine &e) {
+    const auto whole = [](const std::optional<int64_t> &v) { return v ? json(*v) : json(nullptr); };
+    json points = json::array();
+    for (const vsg::stepping::SplicePoint &p : e.points) {
+        json refinement = nullptr;
+        if (p.frame_refinement) {
+            const vsg::stepping::FrameRefinementResult &r = *p.frame_refinement;
+            refinement = {{"mode", r.mode},
+                          {"reason", r.reason},
+                          {"before_anchor_offset_frames", whole(r.before_anchor_offset_frames)},
+                          {"after_anchor_offset_frames", whole(r.after_anchor_offset_frames)},
+                          {"before_anchor_score", r.before_anchor_score},
+                          {"after_anchor_score", r.after_anchor_score},
+                          {"audio_expected_jump_frames", whole(r.audio_expected_jump_frames)},
+                          {"measured_jump_frames", whole(r.measured_jump_frames)},
+                          {"jump_confirmed", r.jump_confirmed},
+                          {"last_before_frame", whole(r.last_before_frame)},
+                          {"first_after_frame", whole(r.first_after_frame)},
+                          {"audio_src2_time_s", r.audio_src2_time_s},
+                          {"video_src2_time_s", r.video_src2_time_s ? json(*r.video_src2_time_s) : json(nullptr)},
+                          {"frame_drift_ms", r.frame_drift_ms},
+                          {"target_fps", r.target_fps ? json(*r.target_fps) : json(nullptr)}};
+        }
+        points.push_back({{"src2_time_s", p.src2_time_s},
+                          {"ref_time_s", p.ref_time_s},
+                          {"delay_before_ms", p.delay_before_ms},
+                          {"delay_after_ms", p.delay_after_ms},
+                          {"correction_ms", p.correction_ms},
+                          {"frame_refinement", std::move(refinement)}});
+    }
+    return {{"event", "stepping_refine"},  {"cuts_file", e.cuts_file},
+            {"src1_video", e.src1_video},  {"src2_video", e.src2_video},
+            {"points", std::move(points)}, {"written", e.written.empty() ? json(nullptr) : json(e.written)}};
 }
 
 json to_json(const vsg::EventSteppingEdits &e) {
@@ -1544,8 +1588,8 @@ const Command kCommands[] = {
     {"decode", 1, 2, "decode takes a file and, if wanted, which audio stream (0 is the first)"},
     {"correlate", 2, 2, "correlate takes two files"},
     {"stepping", 2, 5,
-     "stepping takes zones <data file>, cuts <data file> <source file> [<cuts file>], or edits <data file> <cuts file> "
-     "<rate> [<start offset ms>]"},
+     "stepping takes zones <data file>, cuts <data file> <source file> [<cuts file>], refine <cuts file> <Source 1's "
+     "file> <source file> [<cuts file to write>], or edits <data file> <cuts file> <rate> [<start offset ms>]"},
     {"sub-info", 1, 1, "sub-info takes one subtitle file"},
     {"sub-convert", 2, 2, "sub-convert takes a subtitle file and the file to write"},
     {"video-props", 1, 2, "video-props takes a video and, if wanted, a second to compare it with"},
@@ -1970,6 +2014,8 @@ int main(int argc, char **argv) {
             status = engine.stepping_cuts(args[1], args[2], stepping_groups,
                                           tgt_track_given ? std::optional(tgt_track) : std::nullopt,
                                           args.size() == 4 ? args[3] : std::string(), snap_to);
+        } else if (args[0] == "refine" && (args.size() == 4 || args.size() == 5)) {
+            status = engine.stepping_refine(args[1], args[2], args[3], args.size() == 5 ? args[4] : std::string());
         } else if (args[0] == "edits" && args.size() >= 4) {
             const auto rate = vsg::py::to_int(args[3]);
             const auto offset = args.size() > 4 ? vsg::py::to_float(args[4]) : std::optional<double>(0.0);
