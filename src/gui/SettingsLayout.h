@@ -39,6 +39,11 @@ struct LayoutButton {
     const char *tooltip;
 };
 
+// A grey line of the Python window that says what the rows after it are for: under a heading, or before a row.
+QString noteUnderHeading(const QString &heading);
+QString noteBefore(const QString &python);
+// A whole number the Python window offers as a list ("8", "16", ...); empty: a number box.
+QStringList numberList(const QString &python);
 // Every control of the Python window, in its order, and its buttons.
 std::span<const LayoutRow> pythonLayout();
 std::span<const LayoutButton> pythonButtons();

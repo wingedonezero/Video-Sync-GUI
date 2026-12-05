@@ -649,6 +649,7 @@ struct EventFontLibrary {
     std::string folder;
     bool there = false;
     subtitles::LibraryPlan plan;
+    std::string ocr_font; // ocr.font_name: the font the OCR's tracks name
     bool applied = false; // the fonts were moved to their places
     int moved = 0, removed = 0;
 };

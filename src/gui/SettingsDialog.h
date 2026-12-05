@@ -15,6 +15,8 @@
 
 #include "EngineHost.h"
 
+class QComboBox;
+class QFormLayout;
 class QLabel;
 class QPushButton;
 class QTabWidget;
@@ -33,6 +35,10 @@ class SettingsDialog : public QDialog {
     void stored(const QString &name, const QString &value);
     void setBusy(bool busy);
     void showProblem(const QString &text);
+    // The fonts of the fonts folder (the engine's answer): what "Default Font" offers.
+    void setFonts(const vsg::EventFonts &fonts);
+    // The app's models (the engine's answer): what "Separation Model" offers.
+    void setModels(const vsg::EventModels &models);
 
     // As if Save were pressed: nothing changed closes the window, else saveRequested().
     void save();
@@ -60,6 +66,9 @@ class SettingsDialog : public QDialog {
         double step = 0;
         int decimals = 0;
         QString suffix;
+        QString pythonTip = {};      // the Python window's tip of the row
+        QFormLayout *form = nullptr; // the box the row is in, and what of it is in the form: to show and hide it
+        QWidget *field = nullptr;
     };
     // A button of the Python window that opens another window: shown where it is there, not built yet.
     struct Button {
@@ -70,11 +79,16 @@ class SettingsDialog : public QDialog {
     QString valueOf(const Row &row) const;
 
     QList<Row> rows_;
+    void applyLinks(); // rows shown, hidden and greyed by what other rows are set to, as in the Python window
+    QComboBox *modelCombo_ = nullptr; // "Separation Model": the separation models of the app's list
+    QComboBox *fontCombo_ = nullptr;  // "Default Font": the fonts folder's fonts, each drawn in itself
+    QLabel *sizeLine_ = nullptr;      // under "Font Size Ratio": what the ratio makes of three picture heights
     QTabWidget *tabs_ = nullptr;
     QLabel *footer_ = nullptr;
     QLabel *problem_ = nullptr;
     QPushButton *save_ = nullptr;
     QStringList titles_, summaries_; // one per tab
+    QStringList notes_;              // the grey lines that say what a group of rows is for, in their order
     bool busy_ = false;
 };
 

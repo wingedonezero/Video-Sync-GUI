@@ -82,6 +82,36 @@ std::span<const LayoutButton> pythonButtons() {
     return kButtons;
 }
 
+QString noteUnderHeading(const QString &heading) {
+    static const std::pair<const char *, const char *> notes[] = {
+        {"Detection Settings", "How timing clusters are detected from dense correlation data"},
+        {"Quality Validation", "Which detected timing clusters are considered valid"},
+        {"Boundary Refinement", "How splice points are placed at each transition zone"},
+        {"Quality Assurance", "Post-correction verification via fresh dense correlation"},
+    };
+    for (const auto &[name, note] : notes)
+        if (heading == QLatin1String(name)) return QString::fromUtf8(note);
+    return {};
+}
+
+QString noteBefore(const QString &python) {
+    static const std::pair<const char *, const char *> notes[] = {
+        {"stepping_min_cluster_percentage", "Custom Quality Thresholds (for 'custom' mode):"},
+        {"stepping_transient_detection_enabled", "Transient Detection (click prevention):"},
+        {"stepping_snap_to_video_frames", "Video Keyframe Snapping (optional):"},
+        {"stepping_frame_refinement_enabled", "Frame-Precision Refinement (optional):"},
+    };
+    for (const auto &[name, note] : notes)
+        if (python == QLatin1String(name)) return QString::fromUtf8(note);
+    return {};
+}
+
+QStringList numberList(const QString &python) {
+    if (python == QLatin1String("video_verified_hash_size"))
+        return {QStringLiteral("8"), QStringLiteral("16"), QStringLiteral("32"), QStringLiteral("64")};
+    return {};
+}
+
 bool leftOut(const QString &python) {
     for (const char *name : kLeftOut)
         if (python == QLatin1String(name)) return true;

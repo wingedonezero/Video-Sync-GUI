@@ -215,6 +215,10 @@ class MainWindow : public QMainWindow {
     QString modelListFile_;            // a test's own model list, in place of the app's
     void openModels(QWidget *parent);
     void openFonts(QWidget *parent);
+    void listFontsForSettings();          // the fonts folder listed for the settings window's "Default Font"
+    bool fontsForSettings_ = false;       // the list asked for is the settings window's, not the style editor's
+    bool fontsChanged_ = false;           // the fonts window moved or added fonts
+    bool ocrFontAsked_ = false;           // a "set" under way is the fonts window's "Use as OCR Font"
     DictLink *dictLink_ = nullptr;        // the OCR dictionary editor, between its window and the engine
     bool romajiBuilding_ = false;         // a build of the romaji list is running: its progress goes to the editor too
     TrackNamesLink *namesLink_ = nullptr; // the saved track names, between the windows that show them and the engine

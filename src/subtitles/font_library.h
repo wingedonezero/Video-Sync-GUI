@@ -43,6 +43,7 @@ struct LibraryFont {
     std::string sha256; // of its bytes; empty: the file could not be read
     int64_t bytes = 0;
     FontDetails details;
+    std::string libass_name; // the name a style names the font by (FontNames::libass_name); the caller's
 };
 
 struct LibraryEntry {

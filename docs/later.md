@@ -48,6 +48,10 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
   - The settings window's fonts button is the Python window's "Scan", in the
     OCR tab; the Tools menu has the window too. A place beside "Fonts
     Directory" may be the better one.
+  - The lists and the sample are drawn by Qt, so they show a font's shapes,
+    not a subtitle line as libass lays it out. A file that is no font is
+    still offered in "Default Font" under its file name, as in the style
+    editor's list.
   - Not tried on real jobs yet: the first real batch with attachments will
     show what a job keeps.
 - **One settings button**: "Remove Invalid Config Entries".
@@ -114,6 +118,20 @@ references, so each needs those made again):**
   the checkout's path and the tests put their own in; the data files get
   the same by a script (no Python job run again); the plan's line loses
   its path; then the tests of those files are run (some need the GPU).
+
+- **The settings window against the Python window, what is left** (gone
+  over 2026-12-05; the tips, the two lists, the grey lines and the rows
+  that follow other rows were put back then):
+  - Some lists show the setting's stored word where the Python window
+    shows a fuller name ("none" for "None (Use Original Audio)", the
+    backends' ids).
+  - "Separation Model" lists the app's own separation models (one), not
+    every model file a user puts into the folder.
+  - Every setting's tip was written again as one text (what the option
+    does, its choices, what to leave it at), from the Python window's tip
+    and the app's own help. Written in one go and not yet read by the
+    maintainer: a tip that is unclear or wrong is to be said and put right
+    in `src/base/settings.cpp` (the same text is the comment in vsg.toml).
 
 ## 3. To look at when it shows on a real file
 

@@ -7,6 +7,7 @@
 #include <system_error>
 
 #include "engine/engine.h"
+#include "ocr/track.h"
 #include "subtitles/font_library.h"
 
 namespace vsg {
@@ -33,6 +34,7 @@ std::vector<subtitles::LibraryFont> library_fonts(const std::string &from, std::
         subtitles::LibraryFont font;
         font.path = path;
         font.details = subtitles::read_font_details(path);
+        font.libass_name = subtitles::read_font_names(path).libass_name();
         font.sha256 = sum_of(path);
         const uintmax_t size = fs::file_size(path, ec);
         font.bytes = ec ? 0 : static_cast<int64_t>(size);
@@ -43,10 +45,15 @@ std::vector<subtitles::LibraryFont> library_fonts(const std::string &from, std::
 
 } // namespace
 
+int64_t Engine::ocr_font_size(int64_t picture_height, double ratio_percent) {
+    return ocr::font_size_for(picture_height, ratio_percent);
+}
+
 Status Engine::fonts_tidy(const std::string &folder, bool apply, bool remove_duplicates) {
     begin();
     EventFontLibrary out;
     out.folder = folder.empty() ? where().fonts : folder;
+    out.ocr_font = settings_.get_text("ocr.font_name");
     std::error_code ec;
     out.there = fs::is_directory(out.folder, ec);
     if (!out.there) {

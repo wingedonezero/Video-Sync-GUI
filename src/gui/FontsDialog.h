@@ -20,6 +20,7 @@
 #include "engine/events.h"
 
 class QLabel;
+class QLineEdit;
 class QPushButton;
 class QTreeWidget;
 
@@ -35,6 +36,8 @@ class FontsLink : public QObject {
     // "look", "tidy" (the fonts moved to their places), "remove" (a tidy that also removes the files there
     // twice), "add" (the files and folders to add fonts from)
     void asked(const QString &action, const QStringList &from);
+    // "Use as OCR Font": the font, by the name a style names it by, to be the setting ocr.font_name
+    void ocrFontAsked(const QString &name);
     void arrived(const vsg::EventFontLibrary &library);
     void added(const vsg::EventFontsAdded &added);
     // how the command ended: "ok", "failed"; the errors it logged
@@ -60,6 +63,7 @@ class FontsDialog : public QDialog {
     void ended(const QString &status, const QStringList &errors);
     void removeTwice(bool sure);
     void setWorking(bool working);
+    void showSample();
 
     FontsLink *link_;
     vsg::EventFontLibrary library_;
@@ -67,7 +71,9 @@ class FontsDialog : public QDialog {
     QString said_;        // what the last tidy or add did
     QJsonArray messages_; // every message box since the window opened: [kind, title, text]
 
-    QLabel *folder_ = nullptr, *summary_ = nullptr, *doing_ = nullptr;
+    QLabel *folder_ = nullptr, *summary_ = nullptr, *doing_ = nullptr, *ocrFont_ = nullptr, *sample_ = nullptr;
+    QLineEdit *sampleText_ = nullptr;
+    QPushButton *useForOcr_ = nullptr;
     QTreeWidget *tree_ = nullptr;
     QPushButton *tidy_ = nullptr, *remove_ = nullptr, *addFiles_ = nullptr, *addFolder_ = nullptr, *rescan_ = nullptr;
 

@@ -231,7 +231,12 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
     connect(modelsLink_, &ModelsLink::stopAsked, this, [this] { host_->cancel(); });
     fontsLink_ = new FontsLink(this);
     connect(fontsLink_, &FontsLink::asked, this, [this](const QString &action, const QStringList &from) {
+        if (action != QLatin1String("look")) fontsChanged_ = true;
         ask([host = host_, action, from] { host->runFontsLibrary(action, from); });
+    });
+    connect(fontsLink_, &FontsLink::ocrFontAsked, this, [this](const QString &name) {
+        ocrFontAsked_ = true;
+        ask([host = host_, name] { host->runSet({{QStringLiteral("ocr.font_name"), name}}); });
     });
     dictLink_ = new DictLink(this);
     connect(dictLink_, &DictLink::asked, this,
@@ -467,7 +472,9 @@ void MainWindow::onEvent(const vsg::Event &event) {
         // (the line in the log, below)
     }
     if (const auto *fonts = std::get_if<vsg::EventFonts>(&event)) {
-        Q_EMIT previewLink_->fontsArrived(*fonts); // the editor's Fonts panel lists them
+        if (settingsDialog_) settingsDialog_->setFonts(*fonts); // "Default Font" offers them
+        // (asked for by the settings window alone: the style editor's panel, if one is open, is left as it is)
+        if (!std::exchange(fontsForSettings_, false)) Q_EMIT previewLink_->fontsArrived(*fonts);
         return;
     }
     if (const auto *colors = std::get_if<vsg::EventFavoriteColors>(&event)) {
@@ -493,6 +500,8 @@ void MainWindow::onEvent(const vsg::Event &event) {
         Q_EMIT fontsLink_->added(*added);
         return;
     }
+    if (const auto *models = std::get_if<vsg::EventModels>(&event); models && settingsDialog_)
+        settingsDialog_->setModels(*models); // "Separation Model" offers the app's
     if (const auto *models = std::get_if<vsg::EventModels>(&event)) {
         Q_EMIT modelsLink_->arrived(*models); // the models window shows them (the fetch's own lines are in the log)
         return;
@@ -563,15 +572,26 @@ void MainWindow::onEvent(const vsg::Event &event) {
         if (pending_ > 0) --pending_;
         if (result->command == "jobs") jobsDone(result->status);
         if (result->command == "settings" && gatheringSettings_) settingsListed(result->status);
-        if (result->command == "set") settingsStored(result->status);
+        if (result->command == "set") {
+            if (std::exchange(ocrFontAsked_,
+                              false)) // the fonts window's "Use as OCR Font": not the settings window's Save
+                Q_EMIT fontsLink_->ended(
+                    result->status == vsg::Status::Ok ? QStringLiteral("ok") : QStringLiteral("failed"), errors_);
+            else
+                settingsStored(result->status);
+        }
         if (result->command == "external-subtitles" && setupDialog_)
             setupDialog_->addExternal(std::exchange(externalFound_, {}), std::exchange(externalAsked_, 0));
         if (result->command == "setup") setupArrived(result->status);
         if (result->command == "setup-save") setupSaved(result->status);
         const QString lastError = errors_.isEmpty() ? QString() : errors_.last();
-        if (result->command == "fonts-library")
+        if (result->command == "fonts-library") {
             Q_EMIT fontsLink_->ended(
                 result->status == vsg::Status::Ok ? QStringLiteral("ok") : QStringLiteral("failed"), errors_);
+            // the folder may hold other fonts now: the settings window's list is filled again
+            if (settingsDialog_ && fontsChanged_) listFontsForSettings();
+            fontsChanged_ = false;
+        }
         if (result->command == "models") {
             modelsWorking_ = false;
             Q_EMIT modelsLink_->ended(result->status == vsg::Status::Ok          ? QStringLiteral("ok")
@@ -875,6 +895,15 @@ void MainWindow::settingsListed(vsg::Status status) {
         ask([host = host_, changes] { host->runSet(changes); });
     });
     settingsDialog_->open();
+    listFontsForSettings();
+    // (the models, for "Separation Model": listed as the models window lists them)
+    ask([host = host_, list = modelListFile_] { host->runModels(QStringLiteral("list"), {}, list); });
+}
+
+void MainWindow::listFontsForSettings() {
+    fontsForSettings_ = true;
+    askPreview(
+        [host = host_] { host->runFonts(); }); // (counted as the style editor's own questions are: its result is)
 }
 
 void MainWindow::settingsStored(vsg::Status status) {

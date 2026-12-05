@@ -77,7 +77,9 @@ def test_the_window_shows_the_engines_answer(setup):
     other = next(f for f in opened["families"] if f["family"] == "Not part of the library")["rows"]
     assert [(r[0], r[1]) for r in other] == [("roboto/Roboto-Regular.ttf", "there twice"), ("roboto/copy of Roboto-Regular.ttf", "there twice"),
                                              ("cut.otf", "not read"), ("garbage.ttf", "not read"), ("web.woff", "not read")]
-    assert opened["buttons"] == {"tidy": True, "remove_duplicates": True, "add": True, "rescan": True}
+    assert opened["buttons"] == {"tidy": True, "remove_duplicates": True, "add": True, "rescan": True, "use_for_ocr": False}
+    assert opened["picked"] == "" and opened["sample"] == {"text": "Pick a font to see it.", "family": opened["sample"]["family"], "shown": False}
+    assert opened["ocr_font"] == "OCR font: (none)"
     assert (setup.work / "fonts.png").stat().st_size > 10_000
 
 
@@ -126,3 +128,52 @@ def test_fonts_are_added_from_files_and_a_folder(setup, tmp_path):
     assert second["doing"] == "Added 51 font(s), 6 of them another version of one that was there. Left out: 3 already there, 2 in a version that was there, 3 not a font that can be read."
     assert [name for family, name in rows_of(second) if family == "Arial"] == ["Arial-BoldMT (v7.00).ttf", "Arial-BoldMT (v6.89).ttf", "Arial-BoldMT (v2.82).ttf"]
     assert second["buttons"]["tidy"] is False
+
+
+def test_a_picked_font_is_shown_in_itself_and_can_be_made_the_ocr_font(setup):
+    picked, typed, used = setup.window([{"do": "fonts-select", "place": "Arial/Arial-BoldMT (v7.00).ttf"}, dict(STATE),
+                                        {"do": "fonts-sample", "text": "Signs & Songs 123"}, dict(STATE),
+                                        {"do": "fonts-use-for-ocr"}, dict(STATE)])
+    assert picked["picked"] == "Arial/Arial-BoldMT (v7.00).ttf" and picked["buttons"]["use_for_ocr"] is True
+    # drawn in the font of the picked file (Qt knows it by its family), with the sample text
+    assert picked["sample"] == {"text": "The quick brown fox jumps over the lazy dog. 0123456789 ?!…", "family": "Arial", "shown": True}
+    assert typed["sample"] == {"text": "Signs & Songs 123", "family": "Arial", "shown": True}
+    # the setting is the name a style names the font by, stored by the engine
+    assert used["ocr_font"] == "OCR font: Arial Bold" and used["doing"] == "The OCR font is now Arial Bold."
+    assert used["picked"] == "Arial/Arial-BoldMT (v7.00).ttf" and used["messages"] == []
+    values = {s["name"]: s["value"] for s in vsg(setup.work / "vsg.toml", "settings").of("setting")}
+    assert values["ocr.font_name"] == "Arial Bold"
+
+
+def test_the_settings_window_offers_the_fonts_and_follows_the_fonts_window(setup):
+    """The settings window's "Default Font" is a list of the folder's fonts, and a font made the OCR font in the
+    fonts window opened from it is the list's pick at once."""
+    work = setup.work / "settings"
+    work.mkdir(parents=True)
+    steps = [{"do": "press", "button": "settings"}, {"do": "settings-tab", "title": "OCR"}, {"do": "state", "file": str(work / "before.json")},
+             {"do": "press", "button": "manage-fonts"}, {"do": "fonts-select", "place": "Solo/Solo-Regular.ttf"}, {"do": "fonts-use-for-ocr"},
+             {"do": "fonts-close"}, {"do": "state", "file": str(work / "after.json")},
+             {"do": "set-value", "name": "ocr.font_size_ratio", "value": "7.5"}, {"do": "state", "file": str(work / "sized.json")},
+             {"do": "set-value", "name": "ocr.font_name", "value": "Arial Bold"}, {"do": "save-settings"},
+             {"do": "state", "file": str(work / "saved.json")}]
+    (work / "steps.json").write_text(json.dumps(steps), encoding="utf-8")
+    done = subprocess.run([str(VSG_GUI), "--config", str(setup.work / "vsg.toml"), "--set", f"fonts.directory={setup.fonts}", "--test-script", str(work / "steps.json")],
+                          capture_output=True, text=True, timeout=300, env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+    assert done.returncode == 0, done.stderr[-3000:]
+
+    def rows(name: str) -> dict:
+        state = json.loads((work / name).read_text(encoding="utf-8"))["settings"]
+        return {r["native"]: r for t in state["tabs"] for r in t["rows"] if r["native"]}
+
+    font = rows("before.json")["ocr.font_name"]
+    assert font["value"] == "" and font["shown"] == "(none)" and font["offered"][0] == "(none)"
+    # every font once by the name a style names it by: the three Arial Bold files are one entry
+    assert font["offered"].count("Arial Bold") == 1 and "Solo Regular" in font["offered"] and len(font["offered"]) == len(set(font["offered"]))
+    assert "Arial" in font["drawn_in"] and "Solo" in font["drawn_in"]  # drawn in the fonts themselves
+    size = rows("before.json")["ocr.font_size_ratio"]
+    assert size["line_below"] == "480p: 28  |  720p: 42  |  1080p: 63"
+    after = rows("after.json")["ocr.font_name"]
+    assert after["value"] == "Solo Regular" and after["shown"] == "Solo Regular"
+    assert rows("sized.json")["ocr.font_size_ratio"]["line_below"] == "480p: 36  |  720p: 54  |  1080p: 81"
+    values = {s["name"]: s["value"] for s in vsg(setup.work / "vsg.toml", "settings").of("setting")}
+    assert values["ocr.font_name"] == "Arial Bold" and float(values["ocr.font_size_ratio"]) == 7.5
