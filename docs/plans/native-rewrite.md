@@ -16,7 +16,9 @@ Started 2026-11-13.
 ### Where it stands now (2026-12-05), in one list
 
 **The kept-as-is items gone over with the maintainer (2026-12-05, in
-rounds of five; the rest to follow):**
+rounds of five): the 26 that touch timing, the output or a job's fate.
+The other items of the list (small oddities of files, logs and
+windows) have not been gone over one by one.**
 
 | Item | What | His word |
 |---|---|---|
@@ -39,6 +41,12 @@ rounds of five; the rest to follow):**
 | 178 | The image track kept beside its OCR'd text is moved by mkvmerge | **Fixed** ("Fixed here") |
 | 179 | An image row is passed through in plain time-based sync | Leave: he uses video-verified sync for everything |
 | 182 | The audit calls some untouched tracks transcoded | Leave until one is met; then that codec is checked and added |
+| 180 | Another source's chapters under a global shift | Left as it is (2026-12-04): positive-only mode |
+| 183 | The audit compares the video's display shape as text | Wait: not met on his files (mostly from discs); to be looked at when it shows |
+| 189 | The audio sync check misjudges Vorbis and ALAC | Leave: he does not use them (disc audio and current web kinds) |
+| 204 | A stepped source's subtitles alone and no edit list: the job fails | Leave: with the subtitles' move, to be worked on later |
+| 206 | A stepped source's moved subtitles lose the source's delay | Off unless set on; to be worked on later with the rest of the subtitles' move |
+| 207 | Stepping in the job: the order's small things | Leave: for when stepping is gone over again |
 
 **Built, and the same as the Python app on committed reference data**
 (the Done table has each part; "Ported and matched" the counts):
