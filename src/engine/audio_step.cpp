@@ -768,7 +768,9 @@ Engine::StepEnd Engine::audio_step(JobRun &run) {
             if (item.track.codec_id != "A_FLAC")
                 errors.push_back(
                     std::format("{}: converted but codec_id is '{}', expected 'A_FLAC'", label, item.track.codec_id));
-        } else if (item.convert_to_flac) {
+        } else if (item.convert_to_flac && !item.is_corrected) {
+            // (a track put right by stepping correction is a FLAC and answers the tick. The Python check does
+            // not count it and ends the job: fixed here, the plan.)
             const auto listed = [&](const std::vector<std::string> &entries) {
                 return std::any_of(entries.begin(), entries.end(),
                                    [&](const std::string &entry) { return entry.starts_with(label + ":"); });

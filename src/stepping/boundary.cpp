@@ -118,8 +118,10 @@ double snap_to_zero_crossing(std::span<const int32_t> pcm, int64_t sample_rate, 
     const int64_t hi = std::min<int64_t>(static_cast<int64_t>(pcm.size()) - 1, target_sample + radius_samples);
     if (hi <= lo) return target_s;
 
-    // where two neighbouring samples differ in sign (below 0, 0, above 0): the one of them nearest the target,
-    // the earlier of two as near
+    // Where two neighbouring samples differ in sign (below 0, 0, above 0) the crossing lies between them, and
+    // the cut there is the second of the two: the nearest such cut to the target, the earlier of two as near.
+    // (The Python app gives the first of the two, which leaves that sample on the far side of the cut: a cut
+    // at a silence's first sample was moved one sample back into the sound. Fixed here; the plan.)
     const auto sign = [&](int64_t at) {
         const int32_t v = pcm[static_cast<size_t>(at)];
         return v > 0 ? 1 : v < 0 ? -1 : 0;
@@ -127,7 +129,8 @@ double snap_to_zero_crossing(std::span<const int32_t> pcm, int64_t sample_rate, 
     std::optional<int64_t> nearest;
     for (int64_t at = lo; at < hi; ++at) {
         if (sign(at) == sign(at + 1)) continue;
-        if (!nearest || std::llabs(at - target_sample) < std::llabs(*nearest - target_sample)) nearest = at;
+        const int64_t cut = at + 1;
+        if (!nearest || std::llabs(cut - target_sample) < std::llabs(*nearest - target_sample)) nearest = cut;
     }
     return nearest ? static_cast<double>(*nearest) / rate : target_s;
 }

@@ -18,6 +18,10 @@ audio track is other noise with the same silences, as AC-3.
                    then 400 ms later (the second one longer). Its pictures twelve frames later all through: only the
                    sound was edited. It has chapter marks of its own
   step2_plain.mkv  no steps: the programme 250 ms later all through
+  step1_h264.mkv, step2_h264.mkv  step1.mkv and step2.mkv's first track with H.264 pictures, the kind scene detection
+                   reads: the picture changes altogether at 14 s (the stepped file's at 14.25 s, inside its silence).
+                   The pictures are committed files (tests/data/stepping_video/job_film*.mkv, made once with the
+                   system's ffmpeg and libx264: the app's own ffmpeg has no H.264 encoder)
   step2_other_end.mkv  step2.mkv's first track, but from 30 s on another recording altogether: a correction of it
                    cannot match Source 1 there
   step2_filled.mkv the two parts again, but where Source 1 is silent this source has a second of quiet sound of its
@@ -34,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import analyze_media  # noqa: E402
 import gpu_signals  # noqa: E402
 
+H264 = Path(__file__).resolve().parent.parent / "data" / "stepping_video"
 RATE = analyze_media.RATE
 SECONDS = analyze_media.SECONDS
 N = SECONDS * RATE
@@ -163,6 +168,9 @@ def build(folder: Path, ffmpeg: Path, mkvmerge: str = "mkvmerge") -> None:
     run(mkvmerge, "-q", "-o", folder / "step2_three.mkv", "--chapters", parts / "chapters.txt", parts / "film_12_later.avi", "--language", "0:jpn", parts / "one_three_parts.wav",
         "--language", "0:eng", parts / "lines.ass")
     run(mkvmerge, "-q", "-o", folder / "step2_plain.mkv", parts / "film_6_later.avi", "--language", "0:jpn", parts / "one_later.wav",
+        "--language", "0:eng", parts / "lines.ass")
+    run(mkvmerge, "-q", "-o", folder / "step1_h264.mkv", "--chapters", parts / "chapters.txt", H264 / "job_film.mkv", "--language", "0:jpn", parts / "one.wav")
+    run(mkvmerge, "-q", "-o", folder / "step2_h264.mkv", H264 / "job_film_stepped.mkv", "--language", "0:jpn", parts / "one_two_parts.wav",
         "--language", "0:eng", parts / "lines.ass")
     for name, sound in (("step2_other_end.mkv", "one_other_end"), ("step2_filled.mkv", "one_filled")):
         run(mkvmerge, "-q", "-o", folder / name, parts / "film_stepped.avi", "--language", "0:jpn", parts / f"{sound}.wav", "--language", "0:eng",

@@ -41,11 +41,16 @@ CASES = [
      [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}]),
     ("sound where Source 1 is silent: corrected, with a note", [S1, "step2_filled.mkv"], EARLIER,
      [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}]),
-    ("stepping correction switched off", [S1, STEPPED], stepped.FINE, [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 3]}]),
+    ("stepping correction switched off", [S1, STEPPED], {**ON, "stepping_enabled": False}, [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 3]}]),
+    ("the pictures are H.264: a scene change inside the silence", ["step1_h264.mkv", "step2_h264.mkv"], EARLIER,
+     [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}]),
+    ("a stepped track asked to be FLAC", [S1, STEPPED], EARLIER,
+     [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}, {"options": [2, {"convert_to_flac": True}]}]),
 ]
 
 
 def main() -> None:
+    stepped.fixed_here.apply()
     model = stepped.speech_model()
     silero.ensure_silero_model = lambda log=None: model
     driver = stepped.Driver()

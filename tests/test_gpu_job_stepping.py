@@ -36,16 +36,18 @@ import stepping_job_media  # noqa: E402
 REFERENCE = json.loads((ROOT / "tests" / "data" / "job_stepping.json").read_text(encoding="utf-8"))
 CASES = REFERENCE["cases"]
 NOT_BUILT = 567
-# The jobs whose corrected track is held against the programme itself: the track's file, how much of the
-# programme's end the made source lacks (the delay of its last part, in ms), and the samples that are not the
-# programme's, each with where the programme's sample went (None: it is gone).
-#
-# Those samples are one rule of the Python app, kept as it is (the plan, "Python behaviour kept"): a cut put at a
-# silence's start is moved to the nearest zero crossing, which is one sample before the silence's first sample. The
-# last sample of sound before the silence (48000 * 13.5 - 1 = 647999 of the programme, and 1223999 before the second
-# silence) is then cut away with a removal, or left on the far side of an inserted silence (250 ms on: 659999).
-# Where the pictures, a keyframe or a missing silence put the cut elsewhere, the track is the programme to the sample.
-LAST_BEFORE_SILENCE = (647999, 1223999)
+# The jobs whose corrected track is held against the programme itself: the track's file, and how much of the
+# programme's end the made source lacks (the delay of its last part, in ms). The track must be the programme sample
+# for sample. (It was not, by one sample, where a cut was put at a silence's start: the zero-crossing snap of the
+# Python app moved it one sample back into the sound. Fixed here: the plan, "Fixed here".)
+TRUTH = {"a stepped source's sound and subtitles, negative delays allowed": ("corrected_Source_2_track_step2_1.flac", 500),
+         "no silence where the delay changes": ("corrected_Source_2_track_step2_1.flac", 500),
+         "the keyframe snap on, the cut on a keyframe already": ("corrected_Source_2_track_step2_1.flac", 500),
+         "the other looks switched off": ("corrected_Source_2_track_step2_1.flac", 500),
+         "three parts, only the sound edited": ("corrected_Source_2_track_step2_three_1.flac", 400),
+         "a stepped track asked to be FLAC": ("corrected_Source_2_track_step2_1.flac", 500),
+         "the pictures are H.264: a scene change inside the silence": ("corrected_Source_2_track_step2_h264_1.flac", 500),
+         "the pictures are H.264, frame refinement off: the cut stays at the scene change": ("corrected_Source_2_track_step2_h264_1.flac", 500)}
 # A moved subtitle track held against where its lines belong: the track's file, the source's delay (its first part's),
 # and lines with the start each is written with.
 #
@@ -58,11 +60,6 @@ LINES_AS_WRITTEN = {
     "a stepped source's sound and subtitles, negative delays allowed": ("Source_2_track_step2_3.ass", -250,
                                                                         {"In the first part": "0:00:05.00", "In the second part": "0:00:19.75"}),
 }
-TRUTH = {"a stepped source's sound and subtitles, negative delays allowed": ("corrected_Source_2_track_step2_1.flac", 500, {}),
-         "no silence where the delay changes": ("corrected_Source_2_track_step2_1.flac", 500, {}),
-         "a cut moved to a keyframe of Source 1": ("corrected_Source_2_track_step2_1.flac", 500, {}),
-         "the other looks switched off": ("corrected_Source_2_track_step2_1.flac", 500, {647999: None}),
-         "three parts, only the sound edited": ("corrected_Source_2_track_step2_three_1.flac", 400, {647999: 659999, 1223999: None})}
 
 
 def asks_the_model(case: dict) -> bool:
@@ -94,7 +91,7 @@ def app(tmp_path_factory) -> Path | None:
 
 
 def test_the_reference_is_whole():
-    assert len(CASES) == 28 and REFERENCE["stop_before"] == "AttachmentsStep" and all(c["stop_before"] == REFERENCE["stop_before"] for c in CASES)
+    assert len(CASES) == 30 and REFERENCE["stop_before"] == "AttachmentsStep" and all(c["stop_before"] == REFERENCE["stop_before"] for c in CASES)
     by_name = {c["name"]: c for c in CASES}
     # ---- the analysis: a source's sound in the output (two parts, three parts), its subtitles alone, nothing of
     # it, the switch off, parts the usual limits turn down, a source without steps
@@ -116,9 +113,10 @@ def test_the_reference_is_whole():
     left = {name: (c["stepping"]["edls"], c["stepping"]["corrected"], [i["issue_type"] for i in c["stepping"]["issues"]]) for name, c in by_name.items() if not c["error"]}
     two_parts = [{"start_s": 0.0, "end_s": 0.0, "delay_ms": -250, "delay_raw": -250.0}, {"start_s": 14.5, "end_s": 14.5, "delay_ms": -500, "delay_raw": -500.0}]
     assert left["a stepped source's sound and subtitles"] == ({"Source 2": two_parts}, ["Source 2"], [])
-    # (a place at a silence's start is one sample before the silence's first sample: see TRUTH)
-    assert [(s["start_s"], s["delay_ms"]) for s in left["three parts, only the sound edited"][0]["Source 2"]] == [
-        (0.0, -500), ((14 * 48000 - 1) / 48000, -250), ((25.75 * 48000 - 1) / 48000, -400)]
+    # (a place at a silence's start is the silence's first sample)
+    assert [(s["start_s"], s["delay_ms"]) for s in left["three parts, only the sound edited"][0]["Source 2"]] == [(0.0, -500), (14.0, -250), (25.75, -400)]
+    # H.264 pictures: the scene change inside the silence is where the cut goes
+    assert [(s["start_s"], s["delay_ms"]) for s in left["the pictures are H.264: a scene change inside the silence"][0]["Source 2"]] == [(0.0, -250), (14.25, -500)]
     assert left["a stepped source's subtitles alone"] == ({"Source 2": two_parts}, [], [])  # (an edit list for the subtitles, no sound to correct)
     for name in ("a stepped source nothing is taken from", "stepping correction switched off", "parts too short for the usual limits", "a source without steps"):
         assert left[name] == ({}, [], []), name
@@ -133,7 +131,8 @@ def test_the_reference_is_whole():
                  "[Stepping Disabled] Stepping correction is disabled - timing may be inconsistent", "[Stepping Rejected] 1/2 clusters failed validation in 'full' mode.",
                  "[SteppingCorrection] 3 chapter markers found", "[SteppingCorrection] Analysis track Source 2_1 not in layout — extracting internally...",
                  "[Scene Detect] Source 2 is MPEG-2 or interlaced — skipping video layer (audio-only mode)", "[Edit] Position: 13.750s src2 | TRIM 250.0ms (at silence zone start)",
-                 "[Edit] ⚠ No silence — fallback midpoint: 14.500s src2", "[Snap] Video keyframe: 13.500s → 13.500s", "VAD= clear  → TRUE SILENCE", "→ CROSSFADE",
+                 "[Edit] ⚠ No silence — fallback midpoint: 14.500s src2", "[Video] HARD_CUT: 14.250s (diff=0.488, mean=125)", "[Overlap] Video + Audio: 14.250s - 14.990s (740ms)",
+                 "[Edit] Position: 14.250s src2 | TRIM 250.0ms (at video+audio overlap)", "[Snap] Zero-crossing: already aligned (zone avg -96dB)", "VAD= clear  → TRUE SILENCE", "→ CROSSFADE",
                  "[Multi-track ⚠ RESIDUAL] eng_AC-3 at ", "[⚠ QUALITY] Silence zone too small for correction — 140ms silence vs 250ms correction",
                  "[FrameRefine] T1 → refined splice src2_time: 13.750s → 14.500s (drift +750.0 ms, first-AFTER frame 348)",
                  "[FrameRefine] T2 @ src2_t=25.750s — BEFORE +-12f (score 1.000), AFTER +-12f (score 1.000), jump +0f (audio -4f)",
@@ -144,16 +143,16 @@ def test_the_reference_is_whole():
                  "[SUCCESS] Stepping correction applied for Commentary", "(preserved original) (A_AC3) -> passthrough: kept in its codec (original kept beside the corrected track)",
                  "  end:    trimmed 456048 samples (9501.000 ms) at the video end"):
         assert any(part in line for line in said), part
-    assert sum(1 for c in CASES if "stepping_data/Source_2_1.json" in c["files_left"]) == 23
+    assert sum(1 for c in CASES if "stepping_data/Source_2_1.json" in c["files_left"]) == 25
     # ---- the audio step: corrected tracks, the originals kept beside them, a source left with its one delay
     results = [r for c in CASES for r in c.get("audio", {}).get("results", [])]
-    assert sum(r["route"] == "corrected" and r["ok"] for r in results) == 24 and sum(r["preserved_original"] for r in results) == 24
+    assert sum(r["route"] == "corrected" and r["ok"] for r in results) == 28 and sum(r["preserved_original"] for r in results) == 28
     items = [item for c in CASES for item in c.get("items", [])]
-    assert sum(item["codec_id"] == "FLAC" and item["delay_baked"] for item in items) == 24 and sum(item["is_preserved"] for item in items) == 24
-    # ---- the subtitle step: a stepped source's text tracks moved part by part and then not synced (22 of its 31 rows);
+    assert sum(item["codec_id"] == "FLAC" and item["delay_baked"] for item in items) == 28 and sum(item["is_preserved"] for item in items) == 28
+    # ---- the subtitle step: a stepped source's text tracks moved part by part and then not synced (24 of its 33 rows);
     # left to their one delay when that is switched off, for the subtitles alone or altogether; a line across a place
     # by its start, by the part most of it is in, by its middle; and with video-verified sync on
-    assert sum(item["stepping_adjusted"] for item in items) == 22 and sum(item["type"] == "subtitles" and item["source"] == "Source 2" for item in items) == 31
+    assert sum(item["stepping_adjusted"] for item in items) == 24 and sum(item["type"] == "subtitles" and item["source"] == "Source 2" for item in items) == 33
     moved = {name: [item["stepping_adjusted"] for item in c["items"] if item["type"] == "subtitles"] for name, c in by_name.items() if not c["error"]}
     assert moved["the subtitles are left to their one delay"] == [False, False] and moved["subtitles alone, and the switch for them off"] == [False, False]
     assert moved["video-verified sync and a stepped source"] == [True, True] and moved["video-verified sync, the stepped source's subtitles left alone"] == [False]
@@ -167,10 +166,12 @@ def test_the_reference_is_whole():
     assert [(i["name"], i["codec_id"], i["is_default"], i["is_preserved"]) for i in named if i["source"] == "Source 2"] == [
         ("Corrected", "FLAC", False, False), ("Commentary (Corrected)", "FLAC", True, False), ("As on the disc", "A_PCM/INT/LIT", False, True),
         ("Commentary (As on the disc)", "A_AC3", False, True)]
-    # a stepped track asked to be FLAC: the Python job's own check ends the job (the plan, "Python behaviour kept")
-    ended = {c["name"]: c["error"] for c in CASES if c["error"]}
-    assert ended == {"a stepped track asked to be FLAC": "Audio processing validation failed:\n  - Source 2 audio track 1: flagged for FLAC conversion but neither "
-                                                         "converted nor recorded as skipped/failed"}
+    # a stepped track asked to be FLAC is the corrected FLAC, and the job goes through (the Python job's own check
+    # ended it: fixed here, the plan)
+    assert not [c["name"] for c in CASES if c["error"]]
+    asked = by_name["a stepped track asked to be FLAC"]
+    assert [(i["codec_id"], i["convert_to_flac"], i["is_preserved"]) for i in asked["items"] if i["source"] == "Source 2"] == [
+        ("FLAC", True, False), ("FLAC", False, False), ("A_PCM/INT/LIT", True, True), ("A_AC3", False, True)]
 
 
 @needs_gpu
@@ -213,7 +214,7 @@ def test_a_job_with_a_stepped_source_goes_as_the_python_job_goes(case, media, ap
     if truth:
         # Ground truth, not the Python app's word: the corrected track is the programme as Source 1 has it, sample
         # for sample, as far as the source holds it (the made source lacks the programme's last stretch).
-        track, lacking_ms, moved = truth
+        track, lacking_ms = truth
         folder = Path(next(e for e in events if e["event"] == "job_plan")["work_folder"])
         decoded = subprocess.run([str(FFMPEG), "-v", "error", "-i", str(folder / track), "-f", "s16le", "-"], capture_output=True, check=True).stdout
         samples = array("h")
@@ -222,9 +223,4 @@ def test_a_job_with_a_stepped_source_goes_as_the_python_job_goes(case, media, ap
             samples.byteswap()
         programme = stepping_job_media.programme("stepping-job-one")
         want_samples = programme[:len(programme) - stepping_job_media.ms(lacking_ms)]
-        for was, now in moved.items():
-            assert was in LAST_BEFORE_SILENCE and want_samples[was] != 0 and want_samples[was + 1] == 0
-            if now is not None:
-                want_samples[now] = want_samples[was]
-            want_samples[was] = 0
         assert len(samples) == len(want_samples) and list(samples) == want_samples

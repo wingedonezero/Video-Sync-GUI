@@ -252,10 +252,14 @@ const std::vector<SettingDef> &table() {
          false},
         {"analysis", "stepping_preserved_track_label", SettingKind::Text, "", 0, 0, {},
          "The same for the original track kept beside a corrected one.", false},
-        {"analysis", "stepping_adjust_subtitles", SettingKind::Bool, "true", 0, 0, {},
-         "Move a stepped source's subtitles part by part, as its audio was put right.", false},
-        {"analysis", "stepping_adjust_subtitles_no_audio", SettingKind::Bool, "true", 0, 0, {},
-         "Do so too when none of the source's audio is in the output (the places are then found for the subtitles alone).",
+        {"analysis", "stepping_adjust_subtitles", SettingKind::Bool, "false", 0, 0, {},
+         "Move a stepped source's text subtitles part by part, as its audio was put right. Off unless set on: the\n"
+         "move is the Python app's as it is and is not right (the source's own delay is lost; image subtitles are\n"
+         "not moved at all).",
+         false},
+        {"analysis", "stepping_adjust_subtitles_no_audio", SettingKind::Bool, "false", 0, 0, {},
+         "Do so too when none of the source's audio is in the output (the places are then found for the subtitles\n"
+         "alone). Off unless set on, for the same reason.",
          false},
         {"analysis", "stepping_boundary_mode", SettingKind::Choice, "start", 0, 0, {"start", "majority", "midpoint"},
          "A subtitle line across a place where the delay changes takes the delay of: the part its start is in, the part\n"

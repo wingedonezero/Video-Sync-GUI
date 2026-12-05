@@ -49,12 +49,15 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import fixed_here  # noqa: E402
 import gen_run_analysis as ra  # noqa: E402
 from vsg_core.correction.stepping import audio_assembly  # noqa: E402
 from vsg_core.correction.stepping import boundary_refiner as br  # noqa: E402
 from vsg_core.correction.stepping import run as stepping_run  # noqa: E402
 from vsg_core.correction.stepping.types import TransitionZone  # noqa: E402
 from vsg_core.models.settings import AppSettings  # noqa: E402
+
+fixed_here.apply()  # (the zero-crossing snap as it is fixed in the native app; also for the scripts that import this one)
 
 OUT = ROOT / "tests" / "data" / "stepping_cuts.json"
 bits = ra.bits

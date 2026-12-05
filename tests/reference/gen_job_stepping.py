@@ -26,6 +26,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fixed_here  # noqa: E402
 import gen_job  # noqa: E402  (sets the environment up, holds the GPU's memory)
 import stepping_job_media  # noqa: E402
 import torch  # noqa: E402
@@ -43,7 +44,9 @@ S1, STEPPED, THREE, PLAIN, S1_LATE = "step1.mkv", "step2.mkv", "step2_three.mkv"
 # part's shortest length the user's own (the usual limit is twenty seconds)
 FINE = {"dense_window_s": 2.0, "dense_hop_s": 0.5, "stepping_quality_mode": "custom", "stepping_min_cluster_duration_s": 5.0}
 # (the pictures of frame refinement are described in this process, as the correlation is run in it)
-ON = {"stepping_enabled": True, "stepping_frame_refinement_run_in_subprocess": False, **FINE}
+# The subtitles' move is on in the Python app unless set off, and off here unless set on: the cases say it.
+ON = {"stepping_enabled": True, "stepping_frame_refinement_run_in_subprocess": False, "stepping_adjust_subtitles": True,
+      "stepping_adjust_subtitles_no_audio": True, **FINE}
 VIDEO, OWN_SOUND = {"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}
 EARLIER = {**ON, "sync_mode": "allow_negative"}
 SOUND_AND_LINES = [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 3]}]
@@ -56,8 +59,8 @@ CASES = [
     ("three parts, only the sound edited", [S1, THREE], {**ON, "sync_mode": "allow_negative"}, [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}]),
     ("a stepped source's subtitles alone", [S1, STEPPED], ON, [VIDEO, OWN_SOUND, {"add": ["Source 2", 3]}, {"add": ["Source 2", 4]}]),
     ("a stepped source nothing is taken from", [S1, STEPPED], ON, [VIDEO, OWN_SOUND]),
-    ("stepping correction switched off", [S1, STEPPED], FINE, [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 3]}]),
-    ("parts too short for the usual limits", [S1, STEPPED], {"stepping_enabled": True, "dense_window_s": 2.0, "dense_hop_s": 0.5},
+    ("stepping correction switched off", [S1, STEPPED], {**ON, "stepping_enabled": False}, [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 3]}]),
+    ("parts too short for the usual limits", [S1, STEPPED], {**ON, "stepping_quality_mode": "normal", "stepping_min_cluster_duration_s": 20.0},
      [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 3]}]),
     ("a source without steps", [S1, PLAIN], ON, [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}]),
     # ---- the correction's own settings ----
@@ -65,9 +68,13 @@ CASES = [
     ("the other looks switched off", [S1, STEPPED],
      {**EARLIER, "stepping_scene_detection_enabled": False, "stepping_noise_recovery_enabled": False, "stepping_transient_detection_enabled": False,
       "stepping_frame_refinement_enabled": False}, SOUND_AND_LINES),
-    ("a cut moved to a keyframe of Source 1", [S1, STEPPED],
+    ("the keyframe snap on, the cut on a keyframe already", [S1, STEPPED],
      {**EARLIER, "stepping_snap_to_video_frames": True, "stepping_video_snap_max_offset_s": 1.0, "stepping_frame_refinement_enabled": False}, SOUND_AND_LINES),
     ("no silence where the delay changes", [S1, STEPPED], {**EARLIER, "stepping_silence_threshold_db": -120.0}, SOUND_AND_LINES),
+    ("the pictures are H.264: a scene change inside the silence", ["step1_h264.mkv", "step2_h264.mkv"], EARLIER,
+     [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}]),
+    ("the pictures are H.264, frame refinement off: the cut stays at the scene change", ["step1_h264.mkv", "step2_h264.mkv"],
+     {**EARLIER, "stepping_frame_refinement_enabled": False}, [VIDEO, OWN_SOUND, {"add": ["Source 2", 1]}, {"add": ["Source 2", 2]}]),
     # ---- the tracks ----
     ("names for the corrected track and the kept original", [S1, STEPPED],
      {**EARLIER, "stepping_corrected_track_label": "Corrected", "stepping_preserved_track_label": "As on the disc"},
@@ -132,6 +139,7 @@ def flags_of(ctx, temp: str) -> dict:
 
 
 def main() -> None:
+    fixed_here.apply()
     model = speech_model()
     silero.ensure_silero_model = lambda log=None: model  # (what the app's own gives when the model is there: its path, no line)
     driver = Driver()

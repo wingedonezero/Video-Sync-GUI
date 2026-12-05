@@ -55,10 +55,10 @@ def app(tmp_path_factory) -> Path | None:
 
 
 def test_the_reference_is_whole():
-    assert len(CASES) == 8 and all(c["result"]["status"] == "Merged" for c in CASES)
+    assert len(CASES) == 10 and all(c["result"]["status"] == "Merged" for c in CASES)
     by_name = {c["name"]: c for c in CASES}
     left = {name: (c["stepping"]["corrected"], c["stepping"]["edls"]) for name, c in by_name.items()}
-    assert sum(corrected == ["Source 2"] for corrected, _ in left.values()) == 5
+    assert sum(corrected == ["Source 2"] for corrected, _ in left.values()) == 7
     assert left["a stepped source's subtitles alone"] == ([], {"Source 2": 2})
     assert left["the source's end is another recording: not corrected, and said"] == ([], {})
     assert left["stepping correction switched off"] == ([], {})

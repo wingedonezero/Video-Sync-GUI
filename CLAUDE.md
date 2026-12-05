@@ -385,6 +385,9 @@ run it. Do not hand such a pattern to PCRE2 as it is: \w, \b, ignored case,
 
 When the Python app's behaviour looks wrong, port it as it is and record it
 under "Python behaviour kept as it is" in the plan; the maintainer decides.
+A rule he has fixed is recorded under "Fixed here", and a reference that
+is to hold it runs the Python app with that rule put right in place
+(`tests/reference/fixed_here.py`): the Python tree itself stays as it is.
 Tools are run with `media::run_tool`, never `run_process` directly, so every
 tool run is logged the same way.
 
