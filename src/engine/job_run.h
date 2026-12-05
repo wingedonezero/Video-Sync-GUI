@@ -51,6 +51,16 @@ struct Engine::StepOutcome {
     // a source whose delays come in steps and that the Python job marks for correction ("<source>_<track id>";
     // subs_only: none of its audio is merged). Nothing corrects it yet: the final audit says what was done.
     std::vector<audit::SteppingFlag> stepping_flags;
+    // The same sources with what the correction needs of each (the Python job's segment_flags): the track
+    // the delays were measured on, the groups that passed the checks, and the file the analysis was kept in.
+    struct SteppingPlan {
+        std::string source;
+        int64_t track_id = 0;
+        bool subs_only = false;
+        std::vector<int64_t> valid_clusters;
+        std::string data_path; // empty: it could not be written
+    };
+    std::vector<SteppingPlan> stepping_plans;
     // the track of each other source its delay was measured on (mkvmerge's track id)
     std::map<std::string, int64_t> correlation_track_ids;
 };

@@ -951,7 +951,8 @@ Status Engine::correlate_pair(const PairWork &work, std::optional<EventCorrelati
         analysis::diagnose_audio_issue(job.by_method[0], diagnosis_settings, event.ref_framerate, event.tgt_codec_id);
     log_notes(event.diagnosis.log);
     event.diagnosis.log.clear();
-    if (work.after_diagnosis) work.after_diagnosis(event.diagnosis);
+    std::optional<std::pair<Ms, double>> given_delay;
+    if (work.after_diagnosis) given_delay = work.after_diagnosis(event.diagnosis, job.by_method[0]);
 
     // One delay from the first method's windows.
     analysis::DelaySettings delay_settings;
@@ -962,8 +963,19 @@ Status Engine::correlate_pair(const PairWork &work, std::optional<EventCorrelati
     event.delay_mode = settings_.get_text(source_separated ? "analysis.delay_selection_mode_source_separated"
                                                            : "analysis.delay_selection_mode");
     event.separation = separation;
-    analysis::Selected selected = analysis::calculate_delay(job.by_method[0], delay_settings, event.delay_mode, role);
-    log_notes(selected.log);
+    analysis::Selected selected;
+    if (given_delay) {
+        analysis::DelayCalculation first_part;
+        first_part.rounded = given_delay->first;
+        first_part.raw_ms = given_delay->second;
+        first_part.selection_method = event.delay_mode;
+        first_part.total_windows = static_cast<int64_t>(job.by_method[0].size());
+        for (const analysis::WindowResult &r : job.by_method[0]) first_part.accepted_windows += r.accepted ? 1 : 0;
+        selected.delay = first_part;
+    } else {
+        selected = analysis::calculate_delay(job.by_method[0], delay_settings, event.delay_mode, role);
+        log_notes(selected.log);
+    }
 
     // How steady the delays are (group by group for a stepped track).
     if (selected.delay) {

@@ -338,6 +338,16 @@ struct EventJobFinished {
     // the sources whose delays come in steps: where correction would run, where it is switched
     // off, and where it cannot run because the pair was separated
     std::vector<std::string> stepping_sources, stepping_detected_disabled, stepping_detected_separated;
+    // what the analysis noted of a stepped source for its correction: the track its delays were measured on, the
+    // groups of delays that passed the checks, the file the analysis was kept in (in the job's work folder)
+    struct SteppingNoted {
+        std::string source;
+        int64_t track_id = 0;
+        bool subs_only = false; // none of its audio is in the output: its subtitles alone are to be moved
+        std::vector<int64_t> valid_clusters;
+        std::string data_file; // its name; empty: it could not be written
+    };
+    std::vector<SteppingNoted> stepping_noted;
     // how steady each measured source's delays were (the sources the check ran for)
     std::vector<analysis::SyncStability> sync_stability;
     // What about the job wants a look, a line each: a source whose delays come

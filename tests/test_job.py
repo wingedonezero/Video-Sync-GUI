@@ -60,7 +60,10 @@ SETTINGS = {"sync_mode": "analysis.sync_mode", "apply_dialog_norm_gain": "mux.ap
             "video_verified_run_in_subprocess": None, "ocr_font_name": "ocr.font_name", "ocr_debug_output": "ocr.debug_output",
             "verify_passthrough_frames": "mux.verify_passthrough_frames", "video_verified_frame_audit": "video_verified.frame_audit",
             "video_verified_debug_report": "video_verified.debug_report", "bitmap_timing_debug_report": "subtitle.bitmap_timing_debug_report", "snap_chapters": "chapters.snap_chapters", "snap_mode": "chapters.snap_mode", "snap_threshold_ms": "chapters.snap_threshold_ms",
-            "snap_starts_only": "chapters.snap_starts_only", "rename_chapters": "chapters.rename_chapters"}
+            "snap_starts_only": "chapters.snap_starts_only", "rename_chapters": "chapters.rename_chapters",
+            # a stepped source's jobs (tests/test_gpu_job_stepping.py)
+            "stepping_enabled": "analysis.stepping_enabled", "dense_window_s": "analysis.dense_window_s", "dense_hop_s": "analysis.dense_hop_s",
+            "stepping_quality_mode": "analysis.stepping_quality_mode", "stepping_min_cluster_duration_s": "analysis.stepping_min_cluster_duration_s"}
 OCR_FOLDER, FONTS = ROOT / "tests" / "data" / "ocr_fixups" / "rules", ROOT / "tests" / "data" / "fonts" / "find"
 NO_LAYOUT, STEP_FAILED, ROW_LEFT_OUT = 565, 566, 568
 FLAC_KEPT, CUT_KEPT, ROUTE_CAVEAT = 607, 608, 609
@@ -244,6 +247,12 @@ def test_the_reference_is_whole():
 
 @pytest.mark.parametrize("case", [gpu_if_needed(c) for c in CASES])
 def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
+    the_job_goes_as_the_python_job_goes(case, media, tmp_path)
+
+
+def the_job_goes_as_the_python_job_goes(case: dict, media: Path, tmp_path: Path, set_aside: tuple = ()) -> list[dict]:
+    """The comparison itself (also for the jobs of another reference file: tests/test_gpu_job_stepping.py). set_aside:
+    the message numbers of lines that are this app's own and not compared. Gives the run's events back."""
     sources = set_up(case, media, tmp_path)
     step = STEPS[case["stop_before"]]
     code, events = vsg(tmp_path, *answers_of(case, tmp_path), "--stop-after", step, "merge", *sources, settings=case["settings"])
@@ -254,7 +263,7 @@ def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
     want = lines_of([neutral(line, media, None) for line in case["log"]])
     if want and want[-1] == NEXT_PHASE[step]:
         want.pop()
-    got = without_ocr_notes(lines_of([neutral(e["text"], media, temp) for e in events if e["event"] == "log"]))
+    got = without_ocr_notes(lines_of([neutral(e["text"], media, temp) for e in events if e["event"] == "log" and e["code"] not in set_aside]))
     # (the job's own first and last lines, and the queue's summary around them, are the queue's and not the steps')
     first = got.index("--- Analysis Phase ---") if "--- Analysis Phase ---" in got else 0
     last = got.index("=== Job Finished ===") if "=== Job Finished ===" in got else len(got)
@@ -268,7 +277,7 @@ def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
         assert code == 1 and done["status"] == "Failed" and done["error"] == case["error"] and not plans
         # (nothing is left of a job that failed)
         assert not list((tmp_path / "temp").glob("orch_*"))
-        return
+        return events
     assert code == 0 and done["status"] == "Partial" and done["reached"] == step and len(plans) == 1
     plan = plans[0]
     assert plan["step"] == step and plan["delays"] == case["delays"]["source_delays_ms"] and plan["global_shift_ms"] == case["delays"]["global_shift_ms"]
@@ -319,6 +328,7 @@ def test_the_job_goes_as_the_python_job_goes(case, media, tmp_path):
         mine = sorted(re.sub(r"\d{8}_\d{6}", "STAMP", p.name) for p in logs.iterdir() if "_ocr_" in p.name)
         want_logs = sorted({re.sub(r"\d{8}_\d{6}", "STAMP", name) for name in case["logs_folder"] if re.search(r"_ocr_(report|debug)_\d", name)})
         assert mine == want_logs
+    return events
 
 
 def test_a_job_can_end_after_a_step_there_is(media, tmp_path):
@@ -335,8 +345,8 @@ def test_a_job_can_end_after_a_step_there_is(media, tmp_path):
 
 
 @needs_gpu
-def test_a_stepped_source_is_merged_with_one_delay_until_stepping_correction_is_built(media, tmp_path):
-    """Not the Python job's way (it corrects such a source): the maintainer's ruling of 2026-12-03, until that correction is ported."""
+def test_a_job_says_that_a_stepped_source_is_not_corrected_yet(media, tmp_path):
+    """The correction of a stepped source is not in the job yet (what the analysis does for it is: tests/test_gpu_job_stepping.py)."""
     sources = [str(media / "s1.mkv"), str(media / "analysis" / "stepped.mkv")]
     steps = tmp_path / "steps.json"
     steps.write_text(json.dumps({"steps": [{"add": ["Source 1", 0]}, {"add": ["Source 2", 1]}]}), encoding="utf-8")
@@ -345,7 +355,7 @@ def test_a_stepped_source_is_merged_with_one_delay_until_stepping_correction_is_
     done = next(e for e in events if e["event"] == "job_finished")
     said = [e["text"] for e in events if e["event"] == "log" and e["code"] == 567]
     assert code == 0 and done["status"] == "Partial" and done["stepping_sources"] == ["Source 2"]
-    assert len(said) == 1 and said[0].startswith("[Stepping] Source 2: delays in steps, and stepping correction is not built in this app yet")
+    assert len(said) == 1 and said[0].startswith("[Stepping] Source 2: the correction of a stepped source is not built into the job yet")
     # ... and with no sound of that source in the output nothing is said of it (the Python job's own lines stand)
     other = tmp_path / "subs"
     other.mkdir()

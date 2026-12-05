@@ -276,10 +276,12 @@ def files_of(temp: Path) -> dict:
 class Driver:
     """What sets a job up as a user does: the Python app's set-up window, its layout manager, its queue."""
 
+    build_media = staticmethod(job_media.build)  # (another reference's driver makes its own files)
+
     def __init__(self) -> None:
         shutil.rmtree(WORK / "temp", ignore_errors=True)
         shutil.rmtree(WORK / "layouts", ignore_errors=True)
-        job_media.build(MEDIA, ROOT / "dist" / "debug" / "ffmpeg")
+        self.build_media(MEDIA, ROOT / "dist" / "debug" / "ffmpeg")
         self.manager = JobLayoutManager(str(WORK / "layouts"), log_callback=lambda message: None)
         self.runner = CommandRunner(AppSettings(), lambda message: None)
         self.tools = {t: shutil.which(t) for t in ["mkvmerge", "mkvextract", "ffmpeg", "ffprobe"]}
@@ -355,71 +357,83 @@ def settings_with(changed: dict) -> AppSettings:
     return settings
 
 
+def run_case(driver: Driver, ocr, case: tuple, stop_before: str, real: dict) -> tuple:
+    """One case: the job set up and run to the step it is stopped before. What is written down of it, and the job's
+    record where the job got that far (for what a caller writes down besides)."""
+    name, files, changed, steps, by_hand, has_layout = case
+    sources, steps, saved, manual_layout, attachment_sources, source_settings, chapter_source = driver.set_up(name, files, steps, by_hand, has_layout,
+                                                                                                             ROW_EDITS.get(name))
+    chapter_source = CHAPTER_SOURCE.get(name, chapter_source)
+    settings = settings_with(changed)
+    for step, its_own in real.items():
+        setattr(orchestrator, step, Stopper if step == stop_before else its_own)
+    lines: list[str] = []
+    shutil.rmtree(WORK / "temp", ignore_errors=True)
+    shutil.rmtree(WORK / "out" / "debug", ignore_errors=True)
+    shutil.rmtree(WORK / "logs", ignore_errors=True)
+    (WORK / "logs").mkdir(parents=True)  # (the app's logs folder is there; an OCR report that cannot be written fails the reading)
+    if ocr is not None:
+        ocr.answers.clear()
+    ctx, error, kind = None, None, None
+    try:
+        if manual_layout is None:
+            # (JobPipeline.run_job: a merge without a layout never reaches the steps)
+            lines.append("[ERROR] Manual layout required for merge.")
+            error, kind = "Manual layout required for merge.", "refused"
+        else:
+            # (the job's debug folder, as the Python worker hands it to every job: made only where a debug setting is on)
+            debug_paths = DebugOutputManager(output_dir=WORK / "out", is_batch=False, settings=settings).register_job(
+                DebugPathResolver.sanitize_job_name(sources["Source 1"]))
+            orchestrator.Orchestrator().run(settings=settings, tool_paths=ToolValidator.validate_tools(), log=lines.append, progress=lambda value: None,
+                                            sources=sources, and_merge=True, output_dir=str(WORK / "out"), manual_layout=copy.deepcopy(manual_layout),
+                                            attachment_sources=attachment_sources, source_settings=source_settings, chapter_source=chapter_source,
+                                            debug_paths=debug_paths)
+            raise AssertionError(f"{name}: the job ran past {stop_before}")
+    except StopHere as stop:
+        ctx = stop.ctx
+    except Exception as failure:  # noqa: BLE001
+        error, kind = str(failure), type(failure).__name__
+    temps = sorted((WORK / "temp").glob("orch_*")) if (WORK / "temp").exists() else []
+    temp = str(temps[0]) if temps else None
+    case = {"name": name, "files": files, "settings": changed, "steps": json.loads(neutral(json.dumps(steps))), "by_hand": by_hand, "has_layout": has_layout,
+            "stop_before": stop_before, "row_edits": {str(row): fields for row, fields in ROW_EDITS.get(name, {}).items()},
+            "ocr_answers": dict(ocr.answers) if ocr is not None else {}, "debug": job_media.debug_facts(WORK / "out" / "debug"),
+            "logs_folder": sorted(p.name for p in (WORK / "logs").rglob("*")) if (WORK / "logs").exists() else [],
+            "saved_layout": json.loads(neutral(json.dumps(saved))) if saved else None,
+            "manual_layout": json.loads(neutral(json.dumps(manual_layout))) if manual_layout is not None else None,
+            "attachment_sources": attachment_sources, "source_settings": source_settings, "chapter_source": chapter_source,
+            "log": [neutral(line, temp) for line in lines], "error": neutral(error, temp) if error else None, "error_kind": kind,
+            "files_left": files_of(Path(temp)) if temp else {}}
+    if ctx is not None:
+        case["delays"] = {"source_delays_ms": ctx.delays.source_delays_ms, "raw_source_delays_ms": ctx.delays.raw_source_delays_ms,
+                          "global_shift_ms": ctx.delays.global_shift_ms, "raw_global_shift_ms": ctx.delays.raw_global_shift_ms}
+        case["container_delays"] = {source: {str(tid): delay for tid, delay in delays.items()} for source, delays in ctx.container_delays.items()}
+        case["layout_after"] = json.loads(neutral(json.dumps(ctx.manual_layout)))
+        case["items"] = [item_of(item, temp) for item in ctx.extracted_items]
+        case["global_shift_is_required"] = ctx.global_shift_is_required
+        case["chapters_xml"] = neutral(str(ctx.chapters_xml), temp) if ctx.chapters_xml else None
+        case["chapter_source_outcome"] = ctx.chapter_source_outcome
+        case["audio"] = {"results": [outcome_of(result, temp) for result in ctx.audio_processing_results],
+                         "flac_conversions": ctx.flac_conversions, "flac_conversion_skips": ctx.flac_conversion_skips,
+                         "flac_conversion_failures": [neutral(entry, temp) for entry in ctx.flac_conversion_failures],
+                         "passthrough_cut_failures": [neutral(entry, temp) for entry in ctx.passthrough_cut_failures],
+                         "passthrough_warnings": ctx.passthrough_warnings}
+    return case, ctx, temp
+
+
 def main() -> None:
     driver = Driver()
     ocr = OcrStandIn()
     real = {step: getattr(orchestrator, step) for step in {STOP_BEFORE, *STOP_EARLY.values()}}
     cases = []
     only = sys.argv[1:]
-    for name, files, changed, steps, by_hand, has_layout in CASES:
+    for entry in CASES:
+        name = entry[0]
         if only and not any(word in name for word in only):
             continue
-        sources, steps, saved, manual_layout, attachment_sources, source_settings, chapter_source = driver.set_up(name, files, steps, by_hand, has_layout,
-                                                                                                                 ROW_EDITS.get(name))
-        chapter_source = CHAPTER_SOURCE.get(name, chapter_source)
-        settings = settings_with(changed)
         stop_before = STOP_EARLY.get(name, STOP_BEFORE)
-        for step, its_own in real.items():
-            setattr(orchestrator, step, Stopper if step == stop_before else its_own)
-        lines: list[str] = []
-        shutil.rmtree(WORK / "temp", ignore_errors=True)
-        shutil.rmtree(WORK / "out" / "debug", ignore_errors=True)
-        shutil.rmtree(WORK / "logs", ignore_errors=True)
-        (WORK / "logs").mkdir(parents=True)  # (the app's logs folder is there; an OCR report that cannot be written fails the reading)
-        ocr.answers.clear()
-        ctx, error, kind = None, None, None
-        try:
-            if manual_layout is None:
-                # (JobPipeline.run_job: a merge without a layout never reaches the steps)
-                lines.append("[ERROR] Manual layout required for merge.")
-                error, kind = "Manual layout required for merge.", "refused"
-            else:
-                # (the job's debug folder, as the Python worker hands it to every job: made only where a debug setting is on)
-                debug_paths = DebugOutputManager(output_dir=WORK / "out", is_batch=False, settings=settings).register_job(
-                    DebugPathResolver.sanitize_job_name(sources["Source 1"]))
-                orchestrator.Orchestrator().run(settings=settings, tool_paths=ToolValidator.validate_tools(), log=lines.append, progress=lambda value: None,
-                                                sources=sources, and_merge=True, output_dir=str(WORK / "out"), manual_layout=copy.deepcopy(manual_layout),
-                                                attachment_sources=attachment_sources, source_settings=source_settings, chapter_source=chapter_source,
-                                                debug_paths=debug_paths)
-                raise AssertionError(f"{name}: the job ran past {stop_before}")
-        except StopHere as stop:
-            ctx = stop.ctx
-        except Exception as failure:  # noqa: BLE001
-            error, kind = str(failure), type(failure).__name__
-        temps = sorted((WORK / "temp").glob("orch_*")) if (WORK / "temp").exists() else []
-        temp = str(temps[0]) if temps else None
-        case = {"name": name, "files": files, "settings": changed, "steps": json.loads(neutral(json.dumps(steps))), "by_hand": by_hand, "has_layout": has_layout,
-                "stop_before": stop_before, "row_edits": {str(row): fields for row, fields in ROW_EDITS.get(name, {}).items()},
-                "ocr_answers": dict(ocr.answers), "debug": job_media.debug_facts(WORK / "out" / "debug"), "logs_folder": sorted(p.name for p in (WORK / "logs").rglob("*")) if (WORK / "logs").exists() else [],
-                "saved_layout": json.loads(neutral(json.dumps(saved))) if saved else None,
-                "manual_layout": json.loads(neutral(json.dumps(manual_layout))) if manual_layout is not None else None,
-                "attachment_sources": attachment_sources, "source_settings": source_settings, "chapter_source": chapter_source,
-                "log": [neutral(line, temp) for line in lines], "error": neutral(error, temp) if error else None, "error_kind": kind,
-                "files_left": files_of(Path(temp)) if temp else {}}
-        if ctx is not None:
-            case["delays"] = {"source_delays_ms": ctx.delays.source_delays_ms, "raw_source_delays_ms": ctx.delays.raw_source_delays_ms,
-                              "global_shift_ms": ctx.delays.global_shift_ms, "raw_global_shift_ms": ctx.delays.raw_global_shift_ms}
-            case["container_delays"] = {source: {str(tid): delay for tid, delay in delays.items()} for source, delays in ctx.container_delays.items()}
-            case["layout_after"] = json.loads(neutral(json.dumps(ctx.manual_layout)))
-            case["items"] = [item_of(item, temp) for item in ctx.extracted_items]
-            case["global_shift_is_required"] = ctx.global_shift_is_required
-            case["chapters_xml"] = neutral(str(ctx.chapters_xml), temp) if ctx.chapters_xml else None
-            case["chapter_source_outcome"] = ctx.chapter_source_outcome
-            case["audio"] = {"results": [outcome_of(result, temp) for result in ctx.audio_processing_results],
-                             "flac_conversions": ctx.flac_conversions, "flac_conversion_skips": ctx.flac_conversion_skips,
-                             "flac_conversion_failures": [neutral(entry, temp) for entry in ctx.flac_conversion_failures],
-                             "passthrough_cut_failures": [neutral(entry, temp) for entry in ctx.passthrough_cut_failures],
-                             "passthrough_warnings": ctx.passthrough_warnings}
+        case, ctx, _ = run_case(driver, ocr, entry, stop_before, real)
+        error = case["error"]
         cases.append(case)
         if only:
             print("\n".join(case["log"]), case["error"], sep="\n")

@@ -1120,6 +1120,17 @@ json to_json(const vsg::EventJobFinished &e) {
             {"stepping_sources", e.stepping_sources},
             {"stepping_detected_disabled", e.stepping_detected_disabled},
             {"stepping_detected_separated", e.stepping_detected_separated},
+            {"stepping_noted",
+             [&e] {
+                 json all = json::array();
+                 for (const auto &n : e.stepping_noted)
+                     all.push_back({{"source", n.source},
+                                    {"track_id", n.track_id},
+                                    {"subs_only", n.subs_only},
+                                    {"valid_clusters", n.valid_clusters},
+                                    {"data_file", n.data_file.empty() ? json(nullptr) : json(n.data_file)}});
+                 return all;
+             }()},
             {"sync_stability",
              [&e] {
                  json all = json::array();

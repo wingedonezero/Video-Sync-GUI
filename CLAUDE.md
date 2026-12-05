@@ -310,6 +310,8 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   files (`tests/reference/gen_analyze.py`; for a merge
   `tests/reference/gen_job.py`, which stops the Python job before the
   first step that is not built: move `STOP_BEFORE` on with each step;
+  for a job with a stepped source `tests/reference/gen_job_stepping.py`,
+  on `stepping_job_media.py`'s files, in the same way;
   for a merge to its output file `tests/reference/gen_merge.py`, whose
   cases stay inside what is built and whose outputs are taken apart
   again, `job_media.output_facts`).

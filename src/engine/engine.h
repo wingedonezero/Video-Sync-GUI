@@ -558,8 +558,12 @@ class Engine {
         std::vector<float> *separated_ref = nullptr;
         // a job's analysis: the lines the Python app's step writes around the decode and the run
         bool step_lines = false;
-        // called once the results' diagnosis is logged, before a delay is chosen from them
-        std::function<void(const analysis::Diagnosis &)> after_diagnosis;
+        // Called once the results' diagnosis is logged, before a delay is chosen from them. When it gives a
+        // delay (a stepped source's first part: rounded, and with its fraction), that one stands and none is
+        // chosen.
+        std::function<std::optional<std::pair<Ms, double>>(const analysis::Diagnosis &,
+                                                           std::span<const analysis::WindowResult>)>
+            after_diagnosis;
         // The check of a stepping correction's trial track (qa_check.py): one method, the whole file from 5 % to
         // 95 % whatever the analysis' own range, a window accepted at this match; and only the windows come
         // back (no diagnosis, no delay chosen).
@@ -578,7 +582,8 @@ class Engine {
                      bool skip_unconfigured = false);
     EventJobFinished run_job(const QueueEntry &entry, int64_t entry_at, int64_t job_at, int64_t number, int64_t total,
                              const std::string *merge);
-    StepOutcome analysis_step(const jobs::Job &job, const std::vector<jobs::LayoutItem> &rows);
+    // temp: the job's work folder (a stepped source's analysis is kept there for its correction)
+    StepOutcome analysis_step(const jobs::Job &job, const std::vector<jobs::LayoutItem> &rows, const std::string &temp);
     // merge.cpp: the steps of a merge after the analysis
     StepEnd extraction_step(JobRun &run);
     // audio_step.cpp: every audio track sent its way (into FLAC, cut in its codec, left as it is)

@@ -32,6 +32,7 @@
 #include "jobs/discover.h"
 #include "media/mkv_info.h"
 #include "media/tools.h"
+#include "stepping/data_io.h"
 
 namespace vsg {
 
@@ -347,7 +348,7 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     // ---- the analysis ----
     say("--- Analysis Phase ---");
     send(EventProgress{"analysis", 0.10});
-    StepOutcome step = analysis_step(job, run.layout);
+    StepOutcome step = analysis_step(job, run.layout, temp);
     if (step.status == Status::Cancelled) {
         log_msg(Msg::JobStopped, LogLevel::Warning, "[STOPPED] The job was stopped.");
         done.status = "Stopped";
@@ -393,6 +394,9 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     for (const auto &[source, delay] : step.delays) done.delays.push_back({source, delay, step.raw_delays[source]});
     done.global_shift = step.global_shift;
     done.raw_global_shift_ms = step.raw_global_shift_ms;
+    for (const StepOutcome::SteppingPlan &plan : step.stepping_plans)
+        done.stepping_noted.push_back(
+            {plan.source, plan.track_id, plan.subs_only, plan.valid_clusters, py::path_name(plan.data_path)});
     done.stepping_sources = std::move(step.stepping_sources);
     done.stepping_detected_disabled = std::move(step.stepping_detected_disabled);
     done.stepping_detected_separated = std::move(step.stepping_detected_separated);
@@ -572,7 +576,8 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     return done;
 }
 
-Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vector<jobs::LayoutItem> &rows) {
+Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vector<jobs::LayoutItem> &rows,
+                                          const std::string &temp) {
     StepOutcome out;
     const auto failed = [&out](Msg code, std::string why) {
         out.status = Status::Failed;
@@ -782,9 +787,11 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
         work.separate = separated;
         work.step_lines = true;
         const bool stepping_enabled = settings_.get_bool("analysis.stepping_enabled");
-        work.after_diagnosis = [&](const analysis::Diagnosis &diagnosis) {
+        work.after_diagnosis =
+            [&](const analysis::Diagnosis &diagnosis,
+                std::span<const analysis::WindowResult> results) -> std::optional<std::pair<Ms, double>> {
             // a source whose delays come in steps (AnalysisStep._handle_stepping)
-            if (diagnosis.kind != analysis::DiagnosisKind::Stepping) return;
+            if (diagnosis.kind != analysis::DiagnosisKind::Stepping) return std::nullopt;
             bool gives_audio = false;
             for (const analysis::LayoutItem &item : layout)
                 gives_audio = gives_audio || (item.type == "audio" && item.source == key);
@@ -796,15 +803,31 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
                     say(std::format("[Stepping] Using delay_selection_mode='{}' instead of first segment (stepping "
                                     "correction won't run)",
                                     delay_mode));
+                    return std::nullopt;
                 }
-                // (with audio of this source in the layout the Python job takes the first segment's delay and
-                // corrects the rest. The correction is not built yet: until it is, the source is merged with
-                // the one delay chosen for it; the maintainer, 2026-12-03: "we can wait on stepping")
-                if (gives_audio)
-                    log_msg(Msg::JobStepNotBuilt, LogLevel::Warning,
-                            "[Stepping] {}: delays in steps, and stepping correction is not built in this app yet: "
-                            "its audio is merged with one delay for the whole track (delay_selection_mode='{}')",
-                            key, delay_mode);
+                // With audio of this source in the output its delay is that of its first part, and the
+                // correction puts the later parts right. (The Python step asks for it twice, once rounded and
+                // once not, and each asking writes its lines.)
+                analysis::DelaySettings first_settings;
+                first_settings.min_accepted_pct = settings_.get_number("analysis.min_accepted_pct");
+                first_settings.first_stable_early_pct = settings_.get_number("analysis.first_stable_early_pct");
+                first_settings.early_cluster_early_pct = settings_.get_number("analysis.early_cluster_early_pct");
+                first_settings.early_cluster_min_presence_pct =
+                    settings_.get_number("analysis.early_cluster_min_presence_pct");
+                analysis::FirstStable first = analysis::find_first_stable_segment_delay(results, first_settings);
+                std::vector<analysis::Note> again = first.log;
+                log_notes(first.log);
+                log_notes(again);
+                if (!first.rounded || !first.raw) return std::nullopt;
+                say(std::format("[Stepping Detected] Found stepping in {}", key));
+                say(std::format("[Stepping Override] Using first segment's delay: {:+d}ms (raw: {:.3f}ms)",
+                                *first.rounded, *first.raw));
+                say(std::format(
+                    "[Stepping Override] This delay will be used for ALL tracks (audio + subtitles) from {}", key));
+                say("[Stepping Override] Stepping correction will be applied to audio tracks during processing");
+                say(std::format("{} delay determined: {:+d} ms (first segment, stepping corrected).",
+                                py::capitalize_ascii(key), *first.rounded));
+                return std::pair(Ms(*first.rounded), *first.raw);
             } else if (separated) {
                 out.stepping_detected_separated.push_back(key);
                 say(std::format("[Stepping Detected] Found stepping in {}", key));
@@ -820,6 +843,7 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
                 say("[Recommendation] Enable 'Stepping Correction' in settings if you want automatic correction");
                 say("[Manual Review] You should manually review this file's sync quality");
             }
+            return std::nullopt;
         };
         std::optional<EventCorrelation> measured;
         Error error;
@@ -906,29 +930,53 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
                                 key, key));
             break;
         case analysis::DiagnosisKind::Stepping: {
-            // (the Python job notes such a source here for its correction: of its audio, or with none of its
-            // audio in the output of its subtitles alone. That correction is not built yet: for the audio it was
-            // said above; for subtitles alone it is said here. A separated source is never corrected.)
+            // The Python job notes such a source here for its correction (whether or not the switch is on: the
+            // correction step looks at the switch): of its audio, or, with none of its audio in the output, of
+            // its subtitles alone. A separated source is never corrected. What the analysis found of it is kept
+            // in the work folder for the correction.
+            if (separated) break;
             bool gives_subtitles = false;
             for (const analysis::LayoutItem &item : layout)
                 gives_subtitles = gives_subtitles || (item.type == "subtitles" && item.source == key);
-            // (what the Python job marks for correction, kept for the final audit: a stepped source that is
-            // not separated, with audio in the output, or with subtitles alone: the latter by the setting
-            // stepping_adjust_subtitles_no_audio, which is not built and on by default)
-            if (!separated && gives_audio)
-                out.stepping_flags.push_back({key + "_", false});
-            else if (!separated && gives_subtitles)
-                out.stepping_flags.push_back({key + "_", true});
-            if (separated || gives_audio) break;
-            if (!gives_subtitles)
+            const std::string flag_key = std::format("{}_{}", key, target.track->track_id);
+            // (stepping_adjust_subtitles_no_audio, which is on unless set off: declared with the correction step)
+            const bool subtitles_alone = !gives_audio && gives_subtitles;
+            if (gives_audio) {
+                out.stepping_flags.push_back({flag_key, false});
+                say(std::format("[Stepping] Stepping correction will be applied to audio tracks from {}.", key));
+            } else if (subtitles_alone) {
+                say(std::format("[Stepping Detected] Stepping detected in {}. No audio tracks from this source, but "
+                                "subtitles will use verified stepping EDL.",
+                                key));
+                out.stepping_flags.push_back({flag_key, true});
+                say("[Stepping] Full stepping analysis will run for verified subtitle EDL.");
+            } else {
                 say(std::format("[Stepping Detected] Stepping detected in {}, but no audio or subtitle tracks from "
                                 "this source are being used. Skipping stepping correction.",
                                 key));
-            else if (stepping_enabled)
+                break;
+            }
+            StepOutcome::SteppingPlan plan;
+            plan.source = key;
+            plan.track_id = target.track->track_id;
+            plan.subs_only = subtitles_alone;
+            for (const auto &[label, members] : measured->diagnosis.valid_clusters)
+                plan.valid_clusters.push_back(label);
+            const auto saved = stepping::save_stepping_data(temp, key, target.track->track_id,
+                                                            measured->methods.front().results, measured->diagnosis);
+            if (!saved) {
+                log_error(saved.error());
+            } else {
+                plan.data_path = *saved;
+                say(std::format("[Stepping] Dense analysis data saved to {}", py::path_name(*saved)));
+            }
+            out.stepping_plans.push_back(std::move(plan));
+            // (the correction itself is not in the job yet: said, so that a job that asks for it is not silent)
+            if (stepping_enabled)
                 log_msg(Msg::JobStepNotBuilt, LogLevel::Warning,
-                        "[Stepping] {}: delays in steps, and stepping correction is not built in this app yet: its "
-                        "subtitles are moved by one delay for the whole track",
-                        key);
+                        "[Stepping] {}: the correction of a stepped source is not built into the job yet: its {} "
+                        "the first part's delay for the whole track",
+                        key, subtitles_alone ? "subtitles are moved by" : "audio is merged with");
             break;
         }
         }
