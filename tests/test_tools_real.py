@@ -203,17 +203,14 @@ def test_track_list_describes_a_real_file(config, tmp_path):
     assert subs == "SRT (eng)"
 
 
-def test_track_list_loses_ffprobe_details_when_ffprobe_complains(config, film):
-    """Kept as the Python app does it (docs/plans/native-rewrite.md): a tool's
-    error output is read together with its normal output. `film` has an
-    attached picture that is no real JPEG; ffprobe says so on its error
-    output, the JSON is then no longer JSON, and every track is described
-    without ffprobe's details. The Python app gives these same lines for
-    this file."""
+def test_track_list_keeps_ffprobe_details_when_ffprobe_complains(config, film):
+    """Fixed against the Python app (docs/plans/native-rewrite.md, "Fixed here"): a tool's error output is read
+    together with its normal output. `film` has an attached picture that is no real JPEG; ffprobe says so on its
+    error output, and the text is then no longer JSON. The track list reads the answer out of it all the same,
+    and every track has its details. (The Python app lists them without: resolution, frame rate, profile.)"""
     run = vsg(config, "--role", "Source 2", "track-list", str(film))
     assert run.code == 0 and run.status == "ok"
-    assert [t["description"] for t in run.one("track_list")["tracks"]] == [
-        "MPEG-2 (jpn)", "AC-3 (jpn) | 48000 Hz, 32-bit, 1 ch, Mono",
-        "AC-3 (eng) 'Late dub' | 48000 Hz, 32-bit, 1 ch, Mono", "SRT (eng)"]
-    warnings = [e["text"] for e in run.of("log") if e["level"] == "warning"]
-    assert warnings == ["[WARN] Failed to parse ffprobe JSON output."]
+    described = [t["description"] for t in run.one("track_list")["tracks"]]
+    assert described[0] == "MPEG-2 (jpn) | 320x240, 23.976 fps, Main@L8"
+    assert [d.split(" | ")[0] for d in described] == ["MPEG-2 (jpn)", "AC-3 (jpn)", "AC-3 (eng) 'Late dub'", "SRT (eng)"]
+    assert not [e["text"] for e in run.of("log") if e["level"] == "warning"]
