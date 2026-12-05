@@ -59,6 +59,12 @@ $(BUILD)/fribidi/.installed: $(BUILD)/fribidi/args
 # there. Built with the configure script the release ships (its meson build
 # asks for a newer meson than Debian 13 has); needs the tool gperf. XML
 # through our expat.
+# An automake Makefile makes its generated files (aclocal.m4, configure, Makefile.in) again when the files they
+# are made from look newer. In a git checkout every file has the time it was checked out at, in no order, so
+# that can happen on a fresh clone, and the tools for it (aclocal, autoconf, automake) are not ones this build
+# asks for: the build stopped with "aclocal.m4 ... Error 127". The release's own generated files are the ones
+# to use, whatever the times say: those tools are made to do nothing.
+NO_AUTOTOOLS := ACLOCAL=true AUTOCONF=true AUTOMAKE=true AUTOHEADER=true MAKEINFO=true
 FONTCONFIG_ARGS := --prefix=$(FONTLIBS) --libdir=$(FONTLIBS)/lib --sysconfdir=/etc --localstatedir=/var --enable-static --disable-shared \
   --with-pic --disable-docs --disable-nls --disable-cache-build --disable-rpath
 $(call args_stamp,$(BUILD)/fontconfig/args,$(FONTCONFIG_ARGS))
@@ -67,7 +73,7 @@ $(BUILD)/fontconfig/.installed: $(BUILD)/fontconfig/args $(BUILD)/freetype/.inst
 	@rm -rf $(BUILD)/fontconfig/build $(BUILD)/fontconfig/stage && mkdir -p $(BUILD)/fontconfig/build
 	cd $(BUILD)/fontconfig/build && $(FONTLIBS_ENV) $(LIBS)/fontconfig/configure $(FONTCONFIG_ARGS) > $(BUILD)/fontconfig/configure.log 2>&1 \
 	    || { tail -30 $(BUILD)/fontconfig/configure.log; exit 1; }
-	$(MAKE) -C $(BUILD)/fontconfig/build -j$(JOBS) install DESTDIR=$(BUILD)/fontconfig/stage > $(BUILD)/fontconfig/build.log 2>&1 \
+	$(MAKE) -C $(BUILD)/fontconfig/build -j$(JOBS) install DESTDIR=$(BUILD)/fontconfig/stage $(NO_AUTOTOOLS) > $(BUILD)/fontconfig/build.log 2>&1 \
 	    || { grep -B2 -A12 "rror" $(BUILD)/fontconfig/build.log | head -60; exit 1; }
 	cp -f $(BUILD)/fontconfig/stage$(FONTLIBS)/lib/libfontconfig.a $(FONTLIBS)/lib/
 	cp -f $(BUILD)/fontconfig/stage$(FONTLIBS)/lib/pkgconfig/fontconfig.pc $(FONTLIBS_PC)/
