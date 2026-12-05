@@ -1,0 +1,58 @@
+"""Run Queue in the main window (src/gui/MainWindow): the queue handed to the engine (Engine::merge), each job's row
+following its events, a job that was never set up passed over.
+
+The window is driven as in tests/test_gui_window.py; the files are tests/reference/job_media.py's. The jobs here have
+one source each, so nothing is measured and no GPU is needed; what a merge leaves is held against the Python app in
+tests/test_merge.py.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from helpers import FFMPEG, ROOT
+from test_gpu_gui_analyze import STATE, drop, jobs, window
+from test_job import vsg
+
+sys.path.insert(0, str(ROOT / "tests" / "reference"))
+import job_media  # noqa: E402
+
+RUN = {"do": "press", "button": "run"}
+
+
+@pytest.fixture(scope="module")
+def media(tmp_path_factory) -> Path:
+    folder = tmp_path_factory.mktemp("gui_merge") / "media"
+    job_media.build(folder, FFMPEG)
+    return folder
+
+
+def test_run_queue_merges_the_jobs_that_are_set_up_and_passes_over_the_rest(media, tmp_path):
+    # one job set up (pictures, sound, a subtitle track passed on, its font; no chapters), one never set up
+    steps = tmp_path / "steps.json"
+    steps.write_text(json.dumps({"steps": [{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}, {"add": ["Source 1", 3]}, {"attachments": ["Source 1"]},
+                                           {"chapters": "None"}]}), encoding="utf-8")
+    assert vsg(tmp_path, "--steps", str(steps), "setup", str(media / "s1.mkv"))[0] == 0
+    before, after, chosen = window(tmp_path, [*drop(media / "s1.mkv"), *drop(media / "s2.mkv"), dict(STATE), dict(RUN), dict(STATE),
+                                              {"do": "select", "rows": [[0]]}, dict(STATE), {"do": "snapshot", "file": str(tmp_path / "merged.png")}])
+    assert jobs(before) == [["s1.mkv", "Configured", ""], ["s2.mkv", "Needs Configuration", ""]]
+    assert before["buttons"]["run"] is True and before["buttons"]["stop"] is False
+    # the job that is set up is merged and says what is not built yet; the other is passed over and says why
+    assert jobs(after) == [["s1.mkv", "Merged · 2 notes", "(only Source 1)"], ["s2.mkv", "Not run: not set up", ""]]
+    assert after["status"] == "Done: 1 merged, 0 failed, 1 not set up (passed over)"
+    assert after["buttons"]["run"] is True and after["buttons"]["analyze"] is True and after["buttons"]["stop"] is False
+    output = tmp_path / "out" / "s1" / "s1.mkv"
+    assert output.is_file() and f"Output: {output}" in chosen["details"] and "final audit, VideoMetadata: Display aspect ratio mismatch!" in chosen["details"]
+    assert "Final audit: 2 issue(s), listed below" in chosen["details"]
+    assert not (tmp_path / "out" / "s2").exists() and not list((tmp_path / "temp").glob("orch_*"))
+    facts = job_media.output_facts(output, tmp_path / "apart")
+    assert [t["type"] for t in facts["tracks"]] == ["video", "audio", "subtitles"] and len(facts["attachments"]) == 1
+    assert (tmp_path / "merged.png").stat().st_size > 10_000
+
+
+def test_a_queue_with_no_job_set_up_merges_nothing(media, tmp_path):
+    before, after = window(tmp_path, [*drop(media / "s1.mkv"), dict(STATE), dict(RUN), dict(STATE)])
+    assert jobs(after) == [["s1.mkv", "Not run: not set up", ""]] and after["status"] == "Done: 0 merged, 0 failed, 1 not set up (passed over)"
+    assert not (tmp_path / "out").exists() or not list((tmp_path / "out").rglob("*.mkv"))

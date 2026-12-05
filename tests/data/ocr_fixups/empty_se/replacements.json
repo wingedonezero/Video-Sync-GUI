@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "pattern": "vou",
+      "replacement": "you",
+      "type": "word",
+      "confidence_gated": false,
+      "enabled": true,
+      "description": ""
+    }
+  ]
+}

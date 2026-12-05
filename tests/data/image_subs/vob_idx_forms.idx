@@ -1,0 +1,21 @@
+# VobSub index file, v7 (do not modify this line!)
+  size:   ١٦٠x٦٠  
+size: 99
+org: 3, 4
+palette: 000000, ffffff, 808080, ffff00, ff0000, 00ff00, 0000ff, 101010, 202020, 303030, 404040, 505050, 606060, 707070, 909090, a0a0a0
+id: 日本語, index: ٣
+id: en index: 0
+
+   timestamp: 00:00:01:000, filepos: 000000000   
+timestamp:00:00:04:000, filepos: 000000054
+timestamp: 00:00:07:000,filepos:   0000000ab
+timestamp: 00:00:10:000, filepos: 00000000000FE
+timestamp: 00:00:20:1234, filepos: 000000150
+timestamp: 00:00:25, filepos: 000000000
+timestamp: aa:bb:cc:ddd, filepos: 0
+timestamp: 00:00:30:000, filepos: xyz
+Timestamp: 00:00:31:000, filepos: 000000000
+timestamp: 00:00:40:000, filepos: 157d
+timestamp: 00:00:45:000 filepos: 000000000
+timestamp: 00:00:16:000, filepos: 00000019e trailing wordssize: 160x60timestamp: 00:01:00:000, filepos: 000000000
+�� bad bytes

@@ -1,0 +1,4620 @@
+{
+ "files": [
+  {
+   "name": "no file",
+   "text": null,
+   "favorites": [],
+   "shown": {
+    "menu": [
+     {
+      "text": "No favorites saved",
+      "enabled": false,
+      "separator": false,
+      "data": null
+     },
+     {
+      "text": "",
+      "enabled": true,
+      "separator": true,
+      "data": null
+     },
+     {
+      "text": "Manage Favorites...",
+      "enabled": true,
+      "separator": false,
+      "data": null
+     }
+    ],
+    "rows": []
+   },
+   "text_after_reading": null,
+   "text_after_add": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"03595d28-4a65-463d-9bbe-d06bcde78c5b\",\n      \"name\": \"added\",\n      \"hex\": \"#FF010203\",\n      \"created\": \"2026-12-03T04:22:12.458522\"\n    }\n  ]\n}"
+  },
+  {
+   "name": "a good file",
+   "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"11111111-1111-4111-8111-111111111111\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-01-02T03:04:05.000006\"\n    },\n    {\n      \"id\": \"22222222-2222-4222-8222-222222222222\",\n      \"name\": \"Ünïcödé 字幕 \\\"quoted\\\"\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-01-02T03:04:05\"\n    }\n  ]\n}",
+   "favorites": [
+    {
+     "id": "11111111-1111-4111-8111-111111111111",
+     "name": "Sky",
+     "hex": "#FF80C0FF",
+     "created": "2026-01-02T03:04:05.000006"
+    },
+    {
+     "id": "22222222-2222-4222-8222-222222222222",
+     "name": "Ünïcödé 字幕 \"quoted\"",
+     "hex": "#00FF00",
+     "created": "2026-01-02T03:04:05"
+    }
+   ],
+   "shown": {
+    "menu": [
+     {
+      "text": "Sky (#80C0FF)",
+      "enabled": true,
+      "separator": false,
+      "data": "#FF80C0FF"
+     },
+     {
+      "text": "Ünïcödé 字幕 \"quoted\" (#00FF00)",
+      "enabled": true,
+      "separator": false,
+      "data": "#00FF00"
+     },
+     {
+      "text": "",
+      "enabled": true,
+      "separator": true,
+      "data": null
+     },
+     {
+      "text": "Manage Favorites...",
+      "enabled": true,
+      "separator": false,
+      "data": null
+     }
+    ],
+    "rows": [
+     {
+      "text": "Sky  (#80C0FF)",
+      "id": "11111111-1111-4111-8111-111111111111",
+      "tint": [
+       128,
+       192,
+       255,
+       60
+      ]
+     },
+     {
+      "text": "Ünïcödé 字幕 \"quoted\"  (#00FF00)",
+      "id": "22222222-2222-4222-8222-222222222222",
+      "tint": [
+       0,
+       255,
+       0,
+       60
+      ]
+     }
+    ]
+   },
+   "text_after_reading": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"11111111-1111-4111-8111-111111111111\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-01-02T03:04:05.000006\"\n    },\n    {\n      \"id\": \"22222222-2222-4222-8222-222222222222\",\n      \"name\": \"Ünïcödé 字幕 \\\"quoted\\\"\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-01-02T03:04:05\"\n    }\n  ]\n}",
+   "text_after_add": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"11111111-1111-4111-8111-111111111111\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-01-02T03:04:05.000006\"\n    },\n    {\n      \"id\": \"22222222-2222-4222-8222-222222222222\",\n      \"name\": \"Ünïcödé 字幕 \\\"quoted\\\"\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-01-02T03:04:05\"\n    },\n    {\n      \"id\": \"d86e1462-9a42-489d-9d77-3734374d789c\",\n      \"name\": \"added\",\n      \"hex\": \"#FF010203\",\n      \"created\": \"2026-12-03T04:22:12.460667\"\n    }\n  ]\n}"
+  },
+  {
+   "name": "written on one line, with other things in it",
+   "text": "{\"favorites\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"name\": \"Sky\", \"hex\": \"#FF80C0FF\", \"created\": \"2026-01-02T03:04:05.000006\"}, {\"id\": \"22222222-2222-4222-8222-222222222222\", \"name\": \"\\u00dcn\\u00efc\\u00f6d\\u00e9 \\u5b57\\u5e55 \\\"quoted\\\"\", \"hex\": \"#00FF00\", \"created\": \"2026-01-02T03:04:05\"}], \"version\": 7, \"theme\": \"dark\"}",
+   "favorites": [
+    {
+     "id": "11111111-1111-4111-8111-111111111111",
+     "name": "Sky",
+     "hex": "#FF80C0FF",
+     "created": "2026-01-02T03:04:05.000006"
+    },
+    {
+     "id": "22222222-2222-4222-8222-222222222222",
+     "name": "Ünïcödé 字幕 \"quoted\"",
+     "hex": "#00FF00",
+     "created": "2026-01-02T03:04:05"
+    }
+   ],
+   "shown": {
+    "menu": [
+     {
+      "text": "Sky (#80C0FF)",
+      "enabled": true,
+      "separator": false,
+      "data": "#FF80C0FF"
+     },
+     {
+      "text": "Ünïcödé 字幕 \"quoted\" (#00FF00)",
+      "enabled": true,
+      "separator": false,
+      "data": "#00FF00"
+     },
+     {
+      "text": "",
+      "enabled": true,
+      "separator": true,
+      "data": null
+     },
+     {
+      "text": "Manage Favorites...",
+      "enabled": true,
+      "separator": false,
+      "data": null
+     }
+    ],
+    "rows": [
+     {
+      "text": "Sky  (#80C0FF)",
+      "id": "11111111-1111-4111-8111-111111111111",
+      "tint": [
+       128,
+       192,
+       255,
+       60
+      ]
+     },
+     {
+      "text": "Ünïcödé 字幕 \"quoted\"  (#00FF00)",
+      "id": "22222222-2222-4222-8222-222222222222",
+      "tint": [
+       0,
+       255,
+       0,
+       60
+      ]
+     }
+    ]
+   },
+   "text_after_reading": "{\"favorites\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"name\": \"Sky\", \"hex\": \"#FF80C0FF\", \"created\": \"2026-01-02T03:04:05.000006\"}, {\"id\": \"22222222-2222-4222-8222-222222222222\", \"name\": \"\\u00dcn\\u00efc\\u00f6d\\u00e9 \\u5b57\\u5e55 \\\"quoted\\\"\", \"hex\": \"#00FF00\", \"created\": \"2026-01-02T03:04:05\"}], \"version\": 7, \"theme\": \"dark\"}",
+   "text_after_add": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"11111111-1111-4111-8111-111111111111\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-01-02T03:04:05.000006\"\n    },\n    {\n      \"id\": \"22222222-2222-4222-8222-222222222222\",\n      \"name\": \"Ünïcödé 字幕 \\\"quoted\\\"\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-01-02T03:04:05\"\n    },\n    {\n      \"id\": \"84745aea-6b99-49f8-a25b-b2fbe73ad0d8\",\n      \"name\": \"added\",\n      \"hex\": \"#FF010203\",\n      \"created\": \"2026-12-03T04:22:12.464344\"\n    }\n  ]\n}"
+  },
+  {
+   "name": "entries that are no favourites",
+   "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"name\": \"no id\",\n      \"hex\": \"#FFFFFFFF\"\n    },\n    {\n      \"id\": \"a\",\n      \"hex\": \"#FFFFFFFF\"\n    },\n    {\n      \"id\": \"b\",\n      \"name\": \"no colour\"\n    },\n    {\n      \"id\": \"c\",\n      \"name\": \"colour is a number\",\n      \"hex\": 16777215\n    },\n    {\n      \"id\": \"d\",\n      \"name\": \"no hash\",\n      \"hex\": \"FFFFFF\"\n    },\n    {\n      \"id\": \"e\",\n      \"name\": \"colour is nothing\",\n      \"hex\": null\n    },\n    {\n      \"id\": \"f\",\n      \"name\": \"empty colour\",\n      \"hex\": \"\"\n    },\n    {\n      \"id\": \"kept-1\",\n      \"name\": \"small letters\",\n      \"hex\": \"#80ff00aa\"\n    },\n    {\n      \"id\": \"kept-2\",\n      \"name\": \"not a colour, but kept\",\n      \"hex\": \"#zebra\"\n    },\n    {\n      \"id\": \"kept-3\",\n      \"name\": \"\",\n      \"hex\": \"#\",\n      \"note\": \"an empty name and a bare hash\",\n      \"weight\": 1.5,\n      \"tags\": [\n        \"a\",\n        {\n          \"b\": null\n        }\n      ],\n      \"on\": true\n    },\n    {\n      \"id\": \"kept-4\",\n      \"name\": \"nine letters that are no digits\",\n      \"hex\": \"#\\u00c4\\u00d6\\u00dc\\u00e4\\u00f6\\u00fc\\u00df1\"\n    }\n  ]\n}",
+   "favorites": [
+    {
+     "id": "kept-1",
+     "name": "small letters",
+     "hex": "#80ff00aa"
+    },
+    {
+     "id": "kept-2",
+     "name": "not a colour, but kept",
+     "hex": "#zebra"
+    },
+    {
+     "id": "kept-3",
+     "name": "",
+     "hex": "#",
+     "note": "an empty name and a bare hash",
+     "weight": 1.5,
+     "tags": [
+      "a",
+      {
+       "b": null
+      }
+     ],
+     "on": true
+    },
+    {
+     "id": "kept-4",
+     "name": "nine letters that are no digits",
+     "hex": "#ÄÖÜäöüß1"
+    }
+   ],
+   "shown": {
+    "menu": [
+     {
+      "text": "small letters (#ff00aa)",
+      "enabled": true,
+      "separator": false,
+      "data": "#80ff00aa"
+     },
+     {
+      "text": "not a colour, but kept (#zebra)",
+      "enabled": true,
+      "separator": false,
+      "data": "#zebra"
+     },
+     {
+      "text": " (#)",
+      "enabled": true,
+      "separator": false,
+      "data": "#"
+     },
+     {
+      "text": "nine letters that are no digits (#Üäöüß1)",
+      "enabled": true,
+      "separator": false,
+      "data": "#ÄÖÜäöüß1"
+     },
+     {
+      "text": "",
+      "enabled": true,
+      "separator": true,
+      "data": null
+     },
+     {
+      "text": "Manage Favorites...",
+      "enabled": true,
+      "separator": false,
+      "data": null
+     }
+    ],
+    "rows": [
+     {
+      "text": "small letters  (#ff00aa)",
+      "id": "kept-1",
+      "tint": [
+       255,
+       0,
+       170,
+       60
+      ]
+     },
+     {
+      "text": "not a colour, but kept  (#zebra)",
+      "id": "kept-2",
+      "tint": [
+       0,
+       0,
+       0,
+       60
+      ]
+     },
+     {
+      "text": "  (#)",
+      "id": "kept-3",
+      "tint": [
+       0,
+       0,
+       0,
+       60
+      ]
+     },
+     {
+      "text": "nine letters that are no digits  (#Üäöüß1)",
+      "id": "kept-4",
+      "tint": [
+       0,
+       0,
+       0,
+       60
+      ]
+     }
+    ]
+   },
+   "text_after_reading": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"name\": \"no id\",\n      \"hex\": \"#FFFFFFFF\"\n    },\n    {\n      \"id\": \"a\",\n      \"hex\": \"#FFFFFFFF\"\n    },\n    {\n      \"id\": \"b\",\n      \"name\": \"no colour\"\n    },\n    {\n      \"id\": \"c\",\n      \"name\": \"colour is a number\",\n      \"hex\": 16777215\n    },\n    {\n      \"id\": \"d\",\n      \"name\": \"no hash\",\n      \"hex\": \"FFFFFF\"\n    },\n    {\n      \"id\": \"e\",\n      \"name\": \"colour is nothing\",\n      \"hex\": null\n    },\n    {\n      \"id\": \"f\",\n      \"name\": \"empty colour\",\n      \"hex\": \"\"\n    },\n    {\n      \"id\": \"kept-1\",\n      \"name\": \"small letters\",\n      \"hex\": \"#80ff00aa\"\n    },\n    {\n      \"id\": \"kept-2\",\n      \"name\": \"not a colour, but kept\",\n      \"hex\": \"#zebra\"\n    },\n    {\n      \"id\": \"kept-3\",\n      \"name\": \"\",\n      \"hex\": \"#\",\n      \"note\": \"an empty name and a bare hash\",\n      \"weight\": 1.5,\n      \"tags\": [\n        \"a\",\n        {\n          \"b\": null\n        }\n      ],\n      \"on\": true\n    },\n    {\n      \"id\": \"kept-4\",\n      \"name\": \"nine letters that are no digits\",\n      \"hex\": \"#\\u00c4\\u00d6\\u00dc\\u00e4\\u00f6\\u00fc\\u00df1\"\n    }\n  ]\n}",
+   "text_after_add": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"kept-1\",\n      \"name\": \"small letters\",\n      \"hex\": \"#80ff00aa\"\n    },\n    {\n      \"id\": \"kept-2\",\n      \"name\": \"not a colour, but kept\",\n      \"hex\": \"#zebra\"\n    },\n    {\n      \"id\": \"kept-3\",\n      \"name\": \"\",\n      \"hex\": \"#\",\n      \"note\": \"an empty name and a bare hash\",\n      \"weight\": 1.5,\n      \"tags\": [\n        \"a\",\n        {\n          \"b\": null\n        }\n      ],\n      \"on\": true\n    },\n    {\n      \"id\": \"kept-4\",\n      \"name\": \"nine letters that are no digits\",\n      \"hex\": \"#ÄÖÜäöüß1\"\n    },\n    {\n      \"id\": \"365be68b-4f24-4888-8cad-75b10079f1e4\",\n      \"name\": \"added\",\n      \"hex\": \"#FF010203\",\n      \"created\": \"2026-12-03T04:22:12.466281\"\n    }\n  ]\n}"
+  },
+  {
+   "name": "no favourites in it",
+   "text": "{\"version\": 1}",
+   "favorites": [],
+   "shown": {
+    "menu": [
+     {
+      "text": "No favorites saved",
+      "enabled": false,
+      "separator": false,
+      "data": null
+     },
+     {
+      "text": "",
+      "enabled": true,
+      "separator": true,
+      "data": null
+     },
+     {
+      "text": "Manage Favorites...",
+      "enabled": true,
+      "separator": false,
+      "data": null
+     }
+    ],
+    "rows": []
+   },
+   "text_after_reading": "{\"version\": 1}",
+   "text_after_add": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"2d12bd83-e538-48bf-8ed6-77b263dd1708\",\n      \"name\": \"added\",\n      \"hex\": \"#FF010203\",\n      \"created\": \"2026-12-03T04:22:12.468026\"\n    }\n  ]\n}"
+  },
+  {
+   "name": "an empty list",
+   "text": "{\"version\": 1, \"favorites\": []}",
+   "favorites": [],
+   "shown": {
+    "menu": [
+     {
+      "text": "No favorites saved",
+      "enabled": false,
+      "separator": false,
+      "data": null
+     },
+     {
+      "text": "",
+      "enabled": true,
+      "separator": true,
+      "data": null
+     },
+     {
+      "text": "Manage Favorites...",
+      "enabled": true,
+      "separator": false,
+      "data": null
+     }
+    ],
+    "rows": []
+   },
+   "text_after_reading": "{\"version\": 1, \"favorites\": []}",
+   "text_after_add": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"df2705bf-1d8f-4369-b152-ce7001ad55ad\",\n      \"name\": \"added\",\n      \"hex\": \"#FF010203\",\n      \"created\": \"2026-12-03T04:22:12.469828\"\n    }\n  ]\n}"
+  },
+  {
+   "name": "not JSON",
+   "text": "{\"version\": 1, \"favorites\": [\n",
+   "favorites": [],
+   "shown": {
+    "menu": [
+     {
+      "text": "No favorites saved",
+      "enabled": false,
+      "separator": false,
+      "data": null
+     },
+     {
+      "text": "",
+      "enabled": true,
+      "separator": true,
+      "data": null
+     },
+     {
+      "text": "Manage Favorites...",
+      "enabled": true,
+      "separator": false,
+      "data": null
+     }
+    ],
+    "rows": []
+   },
+   "text_after_reading": "{\"version\": 1, \"favorites\": [\n",
+   "text_after_add": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"ca346ce2-f7db-44e7-b6a6-278040b23169\",\n      \"name\": \"added\",\n      \"hex\": \"#FF010203\",\n      \"created\": \"2026-12-03T04:22:12.471559\"\n    }\n  ]\n}"
+  },
+  {
+   "name": "an empty file",
+   "text": "",
+   "favorites": [],
+   "shown": {
+    "menu": [
+     {
+      "text": "No favorites saved",
+      "enabled": false,
+      "separator": false,
+      "data": null
+     },
+     {
+      "text": "",
+      "enabled": true,
+      "separator": true,
+      "data": null
+     },
+     {
+      "text": "Manage Favorites...",
+      "enabled": true,
+      "separator": false,
+      "data": null
+     }
+    ],
+    "rows": []
+   },
+   "text_after_reading": "",
+   "text_after_add": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"bb5767e2-e87b-485c-aeb2-f0f457abd2f7\",\n      \"name\": \"added\",\n      \"hex\": \"#FF010203\",\n      \"created\": \"2026-12-03T04:22:12.473341\"\n    }\n  ]\n}"
+  },
+  {
+   "name": "a byte order mark before it",
+   "text": "﻿{\"version\": 1, \"favorites\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"name\": \"Sky\", \"hex\": \"#FF80C0FF\", \"created\": \"2026-01-02T03:04:05.000006\"}, {\"id\": \"22222222-2222-4222-8222-222222222222\", \"name\": \"\\u00dcn\\u00efc\\u00f6d\\u00e9 \\u5b57\\u5e55 \\\"quoted\\\"\", \"hex\": \"#00FF00\", \"created\": \"2026-01-02T03:04:05\"}]}",
+   "favorites": [],
+   "shown": {
+    "menu": [
+     {
+      "text": "No favorites saved",
+      "enabled": false,
+      "separator": false,
+      "data": null
+     },
+     {
+      "text": "",
+      "enabled": true,
+      "separator": true,
+      "data": null
+     },
+     {
+      "text": "Manage Favorites...",
+      "enabled": true,
+      "separator": false,
+      "data": null
+     }
+    ],
+    "rows": []
+   },
+   "text_after_reading": "﻿{\"version\": 1, \"favorites\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"name\": \"Sky\", \"hex\": \"#FF80C0FF\", \"created\": \"2026-01-02T03:04:05.000006\"}, {\"id\": \"22222222-2222-4222-8222-222222222222\", \"name\": \"\\u00dcn\\u00efc\\u00f6d\\u00e9 \\u5b57\\u5e55 \\\"quoted\\\"\", \"hex\": \"#00FF00\", \"created\": \"2026-01-02T03:04:05\"}]}",
+   "text_after_add": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"bc76209e-2120-46c3-8d92-bd464475feb5\",\n      \"name\": \"added\",\n      \"hex\": \"#FF010203\",\n      \"created\": \"2026-12-03T04:22:12.475547\"\n    }\n  ]\n}"
+  },
+  {
+   "name": "an entry that is a text",
+   "text": "{\"version\": 1, \"favorites\": [\"plain text\", {\"id\": \"11111111-1111-4111-8111-111111111111\", \"name\": \"Sky\", \"hex\": \"#FF80C0FF\", \"created\": \"2026-01-02T03:04:05.000006\"}, [\"a\", \"list\"]]}",
+   "favorites": [
+    {
+     "id": "11111111-1111-4111-8111-111111111111",
+     "name": "Sky",
+     "hex": "#FF80C0FF",
+     "created": "2026-01-02T03:04:05.000006"
+    }
+   ],
+   "shown": {
+    "menu": [
+     {
+      "text": "Sky (#80C0FF)",
+      "enabled": true,
+      "separator": false,
+      "data": "#FF80C0FF"
+     },
+     {
+      "text": "",
+      "enabled": true,
+      "separator": true,
+      "data": null
+     },
+     {
+      "text": "Manage Favorites...",
+      "enabled": true,
+      "separator": false,
+      "data": null
+     }
+    ],
+    "rows": [
+     {
+      "text": "Sky  (#80C0FF)",
+      "id": "11111111-1111-4111-8111-111111111111",
+      "tint": [
+       128,
+       192,
+       255,
+       60
+      ]
+     }
+    ]
+   },
+   "text_after_reading": "{\"version\": 1, \"favorites\": [\"plain text\", {\"id\": \"11111111-1111-4111-8111-111111111111\", \"name\": \"Sky\", \"hex\": \"#FF80C0FF\", \"created\": \"2026-01-02T03:04:05.000006\"}, [\"a\", \"list\"]]}",
+   "text_after_add": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"11111111-1111-4111-8111-111111111111\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-01-02T03:04:05.000006\"\n    },\n    {\n      \"id\": \"476c550a-2af5-4191-a1e6-13bd5d836397\",\n      \"name\": \"added\",\n      \"hex\": \"#FF010203\",\n      \"created\": \"2026-12-03T04:22:12.477365\"\n    }\n  ]\n}"
+  }
+ ],
+ "sessions": [
+  {
+   "name": "built up from nothing",
+   "start": null,
+   "steps": [
+    {
+     "step": [
+      "add",
+      "Sky",
+      "#ff80c0ff"
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "add",
+      "  Padded name  ",
+      "#FF000000"
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      },
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF000000",
+       "created": "2026-12-03T04:22:12.479324"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    },\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF000000\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "Padded name (#000000)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF000000"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Padded name  (#000000)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "add",
+      "Ünïcödé 字幕",
+      "#80FFFFFF"
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      },
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF000000",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "Ünïcödé 字幕",
+       "hex": "#80FFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    },\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF000000\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"Ünïcödé 字幕\",\n      \"hex\": \"#80FFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "Padded name (#000000)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF000000"
+       },
+       {
+        "text": "Ünïcödé 字幕 (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#80FFFFFF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Padded name  (#000000)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "Ünïcödé 字幕  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "add",
+      "no hash",
+      "00ff00"
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      },
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF000000",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "Ünïcödé 字幕",
+       "hex": "#80FFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+       "name": "no hash",
+       "hex": "#00FF00",
+       "created": "2026-12-03T04:22:12.482920"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    },\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF000000\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"Ünïcödé 字幕\",\n      \"hex\": \"#80FFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"acae485f-3410-4924-899a-1f97b90d10e5\",\n      \"name\": \"no hash\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-12-03T04:22:12.482920\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "Padded name (#000000)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF000000"
+       },
+       {
+        "text": "Ünïcödé 字幕 (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#80FFFFFF"
+       },
+       {
+        "text": "no hash (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Padded name  (#000000)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "Ünïcödé 字幕  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "no hash  (#00FF00)",
+        "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "add",
+      "six digits",
+      "#abcdef"
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      },
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF000000",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "Ünïcödé 字幕",
+       "hex": "#80FFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+       "name": "no hash",
+       "hex": "#00FF00",
+       "created": "2026-12-03T04:22:12.482920"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "six digits",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    },\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF000000\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"Ünïcödé 字幕\",\n      \"hex\": \"#80FFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"acae485f-3410-4924-899a-1f97b90d10e5\",\n      \"name\": \"no hash\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-12-03T04:22:12.482920\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"six digits\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "Padded name (#000000)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF000000"
+       },
+       {
+        "text": "Ünïcödé 字幕 (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#80FFFFFF"
+       },
+       {
+        "text": "no hash (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": "six digits (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Padded name  (#000000)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "Ünïcödé 字幕  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "no hash  (#00FF00)",
+        "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "six digits  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "add",
+      "   ",
+      "#FF112233"
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      },
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF000000",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "Ünïcödé 字幕",
+       "hex": "#80FFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+       "name": "no hash",
+       "hex": "#00FF00",
+       "created": "2026-12-03T04:22:12.482920"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "six digits",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    },\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF000000\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"Ünïcödé 字幕\",\n      \"hex\": \"#80FFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"acae485f-3410-4924-899a-1f97b90d10e5\",\n      \"name\": \"no hash\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-12-03T04:22:12.482920\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"six digits\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "Padded name (#000000)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF000000"
+       },
+       {
+        "text": "Ünïcödé 字幕 (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#80FFFFFF"
+       },
+       {
+        "text": "no hash (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": "six digits (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Padded name  (#000000)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "Ünïcödé 字幕  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "no hash  (#00FF00)",
+        "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "six digits  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "add",
+      "Sky",
+      "#FF80C0FF"
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      },
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF000000",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "Ünïcödé 字幕",
+       "hex": "#80FFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+       "name": "no hash",
+       "hex": "#00FF00",
+       "created": "2026-12-03T04:22:12.482920"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "six digits",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    },\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF000000\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"Ünïcödé 字幕\",\n      \"hex\": \"#80FFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"acae485f-3410-4924-899a-1f97b90d10e5\",\n      \"name\": \"no hash\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-12-03T04:22:12.482920\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"six digits\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "Padded name (#000000)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF000000"
+       },
+       {
+        "text": "Ünïcödé 字幕 (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#80FFFFFF"
+       },
+       {
+        "text": "no hash (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": "six digits (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Padded name  (#000000)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "Ünïcödé 字幕  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "no hash  (#00FF00)",
+        "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "six digits  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "update",
+      0,
+      "Sky at night",
+      null
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky at night",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      },
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF000000",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "Ünïcödé 字幕",
+       "hex": "#80FFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+       "name": "no hash",
+       "hex": "#00FF00",
+       "created": "2026-12-03T04:22:12.482920"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "six digits",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky at night\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    },\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF000000\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"Ünïcödé 字幕\",\n      \"hex\": \"#80FFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"acae485f-3410-4924-899a-1f97b90d10e5\",\n      \"name\": \"no hash\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-12-03T04:22:12.482920\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"six digits\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky at night (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "Padded name (#000000)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF000000"
+       },
+       {
+        "text": "Ünïcödé 字幕 (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#80FFFFFF"
+       },
+       {
+        "text": "no hash (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": "six digits (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky at night  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Padded name  (#000000)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "Ünïcödé 字幕  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "no hash  (#00FF00)",
+        "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "six digits  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "update",
+      1,
+      null,
+      "#ff0a0b0c"
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky at night",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      },
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF0A0B0C",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "Ünïcödé 字幕",
+       "hex": "#80FFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+       "name": "no hash",
+       "hex": "#00FF00",
+       "created": "2026-12-03T04:22:12.482920"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "six digits",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky at night\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    },\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF0A0B0C\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"Ünïcödé 字幕\",\n      \"hex\": \"#80FFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"acae485f-3410-4924-899a-1f97b90d10e5\",\n      \"name\": \"no hash\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-12-03T04:22:12.482920\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"six digits\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky at night (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "Padded name (#0A0B0C)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF0A0B0C"
+       },
+       {
+        "text": "Ünïcödé 字幕 (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#80FFFFFF"
+       },
+       {
+        "text": "no hash (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": "six digits (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky at night  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Padded name  (#0A0B0C)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         10,
+         11,
+         12,
+         60
+        ]
+       },
+       {
+        "text": "Ünïcödé 字幕  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "no hash  (#00FF00)",
+        "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "six digits  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "update",
+      2,
+      "  both  ",
+      "ffffffff"
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky at night",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      },
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF0A0B0C",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "both",
+       "hex": "#FFFFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+       "name": "no hash",
+       "hex": "#00FF00",
+       "created": "2026-12-03T04:22:12.482920"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "six digits",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky at night\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    },\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF0A0B0C\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"both\",\n      \"hex\": \"#FFFFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"acae485f-3410-4924-899a-1f97b90d10e5\",\n      \"name\": \"no hash\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-12-03T04:22:12.482920\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"six digits\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky at night (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "Padded name (#0A0B0C)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF0A0B0C"
+       },
+       {
+        "text": "both (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FFFFFFFF"
+       },
+       {
+        "text": "no hash (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": "six digits (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky at night  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Padded name  (#0A0B0C)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         10,
+         11,
+         12,
+         60
+        ]
+       },
+       {
+        "text": "both  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "no hash  (#00FF00)",
+        "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "six digits  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "update",
+      3,
+      "",
+      null
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky at night",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      },
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF0A0B0C",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "both",
+       "hex": "#FFFFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+       "name": "Unnamed Color",
+       "hex": "#00FF00",
+       "created": "2026-12-03T04:22:12.482920"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "six digits",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky at night\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    },\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF0A0B0C\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"both\",\n      \"hex\": \"#FFFFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"acae485f-3410-4924-899a-1f97b90d10e5\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-12-03T04:22:12.482920\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"six digits\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky at night (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "Padded name (#0A0B0C)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF0A0B0C"
+       },
+       {
+        "text": "both (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FFFFFFFF"
+       },
+       {
+        "text": "Unnamed Color (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": "six digits (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky at night  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Padded name  (#0A0B0C)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         10,
+         11,
+         12,
+         60
+        ]
+       },
+       {
+        "text": "both  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#00FF00)",
+        "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "six digits  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "update",
+      4,
+      "   ",
+      null
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky at night",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      },
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF0A0B0C",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "both",
+       "hex": "#FFFFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+       "name": "Unnamed Color",
+       "hex": "#00FF00",
+       "created": "2026-12-03T04:22:12.482920"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky at night\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    },\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF0A0B0C\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"both\",\n      \"hex\": \"#FFFFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"acae485f-3410-4924-899a-1f97b90d10e5\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-12-03T04:22:12.482920\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky at night (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "Padded name (#0A0B0C)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF0A0B0C"
+       },
+       {
+        "text": "both (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FFFFFFFF"
+       },
+       {
+        "text": "Unnamed Color (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": " (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky at night  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Padded name  (#0A0B0C)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         10,
+         11,
+         12,
+         60
+        ]
+       },
+       {
+        "text": "both  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#00FF00)",
+        "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "update",
+      99,
+      "nobody",
+      "#FF000000"
+     ],
+     "done": false,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky at night",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      },
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF0A0B0C",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "both",
+       "hex": "#FFFFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+       "name": "Unnamed Color",
+       "hex": "#00FF00",
+       "created": "2026-12-03T04:22:12.482920"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky at night\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    },\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF0A0B0C\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"both\",\n      \"hex\": \"#FFFFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"acae485f-3410-4924-899a-1f97b90d10e5\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-12-03T04:22:12.482920\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky at night (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "Padded name (#0A0B0C)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF0A0B0C"
+       },
+       {
+        "text": "both (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FFFFFFFF"
+       },
+       {
+        "text": "Unnamed Color (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": " (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky at night  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Padded name  (#0A0B0C)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         10,
+         11,
+         12,
+         60
+        ]
+       },
+       {
+        "text": "both  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#00FF00)",
+        "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "update",
+      5,
+      null,
+      null
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+       "name": "Sky at night",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.477534"
+      },
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF0A0B0C",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "both",
+       "hex": "#FFFFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+       "name": "Unnamed Color",
+       "hex": "#00FF00",
+       "created": "2026-12-03T04:22:12.482920"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"cf72aeba-bab9-4a3d-9313-5daf90c5a253\",\n      \"name\": \"Sky at night\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.477534\"\n    },\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF0A0B0C\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"both\",\n      \"hex\": \"#FFFFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"acae485f-3410-4924-899a-1f97b90d10e5\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-12-03T04:22:12.482920\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky at night (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "Padded name (#0A0B0C)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF0A0B0C"
+       },
+       {
+        "text": "both (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FFFFFFFF"
+       },
+       {
+        "text": "Unnamed Color (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": " (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky at night  (#80C0FF)",
+        "id": "cf72aeba-bab9-4a3d-9313-5daf90c5a253",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Padded name  (#0A0B0C)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         10,
+         11,
+         12,
+         60
+        ]
+       },
+       {
+        "text": "both  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#00FF00)",
+        "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "remove",
+      0
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF0A0B0C",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "both",
+       "hex": "#FFFFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+       "name": "Unnamed Color",
+       "hex": "#00FF00",
+       "created": "2026-12-03T04:22:12.482920"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF0A0B0C\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"both\",\n      \"hex\": \"#FFFFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"acae485f-3410-4924-899a-1f97b90d10e5\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-12-03T04:22:12.482920\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Padded name (#0A0B0C)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF0A0B0C"
+       },
+       {
+        "text": "both (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FFFFFFFF"
+       },
+       {
+        "text": "Unnamed Color (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": " (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Padded name  (#0A0B0C)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         10,
+         11,
+         12,
+         60
+        ]
+       },
+       {
+        "text": "both  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#00FF00)",
+        "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "remove",
+      99
+     ],
+     "done": false,
+     "favorites": [
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF0A0B0C",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "both",
+       "hex": "#FFFFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+       "name": "Unnamed Color",
+       "hex": "#00FF00",
+       "created": "2026-12-03T04:22:12.482920"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF0A0B0C\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"both\",\n      \"hex\": \"#FFFFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"acae485f-3410-4924-899a-1f97b90d10e5\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-12-03T04:22:12.482920\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Padded name (#0A0B0C)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF0A0B0C"
+       },
+       {
+        "text": "both (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FFFFFFFF"
+       },
+       {
+        "text": "Unnamed Color (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": " (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Padded name  (#0A0B0C)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         10,
+         11,
+         12,
+         60
+        ]
+       },
+       {
+        "text": "both  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#00FF00)",
+        "id": "acae485f-3410-4924-899a-1f97b90d10e5",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "remove",
+      2
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+       "name": "Padded name",
+       "hex": "#FF0A0B0C",
+       "created": "2026-12-03T04:22:12.479324"
+      },
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "both",
+       "hex": "#FFFFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"84565f15-ea1e-40f0-84e6-87931a9f109c\",\n      \"name\": \"Padded name\",\n      \"hex\": \"#FF0A0B0C\",\n      \"created\": \"2026-12-03T04:22:12.479324\"\n    },\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"both\",\n      \"hex\": \"#FFFFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Padded name (#0A0B0C)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF0A0B0C"
+       },
+       {
+        "text": "both (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FFFFFFFF"
+       },
+       {
+        "text": " (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Padded name  (#0A0B0C)",
+        "id": "84565f15-ea1e-40f0-84e6-87931a9f109c",
+        "tint": [
+         10,
+         11,
+         12,
+         60
+        ]
+       },
+       {
+        "text": "both  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "remove",
+      0
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+       "name": "both",
+       "hex": "#FFFFFFFF",
+       "created": "2026-12-03T04:22:12.481071"
+      },
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"adcb9431-6c80-4c4f-b627-0a76ee400e86\",\n      \"name\": \"both\",\n      \"hex\": \"#FFFFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.481071\"\n    },\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "both (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FFFFFFFF"
+       },
+       {
+        "text": " (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "both  (#FFFFFF)",
+        "id": "adcb9431-6c80-4c4f-b627-0a76ee400e86",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "remove",
+      0
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+       "name": "",
+       "hex": "#ABCDEF",
+       "created": "2026-12-03T04:22:12.484726"
+      },
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"3ca5cd34-34cf-46a2-895e-1eeeffaec4d5\",\n      \"name\": \"\",\n      \"hex\": \"#ABCDEF\",\n      \"created\": \"2026-12-03T04:22:12.484726\"\n    },\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": " (#ABCDEF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ABCDEF"
+       },
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "  (#ABCDEF)",
+        "id": "3ca5cd34-34cf-46a2-895e-1eeeffaec4d5",
+        "tint": [
+         171,
+         205,
+         239,
+         60
+        ]
+       },
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "remove",
+      0
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+       "name": "Unnamed Color",
+       "hex": "#FF112233",
+       "created": "2026-12-03T04:22:12.486580"
+      },
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"4c189a90-2b8d-472c-bcae-2c041fb4663a\",\n      \"name\": \"Unnamed Color\",\n      \"hex\": \"#FF112233\",\n      \"created\": \"2026-12-03T04:22:12.486580\"\n    },\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Unnamed Color (#112233)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF112233"
+       },
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Unnamed Color  (#112233)",
+        "id": "4c189a90-2b8d-472c-bcae-2c041fb4663a",
+        "tint": [
+         17,
+         34,
+         51,
+         60
+        ]
+       },
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "remove",
+      0
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-12-03T04:22:12.488470"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"9afec95c-86a4-4b97-baf3-3d232d8dc96c\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-12-03T04:22:12.488470\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "9afec95c-86a4-4b97-baf3-3d232d8dc96c",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "remove",
+      0
+     ],
+     "done": true,
+     "favorites": [],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": []\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "No favorites saved",
+        "enabled": false,
+        "separator": false,
+        "data": null
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": []
+     }
+    },
+    {
+     "step": [
+      "remove",
+      0
+     ],
+     "done": false,
+     "favorites": [],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": []\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "No favorites saved",
+        "enabled": false,
+        "separator": false,
+        "data": null
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "a file that was there",
+   "start": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"11111111-1111-4111-8111-111111111111\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-01-02T03:04:05.000006\"\n    },\n    {\n      \"id\": \"22222222-2222-4222-8222-222222222222\",\n      \"name\": \"Ünïcödé 字幕 \\\"quoted\\\"\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-01-02T03:04:05\"\n    }\n  ]\n}",
+   "steps": [
+    {
+     "step": [
+      "update",
+      1,
+      "renamed",
+      null
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "11111111-1111-4111-8111-111111111111",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-01-02T03:04:05.000006"
+      },
+      {
+       "id": "22222222-2222-4222-8222-222222222222",
+       "name": "renamed",
+       "hex": "#00FF00",
+       "created": "2026-01-02T03:04:05"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"11111111-1111-4111-8111-111111111111\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-01-02T03:04:05.000006\"\n    },\n    {\n      \"id\": \"22222222-2222-4222-8222-222222222222\",\n      \"name\": \"renamed\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-01-02T03:04:05\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "renamed (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "11111111-1111-4111-8111-111111111111",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "renamed  (#00FF00)",
+        "id": "22222222-2222-4222-8222-222222222222",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "add",
+      "Third",
+      "#FFAABBCC"
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "11111111-1111-4111-8111-111111111111",
+       "name": "Sky",
+       "hex": "#FF80C0FF",
+       "created": "2026-01-02T03:04:05.000006"
+      },
+      {
+       "id": "22222222-2222-4222-8222-222222222222",
+       "name": "renamed",
+       "hex": "#00FF00",
+       "created": "2026-01-02T03:04:05"
+      },
+      {
+       "id": "683c3e91-1a5a-4589-af19-2a29a9bf8344",
+       "name": "Third",
+       "hex": "#FFAABBCC",
+       "created": "2026-12-03T04:22:12.522488"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"11111111-1111-4111-8111-111111111111\",\n      \"name\": \"Sky\",\n      \"hex\": \"#FF80C0FF\",\n      \"created\": \"2026-01-02T03:04:05.000006\"\n    },\n    {\n      \"id\": \"22222222-2222-4222-8222-222222222222\",\n      \"name\": \"renamed\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-01-02T03:04:05\"\n    },\n    {\n      \"id\": \"683c3e91-1a5a-4589-af19-2a29a9bf8344\",\n      \"name\": \"Third\",\n      \"hex\": \"#FFAABBCC\",\n      \"created\": \"2026-12-03T04:22:12.522488\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "Sky (#80C0FF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF80C0FF"
+       },
+       {
+        "text": "renamed (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": "Third (#AABBCC)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FFAABBCC"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "Sky  (#80C0FF)",
+        "id": "11111111-1111-4111-8111-111111111111",
+        "tint": [
+         128,
+         192,
+         255,
+         60
+        ]
+       },
+       {
+        "text": "renamed  (#00FF00)",
+        "id": "22222222-2222-4222-8222-222222222222",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "Third  (#AABBCC)",
+        "id": "683c3e91-1a5a-4589-af19-2a29a9bf8344",
+        "tint": [
+         170,
+         187,
+         204,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "remove",
+      0
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "22222222-2222-4222-8222-222222222222",
+       "name": "renamed",
+       "hex": "#00FF00",
+       "created": "2026-01-02T03:04:05"
+      },
+      {
+       "id": "683c3e91-1a5a-4589-af19-2a29a9bf8344",
+       "name": "Third",
+       "hex": "#FFAABBCC",
+       "created": "2026-12-03T04:22:12.522488"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"22222222-2222-4222-8222-222222222222\",\n      \"name\": \"renamed\",\n      \"hex\": \"#00FF00\",\n      \"created\": \"2026-01-02T03:04:05\"\n    },\n    {\n      \"id\": \"683c3e91-1a5a-4589-af19-2a29a9bf8344\",\n      \"name\": \"Third\",\n      \"hex\": \"#FFAABBCC\",\n      \"created\": \"2026-12-03T04:22:12.522488\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "renamed (#00FF00)",
+        "enabled": true,
+        "separator": false,
+        "data": "#00FF00"
+       },
+       {
+        "text": "Third (#AABBCC)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FFAABBCC"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "renamed  (#00FF00)",
+        "id": "22222222-2222-4222-8222-222222222222",
+        "tint": [
+         0,
+         255,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "Third  (#AABBCC)",
+        "id": "683c3e91-1a5a-4589-af19-2a29a9bf8344",
+        "tint": [
+         170,
+         187,
+         204,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "update",
+      0,
+      null,
+      "#11223344"
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "22222222-2222-4222-8222-222222222222",
+       "name": "renamed",
+       "hex": "#11223344",
+       "created": "2026-01-02T03:04:05"
+      },
+      {
+       "id": "683c3e91-1a5a-4589-af19-2a29a9bf8344",
+       "name": "Third",
+       "hex": "#FFAABBCC",
+       "created": "2026-12-03T04:22:12.522488"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"22222222-2222-4222-8222-222222222222\",\n      \"name\": \"renamed\",\n      \"hex\": \"#11223344\",\n      \"created\": \"2026-01-02T03:04:05\"\n    },\n    {\n      \"id\": \"683c3e91-1a5a-4589-af19-2a29a9bf8344\",\n      \"name\": \"Third\",\n      \"hex\": \"#FFAABBCC\",\n      \"created\": \"2026-12-03T04:22:12.522488\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "renamed (#223344)",
+        "enabled": true,
+        "separator": false,
+        "data": "#11223344"
+       },
+       {
+        "text": "Third (#AABBCC)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FFAABBCC"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "renamed  (#223344)",
+        "id": "22222222-2222-4222-8222-222222222222",
+        "tint": [
+         34,
+         51,
+         68,
+         60
+        ]
+       },
+       {
+        "text": "Third  (#AABBCC)",
+        "id": "683c3e91-1a5a-4589-af19-2a29a9bf8344",
+        "tint": [
+         170,
+         187,
+         204,
+         60
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a file with more in it than the app writes",
+   "start": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"name\": \"no id\",\n      \"hex\": \"#FFFFFFFF\"\n    },\n    {\n      \"id\": \"a\",\n      \"hex\": \"#FFFFFFFF\"\n    },\n    {\n      \"id\": \"b\",\n      \"name\": \"no colour\"\n    },\n    {\n      \"id\": \"c\",\n      \"name\": \"colour is a number\",\n      \"hex\": 16777215\n    },\n    {\n      \"id\": \"d\",\n      \"name\": \"no hash\",\n      \"hex\": \"FFFFFF\"\n    },\n    {\n      \"id\": \"e\",\n      \"name\": \"colour is nothing\",\n      \"hex\": null\n    },\n    {\n      \"id\": \"f\",\n      \"name\": \"empty colour\",\n      \"hex\": \"\"\n    },\n    {\n      \"id\": \"kept-1\",\n      \"name\": \"small letters\",\n      \"hex\": \"#80ff00aa\"\n    },\n    {\n      \"id\": \"kept-2\",\n      \"name\": \"not a colour, but kept\",\n      \"hex\": \"#zebra\"\n    },\n    {\n      \"id\": \"kept-3\",\n      \"name\": \"\",\n      \"hex\": \"#\",\n      \"note\": \"an empty name and a bare hash\",\n      \"weight\": 1.5,\n      \"tags\": [\n        \"a\",\n        {\n          \"b\": null\n        }\n      ],\n      \"on\": true\n    },\n    {\n      \"id\": \"kept-4\",\n      \"name\": \"nine letters that are no digits\",\n      \"hex\": \"#\\u00c4\\u00d6\\u00dc\\u00e4\\u00f6\\u00fc\\u00df1\"\n    }\n  ]\n}",
+   "steps": [
+    {
+     "step": [
+      "update",
+      0,
+      "small letters, renamed",
+      null
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "kept-1",
+       "name": "small letters, renamed",
+       "hex": "#80ff00aa"
+      },
+      {
+       "id": "kept-2",
+       "name": "not a colour, but kept",
+       "hex": "#zebra"
+      },
+      {
+       "id": "kept-3",
+       "name": "",
+       "hex": "#",
+       "note": "an empty name and a bare hash",
+       "weight": 1.5,
+       "tags": [
+        "a",
+        {
+         "b": null
+        }
+       ],
+       "on": true
+      },
+      {
+       "id": "kept-4",
+       "name": "nine letters that are no digits",
+       "hex": "#ÄÖÜäöüß1"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"kept-1\",\n      \"name\": \"small letters, renamed\",\n      \"hex\": \"#80ff00aa\"\n    },\n    {\n      \"id\": \"kept-2\",\n      \"name\": \"not a colour, but kept\",\n      \"hex\": \"#zebra\"\n    },\n    {\n      \"id\": \"kept-3\",\n      \"name\": \"\",\n      \"hex\": \"#\",\n      \"note\": \"an empty name and a bare hash\",\n      \"weight\": 1.5,\n      \"tags\": [\n        \"a\",\n        {\n          \"b\": null\n        }\n      ],\n      \"on\": true\n    },\n    {\n      \"id\": \"kept-4\",\n      \"name\": \"nine letters that are no digits\",\n      \"hex\": \"#ÄÖÜäöüß1\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "small letters, renamed (#ff00aa)",
+        "enabled": true,
+        "separator": false,
+        "data": "#80ff00aa"
+       },
+       {
+        "text": "not a colour, but kept (#zebra)",
+        "enabled": true,
+        "separator": false,
+        "data": "#zebra"
+       },
+       {
+        "text": " (#)",
+        "enabled": true,
+        "separator": false,
+        "data": "#"
+       },
+       {
+        "text": "nine letters that are no digits (#Üäöüß1)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ÄÖÜäöüß1"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "small letters, renamed  (#ff00aa)",
+        "id": "kept-1",
+        "tint": [
+         255,
+         0,
+         170,
+         60
+        ]
+       },
+       {
+        "text": "not a colour, but kept  (#zebra)",
+        "id": "kept-2",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "  (#)",
+        "id": "kept-3",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "nine letters that are no digits  (#Üäöüß1)",
+        "id": "kept-4",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "update",
+      1,
+      null,
+      null
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "kept-1",
+       "name": "small letters, renamed",
+       "hex": "#80ff00aa"
+      },
+      {
+       "id": "kept-2",
+       "name": "not a colour, but kept",
+       "hex": "#zebra"
+      },
+      {
+       "id": "kept-3",
+       "name": "",
+       "hex": "#",
+       "note": "an empty name and a bare hash",
+       "weight": 1.5,
+       "tags": [
+        "a",
+        {
+         "b": null
+        }
+       ],
+       "on": true
+      },
+      {
+       "id": "kept-4",
+       "name": "nine letters that are no digits",
+       "hex": "#ÄÖÜäöüß1"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"kept-1\",\n      \"name\": \"small letters, renamed\",\n      \"hex\": \"#80ff00aa\"\n    },\n    {\n      \"id\": \"kept-2\",\n      \"name\": \"not a colour, but kept\",\n      \"hex\": \"#zebra\"\n    },\n    {\n      \"id\": \"kept-3\",\n      \"name\": \"\",\n      \"hex\": \"#\",\n      \"note\": \"an empty name and a bare hash\",\n      \"weight\": 1.5,\n      \"tags\": [\n        \"a\",\n        {\n          \"b\": null\n        }\n      ],\n      \"on\": true\n    },\n    {\n      \"id\": \"kept-4\",\n      \"name\": \"nine letters that are no digits\",\n      \"hex\": \"#ÄÖÜäöüß1\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "small letters, renamed (#ff00aa)",
+        "enabled": true,
+        "separator": false,
+        "data": "#80ff00aa"
+       },
+       {
+        "text": "not a colour, but kept (#zebra)",
+        "enabled": true,
+        "separator": false,
+        "data": "#zebra"
+       },
+       {
+        "text": " (#)",
+        "enabled": true,
+        "separator": false,
+        "data": "#"
+       },
+       {
+        "text": "nine letters that are no digits (#Üäöüß1)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ÄÖÜäöüß1"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "small letters, renamed  (#ff00aa)",
+        "id": "kept-1",
+        "tint": [
+         255,
+         0,
+         170,
+         60
+        ]
+       },
+       {
+        "text": "not a colour, but kept  (#zebra)",
+        "id": "kept-2",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "  (#)",
+        "id": "kept-3",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "nine letters that are no digits  (#Üäöüß1)",
+        "id": "kept-4",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "update",
+      2,
+      "named now",
+      null
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "kept-1",
+       "name": "small letters, renamed",
+       "hex": "#80ff00aa"
+      },
+      {
+       "id": "kept-2",
+       "name": "not a colour, but kept",
+       "hex": "#zebra"
+      },
+      {
+       "id": "kept-3",
+       "name": "named now",
+       "hex": "#",
+       "note": "an empty name and a bare hash",
+       "weight": 1.5,
+       "tags": [
+        "a",
+        {
+         "b": null
+        }
+       ],
+       "on": true
+      },
+      {
+       "id": "kept-4",
+       "name": "nine letters that are no digits",
+       "hex": "#ÄÖÜäöüß1"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"kept-1\",\n      \"name\": \"small letters, renamed\",\n      \"hex\": \"#80ff00aa\"\n    },\n    {\n      \"id\": \"kept-2\",\n      \"name\": \"not a colour, but kept\",\n      \"hex\": \"#zebra\"\n    },\n    {\n      \"id\": \"kept-3\",\n      \"name\": \"named now\",\n      \"hex\": \"#\",\n      \"note\": \"an empty name and a bare hash\",\n      \"weight\": 1.5,\n      \"tags\": [\n        \"a\",\n        {\n          \"b\": null\n        }\n      ],\n      \"on\": true\n    },\n    {\n      \"id\": \"kept-4\",\n      \"name\": \"nine letters that are no digits\",\n      \"hex\": \"#ÄÖÜäöüß1\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "small letters, renamed (#ff00aa)",
+        "enabled": true,
+        "separator": false,
+        "data": "#80ff00aa"
+       },
+       {
+        "text": "not a colour, but kept (#zebra)",
+        "enabled": true,
+        "separator": false,
+        "data": "#zebra"
+       },
+       {
+        "text": "named now (#)",
+        "enabled": true,
+        "separator": false,
+        "data": "#"
+       },
+       {
+        "text": "nine letters that are no digits (#Üäöüß1)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ÄÖÜäöüß1"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "small letters, renamed  (#ff00aa)",
+        "id": "kept-1",
+        "tint": [
+         255,
+         0,
+         170,
+         60
+        ]
+       },
+       {
+        "text": "not a colour, but kept  (#zebra)",
+        "id": "kept-2",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "named now  (#)",
+        "id": "kept-3",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "nine letters that are no digits  (#Üäöüß1)",
+        "id": "kept-4",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "add",
+      "after them",
+      "#FF010203"
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "kept-1",
+       "name": "small letters, renamed",
+       "hex": "#80ff00aa"
+      },
+      {
+       "id": "kept-2",
+       "name": "not a colour, but kept",
+       "hex": "#zebra"
+      },
+      {
+       "id": "kept-3",
+       "name": "named now",
+       "hex": "#",
+       "note": "an empty name and a bare hash",
+       "weight": 1.5,
+       "tags": [
+        "a",
+        {
+         "b": null
+        }
+       ],
+       "on": true
+      },
+      {
+       "id": "kept-4",
+       "name": "nine letters that are no digits",
+       "hex": "#ÄÖÜäöüß1"
+      },
+      {
+       "id": "92762880-c37e-4036-94e8-515112150f63",
+       "name": "after them",
+       "hex": "#FF010203",
+       "created": "2026-12-03T04:22:12.533659"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"kept-1\",\n      \"name\": \"small letters, renamed\",\n      \"hex\": \"#80ff00aa\"\n    },\n    {\n      \"id\": \"kept-2\",\n      \"name\": \"not a colour, but kept\",\n      \"hex\": \"#zebra\"\n    },\n    {\n      \"id\": \"kept-3\",\n      \"name\": \"named now\",\n      \"hex\": \"#\",\n      \"note\": \"an empty name and a bare hash\",\n      \"weight\": 1.5,\n      \"tags\": [\n        \"a\",\n        {\n          \"b\": null\n        }\n      ],\n      \"on\": true\n    },\n    {\n      \"id\": \"kept-4\",\n      \"name\": \"nine letters that are no digits\",\n      \"hex\": \"#ÄÖÜäöüß1\"\n    },\n    {\n      \"id\": \"92762880-c37e-4036-94e8-515112150f63\",\n      \"name\": \"after them\",\n      \"hex\": \"#FF010203\",\n      \"created\": \"2026-12-03T04:22:12.533659\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "small letters, renamed (#ff00aa)",
+        "enabled": true,
+        "separator": false,
+        "data": "#80ff00aa"
+       },
+       {
+        "text": "not a colour, but kept (#zebra)",
+        "enabled": true,
+        "separator": false,
+        "data": "#zebra"
+       },
+       {
+        "text": "named now (#)",
+        "enabled": true,
+        "separator": false,
+        "data": "#"
+       },
+       {
+        "text": "nine letters that are no digits (#Üäöüß1)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ÄÖÜäöüß1"
+       },
+       {
+        "text": "after them (#010203)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF010203"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "small letters, renamed  (#ff00aa)",
+        "id": "kept-1",
+        "tint": [
+         255,
+         0,
+         170,
+         60
+        ]
+       },
+       {
+        "text": "not a colour, but kept  (#zebra)",
+        "id": "kept-2",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "named now  (#)",
+        "id": "kept-3",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "nine letters that are no digits  (#Üäöüß1)",
+        "id": "kept-4",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "after them  (#010203)",
+        "id": "92762880-c37e-4036-94e8-515112150f63",
+        "tint": [
+         1,
+         2,
+         3,
+         60
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "step": [
+      "remove",
+      1
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "kept-1",
+       "name": "small letters, renamed",
+       "hex": "#80ff00aa"
+      },
+      {
+       "id": "kept-3",
+       "name": "named now",
+       "hex": "#",
+       "note": "an empty name and a bare hash",
+       "weight": 1.5,
+       "tags": [
+        "a",
+        {
+         "b": null
+        }
+       ],
+       "on": true
+      },
+      {
+       "id": "kept-4",
+       "name": "nine letters that are no digits",
+       "hex": "#ÄÖÜäöüß1"
+      },
+      {
+       "id": "92762880-c37e-4036-94e8-515112150f63",
+       "name": "after them",
+       "hex": "#FF010203",
+       "created": "2026-12-03T04:22:12.533659"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"kept-1\",\n      \"name\": \"small letters, renamed\",\n      \"hex\": \"#80ff00aa\"\n    },\n    {\n      \"id\": \"kept-3\",\n      \"name\": \"named now\",\n      \"hex\": \"#\",\n      \"note\": \"an empty name and a bare hash\",\n      \"weight\": 1.5,\n      \"tags\": [\n        \"a\",\n        {\n          \"b\": null\n        }\n      ],\n      \"on\": true\n    },\n    {\n      \"id\": \"kept-4\",\n      \"name\": \"nine letters that are no digits\",\n      \"hex\": \"#ÄÖÜäöüß1\"\n    },\n    {\n      \"id\": \"92762880-c37e-4036-94e8-515112150f63\",\n      \"name\": \"after them\",\n      \"hex\": \"#FF010203\",\n      \"created\": \"2026-12-03T04:22:12.533659\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "small letters, renamed (#ff00aa)",
+        "enabled": true,
+        "separator": false,
+        "data": "#80ff00aa"
+       },
+       {
+        "text": "named now (#)",
+        "enabled": true,
+        "separator": false,
+        "data": "#"
+       },
+       {
+        "text": "nine letters that are no digits (#Üäöüß1)",
+        "enabled": true,
+        "separator": false,
+        "data": "#ÄÖÜäöüß1"
+       },
+       {
+        "text": "after them (#010203)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FF010203"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "small letters, renamed  (#ff00aa)",
+        "id": "kept-1",
+        "tint": [
+         255,
+         0,
+         170,
+         60
+        ]
+       },
+       {
+        "text": "named now  (#)",
+        "id": "kept-3",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "nine letters that are no digits  (#Üäöüß1)",
+        "id": "kept-4",
+        "tint": [
+         0,
+         0,
+         0,
+         60
+        ]
+       },
+       {
+        "text": "after them  (#010203)",
+        "id": "92762880-c37e-4036-94e8-515112150f63",
+        "tint": [
+         1,
+         2,
+         3,
+         60
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a file that is no JSON",
+   "start": "{\"version\": 1, \"favorites\": [\n",
+   "steps": [
+    {
+     "step": [
+      "remove",
+      0
+     ],
+     "done": false,
+     "favorites": [],
+     "text": "{\"version\": 1, \"favorites\": [\n",
+     "shown": {
+      "menu": [
+       {
+        "text": "No favorites saved",
+        "enabled": false,
+        "separator": false,
+        "data": null
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": []
+     }
+    },
+    {
+     "step": [
+      "update",
+      0,
+      "x",
+      null
+     ],
+     "done": false,
+     "favorites": [],
+     "text": "{\"version\": 1, \"favorites\": [\n",
+     "shown": {
+      "menu": [
+       {
+        "text": "No favorites saved",
+        "enabled": false,
+        "separator": false,
+        "data": null
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": []
+     }
+    },
+    {
+     "step": [
+      "add",
+      "first",
+      "#FFFFFFFF"
+     ],
+     "done": true,
+     "favorites": [
+      {
+       "id": "0f87ab1b-6d59-4267-b76d-1afa9901058b",
+       "name": "first",
+       "hex": "#FFFFFFFF",
+       "created": "2026-12-03T04:22:12.541167"
+      }
+     ],
+     "text": "{\n  \"version\": 1,\n  \"favorites\": [\n    {\n      \"id\": \"0f87ab1b-6d59-4267-b76d-1afa9901058b\",\n      \"name\": \"first\",\n      \"hex\": \"#FFFFFFFF\",\n      \"created\": \"2026-12-03T04:22:12.541167\"\n    }\n  ]\n}",
+     "shown": {
+      "menu": [
+       {
+        "text": "first (#FFFFFF)",
+        "enabled": true,
+        "separator": false,
+        "data": "#FFFFFFFF"
+       },
+       {
+        "text": "",
+        "enabled": true,
+        "separator": true,
+        "data": null
+       },
+       {
+        "text": "Manage Favorites...",
+        "enabled": true,
+        "separator": false,
+        "data": null
+       }
+      ],
+      "rows": [
+       {
+        "text": "first  (#FFFFFF)",
+        "id": "0f87ab1b-6d59-4267-b76d-1afa9901058b",
+        "tint": [
+         255,
+         255,
+         255,
+         60
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "typed": {
+  "cases": [
+   {
+    "typed": "",
+    "starred": null,
+    "starred_hex": null,
+    "star": "☆",
+    "saved": "Unnamed Color"
+   },
+   {
+    "typed": " ",
+    "starred": "Unnamed Color",
+    "starred_hex": "#FFFFFFFF",
+    "star": "★",
+    "saved": "Unnamed Color"
+   },
+   {
+    "typed": "  Sky  ",
+    "starred": "Sky",
+    "starred_hex": "#FFFFFFFF",
+    "star": "★",
+    "saved": "Sky"
+   },
+   {
+    "typed": "Sky",
+    "starred": "Sky",
+    "starred_hex": "#FFFFFFFF",
+    "star": "★",
+    "saved": "Sky"
+   },
+   {
+    "typed": "\t\n",
+    "starred": "Unnamed Color",
+    "starred_hex": "#FFFFFFFF",
+    "star": "★",
+    "saved": "Unnamed Color"
+   },
+   {
+    "typed": " night　",
+    "starred": "night",
+    "starred_hex": "#FFFFFFFF",
+    "star": "★",
+    "saved": "night"
+   },
+   {
+    "typed": "Ünï  cödé",
+    "starred": "Ünï  cödé",
+    "starred_hex": "#FFFFFFFF",
+    "star": "★",
+    "saved": "Ünï  cödé"
+   }
+  ],
+  "offered": {
+   "primarycolor": {
+    "title": "Save to Favorites",
+    "label": "Enter a name for this color:",
+    "text": "Primary"
+   },
+   "secondarycolor": {
+    "title": "Save to Favorites",
+    "label": "Enter a name for this color:",
+    "text": "Secondary"
+   },
+   "outlinecolor": {
+    "title": "Save to Favorites",
+    "label": "Enter a name for this color:",
+    "text": "Outline"
+   },
+   "backcolor": {
+    "title": "Save to Favorites",
+    "label": "Enter a name for this color:",
+    "text": "Back"
+   }
+  }
+ }
+}

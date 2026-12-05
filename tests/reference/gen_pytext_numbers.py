@@ -1,0 +1,111 @@
+"""Reference for the text rules added to src/base/pytext.cpp for the subtitle
+reader: Python itself gives the answers.
+
+    cd tests/reference && <python> gen_pytext_numbers.py
+
+Writes tests/data/pytext_numbers.json.
+
+Ops:
+  to_float, to_int, is_digit, splitlines
+  lower_equals, lower_startswith   text.lower() compared with an ASCII word
+  digits_each          int() and str.isdigit() of every character: the SHA-256
+"""
+
+import hashlib
+import json
+import random
+import struct
+import sys
+import unicodedata
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+def hexed(value: str | bytes | None):
+    if value is None:
+        return None
+    return (value.encode("utf-8") if isinstance(value, str) else value).hex()
+
+
+def digits_each() -> str:
+    """For every character: its value as a decimal digit (int() of it; "-" when int() refuses) and whether isdigit()."""
+    sha = hashlib.sha256()
+    for cp in range(0x110000):
+        ch = chr(cp)
+        value = str(unicodedata.decimal(ch)) if unicodedata.category(ch) == "Nd" else "-"
+        sha.update(f"{value}{int(ch.isdigit())}\n".encode())
+    return sha.hexdigest()
+
+
+def bits(x: float) -> str:
+    return "nan" if x != x else struct.pack(">d", x).hex()
+
+
+def main() -> None:
+    rng = random.Random(20261114)
+    cases = []
+
+    # float(): what the subtitle reader gives it (a style's numbers), and what Python accepts and refuses
+    floats = ["48", "48.0", "48.5", " 12 ", "\t7\n", "-0", "+3.25", "1e2", "1E2", "1e+2", "1e-2", "1.e3", ".5", "5.", ".", "", " ", "e5", "1e", "1e+",
+              "1_0", "1__0", "_1", "1_", "1_.5", "1._5", "1.5_", "1_0.2_5e1_0", "1e_5", "1e5_", "0x10", "1,5", "1 2", "--1", "+-1", "1.2.3",
+              "inf", "-inf", "+inf", "Infinity", "INFINITY", "-infinity", "infinit", "infinityy", "nan", "NaN", "-nan", "+nan", "nan1", "in f",
+              "1e308", "1e309", "-1e309", "1e-323", "1e-324", "1e-400", "-1e-400", "0." + "0" * 400 + "1", "1" + "0" * 400, "0e999", "0." + "0" * 30,
+              "1.7976931348623157e308", "1.7976931348623159e308", "4.9e-324", "2.5e-324", "2.4e-324", "0.1", "0.30000000000000004",
+              "9007199254740993", "123456789012345678901234567890", "١٢", "４８.５", "١e٢", "²", "1 ", "　1.5 ",
+              "１_０", "1٠", "−1", "1e٣", "٠.٥", "०१२", "1.5\x00", "\x001.5", "100", "100.0", "22.5", "0", "0.0", "-1", "abc", "12abc", "1e5L", "Arial"]
+    for text in floats:
+        try:
+            out = bits(float(text))
+        except ValueError:
+            out = None
+        cases.append({"op": "to_float", "in": hexed(text), "out": out})
+    for _ in range(300):
+        text = "".join(rng.choice("0123456789.eE+-_ ٣infa") for _ in range(rng.randint(1, 9)))
+        try:
+            out = bits(float(text))
+        except ValueError:
+            out = None
+        cases.append({"op": "to_float", "in": hexed(text), "out": out})
+    # int() with digits of other scripts (the plain cases are in pytext.json)
+    for text in ["١٢", "４８", "1٠", "-٣", "+٣", "٣_٣", "٣__٣", "²", "①", "1²", "๑๒๓",
+                 "\U0001d7ce\U0001d7cf", "०१२", "1 2", "", "12", " 12 ", "1_2", "_12", "12_", "९223372036854775807", "९223372036854775808",
+                 "-९223372036854775808", "-९223372036854775809", "½", "①", "〇", "一"]:
+        try:
+            out = int(text)
+        except ValueError:
+            out = None
+        if out is not None and not -2**63 <= out < 2**63:
+            out = None  # beyond 64 bits: refused natively
+        cases.append({"op": "to_int", "in": hexed(text), "out": out})
+    for text in ["", "0", "12", "1 2", " 12", "12 ", "²", "①", "1²", "١٢", "４８", "½", "-1", "+1", "1.0", "一", "〇", "a", "1a",
+                 "\U0001d7ce", "①②", "¹²³", "⁰", "₀", "༠", "፩", "\U00010a40", "\U0001f100"]:
+        cases.append({"op": "is_digit", "in": hexed(text), "out": text.isdigit()})
+    cases.append({"op": "digits_each", "out": digits_each()})
+
+    # lower(), compared with the ASCII words the subtitle reader compares it with
+    words = ["format:", "style:", "dialogue:", "comment:", "fontname:", "filename:", "[script info]", "[v4+ styles]", "[v4 styles]", "[events]",
+             "[fonts]", "[graphics]", "[aegisub project garbage]", "[aegisub extradata]", "strikeout", "backcolour", "backcolor", "marginl",
+             "text", "name", "scripttype", "collisions", "ceil", "round", "floor"]
+    swaps = {"k": ["K", "K", "к", "ｋ"], "i": ["I", "İ", "ı", "ｉ"], "s": ["S", "ſ", "ｓ"], "a": ["A", "Å", "Ａ"],
+             "f": ["F", "ﬀ"], "t": ["T", "Ｔ"], "o": ["O", "Ø"], ":": ["："], "[": ["［"]}
+    for word in words:
+        variants = {word, word.upper(), word.title(), word + " tail", "x" + word, word[:-1], ""}
+        for i, ch in enumerate(word):
+            for swap in swaps.get(ch, []):
+                variants.add(word[:i] + swap + word[i + 1:])
+                variants.add((word[:i] + swap + word[i + 1:]).upper())
+        for text in sorted(variants):
+            cases.append({"op": "lower_equals", "in": hexed(text), "arg": hexed(word), "out": text.lower() == word})
+            cases.append({"op": "lower_startswith", "in": hexed(text + ",x"), "arg": hexed(word), "out": (text + ",x").lower().startswith(word)})
+
+    for text in ["", "one", "one\n", "one\ntwo", "one\r\ntwo\r\n", "one\rtwo", "a\n\nb", "\n", "\r\n", "\n\r", "a\x0bb\x0cc", "a\x1cb\x1dc\x1ed", "a\x85b",
+                 "a b c", "a ", "café\né", "a\r\r\nb", "é", " ", "a\x1fb", "tab\tstays", "a​b"]:
+        cases.append({"op": "splitlines", "in": hexed(text), "out": [hexed(line) for line in text.splitlines()]})
+
+    out = {"python": sys.version.split()[0], "unicode": unicodedata.unidata_version, "cases": cases}
+    (ROOT / "tests" / "data" / "pytext_numbers.json").write_text(json.dumps(out, separators=(",", ":")) + "\n", encoding="utf-8")
+    from collections import Counter
+    print(len(cases), dict(Counter(c["op"] for c in cases)))
+
+
+if __name__ == "__main__":
+    main()

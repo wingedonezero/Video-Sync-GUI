@@ -1,0 +1,8 @@
+{
+  "ocr_fix_enabled": true,
+  "names_enabled": true,
+  "no_break_enabled": true,
+  "spell_words_enabled": true,
+  "word_split_enabled": true,
+  "interjections_enabled": true
+}

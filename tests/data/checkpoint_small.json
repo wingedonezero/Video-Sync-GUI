@@ -1,0 +1,197 @@
+{
+ "torch": "2.12.1+rocm7.2",
+ "tensors": [
+  {
+   "name": "state.encoder.0.weight",
+   "dtype": "Float",
+   "shape": [
+    4,
+    3,
+    2,
+    1
+   ],
+   "checksum": "fccde2e5"
+  },
+  {
+   "name": "state.encoder.0.bias",
+   "dtype": "Half",
+   "shape": [
+    4
+   ],
+   "checksum": "19a941e7"
+  },
+  {
+   "name": "state.wide",
+   "dtype": "Double",
+   "shape": [
+    3,
+    5
+   ],
+   "checksum": "d1cf2941"
+  },
+  {
+   "name": "state.count",
+   "dtype": "Long",
+   "shape": [],
+   "checksum": "d12c3ae1"
+  },
+  {
+   "name": "state.steps",
+   "dtype": "Int",
+   "shape": [
+    7
+   ],
+   "checksum": "1a90d5b3"
+  },
+  {
+   "name": "state.small",
+   "dtype": "Short",
+   "shape": [
+    2,
+    2
+   ],
+   "checksum": "cbca8ec0"
+  },
+  {
+   "name": "state.tiny",
+   "dtype": "Char",
+   "shape": [
+    3
+   ],
+   "checksum": "deceae3f"
+  },
+  {
+   "name": "state.bytes",
+   "dtype": "Byte",
+   "shape": [
+    4
+   ],
+   "checksum": "87bb9695"
+  },
+  {
+   "name": "state.flags",
+   "dtype": "Bool",
+   "shape": [
+    3
+   ],
+   "checksum": "898483b3"
+  },
+  {
+   "name": "state.empty",
+   "dtype": "Float",
+   "shape": [
+    0,
+    3
+   ],
+   "checksum": "00000000"
+  },
+  {
+   "name": "state.view.rows",
+   "dtype": "Float",
+   "shape": [
+    3,
+    12
+   ],
+   "checksum": "1ed48a7c"
+  },
+  {
+   "name": "state.view.stepped",
+   "dtype": "Float",
+   "shape": [
+    3,
+    4
+   ],
+   "checksum": "7c9b5901"
+  },
+  {
+   "name": "state.view.turned",
+   "dtype": "Float",
+   "shape": [
+    12,
+    5
+   ],
+   "checksum": "e3cc992f"
+  }
+ ],
+ "content": {
+  "klass": {
+   "global": "collections OrderedDict"
+  },
+  "args": [],
+  "kwargs": {
+   "channels": 48,
+   "depth": 4,
+   "rescale": 0.1,
+   "cac": true,
+   "norm": null,
+   "sources": [
+    "drums",
+    "bass",
+    "other",
+    "vocals"
+   ],
+   "segment": {
+    "call": "fractions Fraction",
+    "args": [
+     39,
+     5
+    ]
+   },
+   "name": "small",
+   "window": [
+    4096,
+    1024
+   ],
+   "nested": {
+    "a": [
+     1,
+     2.5,
+     "x"
+    ],
+    "big": 1099511627776,
+    "negative": -70000
+   }
+  },
+  "state": {
+   "encoder.0.weight": {
+    "tensor": "state.encoder.0.weight"
+   },
+   "encoder.0.bias": {
+    "tensor": "state.encoder.0.bias"
+   },
+   "wide": {
+    "tensor": "state.wide"
+   },
+   "count": {
+    "tensor": "state.count"
+   },
+   "steps": {
+    "tensor": "state.steps"
+   },
+   "small": {
+    "tensor": "state.small"
+   },
+   "tiny": {
+    "tensor": "state.tiny"
+   },
+   "bytes": {
+    "tensor": "state.bytes"
+   },
+   "flags": {
+    "tensor": "state.flags"
+   },
+   "empty": {
+    "tensor": "state.empty"
+   },
+   "view.rows": {
+    "tensor": "state.view.rows"
+   },
+   "view.stepped": {
+    "tensor": "state.view.stepped"
+   },
+   "view.turned": {
+    "tensor": "state.view.turned"
+   }
+  }
+ }
+}

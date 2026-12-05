@@ -1,0 +1,96 @@
+{
+  "word_lists": [
+    {
+      "name": "System Dictionary",
+      "source": "system",
+      "enabled": false,
+      "order": 0
+    },
+    {
+      "name": "Names",
+      "source": "user",
+      "order": 5,
+      "file_path": "names.txt"
+    },
+    {
+      "name": "User Dictionary",
+      "source": "user",
+      "order": 10,
+      "file_path": "user_dictionary.txt",
+      "validates_known": false,
+      "protects_from_fix": true,
+      "accepts_as_fix_result": true
+    },
+    {
+      "name": "Extra",
+      "source": "user",
+      "order": 15,
+      "file_path": "extra_words.txt",
+      "accepts_as_fix_result": false
+    },
+    {
+      "name": "SE Names",
+      "source": "se",
+      "order": 40,
+      "file_path": "subtitleedit/en_names.xml"
+    },
+    {
+      "name": "Other Names",
+      "source": "se",
+      "order": 41,
+      "file_path": "subtitleedit/NAMES.XML"
+    },
+    {
+      "name": "Custom XML",
+      "source": "se",
+      "order": 42,
+      "file_path": "custom.xml",
+      "protects_from_fix": false
+    },
+    {
+      "name": "Notes",
+      "source": "user",
+      "order": 43,
+      "file_path": "notes.md"
+    },
+    {
+      "name": "Missing",
+      "source": "user",
+      "order": 44,
+      "file_path": "missing.txt"
+    },
+    {
+      "name": "No File",
+      "source": "built",
+      "order": 45,
+      "file_path": null
+    },
+    {
+      "name": "Romaji",
+      "source": "built",
+      "order": 60,
+      "file_path": "romaji_dictionary.txt",
+      "enabled": false
+    },
+    {
+      "name": "Romaji",
+      "source": "built",
+      "order": -3,
+      "file_path": "romaji_dictionary.txt",
+      "validates_known": 1,
+      "protects_from_fix": 0,
+      "accepts_as_fix_result": ""
+    },
+    {
+      "source": "user",
+      "file_path": "extra_words.txt",
+      "enabled": [],
+      "unknown_key": true
+    },
+    {
+      "name": "Late Split",
+      "order": 1234567,
+      "file_path": "subtitleedit/eng_WordSplitList.txt"
+    }
+  ]
+}
