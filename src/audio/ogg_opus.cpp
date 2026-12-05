@@ -116,6 +116,8 @@ Result<OggOpus> parse_ogg_opus(std::span<const uint8_t> data) {
     std::vector<OpusPacket> packets;
     std::vector<Samples> granules;
     OpusPacket partial;
+    std::optional<uint32_t> next_sequence;
+    std::vector<uint8_t> page;
     while (pos < size) {
         if (!starts_with(part(pos, pos + 4), "OggS")) return invalid(std::format("no Ogg page at byte {}", pos));
         // The Python app stops with a struct.error or an IndexError when the
@@ -134,6 +136,30 @@ Result<OggOpus> parse_ogg_opus(std::span<const uint8_t> data) {
         const size_t nseg = data[pos + 26];
         const auto lacing = part(pos + 27, pos + 27 + nseg);
         size_t body = pos + 27 + nseg;
+        // A page is taken only when it is whole and sound: all of it is there, its checksum is right, it is
+        // the page after the last one, and it goes on with a packet exactly when the last page left one
+        // open. A file that fails here is not cut by the app. (The Python app checks none of this: a damaged
+        // page was cut and written like a sound one, and a file that ends inside a page gave short packets.
+        // Fixed here, the plan.)
+        size_t page_end = body;
+        for (uint8_t lv : lacing) page_end += lv;
+        if (lacing.size() < nseg || page_end > size)
+            return invalid(std::format("Ogg file ends inside the page at byte {}", pos));
+        page.assign(data.begin() + static_cast<std::ptrdiff_t>(pos),
+                    data.begin() + static_cast<std::ptrdiff_t>(page_end));
+        uint32_t stored = 0, sequence = 0;
+        for (int i = 3; i >= 0; i--) {
+            stored = stored << 8 | page[22 + static_cast<size_t>(i)];
+            sequence = sequence << 8 | page[18 + static_cast<size_t>(i)];
+        }
+        std::fill(page.begin() + 22, page.begin() + 26, uint8_t{0});
+        if (ogg_crc(page) != stored) return invalid(std::format("Ogg page at byte {} has a wrong checksum", pos));
+        if (next_sequence && sequence != *next_sequence)
+            return invalid(std::format("Ogg page {} comes where page {} should (a page is missing or out of order)",
+                                       sequence, *next_sequence));
+        next_sequence = sequence + 1;
+        if (((page[5] & 1) != 0) != !partial.empty())
+            return invalid(std::format("Ogg page at byte {} does not go on where the page before it stopped", pos));
         size_t ended = 0;
         for (uint8_t lv : lacing) {
             const auto piece = part(body, body + lv);

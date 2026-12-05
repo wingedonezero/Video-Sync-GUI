@@ -24,11 +24,17 @@ apply() is called once by a reference script, before it runs anything.
     "L-.9". Fixed: each codec's own counting, and an unknown level is not shown.
   * The extraction's failure report (extract_tracks). The suggested mkvextract command took a track's id back out of
     the report's own line, where a track name that holds "ID " gave another number. Fixed: the track's id.
+  * The Ogg Opus reader (audio_processing/ogg_opus.read_ogg_opus), which reads a track before the app cuts it. It
+    took every page as it came: a page with a wrong checksum was cut and written like a sound one, a missing page
+    was not noticed, and a file that ends inside a page gave short packets. Fixed: such a file is refused (and so
+    left to mkvmerge, with the reason said).
 """
 
 import copy
 import json
 import re
+import struct
+from pathlib import Path
 from datetime import datetime
 
 import numpy as np
@@ -176,3 +182,46 @@ def apply() -> None:
             raise RuntimeError(fixed) from failure
 
     tracks.extract_tracks = extract_tracks
+
+    from vsg_core.audio_processing import ogg_opus
+
+    read = ogg_opus.read_ogg_opus
+
+    def read_sound_ogg(path):
+        data = Path(path).read_bytes()
+        pos, serial, expected, open_packet = 0, None, None, False
+        while pos < len(data):
+            # (where the reader itself stops, it is left to say so)
+            if data[pos:pos + 4] != b"OggS" or pos + 18 > len(data):
+                break
+            page_serial = struct.unpack_from("<I", data, pos + 14)[0]
+            if serial is not None and page_serial != serial:
+                break
+            serial = page_serial
+            if pos + 26 >= len(data):
+                break
+            nseg = data[pos + 26]
+            lacing = data[pos + 27:pos + 27 + nseg]
+            end = pos + 27 + nseg + sum(lacing)
+            if len(lacing) < nseg or end > len(data):
+                raise ogg_opus.OggOpusError(f"Ogg file ends inside the page at byte {pos}")
+            page = bytearray(data[pos:end])
+            stored, sequence = struct.unpack_from("<I", page, 22)[0], struct.unpack_from("<I", page, 18)[0]
+            page[22:26] = bytes(4)
+            if ogg_opus.ogg_crc(bytes(page)) != stored:
+                raise ogg_opus.OggOpusError(f"Ogg page at byte {pos} has a wrong checksum")
+            if expected is not None and sequence != expected:
+                raise ogg_opus.OggOpusError(f"Ogg page {sequence} comes where page {expected} should (a page is missing or out of order)")
+            expected = (sequence + 1) & 0xFFFFFFFF
+            if bool(page[5] & 1) != open_packet:
+                raise ogg_opus.OggOpusError(f"Ogg page at byte {pos} does not go on where the page before it stopped")
+            open_packet = bool(lacing) and lacing[-1] == 255
+            pos = end
+        return read(path)
+
+    ogg_opus.read_ogg_opus = read_sound_ogg
+    # (the two that took the reader by name: the cut in a track's own codec, and the final audit's check of it)
+    from vsg_core.audio_processing import passthrough
+    from vsg_core.postprocess.auditors import audio_passthrough
+
+    passthrough.read_ogg_opus = audio_passthrough.read_ogg_opus = read_sound_ogg

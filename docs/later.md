@@ -89,6 +89,10 @@ Not met on the maintainer's files so far. When one shows, note the file here.
   (K182). When one shows: check that codec and add it.
 - **The audio sync check on a Vorbis or ALAC track cut by mkvmerge**
   (K189).
+- **A source ffprobe calls 20-bit made into a FLAC** (K11): the finisher
+  asks for 20 bits and checks for 20, and this ffmpeg writes 24 whatever is
+  asked, so the check would refuse it and the original track be kept. Never
+  seen: disc audio is 16 or 24 bits, padded where need be.
 - **A floating-point PCM track**: mkvextract cannot take it out, and the job
   fails (K167).
 - **An audio track of another source that starts at another time in its
@@ -135,7 +139,7 @@ small oddities (how an odd or damaged file is read, what a log line says,
 what a window does on an unusual click, OCR details kept exactly as they
 were on purpose). They are being gone through five at a time.
 
-Gone over so far, of the others: K1 to K7 (2026-12-05).
+Gone over so far, of the others: K1 to K11 and K13 (2026-12-05).
 
 ## 7. Decided: leave as it is
 
@@ -153,6 +157,11 @@ So that these are not asked again. The reason is the maintainer's.
 - An image subtitle row is passed through in plain time-based sync (K179):
   the maintainer uses video-verified sync for everything.
 - A warning from mkvmerge fails the job (K1, K169).
+- A WAV file whose samples start after its first 64 KB is not cut by the app
+  (K10): the job says so with a warning ("not cut by the app (WAV fmt/data
+  chunk not found)"), lists it, and mkvmerge moves the track as before.
+- In a source without a video track, container delays are printed "-20.0ms"
+  (K13): the maintainer's sources always have a video.
 - A video row marked as a kept original would be left out of the merge (K3):
   cannot happen, a job has one video and nothing makes a kept copy of it.
 - A tool's line that begins "Progress: " and does not end in a number is not
@@ -168,6 +177,8 @@ Rules of the Python app that were wrong and are put right in the native app
 replacement, the image track kept beside its OCR'd text moved like any image
 row; a failed extraction's suggested command names the track's own id; the
 track list reads ffprobe's answer when ffprobe also complains; a video's
-level is shown as its codec counts it (HEVC 5.1, not "L1.5"); and earlier
+level is shown as its codec counts it (HEVC 5.1, not "L1.5"); an Ogg Opus
+file with a damaged, missing or cut-off page is refused instead of being cut
+as it is; and earlier
 ones (the style editor's script edits reaching the output, A_MS/ACM
 extraction, fonts attached under their own names and once).

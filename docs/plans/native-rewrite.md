@@ -26,6 +26,10 @@ windows) have not been gone over one by one.**
 | 3 | A kept video original would be left out | Leave: cannot happen |
 | 4 | A "Progress:" line without a number is not shown | Leave: the tools print none |
 | 5, 6, 7 | The failure report's track id; ffprobe's complaint costs the details; HEVC levels | **Fixed** ("Fixed here") |
+| 8, 9 | An Ogg file's damaged or cut-off pages are taken as they are | **Fixed** ("Fixed here") |
+| 10 | A WAV whose samples start after 64 KB is not cut | Leave: the job warns and mkvmerge moves it |
+| 11 | A 20-bit source and FLAC | When it shows: never seen (disc audio is 16 or 24 bits) |
+| 13 | "-20.0ms" in a source without video | Leave: his sources always have a video |
 | 2 | A failed attachment extraction is not noticed | Leave: the job stops on a missing input file before mkvmerge, and the audit counts the attachments |
 | 12 | The global shift's unrounded value | Leave: only in positive-only mode, which he does not use. His view: Source 1's video stays at 0 and the rest moves to it; positive-only mode and the global shift may be removed one day |
 | 15 | GCC-SCOT and Whitened are GCC-PHAT | Parked: they were meant to differ; as the Python code stands they are the same division |
@@ -1600,17 +1604,8 @@ a mistake or a doubtful choice. None is changed without a decision.
    from its first two digits, which is right for H.264 (41 is "4.1") and
    wrong for HEVC, whose level 5.1 is the number 153 and is shown as "L1.5".
    A level ffprobe reports as unknown (-99) is shown as "L-.9".
-8. **An Ogg file's page checksums are never checked.** The Opus reader
-   takes each page's bytes as they are; it also ignores the page sequence
-   numbers and the continuation flag. A damaged page is cut and written like
-   a sound one.
-9. **An Ogg file that ends inside a page's data is read without complaint.**
-   The packets on the cut-off page come out short or empty, as Python's
-   slices give them. (The cut that follows then stops on an empty packet;
-   natively that is the error "an Opus packet is empty".) Only a file that
-   ends inside a packet running on to a next page is refused ("stream ends
-   inside a packet").
-
+8. (Fixed: "Fixed here", the Ogg reader checks its pages.)
+9. (Fixed: "Fixed here", the Ogg reader checks its pages.)
 10. **A WAV file whose data chunk starts after its first 65536 bytes is not
     cut.** Only that much of the file is looked at for the fmt and data
     chunks; a file with a large chunk before its samples is refused ("WAV
@@ -2731,6 +2726,23 @@ a mistake or a doubtful choice. None is changed without a decision.
     own container delay. Ported as they are.
 
 ### Fixed here: the Python app is wrong
+
+**The Ogg Opus reader checks the pages it takes** (the maintainer's
+ruling, 2026-12-05: Opus is what he has when a dub exists nowhere
+else, "so maybe we should fix that so long as it doesn't affect or
+break anything else"; were items 8 and 9). An Opus track is read page
+by page before the app cuts it in its own codec. The Python reader took
+every page as it came: it checked no checksum, no page number and no
+"goes on" mark, so a damaged page was cut and written like a sound one,
+a missing page was not noticed, and a file that ends inside a page gave
+short packets. Here a page is taken only when all of it is there, its
+checksum is right, it is the page after the last one, and it goes on
+with a packet exactly when the last page left one open. A file that
+fails is refused with the reason, which is the cut's usual way out: the
+job warns, lists the track, and mkvmerge moves it as before. Sound
+files are read exactly as before (the jobs and merges that cut real
+Opus tracks are unchanged). The references are the Python reader with
+the same check in front of it (`fixed_here.py`), 10,141 cases.
 
 **Three small things of the track list and the extraction** (the
 maintainer's ruling, 2026-12-05; were items 5, 6 and 7). (a) A failed

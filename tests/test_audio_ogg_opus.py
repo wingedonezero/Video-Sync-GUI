@@ -76,6 +76,10 @@ def test_every_rule_has_cases():
         kinds[(case["op"], kind)] += 1
     for wanted in (("read", "ok"), ("read", "no Ogg page at byte N"), ("read", "more than one logical stream (chained Ogg)"),
                    ("read", "stream ends inside a packet"), ("read", "not an Ogg Opus stream"),
+                   # a damaged or cut-off file is refused (fixed against the Python app: the plan, "Fixed here")
+                   ("read", "Ogg file ends inside the page at byte N"), ("read", "Ogg page at byte N has a wrong checksum"),
+                   ("read", "Ogg page N comes where page N should (a page is missing or out of order)"),
+                   ("read", "Ogg page at byte N does not go on where the page before it stopped"),
                    ("read", "OpusTags header missing"), ("read", "struct.error"), ("read", "IndexError"),
                    ("write", "ok"), ("write", "pre-skip N does not fit in N bits"), ("write", "struct.error"),
                    ("write", "IndexError"), ("write", "ValueError"), ("packet_samples", "ok"),
@@ -84,8 +88,10 @@ def test_every_rule_has_cases():
 
     reads = [expected(c) for c in CASES if c["op"] == "read" and isinstance(expected(c), list)]
     # packets sharing a page (granule -1), packets longer than one segment, a head too short for a pre-skip
-    assert sum(1 for r in reads if -1 in r[4]) > 100 and sum(1 for r in reads if any(len(p) > 510 for p in r[3])) > 20
-    assert sum(1 for r in reads if r[5] is None) > 5
+    # (counts of whole files: a file cut off inside a page is refused since the reader checks its pages)
+    shared, long_ones, no_skip = (sum(1 for r in reads if -1 in r[4]), sum(1 for r in reads if any(len(p) > 510 for p in r[3])),
+                                  sum(1 for r in reads if r[5] is None))
+    assert shared > 30 and long_ones >= 2 and no_skip >= 1, (shared, long_ones, no_skip)
     # every TOC byte, and a frame count on those that carry one
     tocs = {c["data"][:2] for c in CASES if c["op"] == "packet_samples" and c["data"]}
     assert len(tocs) == 256

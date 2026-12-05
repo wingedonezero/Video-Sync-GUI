@@ -35,6 +35,11 @@ sys.path.insert(0, str(ROOT / "python"))
 
 from vsg_core.audio_processing import ogg_opus  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fixed_here  # noqa: E402
+
+fixed_here.apply()  # (the reader as it is fixed in the native app; also for the scripts that import this one)
+
 WORK = ROOT / "build" / "reference-work"
 
 
@@ -117,6 +122,27 @@ def files() -> dict[str, bytes]:
     f["head_12"] = pages([head()[:12], tags(), *audio[:2]], per_page=1)
     f["pre_skip_max"] = pages([head(0xFFFF), tags(), *audio[:2]], per_page=1)
     f["ends_in_packet"] = pages([head(), tags(), audio[0], packet(0x78, 255, 9)], per_page=1)[:-256] + bytes([255]) + packet(0x78, 255, 9)
+    # a file of whole, sound pages whose last one leaves a packet open (its last page is gone)
+    for size in (255, 510, 600):
+        f[f"ends_after_a_page_{size}"] = pages([head(), tags(), audio[0], packet(0x78, size, 9)], per_page=1)[:-(28 + size % 255)]
+    # a page gone from the middle, and two pages the wrong way round
+    whole = pages([head(), tags(), *audio], per_page=1)
+    sizes, at = [], 0
+    while at < len(whole):
+        n = 27 + whole[at + 26] + sum(whole[at + 27:at + 27 + whole[at + 26]])
+        sizes.append((at, n))
+        at += n
+    f["a_page_missing"] = whole[:sizes[3][0]] + whole[sizes[4][0]:]
+    f["two_pages_swapped"] = whole[:sizes[3][0]] + whole[sizes[4][0]:sizes[5][0]] + whole[sizes[3][0]:sizes[4][0]] + whole[sizes[5][0]:]
+    # a page that says it goes on with a packet when none is open, and one that does not say so when one is
+    said = bytearray(whole)
+    said[sizes[3][0] + 5] |= 1
+    struct.pack_into("<I", said, sizes[3][0] + 22, 0)
+    struct.pack_into("<I", said, sizes[3][0] + 22, ogg_opus.ogg_crc(bytes(said[sizes[3][0]:sizes[3][0] + sizes[3][1]])))
+    f["goes_on_with_nothing"] = bytes(said)
+    # a head and sound, and no tags
+    f["no_tags_shared"] = pages([head(), audio[0], audio[1]])
+    f["no_tags_one_each"] = pages([head(), audio[1], audio[2], audio[3]], per_page=1)
     f["garbage_between"] = pages([head(), tags(), audio[0]], per_page=1) + b"\x00\x01\x02" + pages([audio[1]], per_page=1)
     f["garbage_first"] = b"junk" + pages([head(), tags(), audio[0]])
     f["empty_packet"] = pages([head(), tags(), audio[0], b"", audio[1]], granules=[0, 0, 960, 960, 1920])
