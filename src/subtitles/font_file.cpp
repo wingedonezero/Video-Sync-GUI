@@ -533,6 +533,30 @@ std::string font_date(int64_t seconds) {
 
 } // namespace
 
+std::string font_version(const std::string &version_text) {
+    const std::string lower = py::lower_ascii(version_text);
+    size_t at = 0;
+    if (const size_t word = lower.find("version"); word != std::string::npos) {
+        at = word + 7;
+        while (at < lower.size() && lower[at] == ' ') at++;
+    }
+    std::string version;
+    bool dot_open = false; // a dot is taken only with a digit after it
+    for (; at < lower.size(); at++) {
+        const char c = lower[at];
+        if (c >= '0' && c <= '9') {
+            if (dot_open) version += '.';
+            dot_open = false;
+            version += c;
+        } else if (c == '.' && !version.empty() && !dot_open) {
+            dot_open = true;
+        } else {
+            break;
+        }
+    }
+    return version;
+}
+
 FontDetails read_font_details(const std::string &path) {
     FontDetails details;
     const Result<MappedFile> file = MappedFile::open(path);
@@ -618,14 +642,25 @@ std::vector<FontFile> scan_fonts(const std::string &folder, bool include_subfold
         if (seen.insert(failed ? path : real.string()).second) paths.push_back(path);
     }
     std::vector<FontFile> fonts;
-    for (const std::string &path : paths) fonts.push_back({path, read_font_names(path)});
+    for (const std::string &path : paths) {
+        FontFile font{path, read_font_names(path), {}, {}};
+        if (const FontDetails details = read_font_details(path); details.is_valid) {
+            const std::string version = font_version(details.version_text);
+            font.version_label = version.empty() ? details.date : "v" + version;
+            font.date = details.date;
+        }
+        fonts.push_back(std::move(font));
+    }
     return fonts;
 }
 
 std::optional<std::string> find_font_file(const std::string &font_name, const std::string &fonts_folder) {
-    for (const FontFile &font : scan_fonts(fonts_folder, true))
-        if (font.names.libass_name() == font_name) return font.path;
-    return std::nullopt;
+    // The first in path order, as the Python app; but of a font the folder keeps in several versions
+    // (font_library.h) the newest, by the date inside the font.
+    std::optional<FontFile> best;
+    for (FontFile &font : scan_fonts(fonts_folder, true))
+        if (font.names.libass_name() == font_name && (!best || font.date > best->date)) best = std::move(font);
+    return best ? std::optional<std::string>(best->path) : std::nullopt;
 }
 
 } // namespace vsg::subtitles

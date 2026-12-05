@@ -37,25 +37,20 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
   other OCR engines.
 - **The debug folders' zips**: with a debug setting on, the Python app zips a
   batch's debug folders; here they stay folders.
-- **The fonts library, what is left of it** (asked for 2026-12-05; its rules
-  and `vsg fonts tidy` / `vsg fonts add` are built, `src/subtitles/font_library.h`):
-  - *A job adds what it finds*: at the end of the attachments step every
-    font the job took out of its sources goes through the add (one the
-    library has not is copied in, the same bytes or the same version in
-    other bytes is left out and not warned about). It never fails a job and
-    changes nothing of what the job attaches. A setting turns it off.
-  - *The settings window's button* that tidies the fonts folder after files
-    were dropped into it: shows what it would do, asks before the files that
-    are there twice are removed.
-  - *The window*: the fonts by family, a font's versions newest first with
-    version, date and glyph count; the style editor's replacement list
-    showing the version too.
-  - `vsg fonts add` takes files and folders; an MKV's attached fonts are
-    taken by the job (above), not by the command.
+- **The fonts library, what is left of it** (built 2026-12-05:
+  `src/subtitles/font_library.h`, `vsg fonts tidy` / `vsg fonts add`, a job
+  keeping the fonts it finds, the Fonts window, the versions named in the
+  style editor's list):
+  - `vsg fonts add` and the window's Add take files and folders, not an MKV
+    (a job takes the fonts out of its sources and keeps them by itself).
   - A tidy while configured jobs wait: a layout keeps the path of a
     replacement font's file, which a tidy may rename. No warning yet.
-- **One settings button**: "Remove Invalid Config Entries". ("Scan", the
-  fonts folder read again, becomes the fonts library's button above.)
+  - The settings window's fonts button is the Python window's "Scan", in the
+    OCR tab; the Tools menu has the window too. A place beside "Fonts
+    Directory" may be the better one.
+  - Not tried on real jobs yet: the first real batch with attachments will
+    show what a job keeps.
+- **One settings button**: "Remove Invalid Config Entries".
 - **Taking the Python app's `settings.json` over**: the native app starts
   from the defaults; a command that reads the old file was offered, not
   built.

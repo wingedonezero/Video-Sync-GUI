@@ -70,11 +70,6 @@ struct LibraryPlan {
 // The library `fonts` would make under `root`.
 LibraryPlan plan_library(const std::string &root, const std::vector<LibraryFont> &fonts);
 
-// The version a version text names: "2.138" of "Version 2.138; 2020", the
-// number at the start of "001.000"; empty when it names none (a text that
-// only names the program the font was made with).
-std::string font_version(const std::string &version_text);
-
 // Fonts from elsewhere put into the library.
 enum class AddOutcome {
     Added,        // a font the library did not have

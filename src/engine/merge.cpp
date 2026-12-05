@@ -322,6 +322,13 @@ Engine::StepEnd Engine::attachments_step(JobRun &run) {
         }
     }
 
+    // the fonts folder keeps what it has not got yet (the app's own; not in the Python job)
+    if (settings_.get_bool("fonts.add_from_jobs") && !found.empty()) {
+        std::vector<std::string> taken;
+        for (const Found &one : found) taken.push_back(one.path);
+        keep_job_fonts(taken);
+    }
+
     // ---- the font files the rows' font replacements name (the style editor's Fonts tab), copied into the work
     // folder and attached too. (The Python step gathers them in a set, whose order is not fixed: here by name.) ----
     std::vector<std::string> files;

@@ -236,14 +236,14 @@
   },
   {
    "rel": "collection.ttc",
-   "sha256": "8696df9f00041604a52c4ca31d21409877f1b1366ed9a128042c706fb08bad04",
+   "sha256": "0c02e890d4c3fab367cc16bcf8a2fc4ecd5e73bcee542b6289b62866a86fa1cc",
    "family": "Collected",
    "subfamily": "One",
    "typographic_family": "",
    "typographic_subfamily": "",
    "postscript_name": "Collected-One",
    "version_text": "Version 1.000",
-   "date": "2026-12-05",
+   "date": "2010-01-02",
    "glyphs": 5,
    "valid": true
   },

@@ -47,7 +47,7 @@ NOT_BUILT = {
 
 # The native settings the Python window has no control for, and the tab each is shown in.
 NATIVE_ONLY = {
-    "Storage & Tools": ["fonts.directory", "ocr.config_dir", "tools.mkvmerge", "tools.mkvextract", "tools.mkvpropedit", "tools.ffmpeg", "tools.ffprobe",
+    "Storage & Tools": ["fonts.directory", "fonts.add_from_jobs", "ocr.config_dir", "tools.mkvmerge", "tools.mkvextract", "tools.mkvpropedit", "tools.ffmpeg", "tools.ffprobe",
                         "tools.mediainfo", "ocr.model_dir", "video_verified.model_dir", "gpu.device", "gpu.memory_share"],
     "Analysis": ["analysis.source_separation_timeout", "analysis.min_accepted_pct", "analysis.videodiff_sample_fps", "analysis.videodiff_match_threshold",
                  "analysis.videodiff_min_matches", "analysis.videodiff_inlier_threshold_ms"],
@@ -142,6 +142,10 @@ def test_the_buttons_that_open_other_windows_are_there_and_not_built(opened):
             if button["text"] == "Manage Models...":
                 assert button["enabled"] is True and button["tooltip"].startswith("Open the models window")
                 continue
+            # built as more than the Python window's "Scan": the fonts window (tests/test_gui_fonts.py)
+            if button["text"] == "Scan":
+                assert button["enabled"] is True and button["tooltip"].startswith("Open the fonts window")
+                continue
             assert button["enabled"] is False
             assert button["tooltip"] == "Not built yet." + ("\n\n" + python["tooltip"] if python["tooltip"] else "")
 
@@ -192,7 +196,7 @@ def test_a_number_box_holds_what_is_typed_to_its_range_and_decimals(tmp_path):
 def test_every_setting_of_the_engine_is_in_the_window_once_with_its_value(opened):
     engine = {e["name"]: e for e in opened["engine"]}
     built = [(tab["title"], r) for tab in opened["settings"]["tabs"] for r in tab["rows"] if r["built"]]
-    assert sorted(r["native"] for _, r in built) == sorted(engine) and len(engine) == 140
+    assert sorted(r["native"] for _, r in built) == sorted(engine) and len(engine) == 141
     for title, row in built:
         setting = engine[row["native"]]
         assert row["enabled"] is True and row["value"] == setting["value"] and row["kind"] == setting["kind"], row["native"]

@@ -3,6 +3,7 @@
 // src/subtitles/font_library.h's; here the files are found, read and summed.
 
 #include <filesystem>
+#include <format>
 #include <system_error>
 
 #include "engine/engine.h"
@@ -13,6 +14,10 @@ namespace vsg {
 namespace fs = std::filesystem;
 
 namespace {
+
+void say(std::string text) {
+    log_line({LogLevel::Info, Msg::None, {}, std::move(text), false});
+}
 
 // Every font file of a folder (or the one file), as the library takes it.
 std::vector<subtitles::LibraryFont> library_fonts(const std::string &from, std::string (*sum_of)(const std::string &)) {
@@ -47,7 +52,7 @@ Status Engine::fonts_tidy(const std::string &folder, bool apply, bool remove_dup
     if (!out.there) {
         log_msg(Msg::FontFolderMissing, LogLevel::Error, "the fonts folder is not there: {}", out.folder);
         send(std::move(out));
-        return finish("fonts", Status::Failed);
+        return finish("fonts-library", Status::Failed);
     }
     out.plan = subtitles::plan_library(out.folder, library_fonts(out.folder, &Engine::sha256_of));
     Status status = Status::Ok;
@@ -62,7 +67,7 @@ Status Engine::fonts_tidy(const std::string &folder, bool apply, bool remove_dup
         }
     }
     send(std::move(out));
-    return finish("fonts", status);
+    return finish("fonts-library", status);
 }
 
 Status Engine::fonts_add(const std::vector<std::string> &from, const std::string &folder) {
@@ -74,14 +79,14 @@ Status Engine::fonts_add(const std::vector<std::string> &from, const std::string
     for (const std::string &one : from) {
         if (!fs::exists(one, ec)) {
             log_msg(Msg::FontFolderMissing, LogLevel::Error, "no such file or folder to add fonts from: {}", one);
-            return finish("fonts", Status::Failed);
+            return finish("fonts-library", Status::Failed);
         }
         for (subtitles::LibraryFont &font : library_fonts(one, &Engine::sha256_of)) incoming.push_back(std::move(font));
     }
     fs::create_directories(out.folder, ec);
     if (!fs::is_directory(out.folder, ec)) {
         log_msg(Msg::FontFolderMissing, LogLevel::Error, "the fonts folder is not there: {}", out.folder);
-        return finish("fonts", Status::Failed);
+        return finish("fonts-library", Status::Failed);
     }
     out.addition = subtitles::plan_addition(out.folder, library_fonts(out.folder, &Engine::sha256_of), incoming);
     const Result<subtitles::LibraryApplied> applied = subtitles::apply_addition(out.folder, out.addition);
@@ -93,7 +98,32 @@ Status Engine::fonts_add(const std::vector<std::string> &from, const std::string
         out.applied = true;
     }
     send(std::move(out));
-    return finish("fonts", status);
+    return finish("fonts-library", status);
+}
+
+void Engine::keep_job_fonts(const std::vector<std::string> &files) {
+    const std::string folder = where().fonts;
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    if (!fs::is_directory(folder, ec)) return;
+    std::vector<subtitles::LibraryFont> incoming;
+    for (const std::string &file : files)
+        for (subtitles::LibraryFont &font : library_fonts(file, &Engine::sha256_of))
+            incoming.push_back(std::move(font));
+    const subtitles::LibraryAddition addition =
+        subtitles::plan_addition(folder, library_fonts(folder, &Engine::sha256_of), incoming);
+    std::vector<std::string> kept;
+    for (const subtitles::LibraryAdded &file : addition.files)
+        if (!file.place.empty())
+            kept.push_back(file.outcome == subtitles::AddOutcome::NewVersion ? file.place + " (another version)"
+                                                                             : file.place);
+    if (kept.empty()) return;
+    if (const Result<subtitles::LibraryApplied> applied = subtitles::apply_addition(folder, addition); !applied) {
+        say("[Fonts] Not kept in the fonts folder: " + applied.error().text);
+        return;
+    }
+    say(std::format("[Fonts] {} font(s) new to the fonts folder kept there:", kept.size()));
+    for (const std::string &place : kept) say("[Fonts]   " + place);
 }
 
 } // namespace vsg

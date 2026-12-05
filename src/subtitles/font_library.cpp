@@ -210,30 +210,6 @@ Result<int> move_all(const std::string &root, const std::vector<std::pair<std::s
 
 } // namespace
 
-std::string font_version(const std::string &version_text) {
-    const std::string lower = py::lower_ascii(version_text);
-    size_t at = 0;
-    if (const size_t word = lower.find("version"); word != std::string::npos) {
-        at = word + 7;
-        while (at < lower.size() && lower[at] == ' ') at++;
-    }
-    std::string version;
-    bool dot_open = false; // a dot is taken only with a digit after it
-    for (; at < lower.size(); at++) {
-        const char c = lower[at];
-        if (c >= '0' && c <= '9') {
-            if (dot_open) version += '.';
-            dot_open = false;
-            version += c;
-        } else if (c == '.' && !version.empty() && !dot_open) {
-            dot_open = true;
-        } else {
-            break;
-        }
-    }
-    return version;
-}
-
 LibraryPlan plan_library(const std::string &root, const std::vector<LibraryFont> &fonts) {
     LibraryPlan plan;
     std::map<std::string, std::vector<const LibraryFont *>> same; // by the bytes' sum

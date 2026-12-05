@@ -635,6 +635,9 @@ class Engine {
     // merge.cpp: the fonts of the sources chosen for it taken out; the plan made mkvmerge's options, with the
     // check that every file they name is there; mkvmerge run and the output put in its place
     StepEnd attachments_step(JobRun &run);
+    // font_library.cpp: the fonts a job took out of its sources put into the fonts folder (fonts.add_from_jobs).
+    // Never fails a job and warns of nothing: it only keeps fonts for later.
+    void keep_job_fonts(const std::vector<std::string> &files);
     StepEnd plan_step(JobRun &run);
     StepEnd merge_output(JobRun &run, const std::string &folder);
     // a video's real frame times, read once in a job (its index kept in the job's work folder); null when they

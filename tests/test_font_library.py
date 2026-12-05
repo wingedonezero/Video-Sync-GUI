@@ -264,3 +264,26 @@ def test_the_text_says_what_a_tidy_would_do(config, folder):
     assert "54 font(s), 53 not at their place, 2 file(s) there twice, 3 not read" in out
     assert "    Arial-BoldMT (v7.00).ttf  [Bold; Version 7.00; 2018-01-17; 12 glyphs]" in out
     assert "nothing was moved (--apply moves the fonts to their places" in out
+
+
+# ---- a font in several versions, where a font is picked by its name ----
+
+def test_the_style_editors_list_names_the_versions_newest_first(config):
+    shown = [c["shown"] for c in vsg(config, "fonts", str(IN)).one("fonts")["choices"]]
+    assert [s for s in shown if s.startswith("Arial Bold")] == ["Arial Bold  [v7.00]", "Arial Bold  [v6.89]", "Arial Bold  [v2.82]"]
+    assert [s for s in shown if s.startswith("AdLib BT")] == ["AdLib BT Regular  [v2.001]", "AdLib BT Regular  [1992-04-30]"]
+    # one version, two dates: the date as well
+    assert [s for s in shown if s.startswith("Twice Dated")] == ["Twice Dated Regular  [v1.00, 2004-05-06]", "Twice Dated Regular  [v1.00, 2001-02-03]"]
+    # a font there once, and the same file there three times: named as ever
+    assert "Solo Regular" in shown and shown.count("Roboto Regular") == 3
+
+
+def test_a_font_asked_for_by_name_is_its_newest_version(tmp_path):
+    import subprocess
+    from helpers import VSG_UNIT
+    request = tmp_path / "request.json"
+    request.write_text(json.dumps({"files": [], "find": [["Arial Bold", str(IN)], ["AdLib BT Regular", str(IN)], ["Twice Dated Regular", str(IN)], ["Solo Regular", str(IN)], ["Nowhere", str(IN)]]}), encoding="utf-8")
+    out = subprocess.run([str(VSG_UNIT), "font-files", str(request)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    found = json.loads(out.stdout.strip().split("\n")[-1])["find"]
+    assert [f and Path(f).relative_to(IN).as_posix() for f in found] == ["ARIALBD_0.TTF", "AdLibRg.ttf", "same_version_b.ttf", "Solo/Solo-Regular.ttf", None]  # (the 2nd and 3rd are not the first in path order)

@@ -97,7 +97,8 @@ def vsg(work: Path, *args: str, settings: dict | None = None, program: Path | No
     rules = work / "ocr_rules"
     if not rules.exists():
         shutil.copytree(OCR_FOLDER, rules)
-    ocr = ["--set", f"ocr.config_dir={rules}", "--set", "ocr.spell_checker=false", "--set", f"fonts.directory={FONTS}"]
+    ocr = ["--set", f"ocr.config_dir={rules}", "--set", "ocr.spell_checker=false", "--set", f"fonts.directory={FONTS}",
+           "--set", "fonts.add_from_jobs=false"]  # (the fonts folder is the repo's: a job is to add nothing to it)
     done = subprocess.run([str(program or VSG), "--json", "--config", str(work / "vsg.toml"), "--set", f"paths.output_folder={work / 'out'}",
                            "--set", f"paths.temp_root={work / 'temp'}", *ocr, *sets, *args], capture_output=True, text=True, timeout=900,
                           env={**os.environ, "HIP_VISIBLE_DEVICES": os.environ.get("HIP_VISIBLE_DEVICES", "0")})

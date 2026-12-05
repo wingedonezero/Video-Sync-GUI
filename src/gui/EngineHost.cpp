@@ -117,6 +117,17 @@ void EngineHost::runModels(const QString &action, const QStringList &ids, const 
     engine_->models(action.toStdString(), meant, listFile.toStdString());
 }
 
+void EngineHost::runFontsLibrary(const QString &action, const QStringList &from) {
+    if (action == QLatin1String("add")) {
+        std::vector<std::string> paths;
+        for (const QString &one : from) paths.push_back(one.toStdString());
+        engine_->fonts_add(paths);
+        return;
+    }
+    const bool remove = action == QLatin1String("remove");
+    engine_->fonts_tidy({}, remove || action == QLatin1String("tidy"), remove);
+}
+
 void EngineHost::runExternalSubtitles(const QStringList &files) {
     std::vector<std::string> paths;
     for (const QString &file : files) paths.push_back(file.toStdString());

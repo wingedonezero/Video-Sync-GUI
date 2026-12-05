@@ -44,6 +44,7 @@ const char *const kLeftOut[] = {
 
 const NativePlace kNative[] = {
     {"fonts.directory", "Storage & Tools", "Paths", "Fonts Directory:"},
+    {"fonts.add_from_jobs", "Storage & Tools", "Paths", "Keep Fonts Found by Jobs"},
     {"ocr.config_dir", "Storage & Tools", "Paths", "OCR Rules and Word Lists:"},
     {"tools.mkvmerge", "Storage & Tools", "Tools", "mkvmerge:"},
     {"tools.mkvextract", "Storage & Tools", "Tools", "mkvextract:"},

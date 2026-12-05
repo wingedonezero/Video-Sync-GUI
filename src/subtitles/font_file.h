@@ -64,6 +64,9 @@ FontNames read_font_names(const std::string &path);
 struct FontFile {
     std::string path;
     FontNames names;
+    // What tells two versions of one font apart, where the folder has both ("v2.138", or the font's date where
+    // its version text names none; see font_library.h), and the font's date. Filled in by scan_fonts.
+    std::string version_label, date;
 };
 
 // What the fonts library tells two files of one font apart by, and what it
@@ -86,6 +89,11 @@ struct FontDetails {
     int64_t glyphs = 0; // "maxp"
     bool is_valid = false;
 };
+// The version a version text names: "2.138" of "Version 2.138; 2020", the
+// number at the start of "001.000"; empty when it names none (a text that
+// only names the program the font was made with).
+std::string font_version(const std::string &version_text);
+
 FontDetails read_font_details(const std::string &path);
 
 // Every font file of a folder (.ttf, .otf, .ttc, .woff, .woff2, in any
@@ -95,8 +103,9 @@ FontDetails read_font_details(const std::string &path);
 std::vector<FontFile> scan_fonts(const std::string &folder, bool include_subfolders = true);
 
 // The file of the font libass would call `font_name`, in the fonts folder
-// and its subfolders; the first one in path order when several are called
-// that.
+// and its subfolders; when several are called that, the one with the latest
+// date inside it (a font kept in several versions: the newest), and of those
+// the first in path order.
 std::optional<std::string> find_font_file(const std::string &font_name, const std::string &fonts_folder);
 
 } // namespace vsg::subtitles

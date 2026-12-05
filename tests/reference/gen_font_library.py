@@ -168,6 +168,8 @@ def make_fonts() -> None:
     first, second = make("part_one.ttf", "Collected", "One"), make("part_two.ttf", "Collected", "Two")
     collection = TTCollection()
     collection.fonts = [TTFont(ROOT / "part_one.ttf"), TTFont(ROOT / "part_two.ttf")]
+    for member in collection.fonts:
+        member.recalcTimestamp = False  # (the date the two were given, not the day this is run)
     collection.save(str(ROOT / "collection.ttc"))
     (ROOT / "part_one.ttf").unlink(), (ROOT / "part_two.ttf").unlink()
     del first, second
