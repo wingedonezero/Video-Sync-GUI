@@ -43,6 +43,7 @@ struct Folders {
     std::string ocr_model;         // ocr.model_dir
     std::string separation_models; // analysis.source_separation_model_dir
     std::string frame_models;      // video_verified.model_dir
+    std::string speech_model;      // the speech detector's (stepping correction); no setting names it
 
     std::vector<Folder> all() const;
 };

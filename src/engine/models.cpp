@@ -84,6 +84,7 @@ Status Engine::models(const std::string &action, const std::vector<std::string> 
     const auto folder_of = [&](const net::Model &model) -> const std::string & {
         return model.folder == "ocr_model"      ? folders.ocr_model
                : model.folder == "frame_models" ? folders.frame_models
+               : model.folder == "speech_model" ? folders.speech_model
                                                 : folders.separation_models;
     };
     for (const std::string &id : ids) {

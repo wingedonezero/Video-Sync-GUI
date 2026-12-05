@@ -125,8 +125,11 @@ src/stepping/  stepping correction (a source whose delay against Source 1
              place), the track probed and decoded for it (decode); scene
              cuts and black frames of the source's video (scene: each
              frame's brightness counted, read through media's frame
-             reader) and the cut put where one meets a silence; the
-             speech detector and the rest come next
+             reader) and the cut put where one meets a silence; every
+             audio track asked whether anyone speaks at the place (speech:
+             what the Silero model's numbers mean; the model runs in
+             vsg-gpu, its numbers come in as a function); frame
+             refinement and the rest come next
              (docs/plans/native-rewrite.md, "Stepping correction")
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
@@ -207,7 +210,8 @@ src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              of audio windows, reading model weights, the HTDemucs network,
              source separation with it, the descriptors of pictures for
              the frame matcher: pHash and SSCD mixup, the OCR model:
-             PaddleOCR-VL from its safetensors and tokenizer files)
+             PaddleOCR-VL from its safetensors and tokenizer files, the
+             Silero speech model, on the CPU)
 src/base/    log (the app log apart from a job's log files), the folders
              the app keeps things in, errors, message numbers, settings,
              exact types, processes, the value a two-decimal number box

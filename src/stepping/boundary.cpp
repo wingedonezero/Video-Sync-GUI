@@ -292,9 +292,10 @@ BestPosition find_best_multitrack_position(const TrackStreams &tracks, double zo
     return best;
 }
 
-std::vector<SplicePoint> refine_boundaries(std::span<const TransitionZone> zones, std::span<const int32_t> src2_pcm,
-                                           int64_t src2_sr, const RefineSettings &settings, const RefineInputs &inputs,
-                                           std::vector<std::string> &log) {
+Result<std::vector<SplicePoint>> refine_boundaries(std::span<const TransitionZone> zones,
+                                                   std::span<const int32_t> src2_pcm, int64_t src2_sr,
+                                                   const RefineSettings &settings, const RefineInputs &inputs,
+                                                   std::vector<std::string> &log) {
     // The video layer (scene cuts and black frames): only for a video the detection reads.
     const bool use_video = settings.stepping_scene_detection_enabled && inputs.has_video_path && inputs.video_usable &&
                            inputs.detect_scenes;
@@ -445,8 +446,17 @@ std::vector<SplicePoint> refine_boundaries(std::span<const TransitionZone> zones
             log.push_back(std::format("    [Edit] ⚠ No silence — fallback midpoint: {:.3f}s src2", splice_src2));
         }
 
-        // ---- the speech detector is its own part
-        log.push_back("    [Tracks] Silero VAD not available — track validation skipped");
+        // ---- is anyone speaking there, on any of the source's audio tracks (said and kept; the cut stays)
+        std::vector<TrackValidation> track_vals;
+        if (settings.stepping_silero_vad_enabled && inputs.speech_window && inputs.speech_probabilities &&
+            !inputs.track_streams.empty()) {
+            auto validated = validate_tracks(inputs.track_streams, splice_src2, settings.stepping_silero_vad_threshold,
+                                             inputs.speech_window, inputs.speech_probabilities, log);
+            if (!validated) return std::unexpected(validated.error());
+            track_vals = std::move(*validated);
+        } else {
+            log.push_back("    [Tracks] Silero VAD not available — track validation skipped");
+        }
 
         // ---- a sudden loud moment near the place
         bool near_transient = false;
@@ -538,6 +548,9 @@ std::vector<SplicePoint> refine_boundaries(std::span<const TransitionZone> zones
         point.boundary.score = best_zone ? best_zone->duration_ms : 0.0;
         point.boundary.near_transient = near_transient;
         point.boundary.zone_overflow_ms = zone_overflow_ms;
+        for (const TrackValidation &tv : track_vals)
+            point.boundary.overlaps_speech = point.boundary.overlaps_speech || tv.is_speech;
+        point.boundary.track_validations = std::move(track_vals);
         point.boundary.video_scene = std::move(video_result);
         point.boundary.overlap_start_s = overlap_start;
         point.boundary.overlap_end_s = overlap_end;

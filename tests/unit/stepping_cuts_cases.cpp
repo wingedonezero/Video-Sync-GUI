@@ -141,6 +141,10 @@ json refine_case(const json &c) {
             settings.stepping_video_snap_max_offset_s = value;
         else if (key == "stepping_scene_detection_enabled")
             settings.stepping_scene_detection_enabled = value;
+        else if (key == "stepping_silero_vad_enabled")
+            settings.stepping_silero_vad_enabled = value;
+        else if (key == "stepping_silero_vad_threshold")
+            settings.stepping_silero_vad_threshold = value;
         else
             throw std::runtime_error("a setting the runner does not know: " + key);
     }
@@ -184,7 +188,9 @@ json refine_case(const json &c) {
     }
     std::vector<std::string> log;
     const std::vector<int32_t> pcm = signal(c["pcm"]);
-    const auto points = stepping::refine_boundaries(zones, pcm, c["sr"].get<int64_t>(), settings, inputs, log);
+    const auto refined = stepping::refine_boundaries(zones, pcm, c["sr"].get<int64_t>(), settings, inputs, log);
+    if (!refined) return {{"error", refined.error().text}, {"msg", number(refined.error().code)}, {"log", log}};
+    const std::vector<stepping::SplicePoint> &points = *refined;
     json out = json::array();
     for (const stepping::SplicePoint &p : points) {
         json residual = nullptr;
@@ -220,6 +226,107 @@ json refine_case(const json &c) {
     return {{"points", out}, {"log", log}};
 }
 
+float from_bits32(const json &hex) {
+    return std::bit_cast<float>(static_cast<uint32_t>(std::stoul(hex.get<std::string>(), nullptr, 16)));
+}
+
+// The stand-ins of the speech cases (the script's Decode and Model): two seconds of a made 16 kHz track from a
+// second before the place, and the case's own numbers, one list a call.
+struct Speech {
+    std::vector<std::vector<float>> tracks;
+    std::vector<int64_t> failing, odd;
+    const json *numbers = nullptr;
+    size_t next = 0;
+    json commands = json::array();
+    std::string file;
+
+    Speech(const json &specs, const json &c, std::string name) : file(std::move(name)) {
+        for (const json &spec : specs) {
+            std::vector<float> floats;
+            for (const int32_t v : signal(spec))
+                floats.push_back(static_cast<float>(static_cast<double>(v) / 2147483648.0));
+            tracks.push_back(std::move(floats));
+        }
+        failing = c["failing"].get<std::vector<int64_t>>();
+        if (c.contains("odd")) odd = c["odd"].get<std::vector<int64_t>>();
+        numbers = &c["numbers"];
+    }
+
+    stepping::DecodeSpeechWindow decode() {
+        return [this](int64_t stream, double edit_time_s) -> std::optional<std::vector<float>> {
+            commands.push_back(stepping::speech_decode_command("ffmpeg", file, stream, edit_time_s));
+            for (const int64_t bad : failing)
+                if (bad == stream) return std::nullopt;
+            for (const int64_t bad : odd)
+                if (bad == stream) return std::nullopt; // (bytes that make no whole samples)
+            const std::vector<float> &track = tracks.at(static_cast<size_t>(stream));
+            const int64_t size = static_cast<int64_t>(track.size());
+            const double from = edit_time_s - 1 > 0 ? edit_time_s - 1 : 0.0;
+            const int64_t a = std::min(py::round_half_even(from * 16000.0), size);
+            const int64_t b = std::min<int64_t>(a + 32000, size);
+            return std::vector<float>(track.begin() + a, track.begin() + b);
+        };
+    }
+
+    stepping::SpeechProbabilities probabilities() {
+        return [this](std::span<const float> pcm) -> Result<std::vector<float>> {
+            std::vector<float> out;
+            for (const json &value : numbers->at(next++)) out.push_back(from_bits32(value));
+            // (the model gives one number for every whole piece of 512 samples but the last)
+            const size_t pieces = pcm.size() > 512 ? (pcm.size() - 512 + 511) / 512 : 0;
+            if (out.size() != pieces) return fail(Msg::GpuWorkerFailed, "the case's numbers do not fit its audio");
+            return out;
+        };
+    }
+};
+
+json validations_json(const std::vector<stepping::TrackValidation> &all) {
+    json out = json::array();
+    for (const stepping::TrackValidation &t : all) out.push_back({t.track_name, to_bits(t.db), t.is_speech, t.status});
+    return out;
+}
+
+json speech_refine_case(const json &c) {
+    stepping::RefineSettings settings;
+    for (const auto &[key, value] : c["settings"].items()) {
+        if (key == "stepping_silero_vad_enabled")
+            settings.stepping_silero_vad_enabled = value;
+        else if (key == "stepping_silero_vad_threshold")
+            settings.stepping_silero_vad_threshold = value;
+        else
+            throw std::runtime_error("a setting the runner does not know: " + key);
+    }
+    std::vector<stepping::TransitionZone> zones;
+    for (const json &z : c["zones"]) {
+        const double before = from_bits(z[2]), after = from_bits(z[3]);
+        zones.push_back({from_bits(z[0]), from_bits(z[1]), before, after, after - before});
+    }
+    stepping::RefineInputs inputs;
+    Speech speech(c["speech_tracks"], c, "src2.mkv");
+    const Tracks levels(c["level_tracks"], json::array());
+    if (!c["streams"].is_null()) {
+        inputs.track_streams = streams_of(c["streams"]);
+        inputs.decode_window = levels.decode();
+        // (in the Python job the tracks are asked only when there is a model and a file)
+        if (c["model"].get<bool>()) {
+            inputs.speech_window = speech.decode();
+            inputs.speech_probabilities = speech.probabilities();
+        }
+    }
+    std::vector<std::string> log;
+    const std::vector<int32_t> pcm = signal(c["pcm"]);
+    const auto refined = stepping::refine_boundaries(zones, pcm, c["sr"].get<int64_t>(), settings, inputs, log);
+    if (!refined) return {{"error", refined.error().text}, {"log", log}};
+    json out = json::array();
+    for (const stepping::SplicePoint &p : *refined)
+        out.push_back({{"times", {to_bits(p.ref_time_s), to_bits(p.src2_time_s)}},
+                       {"zone", zone_json(p.silence_zone)},
+                       {"tracks", validations_json(p.boundary.track_validations)},
+                       {"overlaps_speech", p.boundary.overlaps_speech},
+                       {"residual", p.multitrack_residual.has_value()}});
+    return {{"points", out}, {"log", log}, {"commands", speech.commands}};
+}
+
 json scene_json(const stepping::SceneDetectResult &result, const std::vector<std::string> &log) {
     json cuts = json::array(), black = json::array();
     for (const stepping::SceneCut &cut : result.cuts)
@@ -231,6 +338,27 @@ json scene_json(const stepping::SceneDetectResult &result, const std::vector<std
 
 json one(const json &c, const std::string &videos) {
     const std::string kind = c["op"];
+    if (kind == "regions") {
+        std::vector<float> numbers;
+        for (const json &value : c["numbers"]) numbers.push_back(from_bits32(value));
+        json out = json::array();
+        for (const auto &[start, end] :
+             stepping::speech_regions(numbers, c["samples"].get<int64_t>(), from_bits(c["threshold"]),
+                                      from_bits(c["min_speech"]), from_bits(c["min_silence"])))
+            out.push_back({to_bits(start), to_bits(end)});
+        return out;
+    }
+    if (kind == "validate") {
+        Speech speech(c["tracks"], c, "the file.mkv");
+        std::vector<std::string> log;
+        const auto found =
+            stepping::validate_tracks(streams_of(c["streams"]), from_bits(c["edit"]), from_bits(c["threshold"]),
+                                      speech.decode(), speech.probabilities(), log);
+        if (!found) return {{"error", found.error().text}};
+        return {{"tracks", validations_json(*found)}, {"log", log}, {"commands", speech.commands}};
+    }
+    if (kind == "speech_refine") return speech_refine_case(c);
+    if (kind == "model") return nullptr; // (the real model: run by the test through the worker)
     if (kind == "probe")
         return {{"out", stepping::can_detect_scenes(c["text"].get<std::string>())},
                 {"command", stepping::video_probe_command("ffprobe", "the video.mkv")}};

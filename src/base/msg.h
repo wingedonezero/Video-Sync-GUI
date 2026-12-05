@@ -168,6 +168,8 @@ enum class Msg : int {
     SteppingRequestInvalid = 753,  // what `vsg stepping` was given cannot be used (a cuts file, a rate, a group's id)
     SteppingAudioUnreadable = 754, // the stepped source's audio track could not be probed or decoded
     SteppingCutsNotWritten = 755,  // the file of the places to cut could not be written
+    SteppingSpeechModelMissing = 756, // the speech model is not on the machine, or could not be started: the
+                                      // tracks are not asked whether anyone speaks where a cut falls
 
     // 800: subtitles
     SubtitleFormatUnsupported = 800, // a file name's ending is none the app reads, or writes

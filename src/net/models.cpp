@@ -61,6 +61,16 @@ const std::vector<Model> &builtin_models() {
           // the Demucs project's list file for the model: a line, written here
           {"htdemucs.yaml", "", "models: ['955717e8']\n", 21,
            "239c445d0b14454d541ad8bd9bb271c9e536d267e8a4625208744cbb2e7bb66c"}}},
+        // The release the Python app pins (v6.2.1). Size and checksum are
+        // those of the copy the Python app fetched from this address on the
+        // maintainer's machine; the project publishes neither.
+        {"speech",
+         "Silero VAD 6.2.1",
+         "hears whether anyone is speaking where a stepped source is cut (stepping correction)",
+         "github.com/snakers4/silero-vad",
+         "speech_model",
+         {{"silero_vad.jit", "https://github.com/snakers4/silero-vad/raw/v6.2.1/src/silero_vad/data/silero_vad.jit", "",
+           2272526, "e1122837f4154c511485fe0b9c64455f7b929c96fbb8d79fbdb336383ebd3720"}}},
     };
     return models;
 }
@@ -82,10 +92,11 @@ Result<ModelList> read_model_list(std::string_view json_text) {
             !text(one, "use", model.use) || !text(one, "source", model.source) || !text(one, "folder", model.folder))
             return std::unexpected(invalid("a model's id, title, use, source and folder are texts"));
         if (model.id.empty()) return std::unexpected(invalid("a model has no id"));
-        if (model.folder != "ocr_model" && model.folder != "frame_models" && model.folder != "separation_models")
-            return std::unexpected(
-                invalid(std::format("the model {} goes into ocr_model, frame_models or separation_models; not {}",
-                                    model.id, model.folder)));
+        if (model.folder != "ocr_model" && model.folder != "frame_models" && model.folder != "separation_models" &&
+            model.folder != "speech_model")
+            return std::unexpected(invalid(
+                std::format("the model {} goes into ocr_model, frame_models, separation_models or speech_model; not {}",
+                            model.id, model.folder)));
         if (!one.contains("files") || !one["files"].is_array() || one["files"].empty())
             return std::unexpected(invalid(std::format("the model {} has no files", model.id)));
         for (const json &entry : one["files"]) {

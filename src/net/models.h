@@ -10,6 +10,8 @@
 //                model's page on Hugging Face, at one fixed revision
 //   frame-match  SSCD disc_mixup (video-verified sync's picture model)
 //   separation   HTDemucs (source separation before the correlation)
+//   speech       Silero VAD (stepping correction: is anyone speaking where
+//                a cut falls)
 //
 // A file is taken for the right one by its size and, when it is hashed, by
 // its SHA-256; nothing else is trusted, whatever server sent it.
@@ -36,11 +38,12 @@ struct ModelFile {
 };
 
 struct Model {
-    std::string id;     // "ocr", "frame-match", "separation"
+    std::string id;     // "ocr", "frame-match", "separation", "speech"
     std::string title;  // its name
     std::string use;    // what the app does with it
     std::string source; // where it comes from, for the eye
-    std::string folder; // which of the app's folders it goes into: "ocr_model", "frame_models", "separation_models"
+    std::string folder; // which of the app's folders it goes into: "ocr_model", "frame_models", "separation_models",
+                        // "speech_model"
     std::vector<ModelFile> files;
 };
 

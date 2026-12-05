@@ -9,8 +9,12 @@
 #include <fstream>
 #include <iterator>
 
+#include <json.hpp>
+
 #include "audio/edit_plan.h"
+#include "base/shared_block.h"
 #include "engine/engine.h"
+#include "engine/gpu_worker.h"
 #include "media/frame_index.h"
 #include "media/mkv_info.h"
 #include "media/run_tool.h"
@@ -21,8 +25,61 @@
 #include "stepping/edits.h"
 #include "stepping/edl.h"
 #include "stepping/scene.h"
+#include "stepping/speech.h"
 
 namespace vsg {
+
+namespace {
+
+// The speech model kept loaded in the worker for one piece of audio after
+// another (gpu/vad.h), and the two functions the rules ask through.
+class SpeechSession {
+  public:
+    // Three seconds of 16 kHz audio at most (the rules ask for two), and a number for every 512 samples of them.
+    static constexpr size_t kMostSamples = 3 * 16000;
+
+    static Result<std::unique_ptr<SpeechSession>> start(const std::string &model, int device,
+                                                        const std::atomic<bool> &cancel) {
+        auto made = std::unique_ptr<SpeechSession>(new SpeechSession());
+        auto audio = SharedBlock::create(kMostSamples * sizeof(float), "vsg-vad-audio");
+        if (!audio) return std::unexpected(audio.error());
+        auto output = SharedBlock::create((kMostSamples / 512 + 1) * sizeof(float), "vsg-vad-output");
+        if (!output) return std::unexpected(output.error());
+        const std::string text =
+            nlohmann::json{{"model", model}, {"audio", audio->path()}, {"output", output->path()}}.dump();
+        auto request = SharedBlock::create(text.size(), "vsg-vad-request");
+        if (!request) return std::unexpected(request.error());
+        std::memcpy(request->bytes().data(), text.data(), text.size());
+        made->audio_.emplace(std::move(*audio));
+        made->output_.emplace(std::move(*output));
+        made->request_.emplace(std::move(*request));
+        auto started = GpuSession::start({"vad-session", made->request_->path()}, device, cancel);
+        if (!started) return std::unexpected(started.error());
+        made->session_ = std::move(*started);
+        return made;
+    }
+
+    Result<std::vector<float>> probabilities(std::span<const float> pcm_16k) {
+        if (pcm_16k.size() > kMostSamples)
+            return fail(Msg::GpuWorkerFailed, "a piece of audio for the speech model is longer than three seconds");
+        if (!pcm_16k.empty()) std::memcpy(audio_->bytes().data(), pcm_16k.data(), pcm_16k.size() * sizeof(float));
+        const auto reply = session_->ask(nlohmann::json{{"samples", pcm_16k.size()}}.dump());
+        if (!reply) return std::unexpected(reply.error());
+        const nlohmann::json said = nlohmann::json::parse(*reply, nullptr, false);
+        const size_t count = said.is_object() ? said.value("count", size_t{0}) : 0;
+        const auto *numbers = reinterpret_cast<const float *>(output_->bytes().data());
+        return std::vector<float>(numbers, numbers + std::min(count, output_->size() / sizeof(float)));
+    }
+
+    Result<void> finish() { return session_->finish(); }
+
+  private:
+    SpeechSession() = default;
+    std::optional<SharedBlock> audio_, output_, request_;
+    std::unique_ptr<GpuSession> session_;
+};
+
+} // namespace
 
 Status Engine::stepping_zones(const std::string &data_file, const std::vector<int64_t> &valid,
                               const std::string &chapters_of) {
@@ -174,9 +231,49 @@ Status Engine::stepping_cuts(const std::string &data_file, const std::string &me
         };
     }
 
-    out.points = stepping::refine_boundaries(out.zones, *pcm, out.sample_rate, settings, inputs, lines);
+    // The speech model, when it is on the machine: every track asked whether anyone speaks where a cut falls.
+    // (The Python job fetches the model when it is not there; here a model is fetched with `models fetch`.)
+    std::unique_ptr<SpeechSession> speech;
+    const std::string speech_model = where().speech_model + "/silero_vad.jit";
+    if (!std::filesystem::exists(speech_model)) {
+        log_msg(Msg::SteppingSpeechModelMissing, LogLevel::Warning,
+                "The speech model is not there ({}): the tracks are not asked whether anyone speaks at a cut. It is "
+                "fetched with: vsg models fetch speech",
+                speech_model);
+    } else if (!inputs.track_streams.empty()) {
+        auto started = SpeechSession::start(speech_model, static_cast<int>(settings_.get_int("gpu.device")), cancel_);
+        if (!started) {
+            log_msg(
+                Msg::SteppingSpeechModelMissing, LogLevel::Warning,
+                "The speech model could not be started ({}): the tracks are not asked whether anyone speaks at a cut",
+                started.error().text);
+        } else {
+            speech = std::move(*started);
+            inputs.speech_window = [&](int64_t stream_index, double edit_time_s) -> std::optional<std::vector<float>> {
+                std::vector<uint8_t> bytes;
+                const auto ran = media::run_tool_bytes(
+                    stepping::speech_decode_command(ffmpeg, media_file, stream_index, edit_time_s),
+                    [&](std::span<const uint8_t> piece) { bytes.insert(bytes.end(), piece.begin(), piece.end()); },
+                    &cancel_);
+                // (bytes that do not make whole samples: numpy refuses them, and the track is one that did not decode)
+                if (!ran || bytes.size() % sizeof(float) != 0) return std::nullopt;
+                std::vector<float> samples(bytes.size() / sizeof(float));
+                if (!samples.empty()) std::memcpy(samples.data(), bytes.data(), bytes.size());
+                return samples;
+            };
+            inputs.speech_probabilities = [&](std::span<const float> pcm_16k) {
+                return speech->probabilities(pcm_16k);
+            };
+        }
+    }
+
+    auto points = stepping::refine_boundaries(out.zones, *pcm, out.sample_rate, settings, inputs, lines);
     say(lines);
+    if (speech)
+        if (const auto ended = speech->finish(); !ended && !cancel_.load()) log_error(ended.error());
     if (cancel_.load()) return finish("stepping cuts", Status::Cancelled);
+    if (!points) return failed(points.error());
+    out.points = std::move(*points);
     if (!cuts_file.empty()) {
         std::ofstream written(cuts_file, std::ios::binary | std::ios::trunc);
         written << stepping::cuts_text(out.points);

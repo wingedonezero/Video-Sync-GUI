@@ -4,8 +4,8 @@
 // zero crossing, a keyframe of Source 1's video, the other audio tracks'
 // loudness at the place) and the choice among what was found. The video
 // half is here too: where a scene cut of the source's video (scene.h) meets
-// a silence, the cut is put there. The speech detector joins it with its
-// own part.
+// a silence, the cut is put there; and every audio track is asked whether
+// anyone is speaking at the place (speech.h).
 //
 // For every zone: the stretch of the source around it is looked through for
 // silence (20 ms windows under the threshold; when none is found and the
@@ -32,6 +32,7 @@
 
 #include "media/mkv_info.h"
 #include "stepping/edl.h"
+#include "stepping/speech.h"
 #include "stepping/types.h"
 
 namespace vsg::stepping {
@@ -104,6 +105,8 @@ struct RefineSettings {
     double stepping_silence_search_window_s = 5.0;
     double stepping_silence_threshold_db = -70.0;
     double stepping_silence_min_duration_ms = 30.0;
+    bool stepping_silero_vad_enabled = true;
+    double stepping_silero_vad_threshold = 0.5;
     bool stepping_transient_detection_enabled = true;
     double stepping_transient_threshold = 8.0;
     bool stepping_snap_to_video_frames = false;
@@ -128,12 +131,19 @@ struct RefineInputs {
     // the look at the other tracks; without both it is not done.
     TrackStreams track_streams;
     DecodeWindow decode_window;
+    // The speech detector (speech.h): two seconds of a track around a
+    // place, and the model's numbers for them. With both, and tracks,
+    // every track is asked whether anyone speaks where the cut falls.
+    DecodeSpeechWindow speech_window;
+    SpeechProbabilities speech_probabilities;
 };
 
-// The place to cut for every zone, in the zones' order.
-std::vector<SplicePoint> refine_boundaries(std::span<const TransitionZone> zones, std::span<const int32_t> src2_pcm,
-                                           int64_t src2_sr, const RefineSettings &settings, const RefineInputs &inputs,
-                                           std::vector<std::string> &log);
+// The place to cut for every zone, in the zones' order. An error only when
+// the speech model fails.
+Result<std::vector<SplicePoint>> refine_boundaries(std::span<const TransitionZone> zones,
+                                                   std::span<const int32_t> src2_pcm, int64_t src2_sr,
+                                                   const RefineSettings &settings, const RefineInputs &inputs,
+                                                   std::vector<std::string> &log);
 
 // The places as cuts for the edit list (edl.h), and as the file `vsg
 // stepping edits` reads: the cut's time and the delay after it, and with

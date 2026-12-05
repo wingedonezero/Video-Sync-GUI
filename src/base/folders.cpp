@@ -28,6 +28,7 @@ Folders resolve_folders(const Settings &settings, const std::string &program_dir
     f.ocr_model = set_or("ocr.model_dir", f.config + "/models/ocr/PaddleOCR-VL-1.5-transformers");
     f.separation_models = set_or("analysis.source_separation_model_dir", f.config + "/models/separation");
     f.frame_models = set_or("video_verified.model_dir", f.config + "/models/sscd");
+    f.speech_model = f.config + "/models/silero_vad";
     return f;
 }
 
@@ -43,6 +44,7 @@ std::vector<Folder> Folders::all() const {
         {"ocr_model", ocr_model, "the OCR model", false},
         {"separation_models", separation_models, "the source separation models", false},
         {"frame_models", frame_models, "the model that describes pictures (video-verified sync)", false},
+        {"speech_model", speech_model, "the model that hears speech (stepping correction)", false},
     };
 }
 

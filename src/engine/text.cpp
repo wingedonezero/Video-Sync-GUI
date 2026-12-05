@@ -432,6 +432,8 @@ std::string text_of(const EventSteppingCuts &e) {
             out +=
                 std::format("\n    the silence is {:.0f} ms too short for the correction", p.boundary.zone_overflow_ms);
         if (p.boundary.near_transient) out += "\n    a sudden loud moment is within 50 ms";
+        for (const stepping::TrackValidation &t : p.boundary.track_validations)
+            out += std::format("\n    {}: {:.1f} dB, {}", t.track_name, t.db, t.status);
         if (p.video_snapped) out += std::format("\n    moved {:+.3f} s to a keyframe", p.video_snap_offset_s);
         if (p.multitrack_residual)
             out += std::format("\n    {} is at {:+.1f} dB there", p.multitrack_residual->loudest_track,

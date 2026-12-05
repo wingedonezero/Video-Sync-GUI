@@ -71,7 +71,8 @@ def test_the_folders_are_next_to_the_programs(tmp_path):
         "programs": str(app), "config": str(app / ".config"), "logs": str(app / ".config" / "logs"), "output": str(app / "sync_output"),
         "temp": str(app / "temp_work"), "ocr": str(app / ".config" / "ocr"), "fonts": str(app / ".config" / "fonts"),
         "ocr_model": str(app / ".config" / "models" / "ocr" / "PaddleOCR-VL-1.5-transformers"),
-        "separation_models": str(app / ".config" / "models" / "separation"), "frame_models": str(app / ".config" / "models" / "sscd")}
+        "separation_models": str(app / ".config" / "models" / "separation"), "frame_models": str(app / ".config" / "models" / "sscd"),
+        "speech_model": str(app / ".config" / "models" / "silero_vad")}
     assert [f["name"] for f in event["folders"] if f["made_at_start"]] == MADE_AT_START
     # the command line makes only what it needs to run: the settings and its log
     assert {f["name"] for f in event["folders"] if f["exists"]} == {"programs", "config", "logs"}
@@ -232,8 +233,8 @@ def test_every_start_of_the_window_has_a_log_of_its_own_and_ten_are_kept(config,
     log = [line for line in lines(logs / new[0]) if not line.startswith("WARNING: [Qt] This plugin")]
     assert log[0] == f"=== vsg-gui 0.1.0 started: --config {config} --test-script {tmp_path / 'steps.json'} ==="
     assert log[1] == f"settings file: {config}"
-    assert [line.split(":")[0] for line in log[2:12]] == [f"folder {name}" for name in ("programs", *MADE_AT_START, "ocr_model", "separation_models",
-                                                                                           "frame_models")]
+    assert [line.split(":")[0] for line in log[2:13]] == [f"folder {name}" for name in ("programs", *MADE_AT_START, "ocr_model", "separation_models",
+                                                                                           "frame_models", "speech_model")]
     # (a job that is added is asked whether it has a layout: a command of its own)
     assert log[-5:] == ["jobs: ok", "layout-states: ok", f"ERROR: Source 1 does not exist: {tmp_path / 'missing.mkv'} (#551)", "jobs: failed",
                         "=== vsg-gui ended ==="]

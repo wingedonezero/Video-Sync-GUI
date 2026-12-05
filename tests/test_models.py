@@ -272,7 +272,7 @@ def test_no_server(setup, site):
 
 @pytest.mark.parametrize("change, why", [
     (lambda m: "not json", "JSON object"), (lambda m: {"models": {}}, "list \"models\""),
-    (lambda m: m | {"models": [{**m["models"][0], "folder": "elsewhere"}]}, "ocr_model, frame_models or separation_models"),
+    (lambda m: m | {"models": [{**m["models"][0], "folder": "elsewhere"}]}, "ocr_model, frame_models, separation_models or speech_model"),
     (lambda m: m | {"models": [{**m["models"][0], "files": []}]}, "has no files"),
     (lambda m: m | {"models": [{**m["models"][1], "files": [{**m["models"][1]["files"][0], "name": "../outside.pt"}]}]}, "a path for one"),
     (lambda m: m | {"models": [{**m["models"][1], "files": [{**m["models"][1]["files"][0], "sha256": "ABC"}]}]}, "no SHA-256"),
@@ -297,19 +297,21 @@ def test_the_apps_own_list(config, tmp_path):
     run = vsg(config, "--set", f"ocr.config_dir={tmp_path / 'ocr'}", "models")
     assert run.status == "ok"
     listed = rows(run)
-    assert list(listed) == ["ocr", "frame-match", "separation", "romaji"]
+    assert list(listed) == ["ocr", "frame-match", "separation", "speech", "romaji"]
     folders = {f["name"]: f["path"] for f in vsg(config, "folders").one("folders")["folders"]}
     assert listed["ocr"]["folder"] == folders["ocr_model"] and listed["frame-match"]["folder"] == folders["frame_models"]
-    assert listed["separation"]["folder"] == folders["separation_models"]
+    assert listed["separation"]["folder"] == folders["separation_models"] and listed["speech"]["folder"] == folders["speech_model"]
     files = {f["name"]: f for m in listed.values() for f in m["files"]}
-    assert set(files) == {"model.safetensors", "tokenizer.json", "sscd_disc_mixup.torchscript.pt", "955717e8-8726e21a.th", "htdemucs.yaml"}
+    assert set(files) == {"model.safetensors", "tokenizer.json", "sscd_disc_mixup.torchscript.pt", "955717e8-8726e21a.th", "htdemucs.yaml",
+                          "silero_vad.jit"}
+    assert files["silero_vad.jit"]["bytes"] == 2272526 and "/v6.2.1/" in files["silero_vad.jit"]["url"]
     assert files["model.safetensors"]["bytes"] == 1917255968 and files["sscd_disc_mixup.torchscript.pt"]["bytes"] == 98791638
     # every file fetched comes over https; the OCR model from one fixed revision of its page
     assert all(f["url"].startswith("https://") for f in files.values() if f["url"])
     assert "/resolve/1e5216083435c7851caad5d691ef55aab81b5949/" in files["model.safetensors"]["url"]
     # a Demucs file's name ends in the first digits of its SHA-256, and the list file names the model by the name's start
     assert files["htdemucs.yaml"]["url"] == "" and files["htdemucs.yaml"]["bytes"] == 21
-    assert [m["size"] for m in listed.values()] == ["1.80 GB", "94.2 MB", "80.2 MB", "about 10 MB to fetch"]
+    assert [m["size"] for m in listed.values()] == ["1.80 GB", "94.2 MB", "80.2 MB", "2.2 MB", "about 10 MB to fetch"]
     assert all(m["state"] == "missing" for m in listed.values())
 
 

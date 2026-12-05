@@ -118,7 +118,7 @@ commands:
                              instead of the JMdict project's servers
   models [verify | fetch] [<model> ...]
                              the models the app uses and does not carry (ocr, frame-match,
-                             separation) and the romaji list (romaji): what of each is on the
+                             separation, speech) and the romaji list (romaji): what of each is on the
                              machine. verify: every file hashed and held against its checksum.
                              fetch: what is missing is fetched into the app's folders (see
                              folders), of the models named or of all; a large file goes on from
@@ -195,8 +195,10 @@ commands:
                              video the scene detection reads (progressive H.264, H.265, AV1,
                              VP9), its scene cuts and black frames are looked for too, and a cut
                              is put where one meets the silence (the video's frame index is kept
-                             in the work folder). The places are written to <cuts file> for
-                             edits. Not built yet: the speech detector
+                             in the work folder). When the speech model is on the machine
+                             (models fetch speech), every audio track is asked whether anyone is
+                             speaking where a cut falls; that is said, and the cut stays. The
+                             places are written to <cuts file> for edits
   stepping edits <data file> <cuts file> <rate> [<start offset ms>]
                              edits: the edit list for the places to cut that a file names
                              ({"cuts": [{"src2_time_s": 601.5, "delay_after_ms": 1159.9}, ...]},
@@ -426,7 +428,9 @@ json to_json(const vsg::EventSteppingCuts &e) {
                          {"delay_after_ms", z.delay_after_ms},
                          {"correction_ms", z.correction_ms}});
     for (const vsg::stepping::SplicePoint &p : e.points) {
-        json silence = nullptr, residual = nullptr;
+        json silence = nullptr, residual = nullptr, tracks = json::array();
+        for (const vsg::stepping::TrackValidation &t : p.boundary.track_validations)
+            tracks.push_back({{"track", t.track_name}, {"db", t.db}, {"speech", t.is_speech}, {"status", t.status}});
         if (p.silence_zone)
             silence = {{"start_s", p.silence_zone->start_s},
                        {"end_s", p.silence_zone->end_s},
@@ -460,6 +464,8 @@ json to_json(const vsg::EventSteppingCuts &e) {
              {"overlap_start_s", p.boundary.overlap_start_s ? json(*p.boundary.overlap_start_s) : json(nullptr)},
              {"overlap_end_s", p.boundary.overlap_end_s ? json(*p.boundary.overlap_end_s) : json(nullptr)},
              {"overlap_dur_ms", p.boundary.overlap_dur_ms},
+             {"tracks", std::move(tracks)},
+             {"overlaps_speech", p.boundary.overlaps_speech},
              {"video_snapped", p.video_snapped},
              {"video_snap_offset_s", p.video_snap_offset_s},
              {"multitrack_residual", std::move(residual)}});
