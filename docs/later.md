@@ -119,6 +119,18 @@ references, so each needs those made again):**
   the same by a script (no Python job run again); the plan's line loses
   its path; then the tests of those files are run (some need the GPU).
 
+- **The settings window against the Python window, what is left** (gone
+  over 2026-12-05; the tips, the two lists, the grey lines and the rows
+  that follow other rows were put back then):
+  - Some lists show the setting's stored word where the Python window
+    shows a fuller name ("none" for "None (Use Original Audio)", the
+    backends' ids).
+  - "Separation Model" lists the app's own separation models (one), not
+    every model file a user puts into the folder.
+  - The tips are the Python window's words followed by the app's own
+    ("In this app: ..."): not gone through one by one for places where
+    the two say the same thing twice or the Python words are out of date.
+
 ## 3. To look at when it shows on a real file
 
 Not met on the maintainer's files so far. When one shows, note the file here.

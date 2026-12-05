@@ -332,8 +332,12 @@ const std::vector<SettingDef> &table() {
          {"Mode (Most Common)", "Mode (Clustered)", "Mode (Early Cluster)", "First Stable", "Average"},
          "How one delay is chosen for a pair that was separated.", false},
         {"video_verified", "backend", SettingKind::Choice, "sscd_mixup", 0, 0, {"sscd_mixup", "phash"},
-         "Video-verified sync: how a frame is described when two videos' pictures are compared. sscd_mixup is a\n"
-         "network made for finding copies of a picture; phash is a hash of the picture's coarse shape, with no model.",
+         "Video-verified sync: how a frame is described when two videos' pictures are compared. Both are run on\n"
+         "the same windows of frames, slid over the other video.\n\n"
+         "sscd_mixup: a network made for finding copies of a picture (Meta's SSCD, 25 million weights). It\n"
+         "needs its model (Tools, Models).\n"
+         "phash: a hash of the picture's coarse shape, worked out on the GPU. No model; the sharpest peaks.\n\n"
+         "The Python app's other backends (ISC, SSCD large, dHash, SSIM) are not in this app.",
          false},
         {"video_verified", "cross_check_backend", SettingKind::Choice, "none", 0, 0, {"none", "sscd_mixup", "phash"},
          "A second way of describing frames, run after the first as a check on it. The first one's answer stands\n"

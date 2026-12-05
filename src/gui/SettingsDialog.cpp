@@ -108,6 +108,7 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                  row.step,
                  row.decimals,
                  QString::fromUtf8(row.suffix)};
+        made.pythonTip = QString::fromUtf8(row.tooltip);
         made.native = nativeFor(made.python, names);
         made.built = !made.native.isEmpty();
         if (made.built) placed.append(made.native);
@@ -249,10 +250,20 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                 if (first || row.group != group) startBox(row.group);
                 if (row.heading != heading) {
                     heading = row.heading;
-                    if (!heading.isEmpty())
+                    if (!heading.isEmpty()) {
                         form->addRow(new QLabel(QStringLiteral("<b>%1</b>").arg(heading.toHtmlEscaped())));
+                        if (const QString note = noteUnderHeading(heading); !note.isEmpty()) {
+                            form->addRow(new QLabel(QStringLiteral("<i>%1</i>").arg(note.toHtmlEscaped())));
+                            notes_.append(note);
+                        }
+                    }
+                }
+                if (const QString note = noteBefore(row.python); !note.isEmpty()) {
+                    form->addRow(new QLabel(QStringLiteral("<i>%1</i>").arg(note.toHtmlEscaped())));
+                    notes_.append(note);
                 }
             }
+            row.form = form;
 
             const bool asked =
                 row.label.endsWith(QLatin1Char(':')); // a label beside the control, not the control's own text
@@ -275,22 +286,41 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                     form->addRow(label, shown);
                 }
                 shown->setEnabled(false);
-                row.editor = shown;
+                row.editor = row.field = shown;
                 continue;
             }
 
             const vsg::EventSetting setting = byName.value(row.native);
             row.kind = text(setting.kind);
             row.original = text(setting.value);
-            QString tip =
-                text(setting.help) + QLatin1String("\n\n") +
-                tr("Default: %1").arg(setting.default_value.empty() ? tr("(empty)") : text(setting.default_value));
+            // What the row is for, as the Python window says it, then what this app does with it in its own words
+            // (they differ in places: another tool, another folder); the app's words alone where the Python tip
+            // would mislead here, and where the Python window has none.
+            QString tip = row.pythonTip.isEmpty() || tipIsNativeOnly(row.python)
+                              ? text(setting.help)
+                              : row.pythonTip + QLatin1String("\n\n") + tr("In this app: %1").arg(text(setting.help));
+            tip += QLatin1String("\n\n") +
+                   tr("Default: %1").arg(setting.default_value.empty() ? tr("(empty)") : text(setting.default_value));
             if (!setting.least.empty())
                 tip += QLatin1Char('\n') + tr("From %1 to %2").arg(text(setting.least), text(setting.most));
             tip += QLatin1Char('\n') + tr("Setting: %1").arg(row.native);
 
             QWidget *field = nullptr; // what goes into the form
-            if (row.native == QLatin1String("ocr.font_name")) {
+            if (row.native == QLatin1String("analysis.source_separation_model")) {
+                // a list of the separation models the app knows, as the Python window has one; filled when the
+                // engine has listed the models (setModels). Until then: the model that is set.
+                auto *box = new QComboBox;
+                box->setProperty("byData", true);
+                box->addItem(row.original, row.original);
+                modelCombo_ = box;
+                row.editor = field = box;
+            } else if (const QStringList list = numberList(row.python); !list.isEmpty()) {
+                auto *box = new QComboBox;
+                box->addItems(list);
+                if (box->findText(row.original) < 0) box->addItem(row.original); // a value of the file's own
+                box->setCurrentText(row.original);
+                row.editor = field = box;
+            } else if (row.native == QLatin1String("ocr.font_name")) {
                 // a list of the fonts folder's fonts, each drawn in itself, as the Python window has it; filled
                 // when the engine has listed the folder (setFonts). Until then: none, and the font that is set.
                 auto *box = new QComboBox;
@@ -361,6 +391,7 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                     field = holder;
                 }
             }
+            row.field = field;
             field->setToolTip(tip);
             row.editor->setToolTip(tip); // the field may be a holder with the control and its Browse button
             if (row.kind == QLatin1String("bool") && !asked) {
@@ -441,6 +472,16 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
     connect(save_, &QPushButton::clicked, this, &SettingsDialog::save);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
+
+    // rows that depend on what another row is set to follow it
+    for (const Row &row : rows_) {
+        if (!row.built) continue;
+        if (const auto *box = qobject_cast<const QComboBox *>(row.editor))
+            connect(box, &QComboBox::currentIndexChanged, this, [this] { applyLinks(); });
+        else if (const auto *tick = qobject_cast<const QCheckBox *>(row.editor))
+            connect(tick, &QCheckBox::toggled, this, [this] { applyLinks(); });
+    }
+    applyLinks();
 }
 
 QString SettingsDialog::valueOf(const Row &row) const {
@@ -476,6 +517,69 @@ void SettingsDialog::stored(const QString &name, const QString &value) {
             box->setCurrentIndex(box->findData(value));
         }
     }
+}
+
+void SettingsDialog::setModels(const vsg::EventModels &models) {
+    if (!modelCombo_) return;
+    const QString picked = modelCombo_->currentData().toString();
+    const QSignalBlocker quiet(modelCombo_);
+    modelCombo_->clear();
+    for (const vsg::EventModels::Row &row : models.rows) {
+        if (row.id != "separation") continue;
+        // a separation model is named by its .yaml file
+        for (const vsg::EventModels::File &file : row.files) {
+            const QString name = QString::fromStdString(file.name);
+            if (!name.endsWith(QLatin1String(".yaml"))) continue;
+            modelCombo_->addItem(row.state == "installed" ? name : tr("%1  (not downloaded)").arg(name), name);
+        }
+    }
+    if (!picked.isEmpty() && modelCombo_->findData(picked) < 0)
+        modelCombo_->addItem(tr("%1  (not in the app's list)").arg(picked), picked);
+    modelCombo_->setCurrentIndex(std::max(0, modelCombo_->findData(picked)));
+}
+
+// What the Python window shows, hides and greys by what other rows are set to (its _update_* functions).
+void SettingsDialog::applyLinks() {
+    const auto row = [this](const char *python) -> Row * {
+        for (Row &one : rows_)
+            if (one.python == QLatin1String(python)) return &one;
+        return nullptr;
+    };
+    const auto value = [&](const char *python) {
+        const Row *found = row(python);
+        return found ? valueOf(*found) : QString();
+    };
+    const auto show = [&](const char *python, bool shown) {
+        if (Row *found = row(python); found && found->form && found->field)
+            found->form->setRowVisible(found->field, shown);
+    };
+    const auto enable = [&](const char *python, bool on) {
+        Row *found = row(python);
+        if (!found || !found->built || !found->field) return;
+        found->field->setEnabled(on);
+        if (QWidget *label = found->form ? found->form->labelForField(found->field) : nullptr) label->setEnabled(on);
+    };
+    show("audio_bandlimit_hz", value("filtering_method") == QLatin1String("Low-Pass Filter"));
+    const QString mode = value("delay_selection_mode");
+    show("first_stable_early_pct", mode == QLatin1String("First Stable"));
+    show("early_cluster_early_pct", mode == QLatin1String("Mode (Early Cluster)"));
+    show("early_cluster_min_presence_pct", mode == QLatin1String("Mode (Early Cluster)"));
+    const bool several = value("multi_correlation_enabled") == QLatin1String("true");
+    for (const char *method : {"multi_corr_scc", "multi_corr_gcc_phat", "multi_corr_onset", "multi_corr_gcc_scot",
+                               "multi_corr_gcc_whiten", "multi_corr_spectrogram"})
+        show(method, several);
+    const QString sync = value("subtitle_sync_mode");
+    const bool pictures = sync == QLatin1String("video-verified");
+    enable("time_based_use_raw_values", sync == QLatin1String("time-based"));
+    for (const char *name :
+         {"video_verified_backend", "video_verified_cross_check_backend", "video_verified_window_seconds",
+          "video_verified_slide_range_seconds", "video_verified_num_positions", "video_verified_batch_size",
+          "video_verified_debug_report", "video_verified_frame_audit"})
+        enable(name, pictures);
+    const QString backend = value("video_verified_backend"), cross = value("video_verified_cross_check_backend");
+    enable("video_verified_cross_check_tolerance_frames", pictures && cross != QLatin1String("none"));
+    enable("video_verified_hash_size",
+           pictures && (backend == QLatin1String("phash") || cross == QLatin1String("phash")));
 }
 
 void SettingsDialog::setFonts(const vsg::EventFonts &fonts) {
@@ -572,6 +676,13 @@ QJsonObject SettingsDialog::state() const {
                 {QStringLiteral("kind"), row.kind},
                 {QStringLiteral("built"), row.built},
                 {QStringLiteral("enabled"), row.editor && row.editor->isEnabledTo(tabs_)},
+                {QStringLiteral("hidden"), row.field && row.field->isHidden()},
+                // what the user has in hand: a list to pick from, a number box, a tick box, a box to type into
+                {QStringLiteral("control"), qobject_cast<const QComboBox *>(row.editor) ? QStringLiteral("list")
+                                            : qobject_cast<const QAbstractSpinBox *>(row.editor)
+                                                ? QStringLiteral("number")
+                                            : qobject_cast<const QCheckBox *>(row.editor) ? QStringLiteral("tick")
+                                                                                          : QStringLiteral("text")},
                 {QStringLiteral("value"), valueOf(row)},
                 {QStringLiteral("box"), qobject_cast<const QAbstractSpinBox *>(row.editor)
                                             ? QJsonValue(QJsonObject{{QStringLiteral("step"), boxStep(row.editor)},
@@ -616,6 +727,7 @@ QJsonObject SettingsDialog::state() const {
     return {{QStringLiteral("tabs"), tabs},
             {QStringLiteral("current_tab"), titles_.value(tabs_->currentIndex())},
             {QStringLiteral("footer"), footer_->text()},
+            {QStringLiteral("notes"), QJsonArray::fromStringList(notes_)},
             {QStringLiteral("problem"), problem_->isHidden() ? QString() : problem_->text()},
             {QStringLiteral("busy"), busy_}};
 }

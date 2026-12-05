@@ -155,8 +155,9 @@ def test_a_number_is_a_box_with_arrows_as_in_the_python_window(opened):
     the Python window, with its unit after the number, and inside the engine's range."""
     python = {r["setting"]: r for t in REFERENCE for r in t["rows"]}
     engine = {e["name"]: e for e in opened["engine"]}
-    rows = [r for tab in opened["settings"]["tabs"] for r in tab["rows"] if r["built"] and r["kind"] in ("int", "number")]
-    assert len(rows) == sum(e["kind"] in ("int", "number") for e in engine.values()) and len(rows) > 40
+    # (a whole number the Python window offers as a list is a list here too: the hash's size)
+    rows = [r for tab in opened["settings"]["tabs"] for r in tab["rows"] if r["built"] and r["kind"] in ("int", "number") and r["control"] == "number"]
+    assert len(rows) == sum(e["kind"] in ("int", "number") for e in engine.values()) - 1 and len(rows) > 40
     seen_steps = set()
     for row in rows:
         box, setting = row["box"], engine[row["native"]]
@@ -199,8 +200,9 @@ def test_every_setting_of_the_engine_is_in_the_window_once_with_its_value(opened
     assert sorted(r["native"] for _, r in built) == sorted(engine) and len(engine) == 141
     for title, row in built:
         setting = engine[row["native"]]
-        assert row["enabled"] is True and row["value"] == setting["value"] and row["kind"] == setting["kind"], row["native"]
-        assert row["tooltip"].startswith(setting["help"] + "\n\nDefault: ") and row["tooltip"].endswith(f"\nSetting: {row['native']}")
+        assert row["value"] == setting["value"] and row["kind"] == setting["kind"], row["native"]
+        # the engine's help is in every tip (after the Python window's words where it has some: the test below)
+        assert (setting["help"] + "\n\nDefault: ") in row["tooltip"] and row["tooltip"].endswith(f"\nSetting: {row['native']}")
         if setting["range"]:
             assert f"\nFrom {setting['range'][0]} to {setting['range'][1]}\n" in row["tooltip"]
         # a Python row's setting has the Python name, with or without its group in front
@@ -302,3 +304,38 @@ def test_a_setting_says_its_range(config):
     assert settings["gpu.device"]["range"] == ["0", "15"] and settings["analysis.dense_window_s"]["range"] == ["2.0", "60.0"]
     assert settings["log.level"]["range"] is None and settings["tools.mkvmerge"]["range"] is None
     assert all(e["range"] is None for e in settings.values() if e["kind"] in ("bool", "choice", "text"))
+
+
+# ---- rows that follow what other rows are set to ----
+
+
+def test_rows_are_shown_hidden_and_greyed_by_what_other_rows_are_set_to(tmp_path):
+    steps = [dict(OPEN), dict(STATE),
+             {"do": "set-value", "name": "analysis.filtering_method", "value": "Low-Pass Filter"},
+             {"do": "set-value", "name": "analysis.delay_selection_mode", "value": "Mode (Early Cluster)"},
+             {"do": "set-value", "name": "analysis.multi_correlation_enabled", "value": "true"},
+             {"do": "set-value", "name": "subtitle.sync_mode", "value": "video-verified"},
+             {"do": "set-value", "name": "video_verified.backend", "value": "phash"}, dict(STATE),
+             {"do": "set-value", "name": "video_verified.backend", "value": "sscd_mixup"},
+             {"do": "set-value", "name": "video_verified.cross_check_backend", "value": "phash"}, dict(STATE), {"do": "close-settings"}]
+    first, picked, crossed = window(tmp_path, steps)
+
+    def rows(state):
+        return {r["python"]: r for t in state["settings"]["tabs"] for r in t["rows"] if r["python"]}
+
+    methods = ["multi_corr_scc", "multi_corr_gcc_phat", "multi_corr_onset", "multi_corr_gcc_scot", "multi_corr_gcc_whiten", "multi_corr_spectrogram"]
+    pictures = ["video_verified_backend", "video_verified_cross_check_backend", "video_verified_window_seconds", "video_verified_slide_range_seconds",
+                "video_verified_num_positions", "video_verified_batch_size", "video_verified_debug_report", "video_verified_frame_audit"]
+    # as the app starts: the band-pass filter, the commonest delay, one method, time-based sync
+    before = rows(first)
+    assert {k for k, r in before.items() if r["hidden"]} == {"audio_bandlimit_hz", "first_stable_early_pct", "early_cluster_early_pct", "early_cluster_min_presence_pct", *methods}
+    assert {k for k, r in before.items() if r["built"] and not r["enabled"]} == {*pictures, "video_verified_cross_check_tolerance_frames", "video_verified_hash_size"}
+    assert before["time_based_use_raw_values"]["enabled"]
+    after = rows(picked)
+    assert {k for k, r in after.items() if r["hidden"]} == {"first_stable_early_pct"}
+    assert {k for k, r in after.items() if r["built"] and not r["enabled"]} == {"time_based_use_raw_values", "video_verified_cross_check_tolerance_frames"}
+    last = rows(crossed)  # the hash's size counts for the second backend too, and the tolerance once there is one
+    assert {k for k, r in last.items() if r["built"] and not r["enabled"]} == {"time_based_use_raw_values"}
+    # the lists that were boxes to type into
+    assert before["video_verified_hash_size"]["control"] == "list" and before["source_separation_model"]["control"] == "list"
+    assert before["source_separation_model"]["value"] == "htdemucs.yaml"

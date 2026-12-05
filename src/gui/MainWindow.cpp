@@ -500,6 +500,8 @@ void MainWindow::onEvent(const vsg::Event &event) {
         Q_EMIT fontsLink_->added(*added);
         return;
     }
+    if (const auto *models = std::get_if<vsg::EventModels>(&event); models && settingsDialog_)
+        settingsDialog_->setModels(*models); // "Separation Model" offers the app's
     if (const auto *models = std::get_if<vsg::EventModels>(&event)) {
         Q_EMIT modelsLink_->arrived(*models); // the models window shows them (the fetch's own lines are in the log)
         return;
@@ -894,6 +896,8 @@ void MainWindow::settingsListed(vsg::Status status) {
     });
     settingsDialog_->open();
     listFontsForSettings();
+    // (the models, for "Separation Model": listed as the models window lists them)
+    ask([host = host_, list = modelListFile_] { host->runModels(QStringLiteral("list"), {}, list); });
 }
 
 void MainWindow::listFontsForSettings() {
