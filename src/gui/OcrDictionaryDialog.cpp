@@ -385,13 +385,16 @@ QWidget *OcrDictionaryDialog::buildRomaji() {
     statusLayout->addRow(tr("Status:"), romajiStatus_);
     romajiWords_ = new QLabel(QStringLiteral("0"), status);
     statusLayout->addRow(tr("Word Count:"), romajiWords_);
-    romajiPath_ = new QLabel(QStringLiteral("-"), status);
-    romajiPath_->setWordWrap(true);
+    // (a label that wraps gets too little height in a form's row and is cut off: the path is one line in a
+    // box that scrolls, the rule line below it is short enough for one line)
+    romajiPath_ = new QLineEdit(QStringLiteral("-"), status);
+    romajiPath_->setReadOnly(true);
+    romajiPath_->setFrame(false);
+    romajiPath_->setStyleSheet(QStringLiteral("background: transparent;"));
     statusLayout->addRow(tr("Dictionary File:"), romajiPath_);
     romajiCache_ = new QLabel(QStringLiteral("-"), status);
     statusLayout->addRow(tr("JMdict Cache:"), romajiCache_);
     romajiConfig_ = new QLabel(QStringLiteral("-"), status);
-    romajiConfig_->setWordWrap(true);
     statusLayout->addRow(tr("Validation Config:"), romajiConfig_);
     layout->addWidget(status);
 
@@ -607,6 +610,8 @@ void OcrDictionaryDialog::fillRomaji(const vsg::ocr::RomajiStatus &status) {
     romajiBuild_->setText(text(status.button));
     romajiWords_->setText(text(status.word_count));
     romajiPath_->setText(text(status.list_path));
+    romajiPath_->setCursorPosition(0);
+    romajiPath_->setToolTip(text(status.list_path));
     romajiCache_->setText(text(status.cache));
     romajiConfig_->setText(text(status.validation));
 }

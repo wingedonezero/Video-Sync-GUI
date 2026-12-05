@@ -385,6 +385,12 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
    case. Then break the native rule on purpose once, to see the test fail.
 4. Record the piece under "Ported and matched" in the plan.
 
+A reference script is run with the environment the Python app really runs in
+(the deployed app's own `.venv`), not with a copy that may have drifted: a
+reference made with a newer `transformers` once matched the native OCR model
+to a computation the app does not do (2026-12-05; `gen_ocr_model.py` now
+checks the version).
+
 Python's `round()` sends a half to the even neighbour, `str.strip()` removes
 Unicode spaces, `splitlines()` breaks on more than "\n": match what Python
 does, not what the names suggest. `src/base/pytext.h` holds these rules,

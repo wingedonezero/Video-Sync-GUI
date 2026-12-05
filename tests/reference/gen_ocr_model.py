@@ -2,7 +2,16 @@
 Python app's own backend (vlm_backends/paddleocr_vl_torch.py, engine
 "paddleocr-vl-native") gives the answers.
 
-    cd tests/reference && <python with the app's packages> gen_ocr_model.py
+    cd tests/reference && <the deployed Python app's own .venv/bin/python> gen_ocr_model.py
+
+Run it with the environment the Python app really runs in, not with a copy
+that has drifted. The first reference was made with transformers 5.17.0 (a
+test environment) while the app runs 5.12.1, and the two do not compute the
+model alike: 5.17 stretches the vision position table with the corners
+aligned, the model's own code and 5.12.1 with the cells' centres aligned.
+Every box came out a little small, and on a real Blu-ray track the pixel
+check called 25 of 26 subtitles "bleed" where the Python app calls none
+(found 2026-12-05). APP_TRANSFORMERS below is checked.
 
 Needs the GPU and the model's folder (PaddleOCR-VL-1.5-transformers: the
 deployed app's, or VSG_OCR_MODEL). Writes tests/data/ocr_model.json: full
@@ -117,7 +126,12 @@ def plain_attention(module, query, key, value, attention_mask, scaling, dropout=
     return attn_output.transpose(1, 2).contiguous(), attn_weights
 
 
+APP_TRANSFORMERS = "5.12.1"  # what the deployed Python app runs
+
+
 def main() -> None:
+    assert transformers.__version__ == APP_TRANSFORMERS, (
+        f"this is transformers {transformers.__version__}; the Python app runs {APP_TRANSFORMERS}: use its own environment")
     modeling_paddleocr_vl.eager_attention_forward = plain_attention
     # the app's backend, with the one change the module text names: attention by plain matrix products
     real_load = transformers.AutoModelForImageTextToText.from_pretrained

@@ -150,8 +150,9 @@ class OcrDictionaryDialog : public QDialog {
     QTableWidget *seFiles_ = nullptr;
     QLabel *seStats_ = nullptr;
     // Romaji
-    QLabel *romajiStatus_ = nullptr, *romajiWords_ = nullptr, *romajiPath_ = nullptr, *romajiCache_ = nullptr,
-           *romajiConfig_ = nullptr, *romajiDoing_ = nullptr;
+    QLineEdit *romajiPath_ = nullptr; // (a path is long: one line that can be scrolled and copied, never wrapped)
+    QLabel *romajiStatus_ = nullptr, *romajiWords_ = nullptr, *romajiCache_ = nullptr, *romajiConfig_ = nullptr,
+           *romajiDoing_ = nullptr;
     QGroupBox *romajiProgressBox_ = nullptr;
     QProgressBar *romajiBar_ = nullptr;
     QPushButton *romajiBuild_ = nullptr, *romajiRebuild_ = nullptr;
