@@ -500,12 +500,16 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
 
     // ---- the subtitle step (subtitle_step.cpp) ----
     say("--- Subtitle Processing Phase ---");
+    // (the Python job has no mark of its own for this step, the chapters or the audit: its bar stands at the
+    // audio's 45 % through all of the subtitles. A front end that names the step would name the wrong one.)
+    send(EventProgress{"subtitles", 0.50});
     if (ended(subtitle_step(run), "Subtitle processing")) return done;
     say("[Validation] Subtitle processing phase validated successfully.");
     if (last("subtitles")) return done;
 
     // ---- the chapters (chapters_step.cpp): never the end of a job ----
     say("--- Chapters Phase ---");
+    send(EventProgress{"chapters", 0.58});
     chapters_step(run);
     if (cancel_.load()) {
         if (ended(StepEnd{Status::Cancelled, false, Msg::JobStopped, {}}, "Chapters")) return done;
@@ -549,6 +553,7 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
 
     done.output = run.output;
     // ---- the final audit (audit_step.cpp): it changes nothing and never ends a job ----
+    send(EventProgress{"final audit", 0.90});
     const audit::Outcome audited = audit_step(run);
     if (cancel_.load()) {
         if (ended(StepEnd{Status::Cancelled, false, Msg::JobStopped, {}}, "Final audit")) return done;
