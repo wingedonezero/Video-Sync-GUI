@@ -463,6 +463,32 @@ struct BarsCheck {
         fonts = true;
     }
 
+    // What the frames found come to: none, or how many and when.
+    void said(const std::string &label, const std::vector<int64_t> &hits, const std::pair<int64_t, int64_t> &rate) {
+        if (hits.empty()) {
+            c.log(std::format("  ✓ {}: no subtitle pixels land in the black bars", label));
+            return;
+        }
+        // the frames as stretches of time
+        std::vector<std::pair<int64_t, int64_t>> runs;
+        for (const int64_t hit : hits) {
+            if (!runs.empty() && hit == runs.back().second + 1)
+                runs.back().second = hit;
+            else
+                runs.emplace_back(hit, hit);
+        }
+        const double fps = py::int_true_divide(rate.first, rate.second);
+        std::string listed;
+        for (size_t i = 0; i < runs.size() && i < 10; ++i)
+            listed += std::format("{}{}-{}", i ? ", " : "", moment(static_cast<double>(runs[i].first) / fps),
+                                  moment(static_cast<double>(runs[i].second + 1) / fps));
+        c.report(std::format("{}: subtitles land in Source 1's black bars in {} frame(s), {} moment(s): {}{}. These "
+                             "are signs that ran past the subtitle source's frame edge, which hid them; on Source 1 "
+                             "the bars show them.",
+                             label, hits.size(), runs.size(), listed,
+                             runs.size() > 10 ? std::format(" (+{} more)", runs.size() - 10) : ""));
+    }
+
     // Does any subtitle land in the bars?
     void overflow(const std::string &label, const mux::PlanItem &item, const std::array<int64_t, 4> &picture) {
         if (!item.extracted_path || !is_script(*item.extracted_path)) return;
@@ -526,6 +552,22 @@ struct BarsCheck {
                                       : std::format("{},split=2[a][b];[a]{}[p];[b]{}[q];[p][q]{}=inputs=2[out]", head,
                                                     crops[0], crops[1], stack);
         std::vector<int64_t> hits; // the frames with a pixel in a bar
+        if (const auto &drawn_in = c.metadata.tools().drawn_in) {
+            // the app's own way (not the Python app's): the renderer asked line by line, no frame drawn
+            std::vector<std::array<int64_t, 4>> regions;
+            for (const auto &[a, b] : columns) regions.push_back({a, 0, b, height});
+            for (const auto &[a, b] : rows) regions.push_back({0, a, width, b});
+            const Tools::Drawn drawn =
+                drawn_in(py::path_join(work, "subs.ass"), fonts ? py::path_join(work, "fonts") : std::string(), width,
+                         height, regions, rate->first, rate->second, duration);
+            if (!drawn.error.empty()) {
+                c.report(std::format("{}: could not render subtitles to check the bars: {}", label, drawn.error));
+                return;
+            }
+            hits = drawn.frames;
+            said(label, hits, *rate);
+            return;
+        }
         int64_t frame_number = 0;
         FrameCutter cutter{static_cast<size_t>(strip_pixels),
                            [&](std::span<const uint8_t> frame) {
@@ -544,28 +586,7 @@ struct BarsCheck {
             c.report(std::format("{}: could not render subtitles to check the bars: {}", label, *failed));
             return;
         }
-        if (hits.empty()) {
-            c.log(std::format("  ✓ {}: no subtitle pixels land in the black bars", label));
-            return;
-        }
-        // the frames as stretches of time
-        std::vector<std::pair<int64_t, int64_t>> runs;
-        for (const int64_t hit : hits) {
-            if (!runs.empty() && hit == runs.back().second + 1)
-                runs.back().second = hit;
-            else
-                runs.emplace_back(hit, hit);
-        }
-        const double fps = py::int_true_divide(rate->first, rate->second);
-        std::string listed;
-        for (size_t i = 0; i < runs.size() && i < 10; ++i)
-            listed += std::format("{}{}-{}", i ? ", " : "", moment(static_cast<double>(runs[i].first) / fps),
-                                  moment(static_cast<double>(runs[i].second + 1) / fps));
-        c.report(std::format("{}: subtitles land in Source 1's black bars in {} frame(s), {} moment(s): {}{}. These "
-                             "are signs that ran past the subtitle source's frame edge, which hid them; on Source 1 "
-                             "the bars show them.",
-                             label, hits.size(), runs.size(), listed,
-                             runs.size() > 10 ? std::format(" (+{} more)", runs.size() - 10) : ""));
+        said(label, hits, *rate);
     }
 };
 

@@ -53,6 +53,24 @@ class SubtitleDrawer {
     // The layout for that time alone, nothing drawn: a frame that is played past.
     void pass(int64_t time_ms);
 
+    // A part of the picture: left, top, and one past the right and the bottom.
+    struct Region {
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    };
+    // The frames of a video of this rate and length at which the script shows something one can see in any
+    // of the regions (a rescaled script's lines in Source 1's black bars: audit/subtitle_file_checks). Frame
+    // n is asked for at the time FFmpeg's filter asks for it, n * den / num seconds cut to whole
+    // milliseconds, and a piece counts where it would change a black picture's brightness by a step.
+    //
+    // No picture is drawn and no frame of the video is gone through. libass is asked only when what is on
+    // screen changes: at a frame where a line starts or ends, and at every frame of a line that changes while
+    // it is shown (\move, \t, a fade, karaoke, an effect). A line that stands still gives the same pieces
+    // for as long as it is shown. Of what libass returns, only the pieces that reach into a region are looked
+    // at. An episode of 42,000 frames with 3,000 lines takes about 1,600 questions and a fraction of a second,
+    // against minutes for drawing every frame, and gives the same frames (Elf 17, 2026-12-05).
+    Result<std::vector<int64_t>> frames_showing_in(std::span<const Region> regions, int64_t rate_num, int64_t rate_den,
+                                                   double duration_s);
+
   private:
     struct Impl;
     explicit SubtitleDrawer(std::unique_ptr<Impl> impl);

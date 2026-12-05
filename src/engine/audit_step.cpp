@@ -8,7 +8,10 @@
 // app's pipeline_components/result_auditor.py (and of what
 // postprocess/final_auditor.py reads of the Context).
 
+#include <array>
 #include <format>
+#include <fstream>
+#include <iterator>
 
 #include "audit/audit.h"
 #include "base/log.h"
@@ -16,6 +19,7 @@
 #include "engine/job_run.h"
 #include "media/run_tool.h"
 #include "media/stream_tool.h"
+#include "media/subtitle_draw.h"
 
 namespace vsg {
 
@@ -121,6 +125,24 @@ audit::Outcome Engine::audit_step(JobRun &run) {
         const auto done = media::stream_tool(argv, tool, on_bytes, &cancel_, folder);
         if (!done) return done.error().text;
         return std::nullopt;
+    };
+    tools.drawn_in = [](const std::string &script_path, const std::string &fonts_folder, int64_t width, int64_t height,
+                        const std::vector<std::array<int64_t, 4>> &regions, int64_t rate_num, int64_t rate_den,
+                        double duration_s) {
+        audit::Tools::Drawn out;
+        std::ifstream in(script_path, std::ios::binary);
+        const std::string script{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        if (!in || script.empty()) return (out.error = "the written subtitle file cannot be read", out);
+        auto drawer = media::SubtitleDrawer::make(static_cast<int>(width), static_cast<int>(height), fonts_folder);
+        if (!drawer) return (out.error = drawer.error().text, out);
+        if (const auto set = drawer->set_script(script); !set) return (out.error = set.error().text, out);
+        std::vector<media::SubtitleDrawer::Region> parts;
+        for (const auto &[x0, y0, x1, y1] : regions)
+            parts.push_back({static_cast<int>(x0), static_cast<int>(y0), static_cast<int>(x1), static_cast<int>(y1)});
+        auto frames = drawer->frames_showing_in(parts, rate_num, rate_den, duration_s);
+        if (!frames) return (out.error = frames.error().text, out);
+        out.frames = std::move(*frames);
+        return out;
     };
     const audit::Log log = [](const audit::Line &line) {
         if (line.kind == audit::Line::Kind::Plain) {
