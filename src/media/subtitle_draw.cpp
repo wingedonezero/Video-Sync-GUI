@@ -1,12 +1,14 @@
 #include "media/subtitle_draw.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <string_view>
 
 extern "C" {
 #include <ass/ass.h>
@@ -111,6 +113,102 @@ Result<int> SubtitleDrawer::draw(int64_t time_ms, RgbFrame &picture) {
         ++pieces;
     }
     return pieces;
+}
+
+namespace {
+
+// Does the line change while it is shown? (Its place, its size, its colours or how much of it shows.)
+bool changes_while_shown(const ASS_Event &event) {
+    if (event.Effect && *event.Effect) return true; // Banner, Scroll up, Scroll down
+    if (!event.Text) return false;
+    for (const char *at = event.Text; (at = std::strchr(at, '\\')) != nullptr; ++at) {
+        const std::string_view tag(at + 1);
+        if (tag.starts_with("move") || tag.starts_with("fad") || tag.starts_with("k") || tag.starts_with("K"))
+            return true;
+        if (tag.starts_with("t")) { // \t( ... ), not \tsomething
+            size_t open = 1;
+            while (open < tag.size() && tag[open] == ' ') ++open;
+            if (open < tag.size() && tag[open] == '(') return true;
+        }
+    }
+    return false;
+}
+
+// Can a piece be seen in the region? As FFmpeg puts it on a black picture and reads the brightness: the
+// colour's brightness, scaled by how solid the piece is and by its mask, must come to half a step or more.
+bool seen_in(const ASS_Image &image, const SubtitleDrawer::Region &region) {
+    const int opacity = static_cast<int>((0xFFu - image.color) & 0xFFu);
+    if (!opacity || image.w <= 0 || image.h <= 0) return false;
+    const int x0 = std::max(image.dst_x, region.x0), x1 = std::min(image.dst_x + image.w, region.x1);
+    const int y0 = std::max(image.dst_y, region.y0), y1 = std::min(image.dst_y + image.h, region.y1);
+    if (x1 <= x0 || y1 <= y0) return false;
+    const double brightness = 0.299 * static_cast<double>(image.color >> 24) +
+                              0.587 * static_cast<double>((image.color >> 16) & 0xFF) +
+                              0.114 * static_cast<double>((image.color >> 8) & 0xFF);
+    if (brightness <= 0) return false;
+    int strongest = 0;
+    for (int y = y0; y < y1; ++y) {
+        const uint8_t *row = image.bitmap + static_cast<ptrdiff_t>(y - image.dst_y) * image.stride;
+        for (int x = x0; x < x1; ++x) strongest = std::max(strongest, static_cast<int>(row[x - image.dst_x]));
+    }
+    return static_cast<double>(strongest) * opacity * brightness / (255.0 * 255.0) >= 0.5;
+}
+
+} // namespace
+
+Result<std::vector<int64_t>> SubtitleDrawer::frames_showing_in(std::span<const Region> regions, int64_t rate_num,
+                                                               int64_t rate_den, double duration_s) {
+    if (!impl_->track) return fail(Msg::SubtitleDrawFailed, "no script was given to draw");
+    if (rate_num <= 0 || rate_den <= 0 || !(duration_s > 0))
+        return fail(Msg::SubtitleDrawFailed, "no frame rate or no length to go by");
+    // frame n is shown at n * den / num seconds; FFmpeg's filter hands libass that time cut to whole ms
+    const auto time_of = [&](int64_t n) { return n * rate_den * 1000 / rate_num; };
+    const auto frames =
+        static_cast<int64_t>(std::ceil(duration_s * static_cast<double>(rate_num) / static_cast<double>(rate_den)));
+    // the first frame whose time is at or after `ms`
+    const auto first_from = [&](int64_t ms) {
+        int64_t n = std::max<int64_t>(0, ms * rate_num / (rate_den * 1000) - 1);
+        while (time_of(n) < ms) ++n;
+        return n;
+    };
+    // at each frame: how many lines are on screen, how many of them change while shown, and whether a line
+    // comes or goes there
+    std::vector<int32_t> shown(static_cast<size_t>(frames) + 1, 0), moving(static_cast<size_t>(frames) + 1, 0);
+    std::vector<uint8_t> turn(static_cast<size_t>(frames) + 1, 0);
+    for (int i = 0; i < impl_->track->n_events; ++i) {
+        const ASS_Event &event = impl_->track->events[i];
+        const int64_t from = std::min(frames, first_from(event.Start)),
+                      to = std::min(frames, first_from(event.Start + event.Duration));
+        if (to <= from) continue;
+        const bool changes = changes_while_shown(event);
+        shown[static_cast<size_t>(from)]++, shown[static_cast<size_t>(to)]--;
+        if (changes) moving[static_cast<size_t>(from)]++, moving[static_cast<size_t>(to)]--;
+        turn[static_cast<size_t>(from)] = turn[static_cast<size_t>(to)] = 1;
+    }
+    std::vector<int64_t> hits;
+    int32_t on_screen = 0, of_them_moving = 0;
+    bool have = false, last = false;
+    for (int64_t n = 0; n < frames; ++n) {
+        on_screen += shown[static_cast<size_t>(n)];
+        of_them_moving += moving[static_cast<size_t>(n)];
+        if (on_screen <= 0) {
+            have = false;
+            continue;
+        }
+        if (!have || turn[static_cast<size_t>(n)] || of_them_moving > 0) {
+            last = false;
+            for (const ASS_Image *image = ass_render_frame(impl_->renderer, impl_->track, time_of(n), nullptr);
+                 image && !last; image = image->next)
+                for (const Region &region : regions)
+                    if (seen_in(*image, region)) {
+                        last = true;
+                        break;
+                    }
+            have = true;
+        }
+        if (last) hits.push_back(n);
+    }
+    return hits;
 }
 
 void SubtitleDrawer::pass(int64_t time_ms) {

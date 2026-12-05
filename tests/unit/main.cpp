@@ -64,6 +64,7 @@
 //                                 OCR results made into a subtitle track
 //                                 (ocr_cases.cpp)
 //   vsg-unit font-files <request.json>
+//   vsg-unit bars-drawn <request.json>
 //                                 font files' names and widths, and the file of
 //                                 a font by its name (font_cases.cpp)
 //   vsg-unit layouts <cases.json> <folder>
@@ -174,6 +175,7 @@ int run_bitmap_cases(const char *path);                                         
 int run_ocr_cases(const char *path);                                                        // ocr_cases.cpp
 int run_ocr_output_cases(const char *path);                                                 // ocr_cases.cpp
 int run_font_cases(const char *path);                                                       // font_cases.cpp
+int run_bars_cases(const char *path);                                                       // bars_cases.cpp
 int run_ocr_tools_cases(const char *path);                                                  // ocr_tools_cases.cpp
 int run_layout_cases(const char *path, const char *folder);                                 // layout_cases.cpp
 int run_editor_rules_cases(const char *path, const char *fonts_folder);
@@ -225,6 +227,7 @@ int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "ocr-reading") == 0) return run_ocr_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "ocr-output") == 0) return run_ocr_output_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "font-files") == 0) return run_font_cases(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "bars-drawn") == 0) return run_bars_cases(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "ocr-tools") == 0) return run_ocr_tools_cases(argv[2]);
     if (argc == 4 && std::strcmp(argv[1], "layouts") == 0) return run_layout_cases(argv[2], argv[3]);
     if (argc == 2 && std::strcmp(argv[1], "blend") == 0) return run_blend_cases();

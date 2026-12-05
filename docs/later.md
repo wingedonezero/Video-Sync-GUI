@@ -133,6 +133,15 @@ references, so each needs those made again):**
     maintainer: a tip that is unclear or wrong is to be said and put right
     in `src/base/settings.cpp` (the same text is the comment in vsg.toml).
 
+- **Rescaled signs that land in the black bars** (Elf 17, 2026-12-05): a
+  sign that followed a pan past the edge of its own 4:3 video was hidden by
+  that edge; put on a 16:9 Source 1, the part past the picture is drawn in
+  the bar. The Python app does the same (the rescaled file is byte for byte
+  its). The final audit reports the moments. A fix was talked over and left:
+  a clip to the picture's area on lines when a rescale adds bars (a line
+  can carry one clip only: one with a drawn or an inverted clip of its own
+  could not take it). It would alter a large share of a script's lines.
+
 ## 3. To look at when it shows on a real file
 
 Not met on the maintainer's files so far. When one shows, note the file here.

@@ -20,6 +20,7 @@
 #ifndef VSG_AUDIT_AUDIT_H
 #define VSG_AUDIT_AUDIT_H
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -199,6 +200,18 @@ struct Tools {
                                              const std::string &folder,
                                              const std::function<void(std::span<const uint8_t>)> &on_bytes)>
         stream;
+    // The frames at which a subtitle script, drawn at this size, shows something one can see in any of
+    // these parts of the picture (left, top, one past the right, one past the bottom): the subtitle
+    // renderer asked line by line, no frame drawn (media/subtitle_draw.h: frames_showing_in). Not set:
+    // the black-bar check draws every frame with ffmpeg, as the Python app does.
+    struct Drawn {
+        std::vector<int64_t> frames;
+        std::string error; // not empty: it could not be done, and why
+    };
+    std::function<Drawn(const std::string &script_path, const std::string &fonts_folder, int64_t width, int64_t height,
+                        const std::vector<std::array<int64_t, 4>> &regions, int64_t rate_num, int64_t rate_den,
+                        double duration_s)>
+        drawn_in;
 };
 
 using Log = std::function<void(const Line &)>;
