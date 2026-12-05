@@ -423,6 +423,14 @@ class Engine {
     // settings), each with its names, and the list the editor's Fonts panel
     // offers of them. An EventFonts.
     Status fonts(const std::string &folder = {});
+    // The fonts folder as a library (subtitles/font_library.h): where each
+    // font would go and under which name, which files are there twice;
+    // with `apply` the fonts are moved there, and with `remove_duplicates`
+    // the files that are there twice removed. An EventFontLibrary.
+    Status fonts_tidy(const std::string &folder = {}, bool apply = false, bool remove_duplicates = false);
+    // Fonts of files and folders put into the library: one it has not is
+    // copied to its place, one it has is left out. An EventFontsAdded.
+    Status fonts_add(const std::vector<std::string> &from, const std::string &folder = {});
     Status preview_open(const PreviewOpen &work);
     Status preview_show(const PreviewShow &work);
     Status preview_close();

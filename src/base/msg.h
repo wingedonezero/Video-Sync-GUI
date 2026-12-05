@@ -215,6 +215,10 @@ enum class Msg : int {
     ModelFileWrong = 874,   // a model's file is not the one the list names (its size or its SHA-256): not kept
     ModelListInvalid = 875, // a model list of one's own cannot be read (no JSON, or not laid out as one)
 
+    // 880: the fonts library
+    FontLibraryFailed = 880, // a font file could not be moved, copied or removed (or its place is taken)
+    FontFolderMissing = 881, // the fonts folder, or a file or folder to add fonts from, is not there
+
     // 900: command line
     UsageError = 900,
 };

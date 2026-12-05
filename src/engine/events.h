@@ -46,6 +46,7 @@
 #include "stepping/verify.h"
 #include "subtitles/data.h"
 #include "subtitles/editor.h"
+#include "subtitles/font_library.h"
 #include "subtitles/frame_grid.h"
 #include "subtitles/surgical_rounding.h"
 
@@ -642,6 +643,23 @@ struct EventFonts {
     std::vector<subtitles::FontChoice> choices; // "(none)" first
 };
 
+// The fonts folder as a library: every font's place, the files there twice,
+// and what a tidy did.                                  (JSON "font_library")
+struct EventFontLibrary {
+    std::string folder;
+    bool there = false;
+    subtitles::LibraryPlan plan;
+    bool applied = false; // the fonts were moved to their places
+    int moved = 0, removed = 0;
+};
+
+// Fonts added to the library.                            (JSON "fonts_added")
+struct EventFontsAdded {
+    std::string folder;
+    subtitles::LibraryAddition addition;
+    bool applied = false;
+};
+
 // The style editor's preview, opened on a video: its frames. (JSON "preview")
 struct EventPreview {
     std::string video, index_file;
@@ -695,7 +713,8 @@ using Event =
                  EventSteppingRefine, EventSteppingVerify, EventSteppingTrial, EventSteppingEdits, EventAudioFrames,
                  EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff,
                  EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable,
-                 EventSubtitleFrame, EventFonts, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
+                 EventSubtitleFrame, EventFonts, EventFontLibrary, EventFontsAdded, EventPreview, EventPreviewFrame,
+                 EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

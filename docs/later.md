@@ -37,8 +37,25 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
   other OCR engines.
 - **The debug folders' zips**: with a debug setting on, the Python app zips a
   batch's debug folders; here they stay folders.
-- **Two settings buttons**: "Scan" (the fonts folder read again) and "Remove
-  Invalid Config Entries".
+- **The fonts library, what is left of it** (asked for 2026-12-05; its rules
+  and `vsg fonts tidy` / `vsg fonts add` are built, `src/subtitles/font_library.h`):
+  - *A job adds what it finds*: at the end of the attachments step every
+    font the job took out of its sources goes through the add (one the
+    library has not is copied in, the same bytes or the same version in
+    other bytes is left out and not warned about). It never fails a job and
+    changes nothing of what the job attaches. A setting turns it off.
+  - *The settings window's button* that tidies the fonts folder after files
+    were dropped into it: shows what it would do, asks before the files that
+    are there twice are removed.
+  - *The window*: the fonts by family, a font's versions newest first with
+    version, date and glyph count; the style editor's replacement list
+    showing the version too.
+  - `vsg fonts add` takes files and folders; an MKV's attached fonts are
+    taken by the job (above), not by the command.
+  - A tidy while configured jobs wait: a layout keeps the path of a
+    replacement font's file, which a tidy may rename. No warning yet.
+- **One settings button**: "Remove Invalid Config Entries". ("Scan", the
+  fonts folder read again, becomes the fonts library's button above.)
 - **Taking the Python app's `settings.json` over**: the native app starts
   from the defaults; a command that reads the old file was offered, not
   built.
@@ -128,8 +145,6 @@ Not met on the maintainer's files so far. When one shows, note the file here.
   English track measures -45 ms against Source 1 there, on two windows only
   (the edit list is the Japanese track's, put on every track of the source).
   Parts 1 to 3 are right. Not settled.
-- **A fetch of the speech model with the app's own downloader** has not been
-  tried on the real server.
 
 ## 5. Not verified
 

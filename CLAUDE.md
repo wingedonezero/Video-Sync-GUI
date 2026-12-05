@@ -166,7 +166,11 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              patches, fonts, sizes, the style filter), image subtitle
              tracks read into pictures and times (VobSub, PGS) and moved
              by a delay without touching a picture, font files (a font's
-             widths and names, the file of a font by its name), what the
+             widths and names, the file of a font by its name; its version,
+             date and glyph count), the fonts folder kept as a library
+             (font_library: a folder for each family, a file named after
+             its font, a font's versions told apart and newest first, no
+             file twice; a tidy, and fonts added from elsewhere), what the
              style editor shows of a track (the rows of its lines table,
              its styles with their line counts) and the editor's document
              (a style's controls, Reset, font replacements, the Fonts

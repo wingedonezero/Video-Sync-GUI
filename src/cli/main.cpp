@@ -67,6 +67,16 @@ commands:
   fonts [<folder>]           the fonts of the user's fonts folder (or of the folder given), each
                              with its names, and the list the style editor's Fonts panel offers
                              of them for a style's replacement
+  fonts tidy [<folder>]      the fonts folder as a library: a folder for each family, each file
+                             named after its font, a font there in several versions with the
+                             version in its name (newest first), the files that are there twice.
+                             Shows what it would do; --apply moves the fonts to their places,
+                             --delete-duplicates also removes the files that are there twice
+  fonts add <file or folder> [...]
+                             fonts put into the library: one it has not is copied to its place,
+                             another version of one it has is kept beside it, one it has (the
+                             same bytes, or the same version) is left out. --library <folder>: into
+                             that folder and not the user's fonts folder
   external-subtitles <file> [<file> ...]
                              subtitle files that are in no source, as a set-up can take them:
                              each one's codec and language (ffprobe); one without a subtitle
@@ -894,6 +904,55 @@ json to_json(const vsg::EventFonts &e) {
     return {{"event", "fonts"}, {"folder", e.folder}, {"there", e.there}, {"fonts", fonts}, {"choices", choices}};
 }
 
+json details_json(const vsg::subtitles::LibraryFont &font) {
+    const vsg::subtitles::FontDetails &d = font.details;
+    return {{"path", font.path},
+            {"sha256", font.sha256},
+            {"bytes", font.bytes},
+            {"family", d.family},
+            {"subfamily", d.subfamily},
+            {"typographic_family", d.typographic_family},
+            {"typographic_subfamily", d.typographic_subfamily},
+            {"postscript_name", d.postscript_name},
+            {"version_text", d.version_text},
+            {"date", d.date},
+            {"glyphs", d.glyphs},
+            {"valid", d.is_valid}};
+}
+
+json to_json(const vsg::EventFontLibrary &e) {
+    json fonts = json::array(), duplicates = json::array();
+    for (const vsg::subtitles::LibraryEntry &font : e.plan.fonts) {
+        json one = details_json(font.font);
+        one["folder"] = font.folder, one["name"] = font.name, one["place"] = font.place();
+        one["style"] = font.style, one["version"] = font.version, one["versions"] = font.versions;
+        one["in_place"] = font.in_place;
+        fonts.push_back(std::move(one));
+    }
+    for (const vsg::subtitles::LibraryDuplicate &twice : e.plan.duplicates)
+        duplicates.push_back({{"path", twice.path}, {"same_as", twice.same_as}});
+    return {{"event", "font_library"}, {"folder", e.folder},       {"there", e.there},
+            {"fonts", fonts},          {"duplicates", duplicates}, {"unread", e.plan.unread},
+            {"applied", e.applied},    {"moved", e.moved},         {"removed", e.removed}};
+}
+
+json to_json(const vsg::EventFontsAdded &e) {
+    json files = json::array(), renames = json::array();
+    for (const vsg::subtitles::LibraryAdded &file : e.addition.files) {
+        using enum vsg::subtitles::AddOutcome;
+        const char *outcome = file.outcome == Added          ? "added"
+                              : file.outcome == NewVersion   ? "new_version"
+                              : file.outcome == AlreadyThere ? "already_there"
+                              : file.outcome == SameVersion  ? "same_version"
+                                                             : "unread";
+        files.push_back({{"from", file.from}, {"outcome", outcome}, {"place", file.place}, {"beside", file.beside}});
+    }
+    for (const vsg::subtitles::LibraryRename &rename : e.addition.renames)
+        renames.push_back({{"from", rename.from}, {"place", rename.place}});
+    return {
+        {"event", "fonts_added"}, {"folder", e.folder}, {"files", files}, {"renames", renames}, {"applied", e.applied}};
+}
+
 json to_json(const vsg::EventPreview &e) {
     return {{"event", "preview"}, {"video", e.video}, {"index_file", e.index_file}, {"built", e.built},
             {"frames", e.frames}, {"width", e.width}, {"height", e.height},         {"times_ms", e.times_ms}};
@@ -1685,7 +1744,7 @@ const Command kCommands[] = {
     {"video-props", 1, 2, "video-props takes a video and, if wanted, a second to compare it with"},
     {"frame-table", 2, 2, "frame-table takes a video and the folder its index is kept in"},
     {"sub-frame", 3, 3, "sub-frame takes a video, a subtitle file and the picture to write"},
-    {"fonts", 0, 1, "fonts takes nothing, or a folder"},
+    {"fonts", 0, SIZE_MAX, "fonts takes nothing, a folder, tidy [<folder>], or add <file or folder> [...]"},
     {"video-verify", 3, 3,
      "video-verify takes the source video, the target video and the folder their indexes are kept in"},
     {"ocr", 1, 2, "ocr takes an image subtitle track and, if wanted, the subtitle file to write"},
@@ -1727,10 +1786,12 @@ int main(int argc, char **argv) {
     vsg::Engine::Ocr ocr_work;
     std::vector<std::string> words;
     std::string steps_path;
-    std::string model_list;                 // models: a model list of one's own
-    std::string stepping_data, chapters_of; // correlate: the file to keep a stepped analysis in; stepping zones
-    std::string snap_to;                    // stepping cuts: Source 1's video
-    std::string keep_file;                  // stepping trial: where the trial track is left
+    std::string model_list;                         // models: a model list of one's own
+    bool fonts_apply = false, fonts_delete = false; // fonts tidy: move the fonts; remove the files there twice
+    std::string fonts_to;                           // fonts add: the library's folder
+    std::string stepping_data, chapters_of;         // correlate: the file to keep a stepped analysis in; stepping zones
+    std::string snap_to;                            // stepping cuts: Source 1's video
+    std::string keep_file;                          // stepping trial: where the trial track is left
     bool tgt_track_given = false;
     std::vector<int64_t> stepping_groups;
     int64_t job_number = 0, paste_from = 0;
@@ -1892,6 +1953,14 @@ int main(int argc, char **argv) {
             const char *v = value("--keep");
             if (!v) return 2;
             keep_file = v;
+        } else if (arg == "--apply") {
+            fonts_apply = true;
+        } else if (arg == "--delete-duplicates") {
+            fonts_delete = true;
+        } else if (arg == "--library") {
+            const char *v = value("--library");
+            if (!v) return 2;
+            fonts_to = v;
         } else if (arg == "--model-list") {
             const char *v = value("--model-list");
             if (!v) return 2;
@@ -2139,7 +2208,18 @@ int main(int argc, char **argv) {
     }
     if (command == "video-props") status = engine.video_properties(args[0], args.size() > 1 ? args[1] : "");
     if (command == "frame-table") status = engine.frame_table(args[0], args[1]);
-    if (command == "fonts") status = engine.fonts(args.empty() ? std::string() : args[0]);
+    if (command == "fonts") {
+        if (!args.empty() && args[0] == "tidy") {
+            if (args.size() > 2) return usage_error(known->usage);
+            status = engine.fonts_tidy(args.size() > 1 ? args[1] : "", fonts_apply, fonts_delete);
+        } else if (!args.empty() && args[0] == "add") {
+            if (args.size() < 2) return usage_error(known->usage);
+            status = engine.fonts_add(std::vector<std::string>(args.begin() + 1, args.end()), fonts_to);
+        } else {
+            if (args.size() > 1) return usage_error(known->usage);
+            status = engine.fonts(args.empty() ? std::string() : args[0]);
+        }
+    }
     if (command == "sub-frame") {
         sub_frame.video = args[0], sub_frame.subtitles = args[1], sub_frame.out = args[2];
         status = engine.sub_frame(sub_frame);
