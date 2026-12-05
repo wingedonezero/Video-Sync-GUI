@@ -423,6 +423,14 @@ class Engine {
     // settings), each with its names, and the list the editor's Fonts panel
     // offers of them. An EventFonts.
     Status fonts(const std::string &folder = {});
+    // The fonts folder as a library (subtitles/font_library.h): where each
+    // font would go and under which name, which files are there twice;
+    // with `apply` the fonts are moved there, and with `remove_duplicates`
+    // the files that are there twice removed. An EventFontLibrary.
+    Status fonts_tidy(const std::string &folder = {}, bool apply = false, bool remove_duplicates = false);
+    // Fonts of files and folders put into the library: one it has not is
+    // copied to its place, one it has is left out. An EventFontsAdded.
+    Status fonts_add(const std::vector<std::string> &from, const std::string &folder = {});
     Status preview_open(const PreviewOpen &work);
     Status preview_show(const PreviewShow &work);
     Status preview_close();
@@ -627,6 +635,9 @@ class Engine {
     // merge.cpp: the fonts of the sources chosen for it taken out; the plan made mkvmerge's options, with the
     // check that every file they name is there; mkvmerge run and the output put in its place
     StepEnd attachments_step(JobRun &run);
+    // font_library.cpp: the fonts a job took out of its sources put into the fonts folder (fonts.add_from_jobs).
+    // Never fails a job and warns of nothing: it only keeps fonts for later.
+    void keep_job_fonts(const std::vector<std::string> &files);
     StepEnd plan_step(JobRun &run);
     StepEnd merge_output(JobRun &run, const std::string &folder);
     // a video's real frame times, read once in a job (its index kept in the job's work folder); null when they

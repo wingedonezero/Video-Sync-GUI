@@ -48,6 +48,7 @@ class SettingsDialog : public QDialog {
     void trackNamesRequested();
     void dictionariesRequested(); // "Edit Dictionaries...": the OCR dictionary editor
     void modelsRequested();       // "Manage Models...": the models window
+    void fontsRequested();        // "Scan" (shown as "Manage Fonts…"): the fonts window
 
   private:
     struct Row {

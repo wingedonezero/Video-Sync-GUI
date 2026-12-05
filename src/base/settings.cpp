@@ -400,6 +400,11 @@ const std::vector<SettingDef> &table() {
          "The OCR folder: replacement rules, word lists, Subtitle Edit's lists. Empty: .config/ocr next to the programs.", false},
         {"fonts", "directory", SettingKind::Text, "", 0, 0, {},
          "The fonts folder. Empty, or a folder that is not there: .config/fonts next to the programs.", false},
+        {"fonts", "add_from_jobs", SettingKind::Bool, "true", 0, 0, {},
+         "A job puts the fonts it takes out of its sources into the fonts folder: one the folder has not is\n"
+         "copied to its family's folder, another version of one it has is kept beside it, one it has is left\n"
+         "out. What the job attaches to its output is not changed by this.",
+         false},
         {"gpu", "device", SettingKind::Int, "0", 0, 15, {},
          "The GPU the worker uses (it becomes HIP_VISIBLE_DEVICES unless that is already set).\n"
          "On a machine with a discrete card and an integrated one, 0 is the discrete card.",

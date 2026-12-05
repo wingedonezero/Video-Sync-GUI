@@ -703,6 +703,58 @@ std::string text_of(const EventFonts &e) {
     return out;
 }
 
+std::string text_of(const EventFontLibrary &e) {
+    if (!e.there) return std::format("fonts folder: {} (not there)", e.folder);
+    const subtitles::LibraryPlan &plan = e.plan;
+    const auto to_move = std::count_if(plan.fonts.begin(), plan.fonts.end(),
+                                       [](const subtitles::LibraryEntry &f) { return !f.in_place; });
+    std::string out =
+        std::format("fonts folder: {}\n  {} font(s), {} not at their place, {} file(s) there twice, {} not read",
+                    e.folder, plan.fonts.size(), to_move, plan.duplicates.size(), plan.unread.size());
+    std::string folder;
+    for (const subtitles::LibraryEntry &font : plan.fonts) {
+        if (font.folder != folder) out += std::format("\n  {}/", folder = font.folder);
+        const subtitles::FontDetails &d = font.font.details;
+        out += std::format("\n    {}  [{}; {}; {}; {} glyphs]", font.name, font.style.empty() ? "-" : font.style,
+                           d.version_text.empty() ? "no version" : d.version_text, d.date.empty() ? "no date" : d.date,
+                           d.glyphs);
+        if (!font.in_place) out += std::format("\n        now {}", font.font.path);
+    }
+    for (const subtitles::LibraryDuplicate &twice : plan.duplicates)
+        out += std::format("\n  there twice: {}\n        the same as {}", twice.path, twice.same_as);
+    for (const std::string &path : plan.unread) out += std::format("\n  not read: {}", path);
+    if (e.applied)
+        out += std::format("\n  done: {} moved, {} removed", e.moved, e.removed);
+    else if (to_move > 0 || !plan.duplicates.empty())
+        out += "\n  nothing was moved (--apply moves the fonts to their places; --delete-duplicates removes the "
+               "files there twice)";
+    return out;
+}
+
+std::string text_of(const EventFontsAdded &e) {
+    int added = 0, versions = 0, there = 0, same = 0, unread = 0;
+    std::string lines;
+    for (const subtitles::LibraryAdded &file : e.addition.files) {
+        switch (file.outcome) {
+        case subtitles::AddOutcome::Added:
+            added++, lines += std::format("\n  added: {}  (from {})", file.place, file.from);
+            break;
+        case subtitles::AddOutcome::NewVersion:
+            versions++, lines += std::format("\n  another version: {}  (from {})", file.place, file.from);
+            break;
+        case subtitles::AddOutcome::AlreadyThere: there++; break;
+        case subtitles::AddOutcome::SameVersion: same++; break;
+        case subtitles::AddOutcome::Unread: unread++, lines += std::format("\n  not read: {}", file.from); break;
+        }
+    }
+    for (const subtitles::LibraryRename &rename : e.addition.renames)
+        lines += std::format("\n  renamed: {} is now {}", rename.from, rename.place);
+    return std::format("fonts folder: {}\n  {} added, {} as another version, {} already there, {} the same version "
+                       "in other bytes (not taken), {} not read{}{}",
+                       e.folder, added, versions, there, same, unread, lines,
+                       e.applied ? "" : "\n  nothing was copied");
+}
+
 std::string text_of(const EventPreview &e) {
     return std::format("preview of {}: {} frames, {} by {}{}", e.video, e.frames, e.width, e.height,
                        e.built ? " (its frames were indexed now)" : "");

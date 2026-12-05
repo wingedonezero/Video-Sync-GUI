@@ -71,7 +71,9 @@ src/cli/     command line          -+ and events
              track's settings, a source's settings and the saved track
              names; the OCR dictionary editor, six tabs, opened from the
              settings window; the models window (what is installed, fetch,
-             verify, stop), opened from there and from the Tools menu; the style editor: a preview that plays and steps by
+             verify, stop), opened from there and from the Tools menu; the
+             fonts window (the fonts folder by family, a font's versions
+             newest first, tidied, added to), opened the same two ways; the style editor: a preview that plays and steps by
              frames, the track's lines, the Styles, Filtering and Fonts
              panels, the favourite colours and their window)
 src/engine/  commands, events, the GPU worker's launcher (for one task, or
@@ -100,7 +102,8 @@ src/engine/  commands, events, the GPU worker's launcher (for one task, or
              picture after another, the fonts of the user's fonts folder,
              the OCR dictionary editor and the romaji list as commands
              (dictionaries.cpp), a file fetched as a command (fetch.cpp),
-             the models checked and fetched (models.cpp), stepping
+             the models checked and fetched (models.cpp), the fonts folder
+             as a library and a job's fonts kept in it (font_library.cpp), stepping
              correction's parts as commands (stepping.cpp)
 src/net/     a file fetched from a web address (http, https), written
              beside its place until it is whole, a large one gone on
@@ -166,7 +169,11 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              patches, fonts, sizes, the style filter), image subtitle
              tracks read into pictures and times (VobSub, PGS) and moved
              by a delay without touching a picture, font files (a font's
-             widths and names, the file of a font by its name), what the
+             widths and names, the file of a font by its name; its version,
+             date and glyph count), the fonts folder kept as a library
+             (font_library: a folder for each family, a file named after
+             its font, a font's versions told apart and newest first, no
+             file twice; a tidy, and fonts added from elsewhere), what the
              style editor shows of a track (the rows of its lines table,
              its styles with their line counts) and the editor's document
              (a style's controls, Reset, font replacements, the Fonts

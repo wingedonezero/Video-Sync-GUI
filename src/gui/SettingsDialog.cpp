@@ -210,6 +210,14 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                     button->setObjectName(QStringLiteral("edit-dictionaries"));
                     button->setToolTip(QString::fromUtf8(python.tooltip));
                     connect(button, &QPushButton::clicked, this, [this] { Q_EMIT dictionariesRequested(); });
+                } else if (button->text() == QStringLiteral("Scan")) {
+                    // built as more than the Python window's: there the fonts folder is read again for the list
+                    // beside the button; here it opens the fonts window (the folder by family, tidied, added to)
+                    button->setText(tr("Manage Fonts…"));
+                    button->setObjectName(QStringLiteral("manage-fonts"));
+                    button->setToolTip(tr("Open the fonts window: the fonts folder by family, tidied after files "
+                                          "were dropped into it, fonts added from elsewhere."));
+                    connect(button, &QPushButton::clicked, this, [this] { Q_EMIT fontsRequested(); });
                 } else {
                     button->setEnabled(false);
                     button->setToolTip(

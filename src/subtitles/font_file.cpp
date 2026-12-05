@@ -1,7 +1,9 @@
 #include "subtitles/font_file.h"
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
+#include <format>
 #include <set>
 #include <span>
 #include <string_view>
@@ -490,7 +492,98 @@ std::optional<FontNames> names_of(const Font &font) {
     return names;
 }
 
+// A name of the font for the library: the Windows record in US English,
+// then the Mac record in English, then the first that reads.
+std::string english_name(const Font &font, uint16_t wanted) {
+    if (!font.has("name")) return {};
+    bool ok = true;
+    const Block table = font.table("name", &ok);
+    if (!ok || table.size() < 6) return {};
+    const size_t count = table.u16(2);
+    const Block strings{table.slice(table.u16(4)), &ok};
+    std::string best;
+    int best_rank = 3;
+    for (size_t i = 0; i < count; i++) {
+        const size_t record = 6 + 12 * i;
+        if (record + 12 > table.size()) break;
+        const uint16_t platform = table.u16(record), encoding = table.u16(record + 2), language = table.u16(record + 4),
+                       id = table.u16(record + 6);
+        const size_t length = table.u16(record + 8), offset = table.u16(record + 10);
+        if (id != wanted || offset + length > strings.size()) continue;
+        const int rank = platform == 3 && language == 0x409 ? 0 : platform == 1 && language == 0 ? 1 : 2;
+        if (rank >= best_rank) continue;
+        const std::optional<std::string> text = name_text(platform, encoding, language, strings.slice(offset, length));
+        if (!text || py::strip(*text).empty()) continue;
+        best = py::strip(*text), best_rank = rank;
+    }
+    return best;
+}
+
+// Seconds since the start of 1904 as a day, "2020-10-18"; empty outside 1985 to 2099.
+std::string font_date(int64_t seconds) {
+    constexpr int64_t kDay = 86400, k1904To1970 = 24107; // days
+    if (seconds < 0) return {};
+    const std::chrono::sys_days day{std::chrono::days(seconds / kDay - k1904To1970)};
+    const std::chrono::year_month_day date{day};
+    const int year = static_cast<int>(date.year());
+    if (year < 1985 || year > 2099) return {};
+    return std::format("{:04}-{:02}-{:02}", year, static_cast<unsigned>(date.month()),
+                       static_cast<unsigned>(date.day()));
+}
+
 } // namespace
+
+std::string font_version(const std::string &version_text) {
+    const std::string lower = py::lower_ascii(version_text);
+    size_t at = 0;
+    if (const size_t word = lower.find("version"); word != std::string::npos) {
+        at = word + 7;
+        while (at < lower.size() && lower[at] == ' ') at++;
+    }
+    std::string version;
+    bool dot_open = false; // a dot is taken only with a digit after it
+    for (; at < lower.size(); at++) {
+        const char c = lower[at];
+        if (c >= '0' && c <= '9') {
+            if (dot_open) version += '.';
+            dot_open = false;
+            version += c;
+        } else if (c == '.' && !version.empty() && !dot_open) {
+            dot_open = true;
+        } else {
+            break;
+        }
+    }
+    return version;
+}
+
+FontDetails read_font_details(const std::string &path) {
+    FontDetails details;
+    const Result<MappedFile> file = MappedFile::open(path);
+    if (!file) return details;
+    const std::optional<Font> font = open_font(file->bytes(), 0);
+    if (!font) return details;
+    details.family = english_name(*font, 1);
+    details.subfamily = english_name(*font, 2);
+    details.typographic_family = english_name(*font, 16);
+    details.typographic_subfamily = english_name(*font, 17);
+    details.postscript_name = english_name(*font, 6);
+    details.version_text = english_name(*font, 5);
+    bool ok = true;
+    if (font->has("head")) {
+        const Block head = font->table("head", &ok);
+        const int64_t modified = static_cast<int64_t>(static_cast<uint64_t>(head.u32(28)) << 32 | head.u32(32));
+        if (ok) details.date = font_date(modified);
+    }
+    ok = true;
+    if (font->has("maxp")) {
+        const Block maxp = font->table("maxp", &ok);
+        const uint16_t glyphs = maxp.u16(4);
+        if (ok) details.glyphs = glyphs;
+    }
+    details.is_valid = !details.family.empty();
+    return details;
+}
 
 std::optional<FontWidths> read_font_widths(const std::string &path) {
     const Result<MappedFile> file = MappedFile::open(path);
@@ -549,14 +642,25 @@ std::vector<FontFile> scan_fonts(const std::string &folder, bool include_subfold
         if (seen.insert(failed ? path : real.string()).second) paths.push_back(path);
     }
     std::vector<FontFile> fonts;
-    for (const std::string &path : paths) fonts.push_back({path, read_font_names(path)});
+    for (const std::string &path : paths) {
+        FontFile font{path, read_font_names(path), {}, {}};
+        if (const FontDetails details = read_font_details(path); details.is_valid) {
+            const std::string version = font_version(details.version_text);
+            font.version_label = version.empty() ? details.date : "v" + version;
+            font.date = details.date;
+        }
+        fonts.push_back(std::move(font));
+    }
     return fonts;
 }
 
 std::optional<std::string> find_font_file(const std::string &font_name, const std::string &fonts_folder) {
-    for (const FontFile &font : scan_fonts(fonts_folder, true))
-        if (font.names.libass_name() == font_name) return font.path;
-    return std::nullopt;
+    // The first in path order, as the Python app; but of a font the folder keeps in several versions
+    // (font_library.h) the newest, by the date inside the font.
+    std::optional<FontFile> best;
+    for (FontFile &font : scan_fonts(fonts_folder, true))
+        if (font.names.libass_name() == font_name && (!best || font.date > best->date)) best = std::move(font);
+    return best ? std::optional<std::string>(best->path) : std::nullopt;
 }
 
 } // namespace vsg::subtitles

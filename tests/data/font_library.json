@@ -1,0 +1,1222 @@
+{
+ "fonts": [
+  {
+   "rel": "ARIALBD_0.TTF",
+   "sha256": "b4e472884d34ff0f300a8f675d6dadfd0cc1c111fe98323fe0be7fa2963cc7f9",
+   "family": "Arial",
+   "subfamily": "Bold",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "Arial-BoldMT",
+   "version_text": "Version 7.00",
+   "date": "2018-01-17",
+   "glyphs": 12,
+   "valid": true
+  },
+  {
+   "rel": "AdLibBT.ttf",
+   "sha256": "4abb1db88a402f86c5a7c1b453b5536127d5e39c668e20c014c4ea3b0c1937ea",
+   "family": "AdLib BT",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "AdLibBT-Regular",
+   "version_text": "mfgpctt-v1.57 Wednesday, February 24, 1993 9:50:08 am (EST)",
+   "date": "1992-04-30",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "AdLibRg.ttf",
+   "sha256": "841bcb742a26103612f83c96f58423cf57eaa3aedb3144bc5d3006fbcbae274f",
+   "family": "AdLib BT",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "AdLibBT-Regular",
+   "version_text": "Version 2.001 mfgpctt 4.4",
+   "date": "2001-10-10",
+   "glyphs": 6,
+   "valid": true
+  },
+  {
+   "rel": "CAPITAL.TTF",
+   "sha256": "90a7b00725216a8ea6d5cb663dc4319c21d1d79ee8bc8cbd58c8d6924a90af2c",
+   "family": "Capital Ending",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "CapitalEnding-Regular",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "ROBOTO_0.TTF",
+   "sha256": "faa1c1e6e8a862141bd2d165c4fd894058984e1acf97d2c04d8b49feb62eaadc",
+   "family": "Roboto",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "Roboto-Regular",
+   "version_text": "Version 1.100141; 2013",
+   "date": "2013-07-24",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "Roboto-Medium.ttf",
+   "sha256": "e251b4491349605f43769f5a3bbb88849080a780150407d6c5826cbd9a39ef1a",
+   "family": "Roboto Medium",
+   "subfamily": "Regular",
+   "typographic_family": "Roboto",
+   "typographic_subfamily": "Medium",
+   "postscript_name": "RobotoMedium-Regular",
+   "version_text": "Version 2.138",
+   "date": "2020-10-18",
+   "glyphs": 9,
+   "valid": true
+  },
+  {
+   "rel": "Solo/Solo-Regular.ttf",
+   "sha256": "803bf776c6162dc5107198a7d65df5945cca2df4830650eb311e925ad25f9d25",
+   "family": "Solo",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "Solo-Regular",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "Swap/SwapA-Regular.ttf",
+   "sha256": "1632607adcc549be85cdcab91d45999285b26c709993667887ab0ded5c292fc1",
+   "family": "Swap",
+   "subfamily": "Regular",
+   "typographic_family": "Swap",
+   "typographic_subfamily": "B",
+   "postscript_name": "SwapB-Regular",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "Swap/SwapB-Regular.ttf",
+   "sha256": "09b346ebd05444338448c8f49881e1c7b5b6ba9c48f65c0652e04a1945413677",
+   "family": "Swap",
+   "subfamily": "Other",
+   "typographic_family": "Swap",
+   "typographic_subfamily": "A",
+   "postscript_name": "SwapA-Regular",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "arialbd.ttf",
+   "sha256": "8028cc992719a95675e84e6d6a62194c2cd4116a419898be822840746a669dce",
+   "family": "Arial",
+   "subfamily": "Bold",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "Arial-BoldMT",
+   "version_text": "Version 6.89",
+   "date": "2015-12-14",
+   "glyphs": 10,
+   "valid": true
+  },
+  {
+   "rel": "arialbd_1.ttf",
+   "sha256": "7ec3d421125cc051c08993f2f155de15e4264aedf93f1e61775664f2fb4718bc",
+   "family": "Arial",
+   "subfamily": "Bold",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "Arial-BoldMT",
+   "version_text": "Version 2.82",
+   "date": "2000-05-09",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "bare_a.ttf",
+   "sha256": "c321b07585c8a72f7e792b7d28c7c7af77ff9eca2032b23181ba9f045a257eb1",
+   "family": "Bare",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "Bare-Regular",
+   "version_text": "",
+   "date": "",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "bare_b.ttf",
+   "sha256": "397bd07a573270e4caea07a6d9370fb0dd214a530ace5fc2cab514dc9298b417",
+   "family": "Bare",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "Bare-Regular",
+   "version_text": "",
+   "date": "",
+   "glyphs": 7,
+   "valid": true
+  },
+  {
+   "rel": "case_a.ttf",
+   "sha256": "b1a7a76b29ce348a8bcd0b4418ed5ab5a0d7852c96a13d273c0e5e41be2b5bb9",
+   "family": "DejaVu Sans",
+   "subfamily": "Bold",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "DejaVuSans-Bold",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "case_b.ttf",
+   "sha256": "97334074be13a1ea26bbe9a85f31f88d24e9c5871a011b1a8a86059ff2f9e416",
+   "family": "Dejavu Sans",
+   "subfamily": "Oblique",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "DejavuSans-Oblique",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "cff.OTF",
+   "sha256": "8ca9a1f9336ebe59556109c7feca80359f3c293d5fbdc75e0eebafab28ceff61",
+   "family": "Cff Font",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "CffFont-Regular",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "clash_a.ttf",
+   "sha256": "0bba1dc541f3c303e589c2db9caf3c84d6ee1fdb1b586a4f0a053a66d97c9d84",
+   "family": "Clash One",
+   "subfamily": "Regular",
+   "typographic_family": "Clash",
+   "typographic_subfamily": "One",
+   "postscript_name": "Clash-Regular",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "clash_b.ttf",
+   "sha256": "195ae6e8b54a4774cca1ac15bac20c2e0f4fa4656c543f657fa3bf0800ffed75",
+   "family": "Clash Two",
+   "subfamily": "Regular",
+   "typographic_family": "Clash",
+   "typographic_subfamily": "Two",
+   "postscript_name": "Clash-Regular",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 6,
+   "valid": true
+  },
+  {
+   "rel": "collection.ttc",
+   "sha256": "0c02e890d4c3fab367cc16bcf8a2fc4ecd5e73bcee542b6289b62866a86fa1cc",
+   "family": "Collected",
+   "subfamily": "One",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "Collected-One",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "cut.otf",
+   "sha256": "2b4c4be1bc1a676868e66419d62f968fb5861ccb2046b100bb59b3bd2e5ed445",
+   "family": "",
+   "subfamily": "",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "",
+   "version_text": "",
+   "date": "",
+   "glyphs": 0,
+   "valid": false
+  },
+  {
+   "rel": "dots.ttf",
+   "sha256": "7ab0caf7b371762f2f12421e9e8944c378515d1557c499f2a9a3d9f224d2248c",
+   "family": "Ends In Dots...",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "EndsInDots. .",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "first_day.ttf",
+   "sha256": "304ce3289e857aef8f70ad7323324e13f15454377fbcefa6103027ab4f51b777",
+   "family": "First Day",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "FirstDay-Regular",
+   "version_text": "Version 1.000",
+   "date": "1985-01-01",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "garbage.ttf",
+   "sha256": "650503b98e9d664a99c66fe922dcbb092d019a7b516c104d77fa1ede61a7d72d",
+   "family": "",
+   "subfamily": "",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "",
+   "version_text": "",
+   "date": "",
+   "glyphs": 0,
+   "valid": false
+  },
+  {
+   "rel": "german_first.ttf",
+   "sha256": "65337ced27e534f7c0285b93ec453011e0c6e29087e0fdd1c250ff8620672a2a",
+   "family": "English Family",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "EnglishFamily-Regular",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "huge_date.ttf",
+   "sha256": "43ea1474ab91072023bd360d6d4a0b4a67fc9cdb9c839a1223a02a79900ea3ee",
+   "family": "Huge Date",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "HugeDate-Regular",
+   "version_text": "Version 1.000",
+   "date": "",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "last_day.ttf",
+   "sha256": "8549bf1381c928c168c56b8a48a6eafe851a94232b2969c1b9b5b82326a10a20",
+   "family": "Last Day",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "LastDay-Regular",
+   "version_text": "Version 1.000",
+   "date": "2099-12-31",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "late_date.ttf",
+   "sha256": "744fe4b2637a3b5f8f834589e4a24dfd7113171bea26ce692b5675c0e1a47c9b",
+   "family": "Late Date",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "LateDate-Regular",
+   "version_text": "Version 1.000",
+   "date": "",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "mac_only.ttf",
+   "sha256": "fe446480e11305c37b352ae6681eff34a2deac73b6bf86412e0812e18815955a",
+   "family": "Mac Only",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "MacOnly-Regular",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "minus_date.ttf",
+   "sha256": "b225226c19b30fcfae389fc2404fead5c2a492d14edc29929b81952d3d361a11",
+   "family": "Minus Date",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "MinusDate-Regular",
+   "version_text": "Version 1.000",
+   "date": "",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "nine.ttf",
+   "sha256": "0a004b938cbfb66fbc74bf57984814597f5638f8e946c6fd9e5c82642a80fe36",
+   "family": "Numbered",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "Numbered-Regular",
+   "version_text": "Version 1.9",
+   "date": "2005-05-05",
+   "glyphs": 6,
+   "valid": true
+  },
+  {
+   "rel": "no_ps.ttf",
+   "sha256": "33540784355586b6a4dba8805e9e2ece11ca8f9f9e5b1194ce6f1653524b4800",
+   "family": "No Post Script",
+   "subfamily": "Bold Italic",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "old_date.ttf",
+   "sha256": "308476c19bb5951f1c4867d7d1e8550479b4f3c307d40204179ff0c84781cfb7",
+   "family": "Old Date",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "OldDate-Regular",
+   "version_text": "Version 1.000",
+   "date": "",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "only_german.ttf",
+   "sha256": "73b85f08d0dcf1d93eba90f0b72ed1604cf90eab00fdc2343067724971349dbe",
+   "family": "Wird Ersetzt",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "WirdErsetzt-Regular",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "roboto/Roboto-Medium.ttf",
+   "sha256": "faf45116eb4bdc27607466d5e48f6aa5fe7d6dcdbe8d228200e195f04c6acbbc",
+   "family": "Roboto Medium",
+   "subfamily": "Regular",
+   "typographic_family": "Roboto",
+   "typographic_subfamily": "Medium",
+   "postscript_name": "RobotoMedium-Regular",
+   "version_text": "Version 1.100141; 2013",
+   "date": "2013-07-24",
+   "glyphs": 6,
+   "valid": true
+  },
+  {
+   "rel": "roboto/Roboto-Regular.ttf",
+   "sha256": "faa1c1e6e8a862141bd2d165c4fd894058984e1acf97d2c04d8b49feb62eaadc",
+   "family": "Roboto",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "Roboto-Regular",
+   "version_text": "Version 1.100141; 2013",
+   "date": "2013-07-24",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "roboto/copy of Roboto-Regular.ttf",
+   "sha256": "faa1c1e6e8a862141bd2d165c4fd894058984e1acf97d2c04d8b49feb62eaadc",
+   "family": "Roboto",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "Roboto-Regular",
+   "version_text": "Version 1.100141; 2013",
+   "date": "2013-07-24",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "same_all_a.ttf",
+   "sha256": "1b38212e29fa7ddd89c76ca7cd6c492ab845eb70bdacdfed0f844ef866d8200b",
+   "family": "Same All",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "SameAll-Regular",
+   "version_text": "Version 3.1",
+   "date": "2011-01-01",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "same_all_b.ttf",
+   "sha256": "dd47eff57bc2c4e5ab690c3fd2509672c35e4ee576782b920955ae55da539d1a",
+   "family": "Same All",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "SameAll-Regular",
+   "version_text": "Version 3.1",
+   "date": "2011-01-01",
+   "glyphs": 6,
+   "valid": true
+  },
+  {
+   "rel": "same_version_a.ttf",
+   "sha256": "bc0a85b0dcee4b692b45c42ef8270d98508cc6723ad73605e257d3f46d9aff60",
+   "family": "Twice Dated",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "TwiceDated-Regular",
+   "version_text": "Version 1.00",
+   "date": "2001-02-03",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "same_version_b.ttf",
+   "sha256": "9885ebc13cbf66820e79b7afe5c0aed41d54c70a4a0069a4a636e8bbfcb679a6",
+   "family": "Twice Dated",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "TwiceDated-Regular",
+   "version_text": "Version 1.00",
+   "date": "2004-05-06",
+   "glyphs": 6,
+   "valid": true
+  },
+  {
+   "rel": "spaces.ttf",
+   "sha256": "6d57f724a57fb90c5d33ddb276c4889250d21751e92eb5b189c3d4da2a50fc85",
+   "family": "Spaced Out",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "SpacedOut-Regular",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "ten.ttf",
+   "sha256": "6d017bc3730c7b49d22f76769e978fffca5195c61bfc828d93859f6d4ed5c98c",
+   "family": "Numbered",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "Numbered-Regular",
+   "version_text": "Version 1.10",
+   "date": "2005-05-05",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "unix_date.ttf",
+   "sha256": "8fe58d220baa14554a35eb17c571cf7d3a7cad36ef4e886df4877cc92887be46",
+   "family": "Unix Date",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "UnixDate-Regular",
+   "version_text": "Version 1.000",
+   "date": "",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "unsafe.ttf",
+   "sha256": "b1da9f4a60d579b8b79b8e5e39e3043d1b623ae384b913dff9359c60e95a0068",
+   "family": "A/B: Font? <x>|\"y\"*",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "A/B:Font?",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "version_0.ttf",
+   "sha256": "b7022c35522721f0e434dc1e20ba38281a3afa1030fc541f2f1e4db054855e43",
+   "family": "Version Case 0",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "VersionCase0-Regular",
+   "version_text": "001.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "version_1.ttf",
+   "sha256": "aafa588b5953a49ee8dbeb7a54105a121d708c6c04f78194b09041f5a2cf1dbc",
+   "family": "Version Case 1",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "VersionCase1-Regular",
+   "version_text": "Version 5.00.1",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "version_10.ttf",
+   "sha256": "2b986ba38656ae7fc80ac221aa8c9423a360075be17dbe8f524fd59bfd416614",
+   "family": "Version Case 10",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "VersionCase10-Regular",
+   "version_text": "OTF 1.013;PS 001.013;Core 1.0.31",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "version_11.ttf",
+   "sha256": "9b577d429b143608e479cf8445aebec3d74ce7a360deb6b4f1de6cffed0a486b",
+   "family": "Version Case 11",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "VersionCase11-Regular",
+   "version_text": "Version 1..2",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "version_12.ttf",
+   "sha256": "c41403df4c2cf9f7716a8957a810a54d887d69b80884902b86c528cdba3c04e5",
+   "family": "Version Case 12",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "VersionCase12-Regular",
+   "version_text": "1.000;hotconv 1.0",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "version_2.ttf",
+   "sha256": "3f5916224986a805d43740ce66d773881d2397843df7b35f6c53ee0cf1ca7d6a",
+   "family": "Version Case 2",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "VersionCase2-Regular",
+   "version_text": "version1.2",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "version_3.ttf",
+   "sha256": "d0f8809705ac1f8ad12e0189e7505e368380b58551bb302d126cfe96c6555318",
+   "family": "Version Case 3",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "VersionCase3-Regular",
+   "version_text": "Version 3",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "version_4.ttf",
+   "sha256": "9f6a85d4fe7716624c1dd0169a455be46c0436f9579174e7d7f1a209ba99ed29",
+   "family": "Version Case 4",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "VersionCase4-Regular",
+   "version_text": "Version 2.;x",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "version_5.ttf",
+   "sha256": "6638bd5762465f69522ca27d1e2d38000273957c086d68e3eec230ad734838df",
+   "family": "Version Case 5",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "VersionCase5-Regular",
+   "version_text": "VERSION  4.5 beta",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "version_6.ttf",
+   "sha256": "5bd362a940ce0ccfbf90c88984771f0e591a2a34e2c6dfce0bda679151f63b20",
+   "family": "Version Case 6",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "VersionCase6-Regular",
+   "version_text": "Converted from d:\\x.TF1 by ALLTYPE",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "version_7.ttf",
+   "sha256": "255120c29f8ab82e7cd521f63945e83cb1bfc0c07e7c2c4400a94e9821e1364d",
+   "family": "Version Case 7",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "VersionCase7-Regular",
+   "version_text": "v1.5",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "version_8.ttf",
+   "sha256": "ef72340c7f622ded9ab5f717704e9b721a9fa670038d86c7706495927b917881",
+   "family": "Version Case 8",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "VersionCase8-Regular",
+   "version_text": "",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "version_9.ttf",
+   "sha256": "aaa97a1e795d3a8a94af7d04a3834cd67cc4f20d6740d028702ce5711ff83d53",
+   "family": "Version Case 9",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "VersionCase9-Regular",
+   "version_text": "Version",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  },
+  {
+   "rel": "web.woff",
+   "sha256": "1c40ed761db800b18d7e687843af9f42dfa65bb986d4cbde7ce501d42db41617",
+   "family": "",
+   "subfamily": "",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "",
+   "version_text": "",
+   "date": "",
+   "glyphs": 0,
+   "valid": false
+  },
+  {
+   "rel": "windows_only.ttf",
+   "sha256": "58a218601e4938f4a401715a312c47d4a11ced94c9b22f4562369bf452b57edc",
+   "family": "Windows Only",
+   "subfamily": "Regular",
+   "typographic_family": "",
+   "typographic_subfamily": "",
+   "postscript_name": "WindowsOnly-Regular",
+   "version_text": "Version 1.000",
+   "date": "2010-01-02",
+   "glyphs": 5,
+   "valid": true
+  }
+ ],
+ "plan": {
+  "fonts": [
+   {
+    "path": "unsafe.ttf",
+    "place": "A_B_ Font_ _x___y__/A_B_Font_.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "AdLibRg.ttf",
+    "place": "AdLib BT/AdLibBT-Regular (v2.001).ttf",
+    "style": "Regular",
+    "version": "2.001",
+    "versions": 2,
+    "in_place": false
+   },
+   {
+    "path": "AdLibBT.ttf",
+    "place": "AdLib BT/AdLibBT-Regular (1992-04-30).ttf",
+    "style": "Regular",
+    "version": "",
+    "versions": 2,
+    "in_place": false
+   },
+   {
+    "path": "ARIALBD_0.TTF",
+    "place": "Arial/Arial-BoldMT (v7.00).ttf",
+    "style": "Bold",
+    "version": "7.00",
+    "versions": 3,
+    "in_place": false
+   },
+   {
+    "path": "arialbd.ttf",
+    "place": "Arial/Arial-BoldMT (v6.89).ttf",
+    "style": "Bold",
+    "version": "6.89",
+    "versions": 3,
+    "in_place": false
+   },
+   {
+    "path": "arialbd_1.ttf",
+    "place": "Arial/Arial-BoldMT (v2.82).ttf",
+    "style": "Bold",
+    "version": "2.82",
+    "versions": 3,
+    "in_place": false
+   },
+   {
+    "path": "bare_b.ttf",
+    "place": "Bare/Bare-Regular (397bd0).ttf",
+    "style": "Regular",
+    "version": "",
+    "versions": 2,
+    "in_place": false
+   },
+   {
+    "path": "bare_a.ttf",
+    "place": "Bare/Bare-Regular (c321b0).ttf",
+    "style": "Regular",
+    "version": "",
+    "versions": 2,
+    "in_place": false
+   },
+   {
+    "path": "CAPITAL.TTF",
+    "place": "Capital Ending/CapitalEnding-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "cff.OTF",
+    "place": "Cff Font/CffFont-Regular.otf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "clash_a.ttf",
+    "place": "Clash/Clash-Regular (0bba1d).ttf",
+    "style": "One",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "clash_b.ttf",
+    "place": "Clash/Clash-Regular (195ae6).ttf",
+    "style": "Two",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "collection.ttc",
+    "place": "Collected/Collected-One.ttc",
+    "style": "One",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "case_a.ttf",
+    "place": "DejaVu Sans/DejaVuSans-Bold.ttf",
+    "style": "Bold",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "case_b.ttf",
+    "place": "DejaVu Sans/DejavuSans-Oblique.ttf",
+    "style": "Oblique",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "dots.ttf",
+    "place": "Ends In Dots/EndsInDots.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "german_first.ttf",
+    "place": "English Family/EnglishFamily-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "first_day.ttf",
+    "place": "First Day/FirstDay-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "huge_date.ttf",
+    "place": "Huge Date/HugeDate-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "last_day.ttf",
+    "place": "Last Day/LastDay-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "late_date.ttf",
+    "place": "Late Date/LateDate-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "mac_only.ttf",
+    "place": "Mac Only/MacOnly-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "minus_date.ttf",
+    "place": "Minus Date/MinusDate-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "no_ps.ttf",
+    "place": "No Post Script/NoPostScript-BoldItalic.ttf",
+    "style": "Bold Italic",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "ten.ttf",
+    "place": "Numbered/Numbered-Regular (v1.10).ttf",
+    "style": "Regular",
+    "version": "1.10",
+    "versions": 2,
+    "in_place": false
+   },
+   {
+    "path": "nine.ttf",
+    "place": "Numbered/Numbered-Regular (v1.9).ttf",
+    "style": "Regular",
+    "version": "1.9",
+    "versions": 2,
+    "in_place": false
+   },
+   {
+    "path": "old_date.ttf",
+    "place": "Old Date/OldDate-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "Roboto-Medium.ttf",
+    "place": "Roboto/RobotoMedium-Regular (v2.138).ttf",
+    "style": "Medium",
+    "version": "2.138",
+    "versions": 2,
+    "in_place": false
+   },
+   {
+    "path": "roboto/Roboto-Medium.ttf",
+    "place": "Roboto/RobotoMedium-Regular (v1.100141).ttf",
+    "style": "Medium",
+    "version": "1.100141",
+    "versions": 2,
+    "in_place": false
+   },
+   {
+    "path": "ROBOTO_0.TTF",
+    "place": "Roboto/Roboto-Regular.ttf",
+    "style": "Regular",
+    "version": "1.100141",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "same_all_b.ttf",
+    "place": "Same All/SameAll-Regular (v3.1, 2011-01-01, dd47ef).ttf",
+    "style": "Regular",
+    "version": "3.1",
+    "versions": 2,
+    "in_place": false
+   },
+   {
+    "path": "same_all_a.ttf",
+    "place": "Same All/SameAll-Regular (v3.1, 2011-01-01, 1b3821).ttf",
+    "style": "Regular",
+    "version": "3.1",
+    "versions": 2,
+    "in_place": false
+   },
+   {
+    "path": "Solo/Solo-Regular.ttf",
+    "place": "Solo/Solo-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": true
+   },
+   {
+    "path": "spaces.ttf",
+    "place": "Spaced Out/SpacedOut-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "Swap/SwapB-Regular.ttf",
+    "place": "Swap/SwapA-Regular.ttf",
+    "style": "A",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "Swap/SwapA-Regular.ttf",
+    "place": "Swap/SwapB-Regular.ttf",
+    "style": "B",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "same_version_b.ttf",
+    "place": "Twice Dated/TwiceDated-Regular (v1.00, 2004-05-06).ttf",
+    "style": "Regular",
+    "version": "1.00",
+    "versions": 2,
+    "in_place": false
+   },
+   {
+    "path": "same_version_a.ttf",
+    "place": "Twice Dated/TwiceDated-Regular (v1.00, 2001-02-03).ttf",
+    "style": "Regular",
+    "version": "1.00",
+    "versions": 2,
+    "in_place": false
+   },
+   {
+    "path": "unix_date.ttf",
+    "place": "Unix Date/UnixDate-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "version_0.ttf",
+    "place": "Version Case 0/VersionCase0-Regular.ttf",
+    "style": "Regular",
+    "version": "001.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "version_1.ttf",
+    "place": "Version Case 1/VersionCase1-Regular.ttf",
+    "style": "Regular",
+    "version": "5.00.1",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "version_10.ttf",
+    "place": "Version Case 10/VersionCase10-Regular.ttf",
+    "style": "Regular",
+    "version": "",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "version_11.ttf",
+    "place": "Version Case 11/VersionCase11-Regular.ttf",
+    "style": "Regular",
+    "version": "1",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "version_12.ttf",
+    "place": "Version Case 12/VersionCase12-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "version_2.ttf",
+    "place": "Version Case 2/VersionCase2-Regular.ttf",
+    "style": "Regular",
+    "version": "1.2",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "version_3.ttf",
+    "place": "Version Case 3/VersionCase3-Regular.ttf",
+    "style": "Regular",
+    "version": "3",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "version_4.ttf",
+    "place": "Version Case 4/VersionCase4-Regular.ttf",
+    "style": "Regular",
+    "version": "2",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "version_5.ttf",
+    "place": "Version Case 5/VersionCase5-Regular.ttf",
+    "style": "Regular",
+    "version": "4.5",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "version_6.ttf",
+    "place": "Version Case 6/VersionCase6-Regular.ttf",
+    "style": "Regular",
+    "version": "",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "version_7.ttf",
+    "place": "Version Case 7/VersionCase7-Regular.ttf",
+    "style": "Regular",
+    "version": "",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "version_8.ttf",
+    "place": "Version Case 8/VersionCase8-Regular.ttf",
+    "style": "Regular",
+    "version": "",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "version_9.ttf",
+    "place": "Version Case 9/VersionCase9-Regular.ttf",
+    "style": "Regular",
+    "version": "",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "windows_only.ttf",
+    "place": "Windows Only/WindowsOnly-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   },
+   {
+    "path": "only_german.ttf",
+    "place": "Wird Ersetzt/WirdErsetzt-Regular.ttf",
+    "style": "Regular",
+    "version": "1.000",
+    "versions": 1,
+    "in_place": false
+   }
+  ],
+  "duplicates": [
+   {
+    "path": "roboto/Roboto-Regular.ttf",
+    "same_as": "ROBOTO_0.TTF"
+   },
+   {
+    "path": "roboto/copy of Roboto-Regular.ttf",
+    "same_as": "ROBOTO_0.TTF"
+   }
+  ],
+  "unread": [
+   "cut.otf",
+   "garbage.ttf",
+   "web.woff"
+  ]
+ }
+}

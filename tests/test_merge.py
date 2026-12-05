@@ -405,6 +405,52 @@ def test_fonts_are_attached_once_under_their_own_names_and_the_audit_says_of_a_f
     assert "  ✓ Attachment 'Test Sans (Source 1).ttf' verified" in " ".join(texts) and "All 3 attachment(s) verified correctly" not in " ".join(texts)
 
 
+def test_a_job_keeps_the_fonts_it_finds_in_the_fonts_folder(media, tmp_path):
+    """fonts.add_from_jobs (the app's own; src/subtitles/font_library.h): what a job takes out of its sources goes
+    into the fonts folder when the folder has not got it. What the job attaches is as without it."""
+    regular, medium = (media / "parts" / "Test Sans.ttf").read_bytes(), (media / "parts" / "Test Sans Medium.ttf").read_bytes()
+    made, library = tmp_path / "made", tmp_path / "library"
+    made.mkdir()
+    for name, data in (("regular.ttf", regular), ("again.ttf", regular), ("medium.ttf", medium), ("saved_again.ttf", regular + b"\0")):
+        (made / name).write_bytes(data)
+    source = made / "fonts.mkv"
+    attach = [part for name, file in (("Test Sans.ttf", "regular.ttf"), ("Same Again.ttf", "again.ttf"), ("Test Sans.ttf", "medium.ttf"),
+                                      ("Saved Again.ttf", "saved_again.ttf"))
+              for part in ("--attachment-mime-type", "font/ttf", "--attachment-name", name, "--attach-file", str(made / file))]
+    built = subprocess.run(["mkvmerge", "-q", "-o", str(source), "--no-attachments", str(media / "s1.mkv"), *attach], capture_output=True, text=True)
+    assert built.returncode == 0, built.stdout
+    set_up([{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}, {"attachments": ["Source 1"]}, {"chapters": "None"}], [str(source)], media, tmp_path)
+    keeping = ["--set", f"fonts.directory={library}", "--set", "fonts.add_from_jobs=true"]
+    library.mkdir()
+
+    def kept() -> dict:
+        return {p.relative_to(library).as_posix(): p.read_bytes() for p in sorted(library.rglob("*")) if p.is_file()}
+
+    code, events = vsg(tmp_path, *keeping, "merge", str(source))
+    assert code == 0 and next(e for e in events if e["event"] == "job_finished")["status"] == "Merged"
+    # the font, and the other font; not the same file again, and not the first font in a file a byte longer (the same
+    # version in other bytes)
+    assert kept() == {"Test Sans/TestSans-Regular.ttf": regular, "Test Sans/TestSans-Medium.ttf": medium}
+    said = [e["text"] for e in events if e["event"] == "log" and e["text"].startswith("[Fonts]")]
+    assert said == ["[Fonts] 2 font(s) new to the fonts folder kept there:", "[Fonts]   Test Sans/TestSans-Regular.ttf", "[Fonts]   Test Sans/TestSans-Medium.ttf"]
+    assert not [e for e in events if e["event"] == "log" and e["level"] != "info" and "[Fonts]" in e["text"]]
+    # the output's attachments are what they are without the setting
+    plan, = [e for e in events if e["event"] == "job_plan"]
+    assert [Path(a).name for a in plan["attachments"]] == ["Test Sans.ttf", "Test Sans (Source 1).ttf", "Saved Again.ttf"]
+
+    # the same job again: the folder has them all, nothing is said and nothing changes
+    before = kept()
+    code, events = vsg(tmp_path, *keeping, "merge", str(source))
+    assert code == 0 and kept() == before and not [e for e in events if e["event"] == "log" and "[Fonts]" in e["text"]]
+
+    # and with the setting off the folder is left alone
+    other = tmp_path / "other"
+    other.mkdir()
+    code, events = vsg(tmp_path, "--set", f"fonts.directory={other}", "--set", "fonts.add_from_jobs=false", "merge", str(source))
+    assert code == 0 and not list(other.iterdir()) and not [e for e in events if e["event"] == "log" and "[Fonts]" in e["text"]]
+
+
+
 def test_a_merge_can_end_after_its_plan(media, tmp_path):
     """--stop-after plan: mkvmerge's options are made and checked, mkvmerge is not run, the work folder stays."""
     sources = [str(media / "s1.mkv")]

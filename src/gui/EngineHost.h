@@ -64,6 +64,9 @@ class EngineHost : public QObject {
     void runRomaji(const QString &action, const QStringList &addresses);
     // the models: listed, verified, or fetched (listFile: a test's own model list; empty: the app's)
     void runModels(const QString &action, const QStringList &ids, const QString &listFile);
+    // the fonts folder as a library: looked at ("look"), tidied ("tidy"; "remove" also removes the files there
+    // twice), fonts added from files and folders ("add")
+    void runFontsLibrary(const QString &action, const QStringList &from);
 
   public Q_SLOTS:
     void start(); // reads the settings; ready() when the engine can take commands

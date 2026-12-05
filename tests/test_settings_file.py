@@ -147,6 +147,7 @@ DEFAULTS = {
     "ocr.model_dir": "",
     "ocr.config_dir": "",
     "fonts.directory": "",
+    "fonts.add_from_jobs": "true",
     "paths.output_folder": "",
     "paths.temp_root": "",
     "gpu.device": "0",

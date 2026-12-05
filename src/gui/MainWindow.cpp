@@ -36,6 +36,7 @@
 
 #include "AddJobDialog.h"
 #include "FavoriteColorsDialog.h"
+#include "FontsDialog.h"
 #include "ModelsDialog.h"
 #include "OcrDictionaryDialog.h"
 #include "SettingsDialog.h"
@@ -228,6 +229,10 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
         ask([host = host_, action, ids, list = modelListFile_] { host->runModels(action, ids, list); });
     });
     connect(modelsLink_, &ModelsLink::stopAsked, this, [this] { host_->cancel(); });
+    fontsLink_ = new FontsLink(this);
+    connect(fontsLink_, &FontsLink::asked, this, [this](const QString &action, const QStringList &from) {
+        ask([host = host_, action, from] { host->runFontsLibrary(action, from); });
+    });
     dictLink_ = new DictLink(this);
     connect(dictLink_, &DictLink::asked, this,
             [this](const QString &request) { ask([host = host_, request] { host->runOcrDictionaries(request); }); });
@@ -246,6 +251,7 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
     connect(settings, &QAction::triggered, this, &MainWindow::openSettings);
     connect(settingsButton, &QPushButton::clicked, this, &MainWindow::openSettings);
     connect(tools->addAction(tr("&Models…")), &QAction::triggered, this, [this] { openModels(this); });
+    connect(tools->addAction(tr("&Fonts…")), &QAction::triggered, this, [this] { openFonts(this); });
     tools->addSeparator();
     // what the engine can say about itself and a file, into the log
     connect(tools->addAction(tr("List the Settings")), &QAction::triggered, this,
@@ -479,6 +485,14 @@ void MainWindow::onEvent(const vsg::Event &event) {
         externalFound_ = external->tracks; // the set-up window lists them, once the command has ended
         return;
     }
+    if (const auto *library = std::get_if<vsg::EventFontLibrary>(&event)) {
+        Q_EMIT fontsLink_->arrived(*library);
+        return;
+    }
+    if (const auto *added = std::get_if<vsg::EventFontsAdded>(&event)) {
+        Q_EMIT fontsLink_->added(*added);
+        return;
+    }
     if (const auto *models = std::get_if<vsg::EventModels>(&event)) {
         Q_EMIT modelsLink_->arrived(*models); // the models window shows them (the fetch's own lines are in the log)
         return;
@@ -555,6 +569,9 @@ void MainWindow::onEvent(const vsg::Event &event) {
         if (result->command == "setup") setupArrived(result->status);
         if (result->command == "setup-save") setupSaved(result->status);
         const QString lastError = errors_.isEmpty() ? QString() : errors_.last();
+        if (result->command == "fonts-library")
+            Q_EMIT fontsLink_->ended(
+                result->status == vsg::Status::Ok ? QStringLiteral("ok") : QStringLiteral("failed"), errors_);
         if (result->command == "models") {
             modelsWorking_ = false;
             Q_EMIT modelsLink_->ended(result->status == vsg::Status::Ok          ? QStringLiteral("ok")
@@ -812,6 +829,17 @@ void MainWindow::openSettings() {
     ask([host = host_] { host->runSettings(); });
 }
 
+void MainWindow::openFonts(QWidget *parent) {
+    if (FontsDialog::current()) {
+        FontsDialog::current()->raise();
+        return;
+    }
+    FontsDialog::setQuiet(testing_);
+    auto *fonts = new FontsDialog(fontsLink_, parent);
+    fonts->setAttribute(Qt::WA_DeleteOnClose);
+    fonts->open();
+}
+
 void MainWindow::openModels(QWidget *parent) {
     if (ModelsDialog::current()) {
         ModelsDialog::current()->raise();
@@ -835,6 +863,7 @@ void MainWindow::settingsListed(vsg::Status status) {
         names->open();
     });
     connect(settingsDialog_, &SettingsDialog::modelsRequested, this, [this] { openModels(settingsDialog_); });
+    connect(settingsDialog_, &SettingsDialog::fontsRequested, this, [this] { openFonts(settingsDialog_); });
     connect(settingsDialog_, &SettingsDialog::dictionariesRequested, this, [this] {
         OcrDictionaryDialog::setQuiet(testing_);
         auto *editor = new OcrDictionaryDialog(dictLink_, settingsDialog_);
@@ -1470,6 +1499,8 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
         modelListFile_ = step.value(QStringLiteral("file")).toString();
         return true;
     }
+    if (what.startsWith(QLatin1String("fonts-")))
+        return FontsDialog::current() && FontsDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("models-")))
         return ModelsDialog::current() && ModelsDialog::current()->testStep(step);
     if (what.startsWith(QLatin1String("dict-")))
@@ -1581,6 +1612,7 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
                          : of == QLatin1String("names")        ? static_cast<QWidget *>(TrackNamesDialog::current())
                          : of == QLatin1String("dictionaries") ? static_cast<QWidget *>(OcrDictionaryDialog::current())
                          : of == QLatin1String("models")       ? static_cast<QWidget *>(ModelsDialog::current())
+                         : of == QLatin1String("fonts")        ? static_cast<QWidget *>(FontsDialog::current())
                          : of == QLatin1String("editor")       ? static_cast<QWidget *>(StyleEditorDialog::current())
                          : of == QLatin1String("favorites")    ? static_cast<QWidget *>(FavoriteColorsDialog::current())
                                                                : this;
@@ -1637,6 +1669,8 @@ QJsonObject MainWindow::state() const {
             {QStringLiteral("track_names"), TrackNamesDialog::current()
                                                 ? QJsonValue(TrackNamesDialog::current()->state())
                                                 : QJsonValue(QJsonValue::Null)},
+            {QStringLiteral("fonts"),
+             FontsDialog::current() ? QJsonValue(FontsDialog::current()->state()) : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("models"),
              ModelsDialog::current() ? QJsonValue(ModelsDialog::current()->state()) : QJsonValue(QJsonValue::Null)},
             {QStringLiteral("ocr_dictionaries"), OcrDictionaryDialog::current()

@@ -694,6 +694,36 @@ std::vector<FontChoice> font_choices(const std::vector<FontFile> &fonts) {
         }
         choices.push_back(std::move(choice));
     }
+    // One font in several versions (the fonts folder keeps them: font_library.h) would be offered under one name
+    // more than once: each then says its version, the newest first. (The app's own; the Python list shows the
+    // name twice.)
+    std::map<std::string, std::vector<size_t>> same; // by what is shown: where in the list
+    for (size_t i = 1; i < choices.size(); i++) same[choices[i].shown].push_back(i);
+    for (const auto &[shown, places] : same) {
+        const auto file = [&](size_t place) { return sorted[place - 1]; };
+        const bool differ = std::any_of(places.begin(), places.end(), [&](size_t place) {
+            return file(place)->version_label != file(places.front())->version_label ||
+                   file(place)->date != file(places.front())->date;
+        });
+        if (!differ) continue;
+        // into the places these had, the newest first
+        std::vector<size_t> order = places;
+        std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return file(a)->date > file(b)->date; });
+        std::vector<FontChoice> named;
+        for (const size_t from : order) {
+            FontChoice choice = choices[from];
+            // its version; the date as well where another of them has the same version
+            std::string label = file(from)->version_label;
+            const bool shared = std::any_of(places.begin(), places.end(), [&](size_t other) {
+                return other != from && file(other)->version_label == label;
+            });
+            if (shared && !file(from)->date.empty() && label != file(from)->date)
+                label += (label.empty() ? "" : ", ") + file(from)->date;
+            if (!label.empty()) choice.shown += "  [" + label + "]";
+            named.push_back(std::move(choice));
+        }
+        for (size_t k = 0; k < places.size(); k++) choices[places[k]] = std::move(named[k]);
+    }
     return choices;
 }
 
