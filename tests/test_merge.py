@@ -263,6 +263,20 @@ def the_merge_goes_as_the_python_merge_goes(case: dict, media: Path, tmp_path: P
     return events
 
 
+@needs_gpu
+def test_the_methods_comparison_is_for_an_analysis_and_never_runs_in_a_merge(media, tmp_path):
+    """analysis.multi_correlation_enabled: an analysis measures with every method ticked and compares them; a merge
+    measures with the one method that is set, whatever the tick says (found on a real batch, 2026-12-05)."""
+    sources = [str(media / "s1.mkv"), str(media / "s2.mkv")]
+    on = ["--set", "analysis.multi_correlation_enabled=true"]
+    set_up([{"add": ["Source 1", 0]}, {"add": ["Source 2", 1]}], sources, media, tmp_path)
+    code, events = vsg(tmp_path, *on, "merge", *sources)
+    assert code == 0 and next(e for e in events if e["event"] == "job_finished")["status"] == "Merged"
+    assert not [e["text"] for e in events if e["event"] == "log" and "MULTI-CORRELATION" in e["text"]]
+    code, events = vsg(tmp_path / "analysis", *on, "analyze", *sources)
+    assert code == 0 and [e["text"] for e in events if e["event"] == "log" and "MULTI-CORRELATION" in e["text"]]
+
+
 def test_a_job_takes_source_1s_chapters_unless_its_set_up_says_otherwise(media, tmp_path):
     sources = [str(media / "s1.mkv")]
     set_up([{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}], sources, media, tmp_path)

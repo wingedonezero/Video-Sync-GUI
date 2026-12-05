@@ -818,11 +818,12 @@ Status Engine::correlate_pair(const PairWork &work, std::optional<EventCorrelati
     const auto seconds = [started] {
         return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     };
-    auto plan = work.qa_min_match ? analysis::plan_job(ref_pcm, tgt_pcm, rate, settings, false, false, 5.0, 95.0)
-                                  : analysis::plan_job(ref_pcm, tgt_pcm, rate, settings, source_separated,
-                                                       settings_.get_bool("analysis.multi_correlation_enabled"),
-                                                       settings_.get_number("analysis.scan_start_percentage"),
-                                                       settings_.get_number("analysis.scan_end_percentage"));
+    auto plan = work.qa_min_match
+                    ? analysis::plan_job(ref_pcm, tgt_pcm, rate, settings, false, false, 5.0, 95.0)
+                    : analysis::plan_job(ref_pcm, tgt_pcm, rate, settings, source_separated,
+                                         settings_.get_bool("analysis.multi_correlation_enabled") && !work.merging,
+                                         settings_.get_number("analysis.scan_start_percentage"),
+                                         settings_.get_number("analysis.scan_end_percentage"));
     if (!plan) return failed(plan.error());
     log_notes(plan->log);
     if (cancel_.load()) return Status::Cancelled;
