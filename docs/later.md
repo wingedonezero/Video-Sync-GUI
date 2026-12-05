@@ -1,0 +1,161 @@
+# Later
+
+What is not built, not fixed, or not settled, kept in one place so that it
+is not lost while the app is in use. **This is the list to work from**, not
+the rewrite plan (`docs/plans/native-rewrite.md`), which is the record of how
+the port was done and will be retired.
+
+How to keep it:
+
+- An entry is **removed** when it is fixed, built, or decided for good (say
+  so in the commit). An entry that is decided "leave it" moves to the last
+  section, with the reason, so that it is not asked again.
+- A new thing found while using the app is **added** under the section it
+  fits, with the date and, where there is one, the file or job it showed on.
+- Numbers in brackets like (K183) are the item's number in the plan's
+  "Python behaviour kept as it is" list, where the full account is.
+
+Last gone through: 2026-12-05.
+
+## 1. Features not built
+
+Each was set aside by the maintainer; none is needed for his usual jobs.
+
+- **Drift correction** (PAL and linear). Found and reported, not corrected.
+  Disconnected in the Python app as well. Our FFmpeg already has Rubberband
+  for it.
+- **The two Post-Merge switches** (normalize timestamps, strip tags): greyed
+  rows in the settings window.
+- **The frame sync exclusions window** (a job's set-up).
+- **mpv as the style editor's player.**
+- **The style editor's preview**: a video whose pixels are not square, and a
+  script's "YCbCr Matrix".
+- **The visual check of video-verified sync**, and its picture-size setting
+  (two greyed rows).
+- **Other backends and models**: four more frame-match backends (SSCD mixup
+  and pHash are built, the two in use), the Roformer separation models,
+  other OCR engines.
+- **The debug folders' zips**: with a debug setting on, the Python app zips a
+  batch's debug folders; here they stay folders.
+- **Two settings buttons**: "Scan" (the fonts folder read again) and "Remove
+  Invalid Config Entries".
+- **Taking the Python app's `settings.json` over**: the native app starts
+  from the defaults; a command that reads the old file was offered, not
+  built.
+
+## 2. To work on later (known, decided to wait)
+
+- **A stepped source's subtitles moved by the edit list.** Never right in the
+  Python app; ported as it is and **off unless set on**. What is wrong: a
+  line is moved only by how much the delay changed since the first part, and
+  mkvmerge is then told to apply no delay, so the source's own delay is lost
+  unless it is 0 (K206); image subtitles (PGS, VobSub) are not moved by the
+  edit list at all; with only subtitles of a stepped source in the output, a
+  correction that ends without an edit list fails the job (K204). Smaller
+  things about stepping's order in the job: K207.
+- **GCC-SCOT and Whitened Cross-Correlation** were meant to differ from
+  GCC-PHAT. As the code stands all three are the same division and give the
+  same delay (K15).
+- **Source separation**: the model is given 48 kHz audio as if it were
+  44.1 kHz (K20). No problem seen; to be tested on real files, with and
+  without resampling. With it: one bad five-minute piece drops the whole
+  separation with only a log line (K21); a stem's level can step from one
+  piece to the next (K22); the result passes through 16 bits (K23).
+- **VideoDiff**: to be reworked to be more like video-verified sync. Until
+  then it is as the Python app has it, with a silent fall-back to 23.976
+  frames a second when ffprobe's rate cannot be read (K19).
+- **Positive-only sync mode and the global shift**: the maintainer uses
+  "allow negative" (Source 1's video stays at 0, everything else moves to
+  it) and may remove the other mode. Known wrong in it: the unrounded shift
+  ignores Source 1's container delays (K12); another source's chapters come
+  out late by the shift (K180).
+- **Spectrogram Correlation** can report a delay of 0 with high confidence
+  on files the other methods agree about (K16). Only for multi-analysis.
+- **How the OCR model is run** (exact, or the faster fused kernel); **the
+  pixel-check counts**, kept only with debug output on (K75); **a fading PGS
+  subtitle's end**. Parked 2026-11-28.
+- **32-bit or 64-bit floats in the correlation**: measured, no delay
+  differs; 32-bit kept for now.
+
+## 3. To look at when it shows on a real file
+
+Not met on the maintainer's files so far. When one shows, note the file here.
+
+- **The audit's "Display aspect ratio mismatch"** on a video whose shape the
+  container stores as whole pixels ("16:9" against "427:240"): the two are
+  compared as text (K183).
+- **The audit's "Codec mismatch" on an untouched track**: seen on MP2, ALAC,
+  SSA and MPEG-4 video from an AVI; a codec the check's list does not know
+  (K182). When one shows: check that codec and add it.
+- **The audio sync check on a Vorbis or ALAC track cut by mkvmerge**
+  (K189).
+- **A floating-point PCM track**: mkvextract cannot take it out, and the job
+  fails (K167).
+- **An audio track of another source that starts at another time in its
+  file** than the track the delay was measured on: the difference is not
+  applied; the audit reports it (K164).
+- **One font in two files that differ**: both are attached and the audit
+  reports the pair; which to keep waits for a real case.
+- **A video that names no colour matrix** is read as BT.601 for frame
+  matching (K47); **"Reverse PAL"** in the video properties looks the wrong
+  way (K38, a log label).
+
+## 4. Open questions
+
+- **Zetman 1, the last 13 seconds**: on the merged file the corrected
+  English track measures -45 ms against Source 1 there, on two windows only
+  (the edit list is the Japanese track's, put on every track of the source).
+  Parts 1 to 3 are right. Not settled.
+- **A fetch of the speech model with the app's own downloader** has not been
+  tried on the real server.
+
+## 5. Not verified
+
+- The whole test suite has not been run since 2026-12-04 (before stepping
+  correction); only the tests of what each change touched. The release build
+  was last made during stepping's part S6.
+- The app has had no daily use. One real stepped job (Zetman 1) was merged
+  end to end; OCR and video-verified sync were tried on real discs as
+  commands.
+- Paths written and not proven by a test: a job stopped in the middle of a
+  step, a tool that fails in a real job, real files of a kind no made test
+  file has. (Each row of the plan's Done table ends with its own list.)
+
+## 6. Kept as the Python app has it: not yet gone over
+
+The plan's "Python behaviour kept as it is" list has 207 items. **Gone over
+with the maintainer: the 26 that touch timing, the output or a job's fate**
+(their outcome is in the sections above and below). The other items are
+small oddities (how an odd or damaged file is read, what a log line says,
+what a window does on an unusual click, OCR details kept exactly as they
+were on purpose). They are being gone through five at a time.
+
+Gone over so far, of the others: none.
+
+## 7. Decided: leave as it is
+
+So that these are not asked again. The reason is the maintainer's.
+
+- A failed attachment extraction is not noticed by the extraction itself
+  (K2): the job stops on a missing file before mkvmerge, and the audit
+  counts the attachments.
+- An SRT file's times "rounded down" (K33): only a lower function's default;
+  a job always names the rounding, and SRT goes the way ASS goes.
+- A LOW frame-match confidence is used like any other (K53): fine for
+  progressive pairs, and the audit names it.
+- 23.976 against 24 frames a second is let through the rate test (K57): **by
+  design**, for releases that run a hair slow with every frame matching.
+- An image subtitle row is passed through in plain time-based sync (K179):
+  the maintainer uses video-verified sync for everything.
+- A warning from mkvmerge fails the job (K1, K169).
+- The batch report and its windows, the audit trail file, and 19 settings
+  rows that switch nothing here are left out for good.
+
+## Fixed since the port (for the record)
+
+Rules of the Python app that were wrong and are put right in the native app
+(the plan, "Fixed here", has each): the zero-crossing snap of a stepping cut
+(one sample), "convert to FLAC" on a stepped track, the job's font
+replacement, the image track kept beside its OCR'd text moved like any image
+row; and earlier ones (the style editor's script edits reaching the output,
+A_MS/ACM extraction, fonts attached under their own names and once).

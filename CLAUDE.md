@@ -16,9 +16,12 @@ The app is the **native one at the repo root: C++23 and Qt 6** (`src/`,
 `libs/`, `mk/`, `build.sh`, `tests/`). It was ported piece by piece from a
 PySide6 Python app, which is kept in `python/` as the reference.
 
-**Read `docs/plans/native-rewrite.md` first** ("Where it stands now" at its
-top): what is built, what is set aside, what is known not right, what has not
-been verified.
+**`docs/later.md` is the list to work from**: what is not built, not fixed or
+not settled. Remove an entry when it is done or decided, add what is found
+while the app is in use. `docs/plans/native-rewrite.md` is the record of the
+port ("Where it stands now" at its top; every piece's notes, what was matched
+against the Python app and how); it will be retired once an architecture
+document replaces it.
 
 ## The Python tree (`python/`): do not read it unless there is a reason
 
