@@ -107,6 +107,19 @@ references, so each needs those made again):**
   looks at the jumps. To fix: look at the jumps in time order, so that the
   line says increase, decrease or both as the source really has it.
 
+- **This machine's paths in the repo** (found 2026-12-05, set aside by the
+  maintainer until the fonts library is done). No code, test script or build
+  file names one. Seven reference data files do, in recorded log lines of
+  the Python job that name the tools by full path (`tests/data/job.json`,
+  `merge.json`, `job_stepping.json`, `merge_stepping.json`, `analyze.json`:
+  1,746 lines; `video_verify.json`, `stepping_verify.json`: 6), and one line
+  of `docs/plans/native-rewrite.md` names the Zetman folder. Likely, not
+  proven: some of the tests that read those files pass only with the
+  checkout at this path. The fix: the reference scripts write `{ROOT}` for
+  the checkout's path and the tests put their own in; the data files get
+  the same by a script (no Python job run again); the plan's line loses
+  its path; then the tests of those files are run (some need the GPU).
+
 ## 3. To look at when it shows on a real file
 
 Not met on the maintainer's files so far. When one shows, note the file here.
