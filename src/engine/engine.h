@@ -579,6 +579,9 @@ class Engine {
         // 95 % whatever the analysis' own range, a window accepted at this match; and only the windows come
         // back (no diagnosis, no delay chosen).
         std::optional<double> qa_min_match;
+        // A merge: the several-methods comparison (analysis.multi_correlation_enabled) is for an analysis alone,
+        // a merge measures with the one method that is set (analysis_step.py: `and (not ctx.and_merge)`).
+        bool merging = false;
     };
     Status correlate_pair(const PairWork &work, std::optional<EventCorrelation> &out, Error &error);
     Status videodiff_pair(const std::string &ref_path, const std::string &tgt_path, std::optional<EventVideoDiff> &out,
@@ -594,7 +597,8 @@ class Engine {
     EventJobFinished run_job(const QueueEntry &entry, int64_t entry_at, int64_t job_at, int64_t number, int64_t total,
                              const std::string *merge);
     // temp: the job's work folder (a stepped source's analysis is kept there for its correction)
-    StepOutcome analysis_step(const jobs::Job &job, const std::vector<jobs::LayoutItem> &rows, const std::string &temp);
+    StepOutcome analysis_step(const jobs::Job &job, const std::vector<jobs::LayoutItem> &rows, const std::string &temp,
+                              bool merging);
     // merge.cpp: the steps of a merge after the analysis
     StepEnd extraction_step(JobRun &run);
     // audio_step.cpp: every audio track sent its way (into FLAC, cut in its codec, left as it is, or a stepped

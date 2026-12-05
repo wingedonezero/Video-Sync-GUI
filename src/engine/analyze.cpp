@@ -348,7 +348,7 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     // ---- the analysis ----
     say("--- Analysis Phase ---");
     send(EventProgress{"analysis", 0.10});
-    StepOutcome step = analysis_step(job, run.layout, temp);
+    StepOutcome step = analysis_step(job, run.layout, temp, merge != nullptr);
     if (step.status == Status::Cancelled) {
         log_msg(Msg::JobStopped, LogLevel::Warning, "[STOPPED] The job was stopped.");
         done.status = "Stopped";
@@ -592,7 +592,7 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
 }
 
 Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vector<jobs::LayoutItem> &rows,
-                                          const std::string &temp) {
+                                          const std::string &temp, bool merging) {
     StepOutcome out;
     const auto failed = [&out](Msg code, std::string why) {
         out.status = Status::Failed;
@@ -863,6 +863,7 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
         };
         std::optional<EventCorrelation> measured;
         Error error;
+        work.merging = merging;
         const Status status = correlate_pair(work, measured, error);
         if (status == Status::Cancelled) return (out.status = Status::Cancelled, out);
         if (status == Status::Failed || !measured) return failed(error.code, error.text);
