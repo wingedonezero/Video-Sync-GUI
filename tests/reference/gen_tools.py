@@ -33,7 +33,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(ROOT / "tests"))
 
+sys.path.insert(0, str(ROOT / "tests" / "reference"))
+
 import fake_tools  # noqa: E402
+import fixed_here  # noqa: E402
+
+fixed_here.apply()  # (the rules fixed in the native app, before what is run is taken from the module)
 
 from vsg_core.extraction.attachments import extract_attachments  # noqa: E402
 from vsg_core.extraction.tracks import extract_tracks, get_stream_info_with_delays  # noqa: E402

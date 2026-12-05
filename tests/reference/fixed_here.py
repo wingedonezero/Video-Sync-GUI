@@ -17,9 +17,18 @@ apply() is called once by a reference script, before it runs anything.
     only through the style changes. Fixed: each named style is given its font.
   * The image track kept beside its OCR'd text (SubtitlesStep.run). It was added after the rows had been gone through,
     so mkvmerge always moved it. Fixed: it is moved as an image row of its own would be.
+  * The track list's details (extraction/tracks.py). (a) What ffprobe prints as a complaint comes in the same text
+    as its answer; one complaint made the answer unreadable and every track of the file was listed without its
+    details. Fixed: the answer is read out of the text. (b) A video's level was shown by the number's first two
+    digits whatever the codec: HEVC's 5.1 (the number 153) as "L1.5", a level ffprobe does not know (-99) as
+    "L-.9". Fixed: each codec's own counting, and an unknown level is not shown.
+  * The extraction's failure report (extract_tracks). The suggested mkvextract command took a track's id back out of
+    the report's own line, where a track name that holds "ID " gave another number. Fixed: the track's id.
 """
 
 import copy
+import json
+import re
 from datetime import datetime
 
 import numpy as np
@@ -107,3 +116,63 @@ def apply() -> None:
         return ctx
 
     subtitles_step.SubtitlesStep.run = run_with_kept_originals_moved
+
+    from vsg_core.extraction import tracks
+
+    def detailed_stream_info(filepath, runner, tool_paths):
+        out = runner.run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(filepath)], tool_paths)
+        if not out:
+            return {}
+        try:
+            data = json.loads(out)
+        except json.JSONDecodeError:
+            start = 0 if out.startswith("{") else out.find("\n{")
+            end = out.rfind("}")
+            try:
+                if start < 0 or end < 0:
+                    raise ValueError
+                data = json.loads(out[(0 if start == 0 else start + 1):end + 1])
+            except ValueError:
+                runner._log_message("[WARN] Failed to parse ffprobe JSON output.")
+                return {}
+        return {s["index"]: s for s in data.get("streams", [])}
+
+    tracks._get_detailed_stream_info = detailed_stream_info
+
+    describe = tracks._build_track_description
+
+    def level_text(codec, level):
+        if level < 0:
+            return ""
+        if codec == "hevc":
+            return f"@L{level // 30}.{(level % 30) // 3}"
+        if codec == "av1":
+            return f"@L{2 + level // 4}.{level % 4}"
+        return f"@L{level // 10}.{level % 10}" if level >= 10 else f"@L{level}"
+
+    def description_with_levels(track):
+        text = describe(track)
+        info = track.get("ffprobe_info", {}) or {}
+        level, profile = info.get("level"), info.get("profile")
+        if type(level) is not int or not isinstance(profile, str) or "profile" not in info:
+            return text
+        was = str(level)
+        was = profile + (f"@L{was[0]}.{was[1]}" if len(was) > 1 else f"@L{was}")
+        return text.replace(was, profile + level_text(info.get("codec_name"), level), 1)
+
+    tracks._build_track_description = description_with_levels
+
+    extract = tracks.extract_tracks
+
+    def extract_tracks(*args, **more):
+        try:
+            return extract(*args, **more)
+        except RuntimeError as failure:
+            text = str(failure)
+            # the ids of the failed tracks, in the report's order: the last "(ID <n>, " of each of their lines
+            ids = [re.findall(r"\(ID (\d+), ", line)[-1] for line in text.split("\n") if line.startswith("  ✗ ")]
+            given = iter(ids)
+            fixed = re.sub(r'(     mkvextract ".*" tracks ).*:test_track_.*\.bin', lambda m: (lambda n: f"{m[1]}{n}:test_track_{n}.bin")(next(given)), text)
+            raise RuntimeError(fixed) from failure
+
+    tracks.extract_tracks = extract_tracks

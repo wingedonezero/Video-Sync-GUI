@@ -113,10 +113,21 @@ void video_details(const FfprobeStream &d, std::vector<std::string> &out) {
     }
     if (d.profile) {
         std::string profile = *d.profile;
-        if (d.level) {
-            // The level's first two characters as "4.1"; one character as it is.
-            const std::string level = std::to_string(*d.level);
-            profile += level.size() > 1 ? std::format("@L{}.{}", level[0], level[1]) : "@L" + level;
+        if (d.level && *d.level >= 0) {
+            // The level as each codec counts it: HEVC in thirtieths (153 is 5.1), AV1 as a place in its list
+            // (13 is 5.1), the others in tenths (41 is 4.1; a single digit as it is). A level ffprobe does not
+            // know (below 0) is not shown. (The Python app shows the number's first two digits whatever the
+            // codec: HEVC's 5.1 as "L1.5", an unknown level as "L-.9". Fixed here, the plan.)
+            const int64_t level = *d.level;
+            const std::string codec = d.codec_name.value_or("");
+            if (codec == "hevc")
+                profile += std::format("@L{}.{}", level / 30, (level % 30) / 3);
+            else if (codec == "av1")
+                profile += std::format("@L{}.{}", 2 + level / 4, level % 4);
+            else if (level >= 10)
+                profile += std::format("@L{}.{}", level / 10, level % 10);
+            else
+                profile += std::format("@L{}", level);
         }
         out.push_back(std::move(profile));
     }
@@ -130,7 +141,20 @@ void video_details(const FfprobeStream &d, std::vector<std::string> &out) {
 } // namespace
 
 Result<std::vector<FfprobeStream>> parse_ffprobe_streams(std::string_view json_text) {
-    const json root = json::parse(json_text, nullptr, /*allow_exceptions=*/false);
+    json root = json::parse(json_text, nullptr, /*allow_exceptions=*/false);
+    if (root.is_discarded()) {
+        // What a tool prints as a complaint comes in the same text as its answer. A file ffprobe complains
+        // about (an attached picture that is no valid JPEG) still gets its answer read: the part from the
+        // first line that begins with "{" to the last "}". (The Python app then reads nothing and lists the
+        // file's tracks without their details: fixed here, the plan.)
+        const size_t start = json_text.starts_with("{") ? 0 : json_text.find("\n{");
+        const size_t end = json_text.rfind('}');
+        if (start != std::string_view::npos && end != std::string_view::npos) {
+            const size_t from = start == 0 ? 0 : start + 1;
+            if (end >= from)
+                root = json::parse(json_text.substr(from, end + 1 - from), nullptr, /*allow_exceptions=*/false);
+        }
+    }
     if (root.is_discarded() || !root.is_object())
         return fail(Msg::MediaNoStreamInfo, "[WARN] Failed to parse ffprobe JSON output.");
     std::vector<FfprobeStream> streams;

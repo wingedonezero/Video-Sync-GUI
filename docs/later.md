@@ -96,6 +96,11 @@ Not met on the maintainer's files so far. When one shows, note the file here.
   applied; the audit reports it (K164).
 - **One font in two files that differ**: both are attached and the audit
   reports the pair; which to keep waits for a real case.
+- **A complaint from ffprobe in the same text as its answer**: fixed for
+  the track list (the set-up window's details). The other places that read
+  ffprobe's JSON (the audio step's look at a track, the final audit, the
+  video properties) still take the mixed text as it comes; a file that makes
+  ffprobe complain there would lose that answer.
 - **A video that names no colour matrix** is read as BT.601 for frame
   matching (K47); **"Reverse PAL"** in the video properties looks the wrong
   way (K38, a log label).
@@ -130,7 +135,7 @@ small oddities (how an odd or damaged file is read, what a log line says,
 what a window does on an unusual click, OCR details kept exactly as they
 were on purpose). They are being gone through five at a time.
 
-Gone over so far, of the others: none.
+Gone over so far, of the others: K1 to K7 (2026-12-05).
 
 ## 7. Decided: leave as it is
 
@@ -148,6 +153,10 @@ So that these are not asked again. The reason is the maintainer's.
 - An image subtitle row is passed through in plain time-based sync (K179):
   the maintainer uses video-verified sync for everything.
 - A warning from mkvmerge fails the job (K1, K169).
+- A video row marked as a kept original would be left out of the merge (K3):
+  cannot happen, a job has one video and nothing makes a kept copy of it.
+- A tool's line that begins "Progress: " and does not end in a number is not
+  shown (K4): mkvmerge and mkvextract print no such line.
 - The batch report and its windows, the audit trail file, and 19 settings
   rows that switch nothing here are left out for good.
 
@@ -157,5 +166,8 @@ Rules of the Python app that were wrong and are put right in the native app
 (the plan, "Fixed here", has each): the zero-crossing snap of a stepping cut
 (one sample), "convert to FLAC" on a stepped track, the job's font
 replacement, the image track kept beside its OCR'd text moved like any image
-row; and earlier ones (the style editor's script edits reaching the output,
-A_MS/ACM extraction, fonts attached under their own names and once).
+row; a failed extraction's suggested command names the track's own id; the
+track list reads ffprobe's answer when ffprobe also complains; a video's
+level is shown as its codec counts it (HEVC 5.1, not "L1.5"); and earlier
+ones (the style editor's script edits reaching the output, A_MS/ACM
+extraction, fonts attached under their own names and once).

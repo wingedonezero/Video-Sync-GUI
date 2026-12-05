@@ -261,7 +261,7 @@ def test_track_list_cases_cover_the_description_rules():
     assert len(descriptions) > 600
     for part in ("AVC/H.264", "HEVC/H.265", "MPEG (", "DTS-HD MA", "DTS-HD HRA", "TrueHD / Atmos", "MS-ACM", "VobSub",
                  "23.976 fps", "0.333 fps", " Mb/s", "1,536 kb/s", "12,345 kb/s", "-2 kb/s", "High@L4.1", "Main@L4",
-                 "@L-.9", "HDR", "HLG", "Dolby Vision", " Hz", "-bit", "Mono", "Stereo", "5.1", "7.1", "5.1(side)",
+                 "Main 10@L5.1", "Main@L3.1", "Main@L6.2", "Baseline@L9", "Main@L2.0", "HDR", "HLG", "Dolby Vision", " Hz", "-bit", "Mono", "Stereo", "5.1", "7.1", "5.1(side)",
                  "(Signed Little Endian)", "(Floating Point Big Endian)", "(Unsigned)", " 'Commentary'", "N/A"):
         assert any(part in d for d in descriptions) or any(
             part == t["codec_id"] for c in TRACK_LIST for t in c["expected"]["tracks"]), part

@@ -97,6 +97,7 @@ const ExtractedTrack *track_with_id(const std::vector<ExtractedTrack> &tracks, i
 std::string extraction_failed_report(const std::string &mkv, const std::string &temp_dir, const std::string &role,
                                      const std::vector<Spec> &specs, const std::vector<ExtractedTrack> &tracks) {
     std::vector<std::string> failed, successful;
+    std::vector<int64_t> failed_ids;
     for (const Spec &spec : specs) {
         const ExtractedTrack *track = track_with_id(tracks, spec.id);
         if (!track) continue;
@@ -109,6 +110,7 @@ std::string extraction_failed_report(const std::string &mkv, const std::string &
         } else {
             failed.push_back(std::format("  ✗ {} (ID {}, {}, {}, {}) - {}", name, spec.id, kind, track->lang,
                                          track->codec_id, size ? "empty (0 bytes)" : "not created"));
+            failed_ids.push_back(spec.id);
         }
     }
 
@@ -149,14 +151,9 @@ std::string extraction_failed_report(const std::string &mkv, const std::string &
     msg += std::format("  1. Verify source integrity: mkvmerge -i \"{}\"\n\n", mkv);
     msg += "  2. Try extracting failed track(s) manually:\n";
     for (size_t i = 0; i < failed.size() && i < 3; i++) {
-        // The Python app reads the id back out of its own line: the text
-        // after the first "ID " up to the next "ID " or the first comma. A
-        // track name that itself holds "ID " changes what that finds; kept.
-        std::string id = failed[i];
-        const size_t first = id.find("ID ");
-        id = id.substr(first + 3);
-        if (const size_t next = id.find("ID "); next != std::string::npos) id.resize(next);
-        if (const size_t comma = id.find(','); comma != std::string::npos) id.resize(comma);
+        // (the track's own id. The Python app read it back out of the line above, where a track name that
+        // holds "ID " gave another number: fixed here, the plan.)
+        const int64_t id = failed_ids[i];
         msg += std::format("     mkvextract \"{}\" tracks {}:test_track_{}.bin\n", mkv, id, id);
     }
     msg += std::format("\n  3. Check disk space in: {}\n\n", temp_dir);

@@ -25,7 +25,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(ROOT / "tests"))
 
+sys.path.insert(0, str(ROOT / "tests" / "reference"))
+
 import fake_tools  # noqa: E402
+import fixed_here  # noqa: E402
+
+fixed_here.apply()  # (the rules fixed in the native app, before what is run is taken from the module)
 
 from vsg_core.extraction.tracks import get_track_info_for_dialog  # noqa: E402
 from vsg_core.io.runner import CommandRunner  # noqa: E402
@@ -85,6 +90,14 @@ def cases_by_hand() -> list[tuple]:
         dict(profile="High"), dict(profile="High", level=41), dict(profile="Main", level=4),
         dict(profile="Main 10", level=150), dict(profile="High", level=-99), dict(profile="", level=30),
         dict(level=41), dict(profile="Main", level=0),
+        # a level as each codec counts it
+        dict(codec_name="hevc", profile="Main 10", level=153), dict(codec_name="hevc", profile="Main", level=150),
+        dict(codec_name="hevc", profile="Main", level=93), dict(codec_name="hevc", profile="Main", level=186),
+        dict(codec_name="hevc", profile="Main", level=-99), dict(codec_name="av1", profile="Main", level=13),
+        dict(codec_name="av1", profile="Main", level=0), dict(codec_name="vp9", profile="Profile 0", level=41),
+        dict(codec_name="h264", profile="Baseline", level=9), dict(codec_name="h264", profile="High", level=52),
+        dict(codec_name="mpeg2video", profile="Main", level=8), dict(codec_name="vc1", profile="Advanced", level=3),
+        dict(codec_name="h264", profile="High", level=-99), dict(codec_name="h264", profile="High 4:1", level=41),
         dict(color_transfer="smpte2084"), dict(color_transfer="arib-std-b67"), dict(color_transfer="bt709"),
         dict(side_data_list=[{"side_data_type": "DOVI configuration record"}]),
         dict(side_data_list=[{"side_data_type": "Mastering display metadata"}, {"other": 1}]),
@@ -136,6 +149,12 @@ def cases_by_hand() -> list[tuple]:
         ("ffprobe fails", *film, {"VSG_FAKE_FFPROBE_EXIT": "1"}, True),
         ("ffprobe prints nothing", film[0], "", {}, True),
         ("ffprobe prints something that is not JSON", film[0], "ffprobe: unreadable\n", {}, True),
+        # a complaint in the same text as the answer: the answer is read all the same
+        ("ffprobe complains before its answer", film[0], "[mjpeg @ 0x55d0c0] No JPEG data found in image\n" + json.dumps(film[1], indent=4), {}, True),
+        ("ffprobe complains after its answer", film[0], json.dumps(film[1], indent=4) + "\n[matroska @ 0x1] Read error\n", {}, True),
+        ("ffprobe complains before and after", film[0], "a complaint\nanother {one}\n" + json.dumps(film[1], indent=4) + "\nand a last one\n", {}, True),
+        ("a complaint with a brace and no answer", film[0], "ffprobe: bad {\nvalue }\n", {}, True),
+        ("a complaint and an answer that is cut off", film[0], "a complaint\n" + json.dumps(film[1], indent=4)[:-40], {}, True),
         ("ffprobe has no streams key", film[0], {"format": {}}, {}, True),
         ("mkvmerge fails", *film, {"VSG_FAKE_MKVMERGE_EXIT": "2"}, True),
         ("mkvmerge prints something that is not JSON", "mkvmerge: no\n", film[1], {}, True),

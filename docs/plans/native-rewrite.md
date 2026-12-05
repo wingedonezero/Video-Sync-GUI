@@ -22,6 +22,10 @@ windows) have not been gone over one by one.**
 
 | Item | What | His word |
 |---|---|---|
+| 1 | A warning from mkvmerge fails the job | Stands (ruled earlier) |
+| 3 | A kept video original would be left out | Leave: cannot happen |
+| 4 | A "Progress:" line without a number is not shown | Leave: the tools print none |
+| 5, 6, 7 | The failure report's track id; ffprobe's complaint costs the details; HEVC levels | **Fixed** ("Fixed here") |
 | 2 | A failed attachment extraction is not noticed | Leave: the job stops on a missing input file before mkvmerge, and the audit counts the attachments |
 | 12 | The global shift's unrounded value | Leave: only in positive-only mode, which he does not use. His view: Source 1's video stays at 0 and the rest moves to it; positive-only mode and the global shift may be removed one day |
 | 15 | GCC-SCOT and Whitened are GCC-PHAT | Parked: they were meant to differ; as the Python code stands they are the same division |
@@ -726,112 +730,9 @@ answer):
    The maintainer, once it was explained (2026-12-03): "those specific
    two you can leave greyed out for now, I don't really use them". Set
    aside; their rows of the settings window stay greyed.
-5. **The audit trail file** (`pipeline_audit_trail.json`): every timing
-   value at every step, written into the work folder and removed with it
-   at the end of every job; nothing reads it. The maintainer: it was
-   added to see that the delays do not change between steps. Open, for
-   J9: left out, or written into the job's own folder beside the log,
-   where it can be read. Until then the values it holds are what the
-   steps hand to each other, and the final audit holds the output's real
-   delays against them.
-6. **The zips.** "Archive logs" is ticked in his installed app (a
-   batch's logs zipped into one file, the single logs removed): it is in
-   use, so it is ported with J9. The debug folders' zips: set aside.
-   **The log archive is done with J9's first part** (`log.archive_logs`).
-7. **Stop inside a job**: "stopping should happen at the end of its
-   current step I guess so it doesn't keep going"; the button is for a
-   queue that was set up wrong. So: a job is stopped between two steps
-   at the latest, and earlier where a step already can be (a tool that
-   is running is ended, as in the analysis); no half-written output is
-   left, and the work folder is removed.
-
-**Open, put to the maintainer with J9's first part (2026-12-04):**
-
-a. **The audit trail file** (point 5 above): left out, or written into
-   the job's folder beside its log. **The maintainer, 2026-12-04: left
-   out.** What was proposed: left out. Every
-   value it would hold is in the job's log already (each step says the
-   delays it works with), nothing reads the file, and the final audit
-   now holds the output's real delays against the ones the job worked
-   out, which is what the file was added to see.
-b. **The settings rows still greyed** (41 of the Python window's 141).
-   25 are stepping correction's and come with it; the two Post-Merge
-   switches are set aside (point 4). The other 14:
-   - *have no meaning here* (what they switch is always so in this
-     app): `correlation_run_in_subprocess` and
-     `video_verified_run_in_subprocess` (GPU work always runs in the
-     worker program), `ocr_engine_vobsub` and `ocr_engine_pgs` (one OCR
-     engine is ported). Proposed: their rows are taken out of the
-     window.
-   - *a native setting does the same under another name*: `ffmpeg_dir`
-     (here `tools.ffmpeg` and `tools.ffprobe`, one path each),
-     `videodiff_path` (the VideoDiff comparison is built in:
-     `analysis.videodiff_*`), `logs_folder` (the app's folders are
-     fixed: `vsg folders`). Proposed: rows taken out, or pointed at the
-     native setting.
-   - *not ported, to be decided*: `ocr_enabled` (the row's own "Perform
-     OCR" tick decides), `ocr_language` (the track's own language is
-     used), `ocr_output_format` (always ASS), `ocr_custom_wordlist_path`
-     (the OCR folder's own lists), `log_audio_drift`,
-     `video_verified_ssim_input_size` (the SSIM backend is not ported),
-     `video_verified_visual_verify` (not ported).
-c. **Where the archive switch lives**: in the settings window's Logging
-   tab here; the Python app has it as a checkbox on the main window. It
-   can have one there too.
-
-**Found by the first pass, to be looked at again in their parts** (each
-is ported as it is and recorded, or put to the maintainer, when its part
-reads the code in full):
-
-- Frame sync exclusions never reach a job: the plan item has the
-  fields, the extraction step does not copy them from the layout.
-- An OCR that fails leaves the image track to mkvmerge's `--sync`
-  without the move in the app.
-- The image track kept beside an OCR'd one ("Original") is added after
-  the loop and is never moved in the app.
-- `subtitle_data_track_<id>.json` in the work folder is named by the
-  track's id alone: two sources' tracks with one id write the same file.
-- A signs track's copy is named with a Python object's address; a
-  subtitle file from outside is copied in under its own name (two of
-  one name from two folders would meet).
-- The aspect ratio is looked up by ffprobe's stream number where the
-  layout has mkvmerge's track id.
-- With a global shift the last chapter's end is set to the file's
-  length without the shift.
-- "Strip tags" only works inside "normalize timestamps".
-- The stepping-corrected track is given the codec name "FLAC" where
-  every other FLAC row has "A_FLAC".
-- Dead: the frame-locked auditor (it reads values nothing writes),
-  `validator_issues` of the report, `merge_chapter_languages`,
-  `ctx.out_file`, the `scene_cache` argument, `correction_source`.
-- Settings these steps read that have no row natively yet: the five
-  chapter settings, the end trim, the two after-merge switches, the
-  passthrough verify, the two "show the options" switches, the subtitle
-  sync mode with its rounding, clamp and raw-values switches, the
-  bitmap and frame audit switches, the OCR switches, the logs folder,
-  and the stepping and drift settings (with stepping correction).
-
-### Stepping correction: what there is to build (2026-12-04)
-
-The maintainer picked it as the next piece on 2026-12-04, after the
-dictionary editor, the model downloader and the whole test run. This is
-the read of the Python code and the parts it falls into; nothing of it
-is built yet.
-
-**What it is.** A source whose delay against Source 1 is not one number
-but changes at a few places (a few frames more or fewer between two
-parts of an episode) is "stepped". The analysis already finds that
-(`src/analysis/diagnosis`) and says so; today such a source gets one
-delay and a warning. The correction cuts the source's audio into its
-pieces and puts each at its own delay: a little silence put in, or a
-little taken out, at each place the delay changes, chosen so that the
-cut falls where nobody hears it.
-
-**The Python code** (`correction/stepping/`, 4,944 lines in 16 files;
-with it the audio step's "corrected" route, the subtitle operation, and
-the final audit's stepping check of 666 lines), in the order a job runs
-it:
-
+5. (Fixed: "Fixed here", the failure report's track id.)
+6. (Fixed: "Fixed here", the track list reads ffprobe's answer beside a complaint.)
+7. (Fixed: "Fixed here", a video's level as its codec counts it.)
 1. the analysis' dense results and its groups of delays are kept for
    the correction (`data_io.py`);
 2. where one group ends and the next begins is a **transition zone**
@@ -2830,6 +2731,26 @@ a mistake or a doubtful choice. None is changed without a decision.
     own container delay. Ported as they are.
 
 ### Fixed here: the Python app is wrong
+
+**Three small things of the track list and the extraction** (the
+maintainer's ruling, 2026-12-05; were items 5, 6 and 7). (a) A failed
+extraction's report suggests an `mkvextract` command for each failed
+track; the Python app took the track's id back out of the report's own
+line, where a track named "Signs ID 9, Songs" gave 9 for track 2. Here
+it is the track's id. (b) A tool's complaints come in the same text as
+its answer; one complaint from ffprobe (seen on a real file: an
+attached picture that is no valid JPEG) made the answer unreadable and
+every track of the file was listed without resolution, frame rate, bit
+rate or profile. Here the track list reads the answer out of the text
+(from the first line that begins with "{" to the last "}"). The other
+readers of ffprobe's JSON are as they were (`docs/later.md`). (c) A
+video's level was shown by the number's first two digits whatever the
+codec: right for H.264 (41 is 4.1), wrong for HEVC (153 is 5.1 and was
+shown "L1.5"), and "L-.9" for a level ffprobe does not know. Here HEVC
+is counted in thirtieths, AV1 by its place in its list, the others in
+tenths, and an unknown level is not shown. The references
+(`track_list.json`, `extract.json`) are the Python app with these put
+right in place (`fixed_here.py`).
 
 **The job's font replacement gives each named style its font** (the
 maintainer's ruling, 2026-12-05: "that seems like a bug"; was item 172
