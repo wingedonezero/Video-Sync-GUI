@@ -34,6 +34,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fixed_here  # noqa: E402
 import gen_job  # noqa: E402  (the environment, the set-up's driver, the made files)
 import job_media  # noqa: E402
 import torch  # noqa: E402
@@ -182,6 +183,7 @@ def run_case(driver, ocr, held: dict, number: int, case: tuple, row_edits: dict 
 
 
 def main() -> None:
+    fixed_here.apply()  # (the rules fixed in the native app: tests/reference/fixed_here.py)
     driver = gen_job.Driver()
     ocr = gen_job.OcrStandIn()
     held: dict = {}

@@ -47,6 +47,7 @@ import torch  # noqa: E402
 
 torch.cuda.set_per_process_memory_fraction(0.75, 0)  # this machine: 12 GiB of 16
 
+import fixed_here  # noqa: E402
 import gen_layouts  # noqa: E402  (the driver of the Python set-up window)
 import job_media  # noqa: E402
 import vsg_core.orchestrator.pipeline as orchestrator  # noqa: E402
@@ -422,6 +423,7 @@ def run_case(driver: Driver, ocr, case: tuple, stop_before: str, real: dict) -> 
 
 
 def main() -> None:
+    fixed_here.apply()  # (the rules fixed in the native app: tests/reference/fixed_here.py)
     driver = Driver()
     ocr = OcrStandIn()
     real = {step: getattr(orchestrator, step) for step in {STOP_BEFORE, *STOP_EARLY.values()}}

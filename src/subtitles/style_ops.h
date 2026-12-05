@@ -108,6 +108,14 @@ OperationResult apply_style_patch(Data &data, const std::vector<StylePatch> &pat
 OperationResult apply_font_replacement(Data &data, const std::vector<std::pair<std::string, std::string>> &replacements,
                                        std::vector<std::string> &log);
 
+// A font given to styles by their names: style name, new font name (the style editor's font replacements, as a
+// job keeps them on a row). A style that has the font already, and a style the list does not name, is left.
+// (The Python job hands the same record to the operation above, which looks a style's font name up in it and
+// so finds nothing: fixed here, the plan.)
+OperationResult apply_font_replacement_by_style(Data &data,
+                                                const std::vector<std::pair<std::string, std::string>> &by_style,
+                                                std::vector<std::string> &log);
+
 // Every style's font size times a factor between 0.1 and 10.
 OperationResult apply_size_multiplier(Data &data, double multiplier, std::vector<std::string> &log);
 

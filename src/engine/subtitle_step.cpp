@@ -417,16 +417,16 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
 
     // ---- 5: the style operations ----
     if (set(item.font_replacements)) {
-        // (the Python job hands this operation the row's record as it is: style names where the operation looks
-        // for font names. So it changes a style only when its font is named as a style is, and the font names
-        // of the editor's Fonts tab reach the output through the style changes below. Kept as it is.)
+        // The row's record names, for each style, the font it is to have. (The Python job hands the record to an
+        // operation that looks a style's font name up in it and so changes nothing; the names reached the output
+        // only through the style changes below. Fixed here: each named style is given its font.)
         const auto fonts = subtitles::font_replacements_of(item.font_replacements);
         if (!fonts) return failed(fonts.error().text);
         say("[SubtitleData] Applying font replacements...");
-        std::vector<std::pair<std::string, std::string>> by_name;
-        for (const subtitles::FontReplacement &one : *fonts) by_name.emplace_back(one.style, one.new_font_name);
+        std::vector<std::pair<std::string, std::string>> by_style;
+        for (const subtitles::FontReplacement &one : *fonts) by_style.emplace_back(one.style, one.new_font_name);
         std::vector<std::string> lines;
-        const subtitles::OperationResult done = subtitles::apply_font_replacement(data, by_name, lines);
+        const subtitles::OperationResult done = subtitles::apply_font_replacement_by_style(data, by_style, lines);
         say_all(lines);
         if (done.success) say("[SubtitleData] Font replacement: " + done.summary);
     }
@@ -1036,6 +1036,24 @@ Engine::StepEnd Engine::subtitle_step(JobRun &run) {
             say(std::format("[Subtitles] Track {}: Bitmap format {} - using mkvmerge --sync for delay", item.track.id,
                             kind));
         }
+    }
+    // An image track kept beside its OCR'd text is a track of the output like any other: it is moved as an image
+    // row of its own would be (in the app, on Source 1's frames, by the delay its source's subtitles get), or
+    // left to mkvmerge where such a row would be. (The Python job adds it after the rows were gone through,
+    // so mkvmerge always moved it. Fixed here, the maintainer, 2026-12-05.)
+    for (mux::PlanItem &original : kept) {
+        if (!original.extracted_path) continue;
+        const std::string kind = py::lower_ascii(fs::path(*original.extracted_path).extension().string());
+        if (kind != ".sup" && kind != ".sub") continue;
+        mux::PlanItem as_row = original; // (the row without what was ticked for the text)
+        as_row.perform_ocr = as_row.convert_to_ass = as_row.rescale = false;
+        as_row.size_multiplier = 1.0;
+        as_row.style_patch.clear();
+        as_row.font_replacements.clear();
+        as_row.script_edits.clear();
+        if (subtitle_row_passed_on(run, as_row)) continue;
+        image_track(run, original, kind == ".sup");
+        if (cancel_.load()) return StepEnd{Status::Cancelled, false, Msg::JobStopped, {}};
     }
     run.items.insert(run.items.end(), std::make_move_iterator(kept.begin()), std::make_move_iterator(kept.end()));
 

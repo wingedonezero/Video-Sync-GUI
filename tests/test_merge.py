@@ -177,7 +177,9 @@ def test_the_reference_is_whole():
     # the debug folder: only the two jobs with debug settings on have one; a report of each kind is in it
     kept = sorted(name.split("/")[0] + "/" + name.split("_")[-1] for c in CASES for name in c["debug"] if not name.startswith("ocr_debug/"))
     assert [bool(c["debug"]) for c in CASES].count(True) == 2
-    assert kept == ["bitmap_timing/timing.txt"] * 3 + ["frame_audit/audit.txt"] * 2 + ["sliding_verify/sliding.txt"]
+    # (four moved image tracks: three rows of their own, and the original kept beside a track read by OCR, which is
+    # moved like a row of its own)
+    assert kept == ["bitmap_timing/timing.txt"] * 4 + ["frame_audit/audit.txt"] * 2 + ["sliding_verify/sliding.txt"]
     assert sum(name.startswith("ocr_debug/") for c in CASES for name in c["debug"]) == 42
     assert any("# ev   role   source_ms" in text for c in CASES for text in c["debug"].values())
     failed, = [c for c in CASES if c["result"]["status"] == "Failed"]

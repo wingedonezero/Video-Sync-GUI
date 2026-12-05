@@ -770,6 +770,44 @@ OperationResult apply_font_replacement(Data &data, const std::vector<std::pair<s
     return result;
 }
 
+OperationResult apply_font_replacement_by_style(Data &data,
+                                                const std::vector<std::pair<std::string, std::string>> &by_style,
+                                                std::vector<std::string> &log) {
+    OperationResult result;
+    result.success = true;
+    result.operation = "font_replacement";
+    if (by_style.empty()) {
+        result.summary = "No replacements provided";
+        return result;
+    }
+    ValueList changes;
+    int64_t styles_affected = 0;
+    for (Style &style : data.styles) {
+        // (a style named twice: the later one counts, as in a dictionary)
+        const auto found =
+            std::find_if(by_style.rbegin(), by_style.rend(), [&](const auto &r) { return r.first == style.name; });
+        if (found == by_style.rend() || found->second.empty() || found->second == style.fontname) continue;
+        changes.emplace_back(std::format("{}: {} -> {}", style.name, style.fontname, found->second));
+        style.fontname = found->second;
+        styles_affected++;
+    }
+    Fields given;
+    for (const auto &[name, font] : by_style) {
+        const auto seen = std::find_if(given.begin(), given.end(), [&](const auto &g) { return g.first == name; });
+        if (seen == given.end())
+            given.emplace_back(name, font);
+        else
+            seen->second = font;
+    }
+    result.styles_affected = styles_affected;
+    result.summary = std::format("Replaced fonts in {} style(s)", styles_affected);
+    data.operations.push_back(
+        {"font_replacement", now_text(), {{"replacements", std::move(given)}}, 0, styles_affected, result.summary});
+    log.push_back(std::format("[FontReplacement] Replaced {} font(s)", styles_affected));
+    result.details = {{"changes", std::move(changes)}};
+    return result;
+}
+
 OperationResult apply_size_multiplier(Data &data, double multiplier, std::vector<std::string> &log) {
     OperationResult result;
     result.success = true;

@@ -15,6 +15,31 @@ Started 2026-11-13.
 
 ### Where it stands now (2026-12-05), in one list
 
+**The kept-as-is items gone over with the maintainer (2026-12-05, in
+rounds of five; the rest to follow):**
+
+| Item | What | His word |
+|---|---|---|
+| 2 | A failed attachment extraction is not noticed | Leave: the job stops on a missing input file before mkvmerge, and the audit counts the attachments |
+| 12 | The global shift's unrounded value | Leave: only in positive-only mode, which he does not use. His view: Source 1's video stays at 0 and the rest moves to it; positive-only mode and the global shift may be removed one day |
+| 15 | GCC-SCOT and Whitened are GCC-PHAT | Parked: they were meant to differ; as the Python code stands they are the same division |
+| 16 | Spectrogram Correlation's delay of 0 | Leave: a method for multi-analysis only; he uses GCC-PHAT or SCC |
+| 19 | VideoDiff's frame rate fallback | Parked with VideoDiff's rework (to be made more like video-verified sync, not now) |
+| 20 | Separation: 48 kHz as 44.1 kHz | Parked, to be tested on real files; no problem seen so far |
+| 21 | One bad window undoes the separation | Leave: needs five minutes of true silence or a missing stem |
+| 22, 23 | A stem's level steps at a window's edge; 16 bits | Leave: the library's rules; nothing for a delay |
+| 33 | An SRT's times rounded down | Nothing to do: a job always names the rounding, SRT goes the way ASS goes |
+| 38 | "Reverse PAL" looks the wrong way | Leave: a log label, never met |
+| 47 | A video without a matrix read as BT.601 | Leave |
+| 53 | A LOW match is used like any other | Leave: fine for progressive pairs, and the audit names it |
+| 57 | 23.976 against 24 let through | By design: added by him for releases that run a hair slow with every frame matching |
+| 164 | A track's own start counts only for Source 1 | Leave: disc tracks carry no delays of their own; the audit reports it |
+| 167 | Floating-point PCM ends the job | Leave: never met |
+| 172 | The job's font replacement changes nothing | **Fixed** ("Fixed here") |
+| 178 | The image track kept beside its OCR'd text is moved by mkvmerge | **Fixed** ("Fixed here") |
+| 179 | An image row is passed through in plain time-based sync | Leave: he uses video-verified sync for everything |
+| 182 | The audit calls some untouched tracks transcoded | Leave until one is met; then that codec is checked and added |
+
 **Built, and the same as the Python app on committed reference data**
 (the Done table has each part; "Ported and matched" the counts):
 
@@ -2444,18 +2469,8 @@ a mistake or a doubtful choice. None is changed without a decision.
     waits for a real case, which the audit will now show.
 171. **The result of a failed job holds no delays**, though they were
     measured. Here they stay in the result.
-172. **The job's "font replacement" operation changes nothing.** A
-    row's font replacements are kept by style name (`{"Default":
-    {"original_font": ..., "new_font_name": ..., "font_file_path":
-    ...}}`), and the job hands that record as it is to an operation
-    that looks a style's *font name* up in it. So it says "Replaced
-    fonts in 0 style(s)" unless a style's font happens to be named as
-    a style is. The new font name reaches the output all the same: the
-    editor's Fonts tab also writes it into the style changes, which
-    are applied next; and the font file is attached by the attachments
-    step. Ported as it is (the operation is handed style name and new
-    font name; what it records of itself differs from the Python dump
-    in that the Python one holds the whole record).
+172. (Fixed: "Fixed here", the job's font replacement.)
+
 173. **`time_based_bypass_subtitle_data`** (a setting no window shows,
     on by default) would make the Python job read and write every text
     row. The native job goes by its default: a row that asks for
@@ -2484,12 +2499,8 @@ a mistake or a doubtful choice. None is changed without a decision.
     file or directory: ..."): the image track is then kept as it is,
     without text. Seen when the logs folder was not there. Here the
     logs folder is the app's own and is made when it is missing.
-178. **The image track kept beside its OCR'd text is never moved in
-    the app**: it is added after every row has been gone through, so
-    mkvmerge moves it by its source's delay (the pictures' in
-    video-verified mode), rounded to the millisecond, where an image
-    row of its own would have been moved with Source 1's frame grid.
-    Ported as it is.
+178. (Fixed: "Fixed here", the image track kept beside its OCR'd text.)
+
 179. **An image row is moved in the app only when a text row would be
     read**: with the default settings (time-based, the delay left to
     mkvmerge) a PGS or VobSub row is passed on untouched, like a text
@@ -2811,6 +2822,31 @@ a mistake or a doubtful choice. None is changed without a decision.
     own container delay. Ported as they are.
 
 ### Fixed here: the Python app is wrong
+
+**The job's font replacement gives each named style its font** (the
+maintainer's ruling, 2026-12-05: "that seems like a bug"; was item 172
+of the kept list). A row's font replacements are kept by style name;
+the Python job hands that record to an operation that looks a style's
+*font name* up in it, so it changed nothing ("Replaced fonts in 0
+style(s)") and the new names reached the output only because the style
+editor also writes them into the style changes. Here the step gives
+each named style its new font (`subtitles::apply_font_replacement_by_style`),
+and no longer depends on the other record.
+
+**The image track kept beside its OCR'd text is moved like any image
+row** (the same day: "it is a real track ... it should be doing the
+same as a normal track does and use the video verified result and its
+fall back"; was item 178). The Python job adds the kept original after
+the subtitle rows have been gone through, so mkvmerge always moved it,
+by its source's delay rounded to the millisecond. Here it goes the way
+an image row of its own goes: moved in the app on Source 1's frames by
+the delay its source's subtitles get (the pictures' in video-verified
+sync, the audio's where that falls back), or left to mkvmerge in plain
+time-based sync, where such a row is left to it too (item 179).
+
+For both, the references are the Python app run with the rule put right
+in place (`tests/reference/fixed_here.py`, which `gen_job.py` and
+`gen_merge.py` now apply as well).
 
 **The zero-crossing snap of a stepping cut** (the maintainer's ruling,
 2026-12-05). A place to cut is moved to the nearest zero crossing, so
