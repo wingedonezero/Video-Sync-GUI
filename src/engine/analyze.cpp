@@ -397,7 +397,7 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     for (const StepOutcome::SteppingPlan &plan : step.stepping_plans)
         done.stepping_noted.push_back(
             {plan.source, plan.track_id, plan.subs_only, plan.valid_clusters, py::path_name(plan.data_path)});
-    done.stepping_sources = std::move(step.stepping_sources);
+    done.stepping_sources = step.stepping_sources; // (kept: the final audit counts them)
     done.stepping_detected_disabled = std::move(step.stepping_detected_disabled);
     done.stepping_detected_separated = std::move(step.stepping_detected_separated);
     done.sync_stability = std::move(step.stability);
@@ -559,6 +559,9 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     if (!audited.read) done.notes.push_back("the output was not checked: its track list could not be read back");
     for (const audit::Issue &issue : audited.issues)
         done.notes.push_back(std::format("final audit, {}: {}", issue.auditor, issue.message));
+    // (what the audit's stepping check found is the correction's note as well, as in the Python job's result)
+    for (const audit::SteppingNote &note : audited.stepping_notes)
+        done.notes.push_back(std::format("stepping correction, {} ({}): {}", note.source, note.severity, note.message));
     if (!audited.not_built.empty()) {
         // (the checks that are not built yet: said, never passed over in silence)
         std::string names;

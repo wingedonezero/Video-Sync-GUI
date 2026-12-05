@@ -311,8 +311,7 @@ const std::vector<Entry> &table() {
         {{"Audio Channel Layouts", true, true}, "AudioChannels", check_audio_channels},
         {{"Audio Quality Parameters", true, true}, "AudioQuality", check_audio_quality},
         {{"Drift Corrections", true, false}, "DriftCorrection", check_drift},
-        // (says nothing of a job without a stepped source; the rest comes with stepping correction)
-        {{"Stepping Correction Quality", true, false}, "SteppingCorrection", nullptr},
+        {{"Stepping Correction Quality", true, false}, "SteppingCorrection", check_stepping_correction},
         {{"Stepping Detected in Source-Separated Sources", true, false}, "SteppingSeparated", check_stepping_separated},
         {{"Global Shift", true, false}, "GlobalShift", check_global_shift},
         {{"Audio Sync Delays", true, false}, "AudioSync", check_audio_sync},
@@ -428,10 +427,13 @@ Outcome final_audit(Job job, const std::string &output, const Tools &tools, cons
             if (!nothing_to_say) outcome.not_built.push_back(entry.info.label);
             continue;
         }
-        Check check{job, output, *listed, streams, metadata, log, entry.name, {}};
+        Check check{job, output, *listed, streams, metadata, log, entry.name, {}, {}};
         entry.run(check);
         outcome.issues.insert(outcome.issues.end(), std::make_move_iterator(check.issues.begin()),
                               std::make_move_iterator(check.issues.end()));
+        outcome.stepping_notes.insert(outcome.stepping_notes.end(),
+                                      std::make_move_iterator(check.stepping_notes.begin()),
+                                      std::make_move_iterator(check.stepping_notes.end()));
     }
 
     say("\n========================================");
@@ -447,15 +449,17 @@ Outcome final_audit(Job job, const std::string &output, const Tools &tools, cons
 
 std::vector<Issue> run_check(const std::string &label, const Job &job, const std::string &output,
                              const std::string &output_mkvmerge, const std::optional<std::string> &output_ffprobe,
-                             const Tools &tools, const Log &log) {
+                             const Tools &tools, const Log &log, std::vector<SteppingNote> *stepping_notes) {
     const auto entry = std::ranges::find(table(), label, [](const Entry &one) { return one.info.label; });
     if (entry == table().end() || !entry->run) return {};
     const json listed = json::parse(output_mkvmerge, nullptr, false);
     std::optional<json> probed;
     if (output_ffprobe) probed = json::parse(*output_ffprobe, nullptr, false);
     Metadata metadata(tools, log);
-    Check check{job, output, listed, probed && truthy(&*probed) ? &*probed : nullptr, metadata, log, entry->name, {}};
+    Check check{job,         output, listed, probed && truthy(&*probed) ? &*probed : nullptr, metadata, log,
+                entry->name, {},     {}};
     entry->run(check);
+    if (stepping_notes) *stepping_notes = std::move(check.stepping_notes);
     return std::move(check.issues);
 }
 

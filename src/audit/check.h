@@ -82,6 +82,7 @@ struct Check {
     const Log &log_to;
     std::string name; // the check's short name, on its issues
     std::vector<Issue> issues;
+    std::vector<SteppingNote> stepping_notes; // (the stepping check's)
 
     void log(std::string text) const { log_to({Line::Kind::Plain, false, std::move(text)}); }
     // A "[WARNING] ..." line that is no issue.
@@ -111,6 +112,7 @@ const json *output_audio_stream(const Check &check, const mux::PlanItem &item);
 // ---- the checks (one function each; track_checks.cpp, video_checks.cpp,
 // audio_checks.cpp, subtitle_checks.cpp) ----
 void check_track_flags(Check &c);
+void check_stepping_correction(Check &c);
 void check_video_metadata(Check &c);
 void check_dolby_vision(Check &c);
 void check_object_audio(Check &c);

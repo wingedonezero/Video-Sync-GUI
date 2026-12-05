@@ -190,6 +190,53 @@ audit::Job job_of(const json &j, const std::string &files) {
     for (const json &flag : j["stepping_flags"]) job.stepping_flags.push_back({flag[0], flag[1]});
     job.stepping_detected_separated = j["stepping_detected_separated"];
     job.stepping_corrections = j["stepping_corrections"];
+    job.stepping_source_count = j["stepping_source_count"];
+    for (const json &entry : j["stepping_audit"]) {
+        std::vector<audit::SteppingBoundary> places;
+        for (const json &d : entry[1]) {
+            audit::SteppingBoundary b;
+            b.target_time_s = d["target_time_s"];
+            b.delay_change_ms = d["delay_change_ms"];
+            b.no_silence_found = d["no_silence_found"];
+            b.zone_start = d["zone_start"];
+            b.zone_end = d["zone_end"];
+            b.avg_db = d["avg_db"];
+            b.score = d["score"];
+            b.overlaps_speech = d["overlaps_speech"];
+            b.near_transient = d["near_transient"];
+            b.video_snap_skipped = d["video_snap_skipped"];
+            b.output_seam_t_before_s = d["output_seam_t_before_s"];
+            b.output_seam_t_after_s = d["output_seam_t_after_s"];
+            if (const json &mt = d["multitrack_residual"]; !mt.is_null())
+                b.residual =
+                    audit::SteppingBoundary::Residual{mt["loudest_track"],        mt["loudest_db"],
+                                                      mt["best_alternative_t_s"], mt["best_alternative_worst_db"],
+                                                      mt["shift_ms_would_be"],    mt["improvement_db_would_be"]};
+            if (const json &fr = d["frame_refinement"]; !fr.is_null()) {
+                audit::SteppingBoundary::FrameRefinement r;
+                const auto whole = [&fr](const char *key) -> std::optional<int64_t> {
+                    return fr[key].is_null() ? std::nullopt : std::optional(fr[key].get<int64_t>());
+                };
+                const auto number = [&fr](const char *key) -> std::optional<double> {
+                    return fr[key].is_null() ? std::nullopt : std::optional(fr[key].get<double>());
+                };
+                r.mode = fr["mode"];
+                r.reason = fr["reason"];
+                r.before_score = fr["before_score"];
+                r.after_score = fr["after_score"];
+                r.audio_expected_jump_frames = whole("audio_expected_jump_frames");
+                r.measured_jump_frames = whole("measured_jump_frames");
+                r.first_after_frame = whole("first_after_frame");
+                r.audio_src2_time_s = fr["audio_src2_time_s"];
+                r.video_src2_time_s = number("video_src2_time_s");
+                r.frame_drift_ms = fr["frame_drift_ms"];
+                r.target_fps = number("target_fps");
+                b.frame_refinement = std::move(r);
+            }
+            places.push_back(std::move(b));
+        }
+        job.stepping_audit.emplace_back(entry[0].get<std::string>(), std::move(places));
+    }
     for (const json &n : j["frame_grid_notes"])
         job.frame_grid_notes.push_back({n["warning"], n["message"], n["label"]});
     for (const json &entry : j["frame_audits"]) {
@@ -269,6 +316,8 @@ std::string tool_key(const std::string &tool, const std::vector<std::string> &ar
         return {};
     };
     if (tool == "mkvextract") return "mkvextract|" + args[0] + "|" + args[1];
+    // (a seam of the output read back: asked once for every seam and track)
+    if (tool == "ffmpeg" && after("-f") == "f32le") return "ffmpeg|seam|" + after("-ss") + "|" + after("-map");
     if (tool == "ffmpeg") {
         const std::string input = after("-i");
         return "ffmpeg|" + input.substr(0, input.find(':'));
@@ -368,20 +417,25 @@ int run_final_audit_cases(const char *path, const char *work) {
         const std::string output = c["output"];
         std::vector<audit::Issue> issues;
         json not_built = json::array();
+        std::vector<audit::SteppingNote> notes;
         if (c["check"] == "all") {
             audit::Outcome outcome = audit::final_audit(job, output, tools, log);
             issues = std::move(outcome.issues);
             not_built = outcome.not_built;
+            notes = std::move(outcome.stepping_notes);
         } else {
             const std::optional<std::string> probed =
                 c["output_ffprobe"].is_null() ? std::nullopt : std::optional(c["output_ffprobe"].get<std::string>());
-            issues =
-                audit::run_check(c["check"], job, output, c["output_mkvmerge"].get<std::string>(), probed, tools, log);
+            issues = audit::run_check(c["check"], job, output, c["output_mkvmerge"].get<std::string>(), probed, tools,
+                                      log, &notes);
         }
         json found = json::array(), told = json::array();
         for (const audit::Issue &issue : issues) found.push_back({issue.auditor, issue.severity, shown(issue.message)});
         for (const std::string &line : lines) told.push_back(shown(line));
-        std::puts(json{{"log", told}, {"issues", found}, {"not_built", not_built}}.dump().c_str());
+        json noted = json::array();
+        for (const audit::SteppingNote &note : notes)
+            noted.push_back({note.source, note.issue_type, note.severity, shown(note.message)});
+        std::puts(json{{"log", told}, {"issues", found}, {"not_built", not_built}, {"notes", noted}}.dump().c_str());
     }
     fs::remove_all(files);
     return 0;

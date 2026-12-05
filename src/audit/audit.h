@@ -102,6 +102,43 @@ struct VideoVerified {
     std::optional<analysis::CrossCheck> cross_check;
 };
 
+// One place a stepped source was cut at, as the correction recorded it (the
+// Python job's audit_metadata entry of a boundary).
+struct SteppingBoundary {
+    double target_time_s = 0;   // the cut, on the source's own time line
+    double delay_change_ms = 0; // above 0: silence put in; below 0: audio taken out
+    bool no_silence_found = false;
+    double zone_start = 0, zone_end = 0, avg_db = 0; // the silence the cut was put in (0 without one)
+    double score = 0;                                // the silence's length in ms
+    bool overlaps_speech = false, near_transient = false, video_snap_skipped = false;
+    // another audio track of the source had sound at the very sample
+    struct Residual {
+        std::string loudest_track;
+        double loudest_db = 0, best_alternative_t_s = 0, best_alternative_worst_db = 0, shift_ms_would_be = 0,
+               improvement_db_would_be = 0;
+    };
+    std::optional<Residual> residual;
+    // the seam's two edges in the output (the cut's time with the delay before it, and with the delay after)
+    double output_seam_t_before_s = 0, output_seam_t_after_s = 0;
+    // what the two videos' pictures said of the place (none: that pass did not run)
+    struct FrameRefinement {
+        std::string mode, reason;
+        double before_score = 0, after_score = 0;
+        std::optional<int64_t> audio_expected_jump_frames, measured_jump_frames, first_after_frame;
+        double audio_src2_time_s = 0;
+        std::optional<double> video_src2_time_s;
+        double frame_drift_ms = 0;
+        std::optional<double> target_fps;
+    };
+    std::optional<FrameRefinement> frame_refinement;
+};
+
+// What the stepping check found, for the job's result besides the audit's
+// own findings (the Python job's stepping_quality_issues).
+struct SteppingNote {
+    std::string source, issue_type, severity, message;
+};
+
 // The job as the audit sees it: the fields of the Python app's Context that
 // the checks read. Lists that the Python app keeps as dictionaries are in the
 // order their entries were added.
@@ -135,6 +172,10 @@ struct Job {
     std::vector<DriftFlag> pal_drift, linear_drift;
     std::vector<SteppingFlag> stepping_flags;
     std::vector<std::string> stepping_corrections; // the sources with a verified edit list
+    // the places of every verified correction, by the flag's key; and how many sources the analysis took for
+    // stepped with the correction on
+    std::vector<std::pair<std::string, std::vector<SteppingBoundary>>> stepping_audit;
+    int64_t stepping_source_count = 0;
     std::vector<std::string> stepping_detected_separated;
     // ---- the subtitle step ----
     std::vector<subtitles::FrameGridNote> frame_grid_notes;
@@ -177,6 +218,7 @@ struct Outcome {
     std::vector<Issue> issues;
     // The checks that would have run and are not built yet, by their heading.
     std::vector<std::string> not_built;
+    std::vector<SteppingNote> stepping_notes; // what the stepping check found, for the job's result
 };
 
 // The whole audit of `output`, as FinalAuditor.run goes: the opening lines,
@@ -188,7 +230,7 @@ Outcome final_audit(Job job, const std::string &output, const Tools &tools, cons
 // gave none). The job's items are taken in the order given. For tests.
 std::vector<Issue> run_check(const std::string &label, const Job &job, const std::string &output,
                              const std::string &output_mkvmerge, const std::optional<std::string> &output_ffprobe,
-                             const Tools &tools, const Log &log);
+                             const Tools &tools, const Log &log, std::vector<SteppingNote> *stepping_notes = nullptr);
 
 } // namespace vsg::audit
 

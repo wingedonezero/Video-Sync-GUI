@@ -200,8 +200,10 @@ src/audit/   the final audit of a merged output: the output's track list,
              channels, quality, sync and length, the passthrough cuts,
              attachments, chapters, the subtitle formats, rescaled
              subtitles against Source 1's black bars, the frame match's
-             confidence, the subtitle step's records); a check that is
-             not built is named by it (the tools come in as functions);
+             confidence, the subtitle step's records, a stepping
+             correction's places and the seams it left in the output); a
+             check that is not built is named by it (the tools come in as
+             functions);
              where a job's debug outputs go (debug_output), and the
              per-event report of an image track moved in the app
 src/jobs/    which files make a job (a file: one job; a folder: a batch,

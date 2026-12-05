@@ -46,6 +46,49 @@ audit::Outcome Engine::audit_step(JobRun &run) {
         (drift.kind == "PAL" ? job.pal_drift : job.linear_drift).push_back({drift.source + "_", drift.rate});
     job.stepping_flags = run.analysis.stepping_flags;
     for (const auto &[source, edl] : run.stepping_corrections) job.stepping_corrections.push_back(source);
+    job.stepping_source_count = static_cast<int64_t>(run.analysis.stepping_sources.size());
+    // the places of every verified correction, as the stepping check reads them (run.py's audit_metadata)
+    for (const auto &[key, points] : run.stepping_places) {
+        std::vector<audit::SteppingBoundary> places;
+        for (const stepping::SplicePoint &point : points) {
+            audit::SteppingBoundary b;
+            b.target_time_s = point.src2_time_s;
+            b.delay_change_ms = point.correction_ms;
+            b.no_silence_found = !point.silence_zone;
+            if (point.silence_zone) {
+                b.zone_start = point.silence_zone->start_s;
+                b.zone_end = point.silence_zone->end_s;
+                b.avg_db = point.silence_zone->avg_db;
+            }
+            b.score = point.boundary.score;
+            b.overlaps_speech = point.boundary.overlaps_speech;
+            b.near_transient = point.boundary.near_transient;
+            if (const auto &mt = point.multitrack_residual)
+                b.residual = audit::SteppingBoundary::Residual{mt->loudest_track,        mt->loudest_db,
+                                                               mt->best_alternative_t_s, mt->best_alternative_worst_db,
+                                                               mt->shift_ms_would_be,    mt->improvement_db_would_be};
+            // the seam's edges on the output's time line
+            b.output_seam_t_before_s = point.src2_time_s + point.delay_before_ms / 1000.0;
+            b.output_seam_t_after_s = point.src2_time_s + point.delay_after_ms / 1000.0;
+            if (const auto &fr = point.frame_refinement) {
+                audit::SteppingBoundary::FrameRefinement r;
+                r.mode = fr->mode;
+                r.reason = fr->reason;
+                r.before_score = fr->before_anchor_score;
+                r.after_score = fr->after_anchor_score;
+                r.audio_expected_jump_frames = fr->audio_expected_jump_frames;
+                r.measured_jump_frames = fr->measured_jump_frames;
+                r.first_after_frame = fr->first_after_frame;
+                r.audio_src2_time_s = fr->audio_src2_time_s;
+                r.video_src2_time_s = fr->video_src2_time_s;
+                r.frame_drift_ms = fr->frame_drift_ms;
+                r.target_fps = fr->target_fps;
+                b.frame_refinement = std::move(r);
+            }
+            places.push_back(std::move(b));
+        }
+        job.stepping_audit.emplace_back(key, std::move(places));
+    }
     job.stepping_detected_separated = run.analysis.stepping_detected_separated;
     job.frame_grid_notes = run.frame_grid_notes;
     for (const std::string &key : run.frame_audit_order) job.frame_audits.emplace_back(key, run.frame_audits.at(key));

@@ -28,6 +28,7 @@ import base64
 import json
 import random
 import shutil
+import struct
 import subprocess
 import sys
 import wave
@@ -95,6 +96,8 @@ def tool_key(cmd: list[str]) -> str:
     """What a tool run is looked up by among a case's answers."""
     if cmd[0] == "mkvextract":
         return f"mkvextract|{cmd[1]}|{cmd[2]}"
+    if cmd[0] == "ffmpeg" and "f32le" in cmd:  # (a seam of the output read back: asked once for every seam and track)
+        return f"ffmpeg|seam|{cmd[cmd.index('-ss') + 1]}|{cmd[cmd.index('-map') + 1]}"
     if cmd[0] == "ffmpeg":
         return f"ffmpeg|{cmd[cmd.index('-i') + 1].split(':')[0]}"
     if cmd[0] == "ffprobe" and "-select_streams" in cmd:
@@ -153,7 +156,8 @@ def job(items, **more) -> dict:
            "rename_chapters": False, "passthrough_cut_failures": [], "passthrough_warnings": [], "correlation_track_ids": {}, "container_delays": {},
            "video_verified": [], "chapters_xml": None, "chapter_source": None,
            "subtitle_delays_ms": {}, "attachments": [], "audio_results": [], "flac_conversion_failures": [], "flac_conversion_skips": [],
-           "pal_drift": [], "linear_drift": [], "stepping_flags": [], "stepping_corrections": [], "stepping_detected_separated": [], "frame_grid_notes": [],
+           "pal_drift": [], "linear_drift": [], "stepping_flags": [], "stepping_corrections": [], "stepping_audit": [], "stepping_source_count": 0, "stepping_detected_separated": [],
+           "frame_grid_notes": [],
            "frame_audits": [], "bitmap_moves": [], "duration_audits": []}
     assert set(more) <= set(out), set(more) - set(out)
     out.update(more)
@@ -214,8 +218,9 @@ def context(j: dict) -> SimpleNamespace:
         audio_processing_results=[result(r) for r in j["audio_results"]],
         flac_conversion_failures=list(j["flac_conversion_failures"]), flac_conversion_skips=list(j["flac_conversion_skips"]),
         pal_drift_flags={key: {"rate": rate} for key, rate in j["pal_drift"]}, linear_drift_flags={key: {"rate": rate} for key, rate in j["linear_drift"]},
-        segment_flags={key: {"subs_only": subs_only} for key, subs_only in j["stepping_flags"]},
-        stepping_corrections={source: [] for source in j["stepping_corrections"]}, stepping_sources=[],
+        segment_flags={key: {"subs_only": subs_only, **({"audit_metadata": dict(j["stepping_audit"])[key]} if key in dict(j["stepping_audit"]) else {})}
+                       for key, subs_only in j["stepping_flags"]},
+        stepping_corrections={source: [] for source in j["stepping_corrections"]}, stepping_sources=["a source"] * j["stepping_source_count"], stepping_quality_issues=[],
         stepping_detected_separated=list(j["stepping_detected_separated"]),
         frame_grid_notes=[FrameGridNote("warning" if n["warning"] else "info", n["message"], n["label"]) for n in j["frame_grid_notes"]],
         frame_audit_results={key: SimpleNamespace(**r) for key, r in j["frame_audits"]},
@@ -598,6 +603,104 @@ def audio_checks() -> None:
     one("quality: a track with a name of its own, sampled down", check, job([V, rows[2]]), out, ff(video(), audio("truehd", 8, rate="44100", bits_per_raw_sample="24")), quality)
     one("quality: what cannot be found is passed over", check, job([V, item("Source 2", 4, "audio", "A_AC3"), item("Source 9", 1, "audio", "A_AC3")]), out,
         ff(video(), audio(), audio()), quality)
+
+
+def floats(name: str, samples: list[float]) -> dict:
+    """A seam's window as ffmpeg hands it over: 32-bit floats."""
+    BLOBS[name] = struct.pack(f"<{len(samples)}f", *samples)
+    return {"blob": name}
+
+
+def stepping_checks() -> None:
+    """The stepping check: every place of a verified correction by what the correction recorded of it, and the
+    corrected tracks of the output read around every seam."""
+    check = "Stepping Correction Quality"
+    flac = lambda id, **p: {**track("audio", id, **p), "codec": "FLAC"}  # noqa: E731
+    out = mkv(track("video", 0), flac(1, language="jpn"))
+
+    def place(at=600.0, change=-250.0, zone=(599.8, 600.9), **more) -> dict:
+        b = {"target_time_s": at, "delay_change_ms": change, "no_silence_found": zone is None, "zone_start": zone[0] if zone else 0, "zone_end": zone[1] if zone else 0,
+             "avg_db": -84.25 if zone else 0, "score": round((zone[1] - zone[0]) * 1000.0, 3) if zone else 0.0, "overlaps_speech": False, "near_transient": False,
+             "video_snap_skipped": False, "multitrack_residual": None, "output_seam_t_before_s": at - 0.25, "output_seam_t_after_s": at - 0.5,
+             "frame_refinement": None}
+        assert set(more) <= set(b), set(more) - set(b)
+        return {**b, **more}
+
+    def stepped(places, key="Source 2_1", sources=1, **more) -> dict:
+        return {"stepping_flags": [[key, False]], "stepping_corrections": [key.split("_")[0]], "stepping_audit": [[key, places]], "stepping_source_count": sources,
+                **more}
+
+    quiet = [0.0] * 960
+    hum = [0.01 * ((i * 37) % 11 - 5) / 5 for i in range(960)]          # sound without a jump over the limit
+    click = hum[:480] + [v + 0.3 for v in hum[480:]]                    # a jump of 0.3 in the middle
+    faint_click = [0.0] * 480 + [0.02] + [0.0] * 479                    # a jump, in a window too quiet to count
+    edge = [0.0101 if i == 500 else 0.0 for i in range(960)]            # a jump just over the limit... in near silence
+
+    def seams(p: dict, track_id=1, before=None, after=None) -> dict:
+        """The two reads of one place on one track (None: ffmpeg fails)."""
+        half = 0.01
+        out = {}
+        for name, t, data in (("b", p["output_seam_t_before_s"], before), ("a", p["output_seam_t_after_s"], after)):
+            out[f"ffmpeg|seam|{max(0.0, t - half)}|0:{track_id}"] = None if data is None else data
+        return out
+
+    A2f = {**A2, "codec_id": "FLAC", "is_corrected": True, "delay_baked": True}
+    rows = [V, A2f, {**A2, "is_preserved": True}]
+    one("stepping: nothing flagged", check, job([V, A2]), out)
+    one("stepping: flagged and not corrected (no places kept)", check, job([V, A2], stepping_flags=[["Source 2_1", False]], stepping_source_count=1), out)
+    one("stepping: subtitles alone", check, job([V, T2], stepping_flags=[["Source 2_1", True]], stepping_source_count=1), out)
+    p = place()
+    one("stepping: one clean removal, the seams quiet", check, job(rows, **stepped([p])), out, tools=seams(p, before=floats("quiet", quiet), after=floats("quiet", quiet)))
+    one("stepping: the seams have sound and no jump", check, job(rows, **stepped([p])), out, tools=seams(p, before=floats("hum", hum), after=floats("hum", hum)))
+    one("stepping: a click at the first edge", check, job(rows, **stepped([p])), out, tools=seams(p, before=floats("click", click), after=floats("hum", hum)))
+    one("stepping: a click at both edges, a jump in near silence, a read that fails", check, job(rows, **stepped([p, place(900.0, 83.0, (899.0, 901.0)), place(1200.0)])),
+        mkv(track("video", 0), flac(1, language="jpn"), flac(2), {**track("audio", 3, language="eng"), "codec": "AC-3"}, {"type": "audio", "codec": "FLAC"},
+            {**flac(5), "codec": "A_FLAC", "properties": {"language": None}}),
+        tools={**seams(p, 1, floats("click", click), floats("click", click)), **seams(p, 2, floats("faint", faint_click), floats("edge", edge)),
+               **seams(p, 5, floats("hum", hum), None), **seams(place(900.0, 83.0), 1, floats("two", [0.5, -0.5]), floats("one", [0.5])),
+               **seams(place(900.0, 83.0), 2, floats("click", click), {"error": "no such stream"}),
+               **seams(place(1200.0), 1, floats("bytes", [0.1] * 3), {"blob": "odd"})})
+    BLOBS["odd"] = b"\x00\x01\x02\x03\x04"
+    one("stepping: an insert, a large insert, a change of nothing", check,
+        job(rows, **stepped([place(change=1506.0), place(700.0, 3000.5), place(800.0, 3000.0), place(850.0, 0.0), place(860.0, -3200.0, (858.0, 863.0))])), out)
+    one("stepping: no silence found (a removal, an insert)", check, job(rows, **stepped([place(zone=None), place(650.0, 40.0, zone=None)])), out)
+    one("stepping: a removal longer than four fifths of its silence, and one exactly at it", check,
+        job(rows, **stepped([place(change=-900.0), place(700.0, -880.0), place(800.0, -1500.0), place(900.0, -80.0, (899.95, 900.05)),
+                             place(950.0, -100.0, (949.0, 949.125))])), out)
+    one("stepping: weak silences (the score under 12, at 12)", check,
+        job(rows, **stepped([place(change=5.0, score=11.9), place(700.0, 5.0, score=12.0), place(800.0, -5.0, (799.99, 800.0), score=0.0)])), out)
+    one("stepping: speech, a sudden loud moment, both, the snap skipped", check,
+        job(rows, **stepped([place(overlaps_speech=True), place(700.0, 90.0, near_transient=True), place(800.0, overlaps_speech=True, near_transient=True),
+                             place(900.0, video_snap_skipped=True), place(950.0, 5000.0, near_transient=True), place(960.0, 9.0, score=3.0, overlaps_speech=True)])), out)
+    mt = {"loudest_track": "eng_AC-3", "loudest_db": -17.3, "best_alternative_t_s": 600.1, "best_alternative_worst_db": -120.0, "shift_ms_would_be": 100.0,
+          "improvement_db_would_be": 102.7, "per_track_db_at_splice": {"jpn_PCM": -120.0, "eng_AC-3": -17.3}}
+    one("stepping: sound on another track at the place (loud, less loud, at the limit)", check,
+        job(rows, **stepped([place(multitrack_residual=mt), place(700.0, multitrack_residual={**mt, "loudest_db": -30.0, "shift_ms_would_be": -0.4}),
+                             place(800.0, multitrack_residual={**mt, "loudest_db": -44.96, "loudest_track": "jpn_DTS-HDMasterAudio", "shift_ms_would_be": 0.5}),
+                             place(900.0, zone=None, multitrack_residual=mt)])), out)
+
+    def fr(mode, **more) -> dict:
+        r = {"mode": mode, "reason": "", "before_offset_frames": -7, "after_offset_frames": 29, "before_score": 0.957, "after_score": 0.9485,
+             "audio_expected_jump_frames": 36, "measured_jump_frames": 36, "jump_confirmed": True, "last_before_frame": 14450, "first_after_frame": 14485,
+             "audio_src2_time_s": 602.685, "video_src2_time_s": 604.145, "frame_drift_ms": 1459.8, "target_fps": 23.976023976023978}
+        return {**r, **more}
+
+    modes = [fr("refined"), fr("refined", audio_expected_jump_frames=None, first_after_frame=None, video_src2_time_s=None, measured_jump_frames=-4),
+             fr("refined", target_fps=None, frame_drift_ms=-41.7, audio_expected_jump_frames=-6, measured_jump_frames=-6),
+             fr("skipped_disabled"), fr("fallback_outside_silence", reason="first-AFTER frame at 604.145s is outside the silence 602.346s - 603.900s"),
+             fr("fallback_outside_silence", video_src2_time_s=None, reason=""), fr("fallback_no_first_after", reason="no frame of the dead zone matches the part after"),
+             fr("fallback_no_first_after"), fr("skipped_low_confidence", before_score=0.574, after_score=0.5, reason="anchor scores under 0.6"),
+             fr("skipped_jump_mismatch", measured_jump_frames=-4, audio_expected_jump_frames=2, reason="video jump -4f vs audio +2f"),
+             fr("skipped_jump_mismatch", measured_jump_frames=None), fr("skipped_gate", reason="Source 2 is MPEG-2"), fr("skipped_gate"), fr("skipped_no_video"),
+             fr("something else", reason="it's \"new\"")]
+    one("stepping: what the pictures said, every way", check,
+        job(rows, **stepped([place(600.0 + 10 * n, 1506.0 if n % 2 else -250.0, frame_refinement=mode) for n, mode in enumerate(modes)])), out)
+    two = {"stepping_flags": [["Source 2_3", False], ["Source 3_1", False], ["Source 4_0", True], ["Source 5_2", False]],
+           "stepping_corrections": ["Source 2", "Source 5"], "stepping_source_count": 3,
+           "stepping_audit": [["Source 5_2", [place(change=-900.0), place(700.0, overlaps_speech=True)]], ["Source 2_3", [place(100.0, 40.0)]]]}
+    one("stepping: several sources (corrected, not corrected, subtitles alone, corrected with findings), no FLAC in the output", check,
+        job([V, A2f, {**A2f, "source": "Source 5", "id": 2}], **two), mkv(track("video", 0), {**track("audio", 1), "codec": "AC-3"}))
+    one("stepping: no source corrected with the correction on", check, job(rows, **stepped([place()], sources=0)), mkv(track("video", 0)))
 
 
 def analysis_checks() -> None:
@@ -1423,6 +1526,25 @@ def run(case: dict) -> dict:
     lines: list[str] = []
     tools = {key.replace("{FILES}", str(FILES)): answer for key, answer in case["tools"].items()}
     runner = Runner(tools, lines)
+
+    def seam_read(cmd, capture_output=False, check=False, **more):
+        """In subprocess.run's place for the stepping check, which runs ffmpeg itself: the answer written for the
+        case, the run a line of the log as every other tool run is."""
+        cmd = [str(part) for part in cmd]
+        lines.append("$ " + " ".join(cmd))
+        answer = tools.get(tool_key(cmd))
+        if answer is None or "error" in answer:
+            raise subprocess.CalledProcessError(1, cmd)
+        return SimpleNamespace(stdout=data_of(answer))
+
+    real_run, subprocess.run = subprocess.run, seam_read
+    try:
+        return checked(case, lines, runner)
+    finally:
+        subprocess.run = real_run
+
+
+def checked(case: dict, lines: list, runner) -> dict:
     ctx = context(case["job"])
     if case["check"] == "all":
         for label, name in CHECKS.items():
@@ -1435,13 +1557,16 @@ def run(case: dict) -> dict:
         auditor.run(Path(case["output"]), json.loads(case["output_mkvmerge"]), None if probed is None else json.loads(probed))
         issues = auditor.issues
     there = lambda text: text.replace(str(FILES), "{FILES}")  # noqa: E731
-    return {"log": [there(line) for line in lines], "issues": [[issue.auditor, issue.severity, there(issue.message)] for issue in issues]}
+    return {"log": [there(line) for line in lines], "issues": [[issue.auditor, issue.severity, there(issue.message)] for issue in issues],
+            # what the stepping check adds to the job's result besides its findings
+            "notes": [[n["source"], n["issue_type"], n["severity"], there(n["message"])] for n in ctx.stepping_quality_issues]}
 
 
 def main() -> None:
     shutil.rmtree(WORK, ignore_errors=True)
     FILES.mkdir(parents=True)
-    for make in (track_flags, track_order, languages_and_names, codecs, flac, attachments, video_checks, audio_checks, analysis_checks, subtitle_checks, audio_sync,
+    for make in (track_flags, track_order, languages_and_names, codecs, flac, attachments, video_checks, audio_checks, analysis_checks, stepping_checks,
+                 subtitle_checks, audio_sync,
                  audio_duration, frame_match, chapters, passthrough, subtitle_formats, black_bars, the_audit, random_track_lists):
         make()
     assert len({c["name"] for c in CASES}) == len(CASES)

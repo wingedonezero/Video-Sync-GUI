@@ -6,8 +6,9 @@ tests/test_merge.py does it: the lines, mkvmerge's options (a corrected track ge
 original kept beside it comes after the job's other tracks), the job's result, the final audit's findings, and the
 output file taken apart again (every track's data byte for byte, the time of every block).
 
-Set aside: what the final audit's stepping check says ("Stepping Correction Quality": not built yet, and named by
-the job as such), and with it the audit's closing count.
+The final audit is whole: its stepping check ("Stepping Correction Quality") looks every place over and reads the
+corrected tracks of the output around every seam, and its lines, its findings and the audit's closing count are
+compared like everything else.
 
 As in tests/test_gpu_job_stepping.py the jobs whose correction asks the speech model are run with a copy of the
 programs that has the model, and skipped where this machine has not the model the reference was made with. Needs the
@@ -30,8 +31,6 @@ sys.path.insert(0, str(ROOT / "tests" / "reference"))
 import stepping_job_media  # noqa: E402
 
 CASES = json.loads((ROOT / "tests" / "data" / "merge_stepping.json").read_text(encoding="utf-8"))["cases"]
-# the final audit's check that is not built: its heading, and the name its findings go by
-NOT_BUILT = (["Stepping Correction Quality"], ["SteppingCorrection"])
 
 
 @pytest.fixture(scope="module")
@@ -74,8 +73,11 @@ def test_the_reference_is_whole():
                  "  Note: stepping flagged for Source 2 but no verified EDL; its audio was muxed with the analysis delay",
                  "--- Auditing Stepping Correction Quality ---"):
         assert any(part in line for line in said), part
-    # (what the unbuilt check finds is in the reference, and set aside)
-    assert sum(issue[0] == "SteppingCorrection" for c in CASES for issue in c["result"]["audit"]) == 13
+    # the stepping check's findings: sound on another track at a cut, a cut longer than its silence, a jump at a seam
+    found = [issue[2] for c in CASES for issue in c["result"]["audit"] if issue[0] == "SteppingCorrection"]
+    assert len(found) == 13
+    for part in ("multi-track residual — eng_AC-3 at -17.3dB", "silence overflow (0.110s beyond available silence)", "seam discontinuity on jpn track"):
+        assert any(part in message for message in found), part
 
 
 @needs_gpu
@@ -83,10 +85,14 @@ def test_the_reference_is_whole():
 def test_a_merge_with_a_stepped_source_goes_as_the_python_merge_goes(case, media, app, tmp_path):
     if any("VAD=" in line for line in case["log"]) and app is None:
         pytest.skip("the Silero model of the reference is not on this machine")
-    events = the_merge_goes_as_the_python_merge_goes(case, media, tmp_path, not_built=NOT_BUILT, program=app)
+    events = the_merge_goes_as_the_python_merge_goes(case, media, tmp_path, program=app)
     done = next(e for e in events if e["event"] == "job_finished")
     # the job's result says what the correction did
     want = case["stepping"]
     notes = [note for note in done["notes"] if ": stepping corrected in " in note or ": its subtitles are moved in " in note]
     assert notes == [f"{source}: stepping corrected in {parts} parts; each corrected track has its original kept beside it" if source in want["corrected"]
                      else f"{source}: its subtitles are moved in {parts} parts (none of its audio is in the output)" for source, parts in want["edls"].items()]
+    # ... and what of it wants a look: the correction's own notes, and what the audit's stepping check found
+    assert [note for note in done["notes"] if note.startswith("stepping correction, ")] == [
+        f"stepping correction, {issue['source']} ({issue['severity']}): {issue['message']}" for issue in want["issues"]]
+    assert done["audit"]["not_built"] == []

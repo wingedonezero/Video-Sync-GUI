@@ -30,6 +30,8 @@ def test_same_as_python(tmp_path):
     wrong = []
     for case, got in zip(CASES, mine):
         want = case["want"]
+        if got["notes"] != want["notes"]:
+            wrong.append((case["name"], "notes", got["notes"][:3], want["notes"][:3]))
         if (got["log"], got["issues"]) != (want["log"], want["issues"]):
             at = next((i for i, (a, b) in enumerate(zip(got["log"], want["log"])) if a != b), min(len(got["log"]), len(want["log"])))
             wrong.append((case["name"], "line", at, got["log"][at:at + 2], want["log"][at:at + 2], got["issues"][:3], want["issues"][:3]))
@@ -43,13 +45,22 @@ def test_same_as_python(tmp_path):
 
 
 def test_every_rule_has_cases():
-    assert len(CASES) == 628 and len(CHECKS) == 28 and NOT_BUILT == []
+    assert len(CASES) == 644 and len(CHECKS) == 28 and NOT_BUILT == []
     by_check = {}
     for case in CASES:
         by_check.setdefault(case["check"], []).append(case)
-    # (the stepping check waits for stepping correction: it has no cases of its own)
-    assert set(by_check) == {label for label in CHECKS if label != "Stepping Correction Quality"} | {"all"}
+    assert set(by_check) == set(CHECKS) | {"all"}
     said = [line for case in CASES for line in case["want"]["log"]]
+    # the stepping check: every way a place is judged, what the pictures said, the seams read back from the output
+    assert len(by_check["Stepping Correction Quality"]) == 16
+    for part in ("Stepping applied without smart boundary detection", "Issue: No silence zone found in search window", "Issue: Removal exceeds silence by",
+                 "Issue: Low quality boundary (weak silence)", "Issue: Speech detected near boundary", "Note: Transient detected near boundary",
+                 "Note: Unusually large correction", "Note: Video snap skipped to maintain silence guarantee", "frame refinement applied",
+                 "frame refinement fell back (kept audio splice)", "frame refinement skipped (low anchor confidence)", "frame refinement skipped (jump mismatch)",
+                 "frame refinement skipped (Source 2 is MPEG-2)", "frame refinement mode='something else'", "(multi-track):",
+                 "Issue: Audible sample discontinuity in produced output", "Edge: start_of_after @", "STEPPING QUALITY SUMMARY: All quality checks passed",
+                 "potential issue(s) requiring review:", "-f f32le pipe:1"):
+        assert any(part in line for line in said), part
     for part in (
             # the audit's frame
             "=== POST-MERGE FINAL AUDIT STARTING ===", "[ERROR] Could not read metadata from final file. Aborting audit.", "Track count mismatch! Plan expected 5",
