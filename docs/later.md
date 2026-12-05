@@ -77,6 +77,19 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
 - **32-bit or 64-bit floats in the correlation**: measured, no delay
   differs; 32-bit kept for now.
 
+**Agreed, small, not done yet (log lines only; they are in six of the test
+references, so each needs those made again):**
+
+- **A track that starts with silence logs "[DECODE RAW] WARNING: First bytes
+  decode as ASCII"** (K14). The check looks for a text error message where
+  audio should be, and all-zero bytes pass it. To fix: no warning when the
+  bytes are all zero. It hides no real error: an error message is never all
+  zero bytes.
+- **The stepping diagnosis always says "All delays INCREASE (accumulating
+  lag = missing content)"** (K17): it sorts the groups by delay before it
+  looks at the jumps. To fix: look at the jumps in time order, so that the
+  line says increase, decrease or both as the source really has it.
+
 ## 3. To look at when it shows on a real file
 
 Not met on the maintainer's files so far. When one shows, note the file here.
@@ -139,7 +152,9 @@ small oddities (how an odd or damaged file is read, what a log line says,
 what a window does on an unusual click, OCR details kept exactly as they
 were on purpose). They are being gone through five at a time.
 
-Gone over so far, of the others: K1 to K11 and K13 (2026-12-05).
+Gone over so far, of the others: K1 to K11, K13, K14, K17, K18, K26 and
+K27 (2026-12-05). Held there by the maintainer, who is starting to use the
+app; the rest when he says.
 
 ## 7. Decided: leave as it is
 
@@ -157,6 +172,9 @@ So that these are not asked again. The reason is the maintainer's.
 - An image subtitle row is passed through in plain time-based sync (K179):
   the maintainer uses video-verified sync for everything.
 - A warning from mkvmerge fails the job (K1, K169).
+- A summary line that cannot be reached (K18); every subtitle file written
+  with a byte order mark (K26: minor); an ASS time's fraction read as
+  hundredths whatever its digits, as libass reads it (K27).
 - A WAV file whose samples start after its first 64 KB is not cut by the app
   (K10): the job says so with a warning ("not cut by the app (WAV fmt/data
   chunk not found)"), lists it, and mkvmerge moves the track as before.
