@@ -1,14 +1,112 @@
 # Native rewrite (C++ / Qt 6)
 
-Status: **skeleton built, porting started** (2026-11-13). The Python app is in `python/`; the
-native tree builds `vsg`, `vsg-gui`, `vsg-gpu`, `ffmpeg` and `ffprobe` and has
-its first tests. The first ported piece is the mkvmerge options builder. This file is the
-single page every session starts from; update it when a decision changes or a
-piece is proven. See "Where it stands" for what exists and what is next.
+Status: **everything the maintainer uses in the Python app is ported
+and held against it** (2026-12-05). The Python app is in `python/`,
+frozen, as the reference. The native tree builds `vsg`, `vsg-gui`,
+`vsg-gpu`, `ffmpeg` and `ffprobe`. This file is the single page every
+session starts from; update it when a decision changes or a piece is
+proven. **"Where it stands now" below is the current state in one
+list**; the sections after it are the record of how each piece was
+built and what was found.
 
 Started 2026-11-13.
 
 ## Where it stands
+
+### Where it stands now (2026-12-05), in one list
+
+**Built, and the same as the Python app on committed reference data**
+(the Done table has each part; "Ported and matched" the counts):
+
+- the engine's modules: media, mux, audio (the FLAC finisher, the cuts
+  in a track's own codec), analysis (correlation, the delay, drift and
+  stepping diagnosis, VideoDiff, HTDemucs separation), subtitles (ASS,
+  SRT, WebVTT, the frame grids, both sync modes, the style operations,
+  VobSub and PGS), OCR (PaddleOCR-VL in the worker, the fix-ups, the
+  report), chapters, attachments, the final audit (all 28 checks),
+  stepping correction (parts S1 to S8);
+- a whole job, from the analysis to the merged file and its audit, as
+  a command (`vsg merge`) and in the window (Run Queue);
+- the windows: the main window with its queue, the add pop-up, the
+  settings window, a job's set-up (track, source and style settings,
+  the style editor with its preview), the OCR dictionary editor, the
+  models window;
+- the downloads (the models, the JMdict file), by the app's own code.
+
+**Not built, each set aside by the maintainer** ("Set aside for later"
+has the notes):
+
+1. Drift correction (PAL and linear): found and reported, not
+   corrected. Disconnected in the Python app too.
+2. The two Post-Merge switches (normalize timestamps, strip tags):
+   greyed rows.
+3. The frame sync exclusions window (the set-up's part 7).
+4. mpv as the style editor's player; the preview's non-square pixels
+   and a script's colour matrix.
+5. The visual check of video-verified sync, and its picture-size
+   setting (two greyed rows).
+6. The frame matcher's other four backends (SSCD mixup and pHash are
+   ported: the two in use); the other separation models (the
+   Roformers); the other OCR engines.
+7. The debug folders' zips (with a debug setting on, the Python app
+   zips a batch's debug folders; here they stay folders).
+8. Two settings buttons: "Scan" (the fonts folder read again) and
+   "Remove Invalid Config Entries".
+9. A command that takes the maintainer's Python `settings.json` over
+   (offered 2026-12-02, not built): the native app starts from the
+   defaults.
+
+**Left out for good, by the maintainer's word** (list E and C of "What
+is still missing"): the batch report and its windows, the audit trail
+file, 19 settings rows that switch nothing here.
+
+**Known not right, kept as the Python app has it:**
+
+- "Python behaviour kept as it is" has 207 items. Most are small
+  oddities. The ones that touch timing, the output or a job's fate,
+  and so are worth going over first: 2 (a failed attachment extraction
+  is not noticed), 12 (the global shift's unrounded value), 15 and 16
+  (GCC-SCOT and Whitened are GCC-PHAT; Spectrogram Correlation's delay
+  of 0), 19 (VideoDiff's frame rate), 20 to 23 (the separation: 48 kHz
+  as 44.1 kHz, one bad window, level steps, 16 bits), 33 (an SRT's
+  times rounded down), 38 ("Reverse PAL" looks the wrong way), 47 (a
+  video without a matrix read as BT.601), 53 and 57 (a LOW match used;
+  23.976 against 24 let through), 164 (a track's own start in its file
+  counts only for Source 1), 167 (floating-point PCM ends the job),
+  172 (the job's font replacement changes nothing), 178 and 179 (an
+  image track kept or moved), 180 (another source's chapters under a
+  global shift: left as it is), 182, 183 and 189 (the audit's false
+  alarms and blind spots), 204 and 206 (stepping and subtitles).
+- The move of a stepped source's subtitles by the edit list is off
+  unless set on, and not right (206).
+- Two rules were fixed against the Python app on the maintainer's
+  word, and more are under "Fixed here".
+
+**Done differently from the Python app, on purpose** ("Differences from
+the Python app, on purpose" has every one with its reason): no
+VapourSynth (frames by ffms2 and zimg directly); GPU work always in the
+worker program; text encodings by the Encoding Standard; a job never
+fetches a model (the models window and `vsg models` do); fonts attached
+under their own names, once; the settings file written whole.
+
+**Not verified:**
+
+- The whole test suite was last run on 2026-12-04, before stepping
+  correction (3,034 tests). Since then only the tests of what each
+  part added or touched were run (the maintainer, 2026-12-05: no
+  whole-suite runs unless asked). The release build was last made
+  during S6.
+- Nearly every row of the Done table ends with "Not checked by a
+  test": mostly a job stopped in the middle of a step, a tool that
+  fails in a real job, and real files of a kind no made file has.
+- Real files: the OCR and video-verified pieces were tried on the
+  maintainer's discs as commands; one real stepped pair (Zetman 1) was
+  merged as a whole job. The app has had no daily use.
+- Open on the real pair: the last 13 s of the corrected English track
+  measure -45 ms against Source 1 on two windows (the edit list is the
+  Japanese track's). Not settled.
+- A fetch of the speech model with the app's own downloader has not
+  been tried on the real server (needs the maintainer's word).
 
 ### Done
 
@@ -887,6 +985,10 @@ subtitle step).
 
 ### What is still missing, in one list (looked through on 2026-12-04)
 
+(The record of that day's look and of the maintainer's answers. The
+current list is "Where it stands now" at the top; A below is all built
+since.)
+
 Made by going through the Python app's windows (`vsg_qt/`), its engine
 packages (`vsg_core/`) and all 164 of its settings against what is here,
 after the job's steps (J1 to J9's first part). The lists further down
@@ -1258,145 +1360,36 @@ first, so the rewrite is nearly whole, then come back to these.
 
 ### Not done, and known gaps in the skeleton
 
+(Gone through on 2026-12-05. What this section said of the job, the
+folders, the settings and the windows while they were being built is
+done and is in the Done table; what is not built is in "Where it
+stands now". What is left here is about the build and the tools.)
+
 - **torch 2.14.1 is installed** at `/opt/libtorch/2.14.1+rocm7.2/` by
-  `./build.sh torch` (checksum check, unpack, load test all ran; the zip was
-  already on disk, so only the download itself was skipped).
-- **clang-format and clang-tidy are not installed here**, so
-  `./build.sh format` and `./build.sh lint` and the two config files are
-  untested. Debian: `sudo apt install clang-format clang-tidy`.
-- **FFmpeg has libass since 2026-12-01**: libass 0.17.5 with FreeType
-  2.15.0, FriBidi 1.0.18, HarfBuzz 15.2.0 and fontconfig 2.18.4, all in
-  `libs/` and built by `mk/fontlibs.mk`; the `ffmpeg` program has the
-  `ass` and `subtitles` filters (`tests/test_ffmpeg_subtitles.py` draws
-  with them: a font from a folder, a font of the machine, kerning, a
-  right-to-left line; whole suite, debug build: 1,698 passed, 1 skipped). Two things use it later: the job's final audit (the check
-  whether a rescaled subtitle lands in the black bars draws the muxed
-  track with the `ass` filter: `postprocess/auditors/subtitle_bars.py`)
-  and the subtitle editor's preview (piece 9). The FFmpeg build the
-  Python app is pointed at (the maintainer's fork as built for it) has
-  neither filter, so that check has had nothing to draw with there.
-- **When the GUI draws subtitles inside its own program** (the preview),
-  libass's HarfBuzz and the cut-down HarfBuzz inside OpenCV would meet in
-  one program. Today libass is only in the `ffmpeg` program. To be
-  settled with the preview: one of the two copies hidden, or OpenCV built
-  on ours.
-- **The GPU memory cap** is set through torch's own allocator setting
-  (`gpu.memory_share`, by default 0.75 of the card), handed to the
-  worker with every task; the HIP headers were not needed for it.
-- **The crash handler is only active in release builds** (the debug build
-  keeps the sanitizer's own report), so `./build.sh test` does not exercise
-  it; its test runs only against a release build. `./build.sh` has no
-  one-step "test the release build" yet.
-- **The job's steps**: a job is merged into its output file (parts J1
-  to J4: the frame, the extraction, the audio step, the subtitle step
-  for text tracks, the attachments, mkvmerge, the output in its place),
-  and Run Queue in the window is on; the subtitle step is whole (J4 to
-  J6: text tracks in both sync modes, tracks read by OCR, image tracks
-  moved in the app), the output has its chapters (J7), and the final
-  audit runs with every check but the stepping one (J8); a job's debug
-  folder, a batch's log archive and the rest of a job's result on the
-  main window are there (J9, first part). Open, for the maintainer's
-  word: the audit trail file, and the settings rows still greyed. The audio step's corrected
-  way and a stepped source's subtitles wait for stepping correction.
-- **The main window**: Run Queue, Configure, Copy and Paste Layout are
-  there and work (GUI steps and J3).
-  The queue is not kept between runs; rows are moved with the buttons,
-  not by dragging; a job's status is always "Needs Configuration" (it is
-  the layouts that say otherwise).
-- **What uses the temp and output folders is not there yet** (maintainer,
-  2026-12-01: not to be lost). The folders and their settings are (GUI,
-  step 2). Still to come: a job's work folder inside the temp folder and
-  its clean-up; the job layouts, which the Python app keeps in the temp
-  folder (`temp_root/job_layouts/<job id>.json`) from the moment a job
-  is configured until the queue has run, is cancelled or the app closes
-  (`cleanup_all`), so a status "Configured" is what is on disk, not what
-  the window remembers; the frame indexes and the style editor's files
-  there (`vs_indexes`, `style_editor`); a job's own log, which the
-  Python app writes into the job's output folder (`<Source 1's name>.log`);
-  the batch reports, which it writes to its `logs_folder` setting
-  (`.config/logs`): that setting has no native one yet.
-- **Around a job's analysis, not there yet**: the audit trail file of
-  timing values in the job's work folder; the debug output folders; the
-  per-source choices of the source settings window (which track of a
-  source is correlated, source separation for a source), without which
-  no pair is separated in a job; with a layout, the first segment of a
-  stepped source as its delay and the data kept for the correction; the
-  status line "Analyzed" lasting beyond the run (a row's status and
-  delays are the window's until the queue is changed).
-- **63 of the Python options window's 141 settings have no native
-  setting yet** (58 since the analysis step and the log's autoscroll,
-  2026-12-02); the settings
-  window shows each greyed out, and `NOT_BUILT` in
-  `tests/test_gui_settings.py` is the list, which the test keeps true.
-  By tab: Storage & Tools 4 (reports folder, VideoDiff path, FFmpeg
-  folder, OCR custom word list), Analysis 2 (run in a subprocess, log
-  audio drift), Stepping Correction 26 (everything but detection,
-  cluster quality and the switch itself: the correction is piece 8), Subtitles 10 (sync mode, rounding, clamp
-  to the video's end, raw values, SSIM input size, run in a subprocess,
-  the three audits and reports), Chapters 5 (all), OCR 5 (enabled, the
-  two engines, language, output format), Merge Behavior 4 (trim audio to
-  the video, the three post-merge steps), Logging 2 (the two ways of
-  showing mkvmerge's options). Most belong to the job and come
-  with it; some are choices the commands take as options today (the OCR
-  language, a subtitle's rounding).
-- **Our FFmpeg against the fork's own build** (`build.sh` of the fork, the
-  FFmpeg the Python app is run with). Ours has SoXR since 2026-12-02 (the
-  first run on a real file failed without it: the maintainer's settings
-  have "Use SoXR" on), iconv, and Rubberband 4.0.0 (the `rubberband`
-  filter: the PAL and linear drift corrections and stepping's resample
-  engine; added on the maintainer's word, 2026-12-02, used by nothing
-  native until piece 8). The newest release, by the maintainer's choice
-  over the 3.3.0 the machine has: against 3.3.0 it adds an interface the
-  filter does not use and fixes a stack overflow in the older engine's
-  smoothing, which the filter's smoothing option reaches (the
-  maintainer's Python settings have that option on). Ours is built on
-  Rubberband's own FFT and resampler; the machine's, which the Python
-  app's FFmpeg links, is 3.3.0 on FFTW and libsamplerate. On a tone at
-  tempo 1.25 the two FFmpegs gave the same samples to the bit, plainly
-  and with the maintainer's options (smoothing on, pitch quality,
-  crisp transients); whether that holds for the corrections' real use
-  is to be checked when they are ported. Still only in the fork's:
-  libdvdnav / libdvdread (a DVD read as a disc: not this app's); and
-  two this app has no use for: bzip2, which FFmpeg uses only to read a
-  Matroska track that is stored bzip2-compressed (mkvmerge writes tracks
-  plain or zlib-compressed and nothing else, and zlib is in ours), and
-  LZMA, which FFmpeg uses only in its TIFF picture decoder. Ours has
-  libass, which the fork's build has not.
-- **The maintainer's own Python settings are not carried over.** Of the
-  native settings that have a Python counterpart, 39 are set otherwise
-  in the settings file of the Python app in use (sync mode
-  allow_negative, the analysis languages, the delay mode, the minimum
-  match, the window length, ...); the native app starts from the
-  defaults, which are the Python app's. A command that reads a Python
-  `settings.json` and stores what has a native setting was offered
-  (2026-12-02), not built.
-- **One setting is there and read by nothing yet**:
-  `video_verified.debug_report`. The command writes its report where
-  `--report-folder` says; the setting is for the job, which will decide
-  the folder. Its row in the settings window is live and has no effect
-  until then. (Checked 2026-12-02: the other 98 settings are each read
-  by ported code.)
-- **The settings window's buttons that open another window** are in
-  their places, switched off until what they open is built: "Remove
-  Invalid Config Entries" (the native settings file is brought up to
-  date at every start, so this one may have nothing to do), "Manage
-  Models..." was there too. "Scan" (the fonts folder read again, for a
-  list of fonts to choose from: the font is a text field here so far)
-  is still off. Built since: "Manage Saved Track Names…", "Edit
-  Dictionaries..." (the OCR dictionary editor) and "Manage Models..."
-  (the models window; all three by 2026-12-04). Not there: the status
-  line under the FFmpeg folder.
-- **Of the Python app's `.config` folder, not there yet**: the reports,
-  the favourite colours and the track names (each comes with its piece).
-- **Downloads** (maintainer, 2026-12-01): whatever the app needs to
-  fetch (the models) is to be fetched by a `vsg` command and from the
-  settings window alike, into the place the app looks in; the files of
-  the Python install are not copied over.
+  `./build.sh torch` (checksum check, unpack, load test).
+- **`./build.sh format` is run on every part; `./build.sh lint`
+  (clang-tidy) has not been run over the tree.**
+- **The crash handler is only active in release builds** (the debug
+  build keeps the sanitizer's own report), so `./build.sh test` does
+  not exercise it; its test runs only against a release build.
+  `./build.sh` has no one-step "test the release build".
 - **The sanitizer's report in a debug build of the window** is written
-  to the captured terminal stream as the program dies; a callback hands
-  what is in the pipe on (`__sanitizer_set_death_callback`). Not tested:
-  no test makes the window fail a sanitizer check on purpose. The crash
-  record itself is tested in the release build only, as before.
+  to the captured terminal stream as the program dies. Not tested: no
+  test makes the window fail a sanitizer check on purpose.
+- **The GPU memory cap** is torch's own allocator setting
+  (`gpu.memory_share`, by default 0.75 of the card), handed to the
+  worker with every task.
+- **The main window**: the queue is not kept between runs of the app.
+- **Our FFmpeg against the fork's own build** (the FFmpeg the Python
+  app is run with). Ours has SoXR, iconv, libass with its font
+  libraries, and Rubberband 4.0.0 (for the drift corrections, which
+  are not built: used by nothing yet). Only in the fork's: libdvdnav /
+  libdvdread (a DVD read as a disc: not this app's), bzip2 and LZMA
+  (FFmpeg uses them for a bzip2-compressed Matroska track and in its
+  TIFF decoder: no use here).
+- **The settings window**: no status line under the tool paths (the
+  Python window has one under its FFmpeg folder); the two buttons of
+  "Where it stands now", 8.
 
 ### Ported and matched
 
@@ -3770,6 +3763,9 @@ that's fine").
 
 ### Next
 
+(The record of the order the pieces were built in, with each piece's
+notes. Nothing here is still to come: see "Where it stands now".)
+
 Step 4 (`audio`) is done: all six pieces of
 `python/vsg_core/audio_processing/` are ported and matched.
 
@@ -5649,6 +5645,12 @@ the 2.12.0 and older zips; what changed inside AOTriton between 0.11.2 and
 
 ## Open items
 
+(Gone through on 2026-12-05: 1 is done but for the question of item 7,
+which is parked; 2 and 3 are parked with the other models and
+backends; 4 fell away, VapourSynth is not used; 5 belongs to the visual
+check, which is parked; 6 and 8 are done; 7 and 9 are decided for
+now and parked.)
+
 1. PaddleOCR-VL in C++: in the worker and matched for the native engine at
    every frame size (6f, first part). Left: the 2x engine, and whether the
    app runs the model with the fused attention kernel and kernel tuning
@@ -5769,6 +5771,8 @@ his own. Each piece uses only pieces already checked.
 
    The other video-verified backends (SSCD large, ISC) come after 6d's
    two (SSCD mixup and pHash are the ones in use).
+   (7, 8 and 9 below are done, 2026-12-05; 9 without the reports, which
+   the maintainer left out.)
 7. The job: chapters, the steps (analysis, extract, audio processing,
    subtitles, attachments, chapters, mux), the orchestrator, `vsg merge`
    on a job description; then the final audit's checks, which are how a

@@ -6,26 +6,32 @@ claim here that the code contradicts, fix the file as part of your change.
 
 ## What this is
 
-**Video/Audio Sync & Merge** — a PySide6 desktop app that manually syncs and
-merges subtitle/audio tracks into MKV files. It is **analysis-first and
-manual-only**: it computes track delays (audio cross-correlation or an external
-VideoDiff tool), the user explicitly picks which tracks go into the output, then
+**Video/Audio Sync & Merge** — a desktop app that manually syncs and merges
+subtitle and audio tracks into MKV files. It is **analysis-first and
+manual-only**: it computes track delays (audio cross-correlation, or the
+pictures), the user explicitly picks which tracks go into the output, then
 `mkvmerge` muxes the result. There is no automatic "merge plan" inference.
 
-Two packages: `vsg_core/` (backend engine) and `vsg_qt/` (PySide6 GUI).
-Entry point: `main.py` → `vsg_qt.main_window.MainWindow`.
+The app is the **native one at the repo root: C++23 and Qt 6** (`src/`,
+`libs/`, `mk/`, `build.sh`, `tests/`). It was ported piece by piece from a
+PySide6 Python app, which is kept in `python/` as the reference.
 
-## Two trees in this repo
+**Read `docs/plans/native-rewrite.md` first** ("Where it stands now" at its
+top): what is built, what is set aside, what is known not right, what has not
+been verified.
 
-The app is being rewritten in C++ / Qt 6. **Read `docs/plans/native-rewrite.md`
-first**: it holds the decisions, the layout, the dependency map and what has
-been proven.
+## The Python tree (`python/`): do not read it unless there is a reason
 
-- **`python/`** — the Python app described in most of this file. It is
-  **frozen** until the rewrite is complete: no feature work, no fixes. It stays
-  as the reference the native code is compared against. Its docs are in
-  `python/docs/`. Paths in the Python sections below are relative to `python/`.
-- **Repo root** (`src/`, `libs/`, `mk/`, `build.sh`, `tests/`) — the native app.
+- `python/` is the old Python app, **frozen**: no feature work, no fixes. It
+  stays so that the native code can be compared against it.
+- **Do not read, search or load `python/` at the start of a task or by
+  default.** Work from the native code, the plan and the tests. Open the
+  Python code only when the maintainer asks for it, when a piece is being
+  ported, or when native behaviour is being compared with the Python app's
+  (a reference script, a suspected difference, a "kept as it is" item).
+- The sections "Commands (Python app)" to "Type organization" further down
+  describe that tree and apply only when working in it. Paths in them are
+  relative to `python/`; its docs are in `python/docs/`.
 
 ## Native app (C++23, Qt 6)
 
@@ -293,6 +299,9 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
 - **Comments say why**, in plain words; headers open with what the file is for.
 - **Tests never write to the system temp folder** (it may be a RAM disk):
   pytest's temp files go to `build/pytest-tmp`.
+- **Run the tests of what a change added or touched, not the whole suite**
+  (it takes half an hour in each build): `./build.sh test tests/test_x.py`
+  or `-k`. The whole suite is run when the maintainer asks for it.
 - **The app log is not a job log.** It takes warnings, errors, what
   libraries say and the lines written for it (`log_app`: a start, a
   command's end). What a command does step by step goes to the front end
@@ -414,6 +423,10 @@ its own server (`tests/web_server.py`), and `tests/conftest.py` sets `VSG_FETCH_
 itself refuses every address that is not this machine's. A test of a fetch always names its addresses (a model list
 of its own with `--model-list`, addresses after `romaji build`): nothing may be left to fall back to the app's. Tools of the host the build needs: nasm, pkg-config, cmake, meson,
 ninja, gperf, perl, python3.
+
+## The Python reference app
+
+(Only for work in `python/`: see "The Python tree" at the top.)
 
 ## Commands (Python app)
 
