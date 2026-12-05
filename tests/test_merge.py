@@ -47,16 +47,18 @@ NOT_BUILT, NOT_BUILT_NAMES = AUDIT["not_built"], AUDIT["not_built_names"]
 NOT_BUILT_NOTES = [f"final audit: {len(NOT_BUILT)} of its {len(AUDIT['checks'])} checks are not built yet"] if NOT_BUILT else []
 
 
-def audit_as_compared(lines: list[str]) -> list[str]:
+def audit_as_compared(lines: list[str], not_built: list[str] | None = None) -> list[str]:
     """The lines without what the unbuilt checks of the final audit say (their headings stay), and without the
-    audit's closing count (it counts their findings too; the findings themselves are compared)."""
+    audit's closing count (it counts their findings too; the findings themselves are compared). not_built: the
+    headings of those checks (the audit's own list unless given: a stepped job's, tests/test_gpu_merge_stepping.py)."""
+    not_built = NOT_BUILT if not_built is None else not_built
     out, unbuilt = [], False
     for line in lines:
         if line.startswith("--- Auditing "):
-            unbuilt = line[len("--- Auditing "):-len(" ---")] in NOT_BUILT
+            unbuilt = line[len("--- Auditing "):-len(" ---")] in not_built
         elif line == "========================================":
             unbuilt = False
-        elif unbuilt or (NOT_BUILT and ("FINAL AUDIT PASSED" in line or "FINAL AUDIT FOUND" in line or line == "    Please review the warnings above.")):
+        elif unbuilt or (not_built and ("FINAL AUDIT PASSED" in line or "FINAL AUDIT FOUND" in line or line == "    Please review the warnings above.")):
             continue
         out.append(line)
     return out
@@ -85,12 +87,12 @@ def set_up(steps: list, sources: list[str], media: Path, work: Path, row_edits: 
         saved.write_text(json.dumps(held, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def said(events: list[dict], media: Path, folder: str | None) -> tuple[list[str], str | None]:
+def said(events: list[dict], media: Path, folder: str | None, not_built: list[str] | None = None) -> tuple[list[str], str | None]:
     """The log as compared lines, and the job's work folder (read from the lines)."""
     texts = [e["text"] for e in events if e["event"] == "log"]
     temps = {found for text in texts for found in re.findall(r"(/\S*?/orch_[^/\s']+_\d+)", text)}
     temp = temps.pop() if len(temps) == 1 else None
-    lines = audit_as_compared(without_ocr_notes(lines_of([neutral(text.replace(folder, "{OUT}") if folder else text, media, temp) for text in texts])))
+    lines = audit_as_compared(without_ocr_notes(lines_of([neutral(text.replace(folder, "{OUT}") if folder else text, media, temp) for text in texts])), not_built)
     # (what the app's own attachment rules say of a file left out or given another name: not the Python job's lines)
     lines = [line for line in lines if not line.startswith(("[Attachments] '", "[Attachments] Another file is called", "[Attachments] WARNING: '"))]
     first = lines.index("--- Analysis Phase ---") if "--- Analysis Phase ---" in lines else 0
@@ -203,16 +205,25 @@ def test_the_reference_is_whole():
 
 @pytest.mark.parametrize("case", [gpu_if_needed(c) for c in CASES])
 def test_the_merge_goes_as_the_python_merge_goes(case, media, tmp_path):
+    the_merge_goes_as_the_python_merge_goes(case, media, tmp_path)
+
+
+def the_merge_goes_as_the_python_merge_goes(case: dict, media: Path, tmp_path: Path, not_built: tuple | None = None, program: Path | None = None) -> list[dict]:
+    """The comparison itself (also for the merges of another reference file: tests/test_gpu_merge_stepping.py).
+    not_built: the headings and the names of the final audit's checks that are not built for these jobs (the audit's
+    own lists unless given); program: see test_job.vsg(). Gives the run's events back."""
+    labels, names = (NOT_BUILT, NOT_BUILT_NAMES) if not_built is None else not_built
+    notes = [f"final audit: {len(labels)} of its {len(AUDIT['checks'])} checks are not built yet"] if labels else []
     sources = [str(media / file) for file in case["files"]]
     set_up(case["steps"], sources, media, tmp_path, case.get("row_edits"))
-    code, events = vsg(tmp_path, *answers_of(case, tmp_path), "merge", *sources, settings=case["settings"])
+    code, events = vsg(tmp_path, *answers_of(case, tmp_path), "merge", *sources, settings=case["settings"], program=program)
     done = next(e for e in events if e["event"] == "job_finished")
     case = with_own_font_names(case)
     want_result = case["result"]
 
     # the lines
-    got, temp = said(events, media, done["folder"])
-    want = audit_as_compared(lines_of([neutral(line, media, None) for line in case["log"]]))
+    got, temp = said(events, media, done["folder"], labels)
+    want = audit_as_compared(lines_of([neutral(line, media, None) for line in case["log"]]), labels)
     first, last = want.index("--- Analysis Phase ---"), want.index("=== Job Finished ===")
     assert got == want[first:last]
 
@@ -225,7 +236,7 @@ def test_the_merge_goes_as_the_python_merge_goes(case, media, tmp_path):
     if want_result["status"] == "Failed":
         # (the Python job's result of a failed job holds no delays; here the ones that were measured stay in it)
         assert code == 1 and done["error"] == want_result["error"] and done["output"] is None and want_result["delays"] is None
-        return
+        return events
     assert {d["source"]: d["delay_ms"] for d in done["delays"]} == want_result["delays"]
     assert code == 0 and done["output"] == f"{done['folder']}/{want_result['name']}" and want_result["output"] == "{OUT}/" + want_result["name"]
     for name in ("flac_conversions", "flac_conversion_skips", "flac_conversion_failures"):
@@ -233,11 +244,11 @@ def test_the_merge_goes_as_the_python_merge_goes(case, media, tmp_path):
     # the final audit: what the checks that are built found (and each finding is a note on the job); the checks that
     # are not built are named, and said once
     found = [[i["check"], i["severity"], neutral(i["message"].replace(done["folder"], "{OUT}"), media, temp)] for i in done["audit"]["issues"]]
-    assert found == [issue for issue in want_result["audit"] if issue[0] not in NOT_BUILT_NAMES]
-    assert done["audit"]["ran"] is True and done["audit"]["not_built"] == [label for label in NOT_BUILT if f"--- Auditing {label} ---" in got]
-    assert [note for note in done["notes"] if note.startswith("final audit")] == [f"final audit, {i['check']}: {i['message']}" for i in done["audit"]["issues"]] + NOT_BUILT_NOTES
-    assert len(found) + sum(issue[0] in NOT_BUILT_NAMES for issue in want_result["audit"]) == want_result["issues"]
-    assert [e["code"] for e in events if e["event"] == "log" and e["level"] == "warning" and e["code"] == STEP_NOT_BUILT] == [STEP_NOT_BUILT] * bool(NOT_BUILT)
+    assert found == [issue for issue in want_result["audit"] if issue[0] not in names]
+    assert done["audit"]["ran"] is True and done["audit"]["not_built"] == [label for label in labels if f"--- Auditing {label} ---" in got]
+    assert [note for note in done["notes"] if note.startswith("final audit")] == [f"final audit, {i['check']}: {i['message']}" for i in done["audit"]["issues"]] + notes
+    assert len(found) + sum(issue[0] in names for issue in want_result["audit"]) == want_result["issues"]
+    assert [e["code"] for e in events if e["event"] == "log" and e["level"] == "warning" and e["code"] == STEP_NOT_BUILT] == [STEP_NOT_BUILT] * bool(labels)
 
     # mkvmerge's options
     plan, = [e for e in events if e["event"] == "job_plan"]
@@ -247,6 +258,7 @@ def test_the_merge_goes_as_the_python_merge_goes(case, media, tmp_path):
 
     # the output, taken apart again
     assert not differing(job_media.output_facts(Path(done["output"]), tmp_path / "apart"), case["output"])
+    return events
 
 
 def test_a_job_takes_source_1s_chapters_unless_its_set_up_says_otherwise(media, tmp_path):

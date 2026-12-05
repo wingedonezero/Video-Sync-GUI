@@ -123,65 +123,77 @@ def neutral(text: str, temp: str | None, out: Path) -> str:
     return gen_job.neutral(text.replace(str(out), "{OUT}"), temp)
 
 
+def watch_the_job(held: dict) -> None:
+    """Has the Python job note, before its final audit, how it stands once its output is written."""
+    audit = pipeline.ResultAuditor.audit_output
+
+    def look(output_file, context, runner, log_callback):
+        held.update(tokens=list(context.tokens), temp=str(context.temp_dir), output_there=Path(output_file).is_file(),
+                    attachments=[str(a) for a in (context.attachments or [])], context=context)
+        return audit(output_file, context, runner, log_callback)
+
+    pipeline.ResultAuditor.audit_output = staticmethod(look)
+
+
+def run_case(driver, ocr, held: dict, number: int, case: tuple, row_edits: dict | None) -> dict:
+    """One case: the job set up and merged. What is written down of it (held: what watch_the_job() noted, for what a
+    caller writes down besides)."""
+    name, files, changed, steps = case
+    sources, steps, saved, manual_layout, attachment_sources, source_settings, chapter_source = driver.set_up(name, files, steps, [], True, row_edits)
+    settings = gen_job.settings_with(changed)
+    out = gen_job.WORK / "merged" / f"{number:02d}"
+    shutil.rmtree(out, ignore_errors=True)
+    shutil.rmtree(gen_job.WORK / "temp", ignore_errors=True)
+    shutil.rmtree(gen_job.WORK / "logs", ignore_errors=True)
+    (gen_job.WORK / "logs").mkdir(parents=True)
+    if ocr is not None:
+        ocr.answers.clear()
+    held.clear()
+    lines: list[str] = []
+    # (the job's debug folder, as the Python worker hands it to every job: made only where a debug setting is on)
+    debug_paths = DebugOutputManager(output_dir=out, is_batch=False, settings=settings).register_job(
+        DebugPathResolver.sanitize_job_name(sources["Source 1"]))
+    result = pipeline.JobPipeline(settings, lines.append, lambda value: None).run_job(
+        sources=sources, and_merge=True, output_dir_str=str(out), manual_layout=copy.deepcopy(manual_layout),
+        attachment_sources=attachment_sources, source_settings=source_settings, chapter_source=chapter_source, debug_paths=debug_paths)
+    temp = held.get("temp")
+    if temp is None:
+        temps = [line.split("Trail created: ")[1] for line in lines if "[Audit] Trail created: " in line]
+        temp = str(Path(temps[0]).parent) if temps else None
+    say = lambda text: neutral(text, temp, out)  # noqa: E731
+    case = {"name": name, "files": files, "settings": changed, "steps": json.loads(gen_job.neutral(json.dumps(steps))),
+            "saved_layout": json.loads(gen_job.neutral(json.dumps(saved))), "chapter_source": chapter_source, "attachment_sources": attachment_sources,
+            "row_edits": {str(row): fields for row, fields in (row_edits or {}).items()}, "ocr_answers": dict(ocr.answers) if ocr is not None else {},
+            "log": [say(line) for line in lines],
+            "result": {"status": result.status, "name": result.name, "output": say(result.output) if result.output else None, "error": say(result.error) if result.error else None,
+                       "delays": result.delays, "issues": result.issues,
+                       "audit": [[issue.auditor, issue.severity, say(issue.message)] for issue in result.audit_details],
+                       "flac_conversions": result.flac_conversions, "flac_conversion_skips": result.flac_conversion_skips,
+                       "flac_conversion_failures": [say(entry) for entry in result.flac_conversion_failures]},
+            "tokens": [say(token) for token in held.get("tokens", [])] or None,
+            "attachments": [say(a) for a in held.get("attachments", [])],
+            "work_folder_left": bool(temp and Path(temp).exists()), "debug": job_media.debug_facts(out / "debug"),
+            "files_in_output_folder": sorted(p.name for p in out.iterdir() if p.name != "debug") if out.exists() else []}
+    if result.status == "Merged":
+        assert held["output_there"] and Path(result.output).is_file(), name
+        case["output"] = job_media.output_facts(Path(result.output), gen_job.WORK / "apart" / f"{number:02d}")
+    print(f"  {name:70s} {result.status}{': ' + (result.error or '').splitlines()[0][:60] if result.error else ''}")
+    return case
+
+
 def main() -> None:
     driver = gen_job.Driver()
     ocr = gen_job.OcrStandIn()
     held: dict = {}
-
-    audit = pipeline.ResultAuditor.audit_output
-
-    def look(output_file, context, runner, log_callback):
-        """Before the final audit: the job as it stands once its output is written."""
-        held.update(tokens=list(context.tokens), temp=str(context.temp_dir), output_there=Path(output_file).is_file(),
-                    attachments=[str(a) for a in (context.attachments or [])])
-        return audit(output_file, context, runner, log_callback)
-
-    pipeline.ResultAuditor.audit_output = staticmethod(look)
+    watch_the_job(held)
     cases = []
     only = sys.argv[1:]
-    for number, (name, files, changed, steps) in enumerate(CASES):
+    for number, entry in enumerate(CASES):
+        name = entry[0]
         if only and not any(word in name for word in only):
             continue
-        sources, steps, saved, manual_layout, attachment_sources, source_settings, chapter_source = driver.set_up(name, files, steps, [], True,
-                                                                                                                 ROW_EDITS.get(name))
-        settings = gen_job.settings_with(changed)
-        out = WORK / "merged" / f"{number:02d}"
-        shutil.rmtree(out, ignore_errors=True)
-        shutil.rmtree(WORK / "temp", ignore_errors=True)
-        shutil.rmtree(WORK / "logs", ignore_errors=True)
-        (WORK / "logs").mkdir(parents=True)
-        ocr.answers.clear()
-        held.clear()
-        lines: list[str] = []
-        # (the job's debug folder, as the Python worker hands it to every job: made only where a debug setting is on)
-        debug_paths = DebugOutputManager(output_dir=out, is_batch=False, settings=settings).register_job(
-            DebugPathResolver.sanitize_job_name(sources["Source 1"]))
-        result = pipeline.JobPipeline(settings, lines.append, lambda value: None).run_job(
-            sources=sources, and_merge=True, output_dir_str=str(out), manual_layout=copy.deepcopy(manual_layout),
-            attachment_sources=attachment_sources, source_settings=source_settings, chapter_source=chapter_source, debug_paths=debug_paths)
-        temp = held.get("temp")
-        if temp is None:
-            temps = [line.split("Trail created: ")[1] for line in lines if "[Audit] Trail created: " in line]
-            temp = str(Path(temps[0]).parent) if temps else None
-        say = lambda text: neutral(text, temp, out)  # noqa: E731
-        case = {"name": name, "files": files, "settings": changed, "steps": json.loads(gen_job.neutral(json.dumps(steps))),
-                "saved_layout": json.loads(gen_job.neutral(json.dumps(saved))), "chapter_source": chapter_source, "attachment_sources": attachment_sources,
-                "row_edits": {str(row): fields for row, fields in ROW_EDITS.get(name, {}).items()}, "ocr_answers": dict(ocr.answers),
-                "log": [say(line) for line in lines],
-                "result": {"status": result.status, "name": result.name, "output": say(result.output) if result.output else None, "error": say(result.error) if result.error else None,
-                           "delays": result.delays, "issues": result.issues,
-                           "audit": [[issue.auditor, issue.severity, say(issue.message)] for issue in result.audit_details],
-                           "flac_conversions": result.flac_conversions, "flac_conversion_skips": result.flac_conversion_skips,
-                           "flac_conversion_failures": [say(entry) for entry in result.flac_conversion_failures]},
-                "tokens": [say(token) for token in held.get("tokens", [])] or None,
-                "attachments": [say(a) for a in held.get("attachments", [])],
-                "work_folder_left": bool(temp and Path(temp).exists()), "debug": job_media.debug_facts(out / "debug"),
-                "files_in_output_folder": sorted(p.name for p in out.iterdir() if p.name != "debug") if out.exists() else []}
-        if result.status == "Merged":
-            assert held["output_there"] and Path(result.output).is_file(), name
-            case["output"] = job_media.output_facts(Path(result.output), WORK / "apart" / f"{number:02d}")
+        case = run_case(driver, ocr, held, number, entry, ROW_EDITS.get(name))
         cases.append(case)
-        print(f"  {name:70s} {result.status}{': ' + (result.error or '').splitlines()[0][:60] if result.error else ''}")
         if only:
             print("\n".join(case["log"]), json.dumps(case["tokens"]), sep="\n")
     if only:

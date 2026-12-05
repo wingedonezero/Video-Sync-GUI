@@ -178,13 +178,39 @@ void check_drift(Check &c) {
     for (const SteppingFlag &flag : c.job.stepping_flags) {
         if (flag.subs_only) continue;
         const std::string source = source_of(flag.key);
-        // No verified edit list (the delays were even after all, or the correction's own check failed): the
-        // tracks went the usual way. (A source that has one is checked with stepping correction, when that is
-        // built: until then no source has.)
-        if (std::ranges::find(c.job.stepping_corrections, source) == c.job.stepping_corrections.end())
+        // No verified edit list (the delays were even after all, or the correction's own check failed, which
+        // the stepping check reports): the tracks went the usual way.
+        if (std::ranges::find(c.job.stepping_corrections, source) == c.job.stepping_corrections.end()) {
             c.log(std::format("  Note: stepping flagged for {} but no verified EDL; its audio was muxed with the "
                               "analysis delay",
                               source));
+            continue;
+        }
+        // a source with one: its audio tracks are corrected FLACs, and an original is kept beside them
+        bool corrected = false, kept = false;
+        for (const mux::PlanItem &item : c.job.items) {
+            if (item.track.source != source || item.track.type != mux::TrackType::Audio) continue;
+            kept = kept || item.is_preserved;
+            corrected = corrected || (item.is_corrected && !item.is_preserved);
+        }
+        if (!corrected) {
+            c.report(std::format("Stepping EDL verified for {} but no corrected track in the final file (see the "
+                                 "Audio Processing log)",
+                                 source));
+            continue;
+        }
+        for (const mux::PlanItem &item : c.job.items) {
+            if (item.track.source != source || item.track.type != mux::TrackType::Audio || !item.is_corrected ||
+                item.is_preserved)
+                continue;
+            const std::string name = item.track.name.empty() ? std::format("Track {}", item.track.id) : item.track.name;
+            if (item.track.codec_id != "FLAC")
+                c.report(std::format("Stepping corrected track '{}' ({}) is not FLAC (got {})", name, source,
+                                     item.track.codec_id));
+            else
+                c.log(std::format("  ✓ Stepping correction verified for '{}' ({})", name, source));
+        }
+        if (!kept) c.report(std::format("No preserved original for the stepping-corrected audio of {}", source));
     }
     if (c.issues.empty()) c.log(std::format("✅ All {} flagged timing issue(s) handled.", flagged));
 }

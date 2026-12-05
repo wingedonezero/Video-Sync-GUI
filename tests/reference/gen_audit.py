@@ -153,7 +153,7 @@ def job(items, **more) -> dict:
            "rename_chapters": False, "passthrough_cut_failures": [], "passthrough_warnings": [], "correlation_track_ids": {}, "container_delays": {},
            "video_verified": [], "chapters_xml": None, "chapter_source": None,
            "subtitle_delays_ms": {}, "attachments": [], "audio_results": [], "flac_conversion_failures": [], "flac_conversion_skips": [],
-           "pal_drift": [], "linear_drift": [], "stepping_flags": [], "stepping_detected_separated": [], "frame_grid_notes": [],
+           "pal_drift": [], "linear_drift": [], "stepping_flags": [], "stepping_corrections": [], "stepping_detected_separated": [], "frame_grid_notes": [],
            "frame_audits": [], "bitmap_moves": [], "duration_audits": []}
     assert set(more) <= set(out), set(more) - set(out)
     out.update(more)
@@ -176,6 +176,7 @@ def plan_item(d: dict) -> PlanItem:
         is_default=d.get("is_default", False), is_forced_display=d.get("is_forced_display", False),
         apply_track_name=d.get("apply_track_name", False), convert_to_ass=d.get("convert_to_ass", False),
         sync_to=d.get("sync_to"), is_preserved=d.get("is_preserved", False), flac_converted=d.get("flac_converted", False),
+        is_corrected=d.get("is_corrected", False),
         delay_baked=d.get("delay_baked", False), mux_sync_ms=d.get("mux_sync_ms"), perform_ocr=d.get("perform_ocr", False),
         container_delay_ms=d.get("container_delay_ms", 0), custom_lang=d.get("custom_lang", ""), custom_name=d.get("custom_name", ""),
         # (what every sync leaves on a track: a record that holds none of the figures the check asks for)
@@ -213,7 +214,8 @@ def context(j: dict) -> SimpleNamespace:
         audio_processing_results=[result(r) for r in j["audio_results"]],
         flac_conversion_failures=list(j["flac_conversion_failures"]), flac_conversion_skips=list(j["flac_conversion_skips"]),
         pal_drift_flags={key: {"rate": rate} for key, rate in j["pal_drift"]}, linear_drift_flags={key: {"rate": rate} for key, rate in j["linear_drift"]},
-        segment_flags={key: {"subs_only": subs_only} for key, subs_only in j["stepping_flags"]}, stepping_corrections={}, stepping_sources=[],
+        segment_flags={key: {"subs_only": subs_only} for key, subs_only in j["stepping_flags"]},
+        stepping_corrections={source: [] for source in j["stepping_corrections"]}, stepping_sources=[],
         stepping_detected_separated=list(j["stepping_detected_separated"]),
         frame_grid_notes=[FrameGridNote("warning" if n["warning"] else "info", n["message"], n["label"]) for n in j["frame_grid_notes"]],
         frame_audit_results={key: SimpleNamespace(**r) for key, r in j["frame_audits"]},
@@ -377,6 +379,11 @@ def codecs() -> None:
     one("codecs: a track read by OCR and one written as ASS are ASS, a kept original is what it was", check, plan, mkv(),
         ff(video(), subs("ass"), subs("ass"), subs("hdmv_pgs_subtitle"), audio()))
     one("codecs: the same rows, not as they should be", check, plan, mkv(), ff(video(), subs("dvd_subtitle"), subs("subrip"), subs("ass"), audio("flac")))
+    # a track put right by stepping correction is a FLAC, whatever codec id its row holds; the original kept beside it is what it was
+    stepped = job([item(), {**item(id=1, type="audio", codec_id="FLAC"), "is_corrected": True}, {**item(id=2, type="audio", codec_id="A_AC3"), "is_corrected": True},
+                   {**item(id=1, type="audio", codec_id="A_PCM/INT/LIT"), "is_preserved": True}])
+    one("codecs: corrected tracks are FLAC, a kept original is what it was", check, stepped, mkv(), ff(video(), audio("flac"), audio("flac"), audio("pcm_s16le")))
+    one("codecs: corrected tracks that are not FLAC", check, stepped, mkv(), ff(video(), audio("ac3"), audio("pcm_s24le"), audio("flac")))
     one("codecs: a track made FLAC (the plan says so), and one the plan still calls PCM", check,
         job([V, item(id=1, type="audio", codec_id="A_FLAC"), item(id=2, type="audio", codec_id="A_PCM/INT/LIT")]), mkv(), ff(video(), audio("flac"), audio("flac")))
 
@@ -604,6 +611,21 @@ def analysis_checks() -> None:
     one("drift: a stepped source whose subtitles alone are merged", check, job([V, T2], stepping_flags=[["Source 2_1", True]]), none)
     one("drift: drift and steps together", check,
         job([V, A2], pal_drift=[["Source 2_1", 1.005]], stepping_flags=[["Source 3_0", False], ["Source 4_2", True], ["Source 5_1", False]]), none)
+    # a stepped source with a verified edit list: its audio is corrected FLACs, with an original kept beside them
+    fixed = {**A2, "codec_id": "FLAC", "is_corrected": True, "delay_baked": True}
+    kept = {**A2, "is_preserved": True}
+    stepped = {"stepping_flags": [["Source 2_1", False]], "stepping_corrections": ["Source 2"]}
+    one("drift: a corrected source, its original kept", check, job([V, fixed, kept], **stepped), none)
+    one("drift: two corrected tracks, one with a name, one without", check,
+        job([V, {**fixed, "name": ""}, {**fixed, "id": 2, "name": "Commentary (Corrected)"}, kept, {**kept, "id": 2}], **stepped), none)
+    one("drift: a verified edit list and no corrected track", check, job([V, A2, kept], **stepped), none)
+    one("drift: a corrected track that is not a FLAC", check, job([V, {**fixed, "codec_id": "A_FLAC"}, kept], **stepped), none)
+    one("drift: a corrected track and no original kept", check, job([V, fixed], **stepped), none)
+    one("drift: an edit list for a source whose subtitles alone are merged", check,
+        job([V, T2], stepping_flags=[["Source 2_1", True]], stepping_corrections=["Source 2"]), none)
+    one("drift: one source corrected, another not, another's tracks corrected by no list", check,
+        job([V, fixed, kept, {**fixed, "source": "Source 3"}],
+            stepping_flags=[["Source 2_1", False], ["Source 3_1", False], ["Source 4_1", False]], stepping_corrections=["Source 2", "Source 4"]), none)
 
     check = "Stepping Detected in Source-Separated Sources"
     one("separated stepping: none", check, job([V, A2]), none)

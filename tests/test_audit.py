@@ -43,7 +43,7 @@ def test_same_as_python(tmp_path):
 
 
 def test_every_rule_has_cases():
-    assert len(CASES) == 619 and len(CHECKS) == 28 and NOT_BUILT == []
+    assert len(CASES) == 628 and len(CHECKS) == 28 and NOT_BUILT == []
     by_check = {}
     for case in CASES:
         by_check.setdefault(case["check"], []).append(case)

@@ -127,6 +127,7 @@ PlanItem read_item(const json &value, const std::string &where) {
     item.apply_track_name = o.flag("apply_track_name", false);
     item.is_preserved = o.flag("is_preserved", false);
     item.delay_baked = o.flag("delay_baked", false);
+    item.is_corrected = o.flag("is_corrected", false);
     if (const json *v = o.find("mux_sync_ms"); v && !v->is_null()) {
         if (!v->is_number_integer()) bad(o.at("mux_sync_ms"), "must be a whole number or null");
         item.mux_sync = Ms(v->get<int64_t>());

@@ -53,6 +53,7 @@ mux::PlanItem item_of(const json &d, const std::string &files) {
     item.is_preserved = d.value("is_preserved", false);
     item.flac_converted = d.value("flac_converted", false);
     item.delay_baked = d.value("delay_baked", false);
+    item.is_corrected = d.value("is_corrected", false);
     if (d.contains("mux_sync_ms") && !d["mux_sync_ms"].is_null()) item.mux_sync = Ms(d["mux_sync_ms"].get<int64_t>());
     item.perform_ocr = d.value("perform_ocr", false);
     item.container_delay_ms = d.value("container_delay_ms", 0.0);
@@ -188,6 +189,7 @@ audit::Job job_of(const json &j, const std::string &files) {
     for (const json &flag : j["linear_drift"]) job.linear_drift.push_back({flag[0], flag[1]});
     for (const json &flag : j["stepping_flags"]) job.stepping_flags.push_back({flag[0], flag[1]});
     job.stepping_detected_separated = j["stepping_detected_separated"];
+    job.stepping_corrections = j["stepping_corrections"];
     for (const json &n : j["frame_grid_notes"])
         job.frame_grid_notes.push_back({n["warning"], n["message"], n["label"]});
     for (const json &entry : j["frame_audits"]) {

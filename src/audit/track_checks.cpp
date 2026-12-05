@@ -123,8 +123,9 @@ void check_codec_integrity(Check &c) {
         const mux::PlanItem &item = c.job.items[i];
         std::string expected = py::upper_ascii(item.track.codec_id);
         const std::string actual = py::upper_ascii(text_or(&streams[i], "codec_name", ""));
+        // a track put right by stepping correction is a FLAC
+        if (item.is_corrected) expected = "FLAC";
         // a subtitle track the app wrote anew is ASS; a kept original stays what it was
-        // (an audio track corrected for stepping would be FLAC: that comes with stepping correction)
         if (item.track.type == mux::TrackType::Subtitles && !item.is_preserved &&
             (item.perform_ocr || item.convert_to_ass))
             expected = "S_TEXT/ASS";
