@@ -520,27 +520,19 @@ class PaddleOcrVl {
                                              w_[v + "embeddings.patch_embedding.bias"], {kPatch, kPatch}, "valid");
         Tensor embeds = patches.flatten(-2).squeeze(-1).reshape({n, -1});
 
-        // The learned table of positions (27 x 27) read at this grid's places:
-        // between its four nearest entries, the corners of table and grid aligned.
+        // The learned table of positions (27 x 27) stretched to this grid, as the model's own code does it and
+        // the Python app's transformers (5.12.1): F.interpolate, bilinear, the cells' centres aligned
+        // (align_corners=False). transformers 5.17 aligns the corners of table and grid instead, which the
+        // model was not trained with: every box then comes out a little too small about the frame's middle.
         const int64_t side = 27;
         const Tensor within = torch::arange(n, torch::TensorOptions().dtype(torch::kInt64).device(device_));
-        const Tensor heights = torch::full({n}, grid_h, within.options()),
-                     widths = torch::full({n}, grid_w, within.options());
+        const Tensor widths = torch::full({n}, grid_w, within.options());
         const Tensor row = within.floor_divide(widths), column = within.remainder(widths);
-        const auto axis = [&](const Tensor &index, const Tensor &size) {
-            const Tensor at = index.to(torch::kFloat32) * (side - 1) / torch::clamp(size - 1, 1);
-            const Tensor below = torch::floor(at);
-            const Tensor offsets = torch::arange(0, 2, torch::TensorOptions().dtype(torch::kInt64).device(device_));
-            const Tensor taps = (below.to(torch::kInt64).unsqueeze(1) + offsets).clamp(0, side - 1);
-            const Tensor weights = (1 - (at.unsqueeze(1) - below.unsqueeze(1) - offsets).abs()).clamp_min(0);
-            return std::make_pair(taps, weights);
-        };
-        const auto [h_taps, h_weights] = axis(row, heights);
-        const auto [w_taps, w_weights] = axis(column, widths);
-        const Tensor indices = (h_taps.unsqueeze(2) * side + w_taps.unsqueeze(1)).reshape({-1, 4});
-        const Tensor weights = (h_weights.unsqueeze(2) * w_weights.unsqueeze(1)).reshape({-1, 4});
-        const Tensor position =
-            (torch::embedding(w_[v + "embeddings.position_embedding.weight"], indices) * weights.unsqueeze(2)).sum(1);
+        const Tensor table = w_[v + "embeddings.position_embedding.weight"];
+        const Tensor position = torch::upsample_bilinear2d(table.reshape({1, side, side, -1}).permute({0, 3, 1, 2}),
+                                                           {grid_h, grid_w}, /*align_corners=*/false)
+                                    .permute({0, 2, 3, 1})
+                                    .reshape({n, -1});
         embeds = embeds + position.to(embeds.scalar_type());
         if (record) record->tap("vis_embed", -1, embeds);
 
