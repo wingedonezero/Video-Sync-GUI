@@ -497,12 +497,15 @@ const std::vector<SettingDef> &table() {
         {"analysis", "stepping_corrected_track_label", SettingKind::Text, "", 0, 0, {},
          "Text put after a corrected audio track's name in the output, in brackets: with \"Stepping\n"
          "Corrected\", a track named \"Surround 5.1\" becomes \"Surround 5.1 (Stepping Corrected)\". A track\n"
-         "without a name gets the text as its name.\n"
+         "without a name gets the text as its name, exactly as typed. The name is written into the\n"
+         "output whether or not the track's \"apply track name\" is ticked in the job's set-up.\n"
          "Empty: the name is left as it is.",
          false},
         {"analysis", "stepping_preserved_track_label", SettingKind::Text, "", 0, 0, {},
          "The same for the original track that is kept beside a corrected one: with \"Original\",\n"
-         "\"Surround 5.1\" becomes \"Surround 5.1 (Original)\".\n"
+         "\"Surround 5.1\" becomes \"Surround 5.1 (Original)\"; a track without a name gets the text as\n"
+         "its name, exactly as typed (type the brackets if they are wanted). Written into the output\n"
+         "whether or not \"apply track name\" is ticked.\n"
          "Empty: the name is left as it is.", false},
         {"analysis", "stepping_adjust_subtitles", SettingKind::Bool, "false", 0, 0, {},
          "Move a stepped source's text subtitles part by part, as its audio was corrected.\n"
