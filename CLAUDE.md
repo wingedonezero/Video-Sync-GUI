@@ -23,6 +23,10 @@ port ("Where it stands now" at its top; every piece's notes, what was matched
 against the Python app and how); it will be retired once an architecture
 document replaces it.
 
+**The app is in daily use** (since 2026-12-05). The work now is what real
+jobs show: a fix, or a thing the Python app never did. The README for people
+is `.github/README.md`; keep it true when what the app does changes.
+
 ## The Python tree (`python/`): do not read it unless there is a reason
 
 - `python/` is the old Python app, **frozen**: no feature work, no fixes. It
@@ -336,7 +340,8 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   (`src/audit/debug_output.h`), its work folder under the temp folder,
   removed when the job ends
   (`src/engine/analyze.cpp`). A step's lines are the Python app's, in its
-  order; the reference for a step is the Python job itself, run on made
+  order (but for the app's own lines: see "When the app goes its own
+  way"); the reference for a step is the Python job itself, run on made
   files (`tests/reference/gen_analyze.py`; for a merge
   `tests/reference/gen_job.py`, which stops the Python job before the
   first step that is not built: move `STOP_BEFORE` on with each step;
@@ -377,6 +382,63 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   do what a user would, and `state` (what the window shows, as JSON) or
   `snapshot` (a picture). A new control gets a step and a field of the
   state (`tests/test_gui_window.py`).
+
+### When the app goes its own way
+
+The port is done; what is added now is often not the Python app's. Such a
+thing is the app's own, and is kept apart from what is held against Python:
+
+- **Its own behaviour gets a setting when the Python way is still wanted
+  for comparison** (`analysis.stepping_seam_placement`: on is the app's
+  way, off the Python app's). The comparisons with the Python job then run
+  with it off (`tests/test_job.py`'s `vsg` passes it), so the references
+  stay valid and the Python way stays tested.
+- **Its own log lines are set aside on both sides of a comparison**:
+  `tests/helpers.py`, `is_own_line` (the delay timeline, the delay
+  selection's lines). A new kind of own line in a step that is compared
+  goes there.
+- **It is recorded** under "Differences from the Python app, on purpose" in
+  the plan: what it does, why, and what it was tried on. A Python rule put
+  right is "Fixed here" instead (`tests/reference/fixed_here.py`).
+- **A new method is proven on real files before it is built.** Write it as
+  a script first (scripts and scratch files outside the repo), run it on
+  the maintainer's real sources, show what it finds and where it fails,
+  and build it only when it holds. The stepping rework went this way: the
+  first forms were wrong in ways only real episodes showed.
+- **Each part is a command first**, run on a real file, then wired into
+  the job.
+
+What real files have taught, so it is not found again:
+
+- **The analysis says that a delay changes, not where.** Its windows are
+  many seconds long and report a change up to half a window late. The
+  place is found by `src/stepping/seam.h`, never by the window's time.
+- **Audio follows the audio, subtitles follow the pictures.** A source's
+  sound and picture are not always cut at the same point (0.2 s apart on
+  real discs): an audio edit goes where the audio changes, a subtitle's
+  section starts at the frame the pictures name.
+- **An edit is made in silence, in every track that gets it**, the other
+  languages' tracks too; where there is no such place the correction is
+  not made (the maintainer's ruling).
+- **A check on long windows passes a short error.** Twelve seconds one
+  frame off went through the trial track's check. A check has to look as
+  finely as the thing it guards.
+- **A still picture cannot count frames.** Two rows of pictures slide
+  against each other for nothing where nothing moves: measure each side of
+  a seam on its own moving frames first.
+- **A reference is made with the app's own environment**, not a copy (see
+  "Porting a piece").
+
+Working beside the maintainer's jobs:
+
+- **He runs real jobs on the same GPU.** Look for a running `vsg-gpu` or
+  `mkvmerge` before starting anything that needs the GPU, and wait or work
+  on the CPU when there is one.
+- **`./build.sh` does not rebuild `vsg-unit`** (`make MODE=debug unit`
+  does), and **`./build.sh format` re-wraps lines**: an edit script that
+  matches text across lines must be written against the file as it is now.
+- **Tests are for results**: a behaviour gets one compact test; wording of
+  a tooltip or a label gets none.
 
 ### Porting a piece of the Python app
 

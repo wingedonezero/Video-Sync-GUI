@@ -13,7 +13,53 @@ Started 2026-11-13.
 
 ## Where it stands
 
-### Where it stands now (2026-12-05), in one list
+### Where it stands now (2026-12-06), in one list
+
+**In use since 2026-12-05.** The maintainer installed the release build as
+his app (the Python app is kept beside it) and runs real jobs with it;
+what a job shows wrong is fixed as it is found. `docs/later.md` is the
+list of what is open. What came of the first two days of use, each with
+its own row under "Differences from the Python app, on purpose" or
+"Fixed here":
+
+- **Compared with the Python app on a real batch** (Outlaw Star, 26
+  jobs): the logs' results, 212 debug reports and two outputs stream for
+  stream are the same; 7.2 against 7.1 minutes a job.
+- **Fixed on real jobs:** multi-correlation ran in a merge; the OCR
+  model's position table (boxes came out small on real PGS: the
+  reference had been made with a newer `transformers` than the app's);
+  the status line stuck at the audio step; a moved image track's reports
+  overwrote each other across a batch; a batch's debug folders were not
+  zipped; debug folders made though nothing was written into them.
+- **Added, the app's own:** the fonts folder kept as a library (and its
+  window); the settings window's lists, notes and every help text
+  rewritten; the black-bar check by the subtitle renderer without drawing
+  a frame; the correlation summary's delay timeline; the delay
+  selection's lines said once and in full.
+- **Stepping correction reworked (2026-12-06)**, on a real stepped show
+  (DanMachi, 13 episodes, JP disc against US disc, 17 steps of 1 to 24
+  frames). The Python rule put a cut 12.8 s late on episode 1: the
+  analysis reports a change up to half a window late, and the place was
+  looked for within 5 s of that. Now, with
+  `analysis.stepping_seam_placement` on (the default):
+  1. the seam is found in the measured track's audio, millisecond by
+     millisecond (`src/stepping/seam.h`);
+  2. where both videos can be matched frame for frame, their pictures
+     round the seam are lined up as sequences and must count the frames
+     of the audio's step (`sequence.h`);
+  3. the edit is placed inside the seam where every audio track of the
+     source that goes into the output is quiet (`place.h`);
+  4. every cut is checked against Source 1, then the trial track.
+  Any of these failing stops the correction for that source (a note on
+  the job; its audio keeps the first part's delay). The original kept
+  beside a corrected track is made ready by the app, its start to the
+  sample. With the setting off the step is the Python app's, and the 31
+  comparisons with the Python job run it so. **Run by the maintainer on
+  episodes 1 to 6: every check passed, the final audit clean on episode
+  1.** Commands: `vsg stepping seams`, `vsg stepping place`.
+- **Not built of it:** a stepped source's subtitles moved by the
+  pictures' map (see `docs/later.md`); a test of the seam's way through a
+  whole job on made files.
 
 **The kept-as-is items gone over with the maintainer (2026-12-05, in
 rounds of five): the 26 that touch timing, the output or a job's fate.
