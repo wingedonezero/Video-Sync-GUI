@@ -46,6 +46,9 @@ std::vector<SplicePoint> splice_points_of(std::span<const Seam> seams, std::span
         zone.avg_db = -70.0;
         zone.source = "seam";
         point.silence_zone = zone;
+        // (what the final audit reads of a place: the silence it lies in, and that silence's length as its score)
+        point.boundary.zone = zone;
+        point.boundary.score = zone.duration_ms;
         points.push_back(std::move(point));
     }
     return points;
