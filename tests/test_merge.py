@@ -340,6 +340,26 @@ def test_a_batchs_logs_are_put_into_one_zip_when_it_has_been_merged(media, tmp_p
         assert all(abs(time.mktime((*info.date_time, 0, 0, -1)) - time.time()) < 600 for info in held.infolist())
 
 
+def test_a_batchs_debug_folders_are_zipped_when_it_has_been_merged(media, tmp_path):
+    """DebugOutputManager.finalize_batch: each debug folder of a merged batch becomes <kind>.zip beside it and is
+    removed; one that no job wrote into is removed without a zip. (A file is laid into one folder beforehand, as a
+    job's report would lie there: this batch's jobs have nothing to report.)"""
+    folder = batch_of_two(media, tmp_path)
+    debug = tmp_path / "out" / "A Show" / "debug"
+    (debug / "ocr_debug" / "e1").mkdir(parents=True)
+    (debug / "ocr_debug" / "e1" / "report.txt").write_text("what a job would have written\n" * 40, encoding="utf-8")
+    on = ["--set", "ocr.debug_output=true", "--set", "subtitle.bitmap_timing_debug_report=true"]
+    code, events = vsg(tmp_path, *on, "merge", str(folder))
+    assert code == 0 and [e["status"] for e in events if e["event"] == "job_finished"] == ["Merged", "Merged"]
+    assert sorted(p.name for p in debug.iterdir()) == ["ocr_debug.zip"]
+    with zipfile.ZipFile(debug / "ocr_debug.zip") as held:
+        assert held.testzip() is None and held.namelist() == ["e1/report.txt"]
+        assert held.read("e1/report.txt").decode("utf-8").startswith("what a job would have written")
+    said = [e["text"] for e in events if e["event"] == "log" and e["text"].startswith("[DebugManager]")]
+    assert said == [f"[DebugManager] Archiving debug outputs in {debug}", "[DebugManager] Created archive: ocr_debug.zip",
+                    "[DebugManager] bitmap_timing/ has no files, skipping archive", "[DebugManager] Debug output archiving complete"]
+
+
 def test_logs_are_left_as_they_are_when_the_archive_is_off_and_for_a_job_added_alone(media, tmp_path):
     folder = batch_of_two(media, tmp_path)
     code, events = vsg(tmp_path, "--set", "log.archive_logs=false", "merge", str(folder))
