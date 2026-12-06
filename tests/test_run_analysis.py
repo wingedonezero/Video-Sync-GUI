@@ -11,7 +11,7 @@ import struct
 import subprocess
 from collections import Counter
 
-from helpers import ROOT, VSG_UNIT, without_timeline
+from helpers import ROOT, VSG_UNIT, without_own_lines
 
 DATA = ROOT / "tests" / "data" / "run_analysis.json"
 CASES = json.loads(DATA.read_text(encoding="utf-8"))["cases"]
@@ -34,11 +34,11 @@ def number(bits: str) -> float:
 def test_same_as_python():
     out = subprocess.run([str(VSG_UNIT), "analysis", str(DATA)], capture_output=True, text=True, timeout=600)
     assert out.returncode == 0, out.stderr[-3000:]
-    # (the delay timeline of the summary is this app's own: helpers.without_timeline)
-    results = [without_timeline(json.loads(line)) for line in out.stdout.split("\n") if line]
+    # (the delay timeline of the summary and the lines of the selection are this app's own: helpers.is_own_line)
+    results = [without_own_lines(json.loads(line)) for line in out.stdout.split("\n") if line]
     assert len(results) == len(CASES)
     wrong = [f"{ {k: str(v)[:80] for k, v in c.items() if k != 'out'} }:\n    ours   {str(mine)[:700]}\n    Python {str(expected(c))[:700]}"
-             for c, mine in zip(CASES, results) if mine != expected(c)]
+             for c, mine in zip(CASES, results) if mine != without_own_lines(expected(c))]
     assert not wrong, f"{len(wrong)} of {len(CASES)} differ:\n" + "\n".join(wrong[:6])
 
 

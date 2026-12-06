@@ -4,13 +4,17 @@ tests/data/delay_selection.json holds made-up correlation runs and what the
 Python app chooses from each in every mode (written by
 tests/reference/gen_delay_selection.py): the rounded delay, the raw delay to
 the last bit, the method's name, the counts, and every log line. vsg-unit
-runs the native code on the same runs."""
+runs the native code on the same runs. What is chosen is the Python app's;
+the lines that say how are this app's own (helpers.is_selection_line): they
+are set aside on both sides, and checked for what they count."""
 
 import json
 import subprocess
 from collections import Counter
 
-from helpers import ROOT, VSG_UNIT
+import re
+
+from helpers import ROOT, VSG_UNIT, without_own_lines
 
 DATA = ROOT / "tests" / "data" / "delay_selection.json"
 CASES = json.loads(DATA.read_text(encoding="utf-8"))["cases"]
@@ -27,7 +31,15 @@ def test_same_as_python():
     wrong = []
     for case, mine in zip(CASES, results):
         marks = mine.pop() if case["op"] == "calculate" else None
-        if mine != case["out"]:
+        own = [line for line in mine[-1] if line not in without_own_lines(mine[-1])]
+        for line in own:
+            # a group's make-up adds up to the group
+            said = re.search(r"Result: (\d+) (?:of \d+ accepted )?windows within 1 ms of [^(]*\(((?:\d+ at [-+]\d+ms(?:, )?)+)\)", line)
+            if said:
+                assert sum(int(n) for n in re.findall(r"(\d+) at ", said.group(2))) == int(said.group(1)), line
+        # each of them once
+        assert len(own) == len(set(own)), own
+        if without_own_lines(mine) != without_own_lines(case["out"]):
             what = {k: v for k, v in case.items() if k != "out"}
             wrong.append(f"{what}:\n    ours   {str(mine)[:700]}\n    Python {str(case['out'])[:700]}")
         elif marks is not None:

@@ -882,9 +882,7 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
                 first_settings.early_cluster_min_presence_pct =
                     settings_.get_number("analysis.early_cluster_min_presence_pct");
                 analysis::FirstStable first = analysis::find_first_stable_segment_delay(results, first_settings);
-                std::vector<analysis::Note> again = first.log;
                 log_notes(first.log);
-                log_notes(again);
                 if (!first.rounded || !first.raw) return std::nullopt;
                 say(std::format("[Stepping Detected] Found stepping in {}", key));
                 say(std::format("[Stepping Override] Using first segment's delay: {:+d}ms (raw: {:.3f}ms)",

@@ -140,17 +140,6 @@ references, so each needs those made again):**
   can carry one clip only: one with a drawn or an inverted clip of its own
   could not take it). It would alter a large share of a script's lines.
 
-- **The delay selection's log lines** (talked over 2026-12-05, left for a
-  later word): the selection's line comes twice, word for word, because
-  the Python code runs the selection once for the rounded delay and once
-  for the unrounded one (so it does here); and the Early Cluster line names
-  two "clusters" that are the same windows when two rounded values lie
-  1 ms apart (a window counts for a group within 1 ms of it), and names
-  the chosen one by a value that is not the answer ("selected -999ms ...
-  rounded to -998ms"). A layout was proposed: the early region, one line a
-  group (groups of the same windows as one), then what was selected.
-  Wording only; the rule would stay.
-
 ## 3. To look at when it shows on a real file
 
 Not met on the maintainer's files so far. When one shows, note the file here.

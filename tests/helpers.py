@@ -71,6 +71,30 @@ def is_timeline_line(line: str) -> bool:
     return bool(_TIMELINE.match(line))
 
 
+# The lines that say how the delay was chosen from the windows are this app's own too (src/analysis/
+# delay_selection.cpp: the rule is the Python app's, what is said of it is not: what was looked at, what was there,
+# what was taken, once). The warning of a fallback and the line that names the delay are still the Python app's.
+_SELECTION = re.compile(r"^(\[\d\d:\d\d:\d\d\] ?)?\[(Delay Selection|Early Cluster|First Stable)\]")
+
+
+def is_selection_line(line: str) -> bool:
+    return bool(_SELECTION.match(line))
+
+
+def is_own_line(line: str) -> bool:
+    """A line this app words its own way: set aside on both sides of a comparison with the Python app."""
+    return is_timeline_line(line) or is_selection_line(line)
+
+
+def without_own_lines(value):
+    """A log (a list of lines, or anything holding such lists) without the lines of is_own_line."""
+    if isinstance(value, list):
+        return [without_own_lines(v) for v in value if not (isinstance(v, str) and is_own_line(v))]
+    if isinstance(value, dict):
+        return {k: without_own_lines(v) for k, v in value.items()}
+    return value
+
+
 def without_timeline(value):
     """A log (a list of lines, or anything holding such lists) without the delay timeline's lines."""
     if isinstance(value, list):
