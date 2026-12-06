@@ -28,6 +28,7 @@
 #include "stepping/frame_refine.h"
 #include "stepping/scene.h"
 #include "stepping/seam.h"
+#include "stepping/sequence.h"
 #include "stepping/speech.h"
 #include "stepping/verify.h"
 
@@ -359,6 +360,79 @@ Status Engine::stepping_seams(const std::string &data_file, const std::string &s
         if (!src) return failed(src.error());
         out.seams = stepping::find_seams(ref->samples, src->samples, analysis::kDefaultSampleRate, out.zones, lines);
         say();
+    }
+    // ---- the pictures at each seam, when both videos can be matched frame for frame
+    if (!out.seams.empty() && !cancel_.load()) {
+        out.pictures.resize(out.seams.size());
+        const auto matchable = [&](const std::string &file) {
+            const auto said =
+                media::run_tool(stepping::video_probe_command(ffprobe, file), tool_log_options(), &cancel_);
+            return said && stepping::can_detect_scenes(*said);
+        };
+        std::string why;
+        std::optional<stepping::PictureSource> one, two;
+        if (!matchable(src1_file) || !matchable(src2_file)) {
+            why = "a video that cannot be matched frame for frame";
+        } else {
+            std::error_code made;
+            std::filesystem::create_directories(index_folder(), made);
+            const auto index1 = media::frame_index_path(src1_file, index_folder());
+            const auto index2 = media::frame_index_path(src2_file, index_folder());
+            if (index1 && index2) {
+                one.emplace(src1_file, *index1, &cancel_);
+                two.emplace(src2_file, *index2, &cancel_);
+            }
+            if (!one || !two || !one->ok() || !two->ok()) why = "a video did not open";
+        }
+        for (size_t k = 0; k < out.seams.size(); k++) {
+            const stepping::Seam &seam = out.seams[k];
+            EventSteppingSeams::Pictures &p = out.pictures[k];
+            if (!why.empty() || !seam.found) {
+                p.reason = !why.empty() ? why : "the audio found no seam";
+                continue;
+            }
+            // the source's frames from 8 s before the seam to 8 s after it, and Source 1's at the same moments
+            const double from = seam.before_end_s - 8.0, to = seam.after_start_s + 8.0;
+            const auto src_block = two->block(from, to);
+            const auto ref_block = one->block(from + seam.delay_before_ms / 1000, to + seam.delay_after_ms / 1000);
+            if (cancel_.load()) break;
+            if (src_block.pictures.empty() || ref_block.pictures.empty()) {
+                p.reason = "the frames could not be read";
+                continue;
+            }
+            p.ref_first = ref_block.first;
+            p.ref_frames = static_cast<int64_t>(ref_block.pictures.size());
+            p.src_first = src_block.first;
+            p.src_frames = static_cast<int64_t>(src_block.pictures.size());
+            p.expected = std::llround((seam.delay_after_ms - seam.delay_before_ms) / 1000 * one->fps());
+            // each side's own offset, on its frames well clear of the seam (the pictures' change can lie a little
+            // off the audio's: 1.5 s either side are left out)
+            const double fps = two->fps();
+            const int64_t frames = static_cast<int64_t>(src_block.pictures.size());
+            const int64_t side_a = std::llround((8.0 - 1.5) * fps);
+            const int64_t side_b = frames - side_a;
+            const stepping::SideOffset before =
+                stepping::side_offset(ref_block.pictures, src_block.pictures, 0, side_a);
+            const stepping::SideOffset after =
+                stepping::side_offset(ref_block.pictures, src_block.pictures, side_b, frames);
+            if (!before.clear || !after.clear) {
+                p.reason = std::format("the pictures {} the seam do not move enough to count frames by",
+                                       !before.clear && !after.clear ? "on both sides of"
+                                       : !before.clear               ? "before"
+                                                                     : "after");
+                log_text(LogLevel::Info, "[Pictures] Transition {}: {}.", seam.index, p.reason);
+                continue;
+            }
+            p.done = true;
+            p.found = stepping::compare_sequences(ref_block.pictures, ref_block.first, src_block.pictures,
+                                                  src_block.first, before.offset, after.offset);
+            p.agrees = p.found.net() == -p.expected;
+            log_text(LogLevel::Info,
+                     "[Pictures] Transition {}: the source {} {} frame(s) by its pictures; the audio's step is {} "
+                     "frame(s): {}",
+                     seam.index, p.found.net() > 0 ? "has" : "lacks", std::abs(p.found.net()), std::abs(p.expected),
+                     p.agrees ? "they agree" : "THEY DO NOT AGREE");
+        }
     }
     if (cancel_.load()) return finish("stepping seams", Status::Cancelled);
     send(std::move(out));

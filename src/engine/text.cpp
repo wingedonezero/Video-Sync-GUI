@@ -490,6 +490,38 @@ std::string text_of(const EventSteppingSeams &e) {
                             : std::format("\n    {:.0f} ms between, {:.0f} ms of it quiet, the loudest {:.1f} dB",
                                           between, s.quiet_ms, s.loudest_db);
         if (s.stray > 0) out += std::format("\n    {} ms at the wrong delay for their side", s.stray);
+        const size_t at = static_cast<size_t>(s.index - 1);
+        if (at >= e.pictures.size()) continue;
+        const EventSteppingSeams::Pictures &p = e.pictures[at];
+        if (!p.done) {
+            out += std::format("\n    the pictures: not compared ({})", p.reason);
+            continue;
+        }
+        const auto told = [](const std::vector<stepping::PictureRun> &runs) {
+            std::string text;
+            for (const stepping::PictureRun &r : runs)
+                text += std::format("{}{}x {}", text.empty() ? "" : ", ", r.length,
+                                    // (a video's brightness as a rule runs from 16 to 235)
+                                    r.brightness < 20    ? std::string("black")
+                                    : r.brightness > 230 ? std::string("white")
+                                                         : std::format("grey {:.0f}", r.brightness));
+            return text;
+        };
+        const int64_t net = p.found.net();
+        out += std::format(
+            "\n    the pictures ({} frames of Source 1 from {}, {} of the source from {}): the source {} {} "
+            "frame(s); the audio's step is {} frame(s): {}",
+            p.ref_frames, p.ref_first, p.src_frames, p.src_first, net > 0 ? "has" : "lacks", std::abs(net),
+            std::abs(p.expected), p.agrees ? "they agree" : "THEY DO NOT AGREE");
+        for (const stepping::SequenceDifference &d : p.found.differences) {
+            out += std::format("\n      Source 1 has {} frame(s) of its own, the source {}", d.ref_alone, d.src_alone);
+            out += std::format("\n        Source 1's pictures there (from frame {}): {}",
+                               d.ref_runs.empty() ? 0 : d.ref_runs.front().first, told(d.ref_runs));
+            out += std::format("\n        the source's pictures there (from frame {}): {}",
+                               d.src_runs.empty() ? 0 : d.src_runs.front().first, told(d.src_runs));
+            out += std::format("\n        the same sequence goes on at Source 1's frame {} = the source's frame {}",
+                               d.ref_resumes, d.src_resumes);
+        }
     }
     return out;
 }

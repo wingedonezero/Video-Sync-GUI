@@ -226,7 +226,12 @@ commands:
                              after it; quiet audio says nothing. Given for each: up to where the
                              source is surely at the delay before, from where surely at the
                              delay after, and how much of what lies between is quiet
-                             (--ref-track, --tgt-track, --groups)
+                             (--ref-track, --tgt-track, --groups). When both files have video
+                             that can be matched frame for frame (progressive H.264, H.265,
+                             AV1, VP9), the frames of both from 8 s before each seam to 8 s
+                             after it are lined up as sequences of pictures: which frames
+                             either has alone (told as runs of one picture), where the same
+                             sequence goes on, and whether that is the audio's step
   stepping verify <cuts file> <Source 1's file> <source file>
                              verify: every cut checked against Source 1's audio: a second of the
                              source 5, 3 and 1 s before a cut must line up with Source 1 at the
@@ -568,8 +573,39 @@ json to_json(const vsg::EventSteppingSeams &e) {
                          {"quiet_ms", s.quiet_ms},
                          {"loudest_db", s.loudest_db},
                          {"stray", s.stray}});
-    return {{"event", "stepping_seams"}, {"data_file", e.data_file}, {"src1_file", e.src1_file},
-            {"src2_file", e.src2_file},  {"track", e.track},         {"seams", std::move(seams)}};
+    json pictures = json::array();
+    const auto runs = [](const std::vector<vsg::stepping::PictureRun> &rs) {
+        json out = json::array();
+        for (const vsg::stepping::PictureRun &r : rs)
+            out.push_back({{"first", r.first}, {"length", r.length}, {"brightness", r.brightness}});
+        return out;
+    };
+    for (const vsg::EventSteppingSeams::Pictures &p : e.pictures) {
+        json differences = json::array();
+        for (const vsg::stepping::SequenceDifference &d : p.found.differences)
+            differences.push_back({{"ref_alone", d.ref_alone},
+                                   {"src_alone", d.src_alone},
+                                   {"ref_resumes", d.ref_resumes},
+                                   {"src_resumes", d.src_resumes},
+                                   {"ref_runs", runs(d.ref_runs)},
+                                   {"src_runs", runs(d.src_runs)}});
+        pictures.push_back({{"done", p.done},
+                            {"reason", p.reason},
+                            {"expected", p.expected},
+                            {"net", p.found.net()},
+                            {"agrees", p.agrees},
+                            {"ref_first", p.ref_first},
+                            {"ref_frames", p.ref_frames},
+                            {"src_first", p.src_first},
+                            {"src_frames", p.src_frames},
+                            {"paired", p.found.paired},
+                            {"same", p.found.same},
+                            {"noise", p.found.noise},
+                            {"differences", std::move(differences)}});
+    }
+    return {{"event", "stepping_seams"},      {"data_file", e.data_file}, {"src1_file", e.src1_file},
+            {"src2_file", e.src2_file},       {"track", e.track},         {"seams", std::move(seams)},
+            {"pictures", std::move(pictures)}};
 }
 
 json to_json(const vsg::EventSteppingVerify &e) {

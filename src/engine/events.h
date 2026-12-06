@@ -44,6 +44,7 @@
 #include "stepping/edl.h"
 #include "stepping/frame_refine.h"
 #include "stepping/seam.h"
+#include "stepping/sequence.h"
 #include "stepping/verify.h"
 #include "subtitles/data.h"
 #include "subtitles/editor.h"
@@ -442,6 +443,16 @@ struct EventSteppingSeams {
     int64_t track = 0; // the source's audio stream that was gone through
     std::vector<stepping::TransitionZone> zones;
     std::vector<stepping::Seam> seams;
+    // What the two videos' pictures say at each seam (one for each seam, in order).
+    struct Pictures {
+        bool done = false;
+        std::string reason;   // when not done: why
+        int64_t expected = 0; // the frames the audio's step makes: over 0, the source lacks them
+        int64_t ref_first = 0, ref_frames = 0, src_first = 0, src_frames = 0; // the blocks that were compared
+        stepping::SequenceComparison found;
+        bool agrees = false; // the pictures count the frames the audio's step makes
+    };
+    std::vector<Pictures> pictures;
 };
 
 // Every cut checked against Source 1's audio.              (JSON "stepping_verify")
