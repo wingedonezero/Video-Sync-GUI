@@ -27,6 +27,7 @@
 #include "stepping/edl.h"
 #include "stepping/frame_refine.h"
 #include "stepping/scene.h"
+#include "stepping/seam.h"
 #include "stepping/speech.h"
 #include "stepping/verify.h"
 
@@ -314,6 +315,54 @@ Status Engine::stepping_refine(const std::string &cuts_file, const std::string &
     }
     send(std::move(out));
     return finish("stepping refine", Status::Ok);
+}
+
+Status Engine::stepping_seams(const std::string &data_file, const std::string &src1_file, int64_t ref_stream,
+                              const std::string &src2_file, std::optional<int64_t> tgt_stream,
+                              const std::vector<int64_t> &valid) {
+    begin();
+    const auto failed = [&](const Error &error) {
+        log_error(error);
+        return finish("stepping seams", cancel_.load() ? Status::Cancelled : Status::Failed);
+    };
+    const auto data = stepping::load_stepping_data(data_file);
+    if (!data) return failed(data.error());
+    std::vector<int64_t> groups = valid;
+    if (groups.empty())
+        for (const analysis::ClusterDiagnostic &c : data->clusters) groups.push_back(c.cluster_id);
+    EventSteppingSeams out;
+    out.data_file = data_file;
+    out.src1_file = src1_file;
+    out.src2_file = src2_file;
+    out.track = tgt_stream.value_or(data->track_id);
+    const std::string ffprobe = tool_path("ffprobe", true), ffmpeg = tool_path("ffmpeg", true);
+    std::vector<std::string> lines;
+    const auto say = [&] {
+        for (const std::string &line : lines) log_text(LogLevel::Info, "{}", line);
+        lines.clear();
+    };
+    // the stretches, as the job makes them (the source's own chapter marks let a small group be given back)
+    const auto chapters = media::run_tool({ffprobe, "-v", "error", "-show_chapters", "-of", "json", src2_file},
+                                          tool_log_options(), &cancel_);
+    if (!chapters) return failed(chapters.error());
+    const std::vector<double> chapter_times = stepping::chapter_times_of(*chapters, lines);
+    out.zones = stepping::find_transition_zones(*data, groups, true, chapter_times, lines);
+    say();
+    if (!out.zones.empty()) {
+        // both tracks as the analysis decodes them: one channel, 48 kHz, from each file's start
+        const bool soxr = settings_.get_bool("analysis.use_soxr");
+        const auto ref =
+            analysis::decode_audio(src1_file, ref_stream, analysis::kDefaultSampleRate, soxr, ffmpeg, &cancel_);
+        if (!ref) return failed(ref.error());
+        const auto src =
+            analysis::decode_audio(src2_file, out.track, analysis::kDefaultSampleRate, soxr, ffmpeg, &cancel_);
+        if (!src) return failed(src.error());
+        out.seams = stepping::find_seams(ref->samples, src->samples, analysis::kDefaultSampleRate, out.zones, lines);
+        say();
+    }
+    if (cancel_.load()) return finish("stepping seams", Status::Cancelled);
+    send(std::move(out));
+    return finish("stepping seams", Status::Ok);
 }
 
 Status Engine::stepping_verify(const std::string &cuts_file, const std::string &src1_file, int64_t ref_stream,

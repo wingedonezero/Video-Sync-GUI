@@ -314,6 +314,12 @@ class Engine {
     // written.
     Status stepping_refine(const std::string &cuts_file, const std::string &src1_video, const std::string &src2_video,
                            const std::string &cuts_out);
+    // Where the delay really changes at each of the analysis' steps, found in the audio millisecond by
+    // millisecond (stepping/seam.h): both tracks as the analysis decodes them, the stretches made as a job
+    // makes them. tgt_stream none: the stream the analysis was kept for.
+    Status stepping_seams(const std::string &data_file, const std::string &src1_file, int64_t ref_stream,
+                          const std::string &src2_file, std::optional<int64_t> tgt_stream,
+                          const std::vector<int64_t> &valid);
     // Every cut of a cuts file checked against Source 1's audio
     // (stepping/verify.h): a second of the source 5, 3 and 1 s before and
     // after each must line up at the delay of its side. ref_stream,

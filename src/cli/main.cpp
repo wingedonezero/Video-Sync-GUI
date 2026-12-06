@@ -219,6 +219,14 @@ commands:
                              Only for two progressive videos of one frame rate, neither
                              MPEG-1/2; a place it cannot make sure of keeps the audio's time.
                              The pictures are compared on the GPU (pHash)
+  stepping seams <data file> <Source 1's file> <source file>
+                             seams: where the delay really changes at each step, found in the
+                             audio millisecond by millisecond: the 10 ms round each are held
+                             against Source 1's at the delay before the step and at the delay
+                             after it; quiet audio says nothing. Given for each: up to where the
+                             source is surely at the delay before, from where surely at the
+                             delay after, and how much of what lies between is quiet
+                             (--ref-track, --tgt-track, --groups)
   stepping verify <cuts file> <Source 1's file> <source file>
                              verify: every cut checked against Source 1's audio: a second of the
                              source 5, 3 and 1 s before a cut must line up with Source 1 at the
@@ -545,6 +553,23 @@ json to_json(const vsg::EventSteppingRefine &e) {
     return {{"event", "stepping_refine"},  {"cuts_file", e.cuts_file},
             {"src1_video", e.src1_video},  {"src2_video", e.src2_video},
             {"points", std::move(points)}, {"written", e.written.empty() ? json(nullptr) : json(e.written)}};
+}
+
+json to_json(const vsg::EventSteppingSeams &e) {
+    json seams = json::array();
+    for (const vsg::stepping::Seam &s : e.seams)
+        seams.push_back({{"index", s.index},
+                         {"delay_before_ms", s.delay_before_ms},
+                         {"delay_after_ms", s.delay_after_ms},
+                         {"found", s.found},
+                         {"reason", s.reason},
+                         {"before_end_s", s.before_end_s},
+                         {"after_start_s", s.after_start_s},
+                         {"quiet_ms", s.quiet_ms},
+                         {"loudest_db", s.loudest_db},
+                         {"stray", s.stray}});
+    return {{"event", "stepping_seams"}, {"data_file", e.data_file}, {"src1_file", e.src1_file},
+            {"src2_file", e.src2_file},  {"track", e.track},         {"seams", std::move(seams)}};
 }
 
 json to_json(const vsg::EventSteppingVerify &e) {
@@ -1736,7 +1761,8 @@ const Command kCommands[] = {
     {"correlate", 2, 2, "correlate takes two files"},
     {"stepping", 2, 7,
      "stepping takes zones <data file>, cuts <data file> <source file> [<cuts file>], refine <cuts file> <Source 1's "
-     "file> <source file> [<cuts file to write>], verify <cuts file> <Source 1's file> <source file>, trial <data "
+     "file> <source file> [<cuts file to write>], seams <data file> <Source 1's file> <source file>, verify <cuts "
+     "file> <Source 1's file> <source file>, trial <data "
      "file> "
      "<cuts file> <Source 1's file> <source file> [<match %> [<windows %>]], or edits <data file> <cuts file> <rate> "
      "[<start offset ms>]"},
@@ -2181,6 +2207,9 @@ int main(int argc, char **argv) {
                                           args.size() == 4 ? args[3] : std::string(), snap_to);
         } else if (args[0] == "refine" && (args.size() == 4 || args.size() == 5)) {
             status = engine.stepping_refine(args[1], args[2], args[3], args.size() == 5 ? args[4] : std::string());
+        } else if (args[0] == "seams" && args.size() == 4) {
+            status = engine.stepping_seams(args[1], args[2], ref_track, args[3],
+                                           tgt_track_given ? std::optional(tgt_track) : std::nullopt, stepping_groups);
         } else if (args[0] == "verify" && args.size() == 4) {
             status = engine.stepping_verify(args[1], args[2], ref_track, args[3], tgt_track);
         } else if (args[0] == "trial" && args.size() >= 5) {

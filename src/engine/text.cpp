@@ -475,6 +475,25 @@ std::string text_of(const EventSteppingRefine &e) {
     return out;
 }
 
+std::string text_of(const EventSteppingSeams &e) {
+    std::string out =
+        std::format("{} (audio {}): {} place(s) where the delay changes", e.src2_file, e.track, e.seams.size());
+    for (const stepping::Seam &s : e.seams) {
+        if (!s.found) {
+            out += std::format("\n  seam {}: not found ({})", s.index, s.reason);
+            continue;
+        }
+        out += std::format("\n  seam {}: {:+.3f} ms up to {:.3f} s of the source, {:+.3f} ms from {:.3f} s", s.index,
+                           s.delay_before_ms, s.before_end_s, s.delay_after_ms, s.after_start_s);
+        const double between = (s.after_start_s - s.before_end_s) * 1000;
+        out += between <= 0 ? std::string("\n    nothing between")
+                            : std::format("\n    {:.0f} ms between, {:.0f} ms of it quiet, the loudest {:.1f} dB",
+                                          between, s.quiet_ms, s.loudest_db);
+        if (s.stray > 0) out += std::format("\n    {} ms at the wrong delay for their side", s.stray);
+    }
+    return out;
+}
+
 std::string text_of(const EventSteppingVerify &e) {
     if (!e.checked)
         return std::format("{} cuts not checked: the source's audio is at {} Hz, Source 1's is taken at 48000 Hz",
