@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "stepping/seam.h"
+#include "stepping/types.h"
 
 namespace vsg::stepping {
 
@@ -51,6 +52,10 @@ struct Placement {
     // each track's quietest level in the seam (for a seam that is not placed: how far from quiet it was)
     std::vector<std::pair<std::string, double>> quietest_db;
 };
+
+// The placements as the places a correction is made of (what the edit list, the checks and a cuts file take).
+// Only of placements that are all placed.
+std::vector<SplicePoint> splice_points_of(std::span<const Seam> seams, std::span<const Placement> placements);
 
 std::vector<Placement> place_edits(std::span<const Seam> seams, std::span<const PlaceTrack> tracks, int64_t rate,
                                    std::vector<std::string> &log, const PlaceSettings &settings = {});

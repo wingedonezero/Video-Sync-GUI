@@ -471,6 +471,17 @@ const std::vector<SettingDef> &table() {
          "MPEG-2. Otherwise this is skipped and the place found by the audio is kept.\n"
          "Recommended: on.",
          false},
+        {"analysis", "stepping_seam_placement", SettingKind::Bool, "true", 0, 0, {},
+         "How the place of each edit is found.\n"
+         "On: the audio round the place the analysis reports is gone through millisecond by millisecond\n"
+         "to find where the delay really changes (the seam); where both videos can be matched frame for\n"
+         "frame their pictures must count the same frames; the edit is put inside the seam where every\n"
+         "track that is corrected is quiet; and a cut that does not line up with Source 1 afterwards\n"
+         "fails the correction. A seam with no quiet place in every corrected track fails it too.\n"
+         "Off: the Python app's way: the longest silence within the search window of the reported time.\n"
+         "That time can be many seconds late, and the cut then lands in the wrong silence.\n"
+         "Recommended: on.",
+         false},
         {"analysis", "stepping_qa_threshold", SettingKind::Number, "85.0", 0, 0, {},
          "The last check after a correction: the corrected audio is measured against Source 1 again,\n"
          "with the same windows as the main analysis. A window counts as good when it matches by at\n"

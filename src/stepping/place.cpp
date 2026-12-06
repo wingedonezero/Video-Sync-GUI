@@ -27,6 +27,30 @@ double level_at(std::span<const float> samples, int64_t centre, int64_t look) {
 
 } // namespace
 
+std::vector<SplicePoint> splice_points_of(std::span<const Seam> seams, std::span<const Placement> placements) {
+    std::vector<SplicePoint> points;
+    for (const Placement &p : placements) {
+        const auto seam = std::find_if(seams.begin(), seams.end(), [&](const Seam &s) { return s.index == p.index; });
+        if (seam == seams.end() || !p.placed) continue;
+        SplicePoint point;
+        point.src2_time_s = p.src_time_s;
+        point.ref_time_s = p.src_time_s + seam->delay_before_ms / 1000;
+        point.delay_before_ms = seam->delay_before_ms;
+        point.delay_after_ms = seam->delay_after_ms;
+        point.correction_ms = p.correction_ms;
+        SilenceZone zone;
+        zone.start_s = p.quiet_from_s;
+        zone.end_s = p.quiet_to_s;
+        zone.center_s = (p.quiet_from_s + p.quiet_to_s) / 2;
+        zone.duration_ms = (p.quiet_to_s - p.quiet_from_s) * 1000;
+        zone.avg_db = -70.0;
+        zone.source = "seam";
+        point.silence_zone = zone;
+        points.push_back(std::move(point));
+    }
+    return points;
+}
+
 std::vector<Placement> place_edits(std::span<const Seam> seams, std::span<const PlaceTrack> tracks, int64_t rate,
                                    std::vector<std::string> &log, const PlaceSettings &settings) {
     std::vector<Placement> out;

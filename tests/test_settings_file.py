@@ -88,6 +88,7 @@ DEFAULTS = {
     "analysis.stepping_snap_to_video_frames": "false",
     "analysis.stepping_video_snap_max_offset_s": "2.0",
     "analysis.stepping_frame_refinement_enabled": "true",
+    "analysis.stepping_seam_placement": "true",
     "analysis.stepping_qa_threshold": "85.0",
     "analysis.stepping_qa_min_accepted_pct": "90.0",
     "analysis.stepping_corrected_track_label": "",

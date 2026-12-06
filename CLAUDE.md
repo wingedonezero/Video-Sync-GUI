@@ -152,7 +152,12 @@ src/stepping/  stepping correction (a source whose delay against Source 1
              1's audio; the trial track made of the edit list, and the
              verdict on its windows); the job runs them in the Python
              coordinator's order (src/engine/correction_step.cpp;
-             docs/plans/native-rewrite.md, "Stepping correction")
+             docs/plans/native-rewrite.md, "Stepping correction");
+             the app's own way of finding the cuts (seam: where the delay
+             really changes, by the audio; sequence: the two videos' frames
+             there lined up as sequences of pictures; place: the edit where
+             every corrected track is quiet), on by
+             analysis.stepping_seam_placement, the Python way kept with it off
 src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
              for raw audio, dialogue normalisation removal, Ogg Opus, the
              passthrough cuts, the FLAC finisher, which way a job's audio

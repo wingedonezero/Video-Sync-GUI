@@ -428,25 +428,7 @@ Status Engine::stepping_place(const std::string &data_file, const std::string &s
     const bool all = std::all_of(out.placements.begin(), out.placements.end(),
                                  [](const stepping::Placement &p) { return p.placed; });
     if (!cuts_out.empty() && all && !out.placements.empty()) {
-        std::vector<stepping::SplicePoint> points;
-        for (const stepping::Placement &p : out.placements) {
-            const stepping::Seam &seam = out.seams[static_cast<size_t>(p.index - 1)];
-            stepping::SplicePoint point;
-            point.src2_time_s = p.src_time_s;
-            point.ref_time_s = p.src_time_s + seam.delay_before_ms / 1000;
-            point.delay_before_ms = seam.delay_before_ms;
-            point.delay_after_ms = seam.delay_after_ms;
-            point.correction_ms = p.correction_ms;
-            stepping::SilenceZone zone;
-            zone.start_s = p.quiet_from_s;
-            zone.end_s = p.quiet_to_s;
-            zone.center_s = (p.quiet_from_s + p.quiet_to_s) / 2;
-            zone.duration_ms = (p.quiet_to_s - p.quiet_from_s) * 1000;
-            zone.avg_db = -70.0;
-            zone.source = "seam";
-            point.silence_zone = zone;
-            points.push_back(std::move(point));
-        }
+        const std::vector<stepping::SplicePoint> points = stepping::splice_points_of(out.seams, out.placements);
         std::ofstream written(cuts_out, std::ios::binary | std::ios::trunc);
         written << stepping::cuts_text(points);
         written.close();

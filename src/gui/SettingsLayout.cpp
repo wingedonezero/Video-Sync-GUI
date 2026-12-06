@@ -46,6 +46,8 @@ const NativePlace kNative[] = {
     {"fonts.directory", "Storage & Tools", "Paths", "Fonts Directory:"},
     {"fonts.add_from_jobs", "Storage & Tools", "Paths", "Keep Fonts Found by Jobs"},
     {"ocr.config_dir", "Storage & Tools", "Paths", "OCR Rules and Word Lists:"},
+    {"analysis.stepping_seam_placement", "Stepping Correction", "Boundary Refinement",
+     "Find Each Edit's Place by the Seam"},
     {"tools.mkvmerge", "Storage & Tools", "Tools", "mkvmerge:"},
     {"tools.mkvextract", "Storage & Tools", "Tools", "mkvextract:"},
     {"tools.mkvpropedit", "Storage & Tools", "Tools", "mkvpropedit:"},
