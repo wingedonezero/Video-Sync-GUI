@@ -342,7 +342,8 @@ def test_a_batchs_logs_are_put_into_one_zip_when_it_has_been_merged(media, tmp_p
 
 def test_a_batchs_debug_folders_are_zipped_when_it_has_been_merged(media, tmp_path):
     """DebugOutputManager.finalize_batch: each debug folder of a merged batch becomes <kind>.zip beside it and is
-    removed; one that no job wrote into is removed without a zip. (A file is laid into one folder beforehand, as a
+    removed; a folder no job wrote into is not made at all (the Python manager makes it and removes it here, with a
+    line: this app's own). (A file is laid into one folder beforehand, as a
     job's report would lie there: this batch's jobs have nothing to report.)"""
     folder = batch_of_two(media, tmp_path)
     debug = tmp_path / "out" / "A Show" / "debug"
@@ -357,7 +358,7 @@ def test_a_batchs_debug_folders_are_zipped_when_it_has_been_merged(media, tmp_pa
         assert held.read("e1/report.txt").decode("utf-8").startswith("what a job would have written")
     said = [e["text"] for e in events if e["event"] == "log" and e["text"].startswith("[DebugManager]")]
     assert said == [f"[DebugManager] Archiving debug outputs in {debug}", "[DebugManager] Created archive: ocr_debug.zip",
-                    "[DebugManager] bitmap_timing/ has no files, skipping archive", "[DebugManager] Debug output archiving complete"]
+                    "[DebugManager] Debug output archiving complete"]
 
 
 def test_logs_are_left_as_they_are_when_the_archive_is_off_and_for_a_job_added_alone(media, tmp_path):
@@ -532,3 +533,24 @@ def test_the_style_editors_script_edits_reach_the_output(media, tmp_path):
     merged = (apart / f"track_{track['id']}.bin").read_bytes().decode("utf-8-sig")
     dialogue = lambda text: [line for line in text.replace("\r\n", "\n").split("\n") if line.startswith(("Dialogue:", "Style:", "PlayRes"))]  # noqa: E731
     assert sorted(dialogue(merged)) == sorted(dialogue(written))
+
+
+def test_a_single_jobs_empty_debug_folders_are_gone_at_its_end(media, tmp_path):
+    """A debug folder is made by what writes into it: a job that writes nothing has none, and a folder that is
+    there is left alone."""
+    one = tmp_path / "one.mkv"
+    shutil.copyfile(media / "s1.mkv", one)
+    steps = tmp_path / "steps.json"
+    steps.write_text(json.dumps({"steps": [{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}, {"chapters": "None"}]}), encoding="utf-8")
+    assert vsg(tmp_path, "--steps", str(steps), "setup", str(one))[0] == 0
+    on = ["--set", "ocr.debug_output=true", "--set", "subtitle.bitmap_timing_debug_report=true"]
+    code, events = vsg(tmp_path, *on, "merge", str(one))
+    done = next(e for e in events if e["event"] == "job_finished")
+    assert code == 0 and done["status"] == "Merged" and done["debug_folder"] is None
+    assert not (Path(done["folder"]) / "debug").exists()
+    # a folder with something in it is left alone
+    kept = Path(done["folder"]) / "debug" / "bitmap_timing"
+    kept.mkdir(parents=True)
+    (kept / "report.txt").write_text("a report\n", encoding="utf-8")
+    code, events = vsg(tmp_path, *on, "merge", str(one))
+    assert code == 0 and sorted(p.name for p in (Path(done["folder"]) / "debug").iterdir()) == ["bitmap_timing"]
