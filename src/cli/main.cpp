@@ -234,8 +234,10 @@ commands:
                              sequence goes on, and whether that is the audio's step
   stepping place <data file> <Source 1's file> <source file> [<cuts file>]
                              place: where in each seam the correction's edit goes: a place that
-                             is quiet (10 ms under -70 dB) in every audio track of the source
-                             file. Silence is put in at the middle of the longest such stretch;
+                             is quiet (10 ms under -70 dB) in every track that gets the edit:
+                             --tracks <n,n,...>, audio streams of the source file (0 is the
+                             first), or every audio track of it. The seam itself is found on
+                             the track the analysis measured (--tgt-track). Silence is put in at the middle of the longest such stretch;
                              audio is taken out where both ends of what goes lie in quiet. A
                              seam with no such place is not placed, and each track's quietest
                              level there is said. The places are written to <cuts file>
@@ -313,7 +315,8 @@ options:
   --role <name>              track-list, extract, attachments: the source the file is
                              ("Source 1", the default); correlate: the second file's
                              name in the log ("Source 2")
-  --tracks <id,id,...>       extract: only these track ids (default: every track)
+  --tracks <id,id,...>       extract: only these track ids (default: every track); stepping
+                             place: the audio streams that get the edit
   --ref-track <n>            correlate: which audio stream of the first file (0, the
                              default, is its first)
   --tgt-track <n>            correlate: which audio stream of the second file
@@ -2277,7 +2280,7 @@ int main(int argc, char **argv) {
         } else if (args[0] == "place" && (args.size() == 4 || args.size() == 5)) {
             status = engine.stepping_place(args[1], args[2], ref_track, args[3],
                                            tgt_track_given ? std::optional(tgt_track) : std::nullopt, stepping_groups,
-                                           args.size() == 5 ? args[4] : std::string());
+                                           args.size() == 5 ? args[4] : std::string(), track_ids);
         } else if (args[0] == "verify" && args.size() == 4) {
             status = engine.stepping_verify(args[1], args[2], ref_track, args[3], tgt_track);
         } else if (args[0] == "trial" && args.size() >= 5) {

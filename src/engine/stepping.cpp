@@ -374,7 +374,8 @@ std::optional<EventSteppingSeams> Engine::audio_seams(const std::string &data_fi
 
 Status Engine::stepping_place(const std::string &data_file, const std::string &src1_file, int64_t ref_stream,
                               const std::string &src2_file, std::optional<int64_t> tgt_stream,
-                              const std::vector<int64_t> &valid, const std::string &cuts_out) {
+                              const std::vector<int64_t> &valid, const std::string &cuts_out,
+                              const std::optional<std::vector<int64_t>> &only) {
     begin();
     const auto ended = [&](Status status) {
         return finish("stepping place", cancel_.load() ? Status::Cancelled : status);
@@ -386,13 +387,28 @@ Status Engine::stepping_place(const std::string &data_file, const std::string &s
     out.src1_file = src1_file;
     out.src2_file = src2_file;
     out.seams = std::move(found->seams);
-    // every audio track of the source, as the seams' track was decoded
+    // the tracks that get the edit (every audio track of the file when none are named), as the seams' track
+    // was decoded
     const std::string ffmpeg = tool_path("ffmpeg", true);
     const bool soxr = settings_.get_bool("analysis.use_soxr");
     stepping::TrackStreams streams;
     if (const auto info = media::read_mkv_info(tool_path("mkvmerge", false), src2_file, tool_log_options(), &cancel_))
         streams = stepping::audio_track_map(info->tracks);
     if (streams.empty()) streams.emplace_back(std::format("track {}", found->track), found->track);
+    if (only) {
+        stepping::TrackStreams named;
+        for (const int64_t wanted : *only) {
+            const auto at =
+                std::find_if(streams.begin(), streams.end(), [&](const auto &s) { return s.second == wanted; });
+            if (at == streams.end()) {
+                log_error(
+                    Error{Msg::SteppingRequestInvalid, std::format("The source file has no audio stream {}", wanted)});
+                return ended(Status::Failed);
+            }
+            named.push_back(*at);
+        }
+        streams = std::move(named);
+    }
     std::vector<std::vector<float>> audio;
     for (const auto &[label, index] : streams) {
         auto decoded = analysis::decode_audio(src2_file, index, analysis::kDefaultSampleRate, soxr, ffmpeg, &cancel_);
