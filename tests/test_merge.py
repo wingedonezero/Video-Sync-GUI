@@ -342,7 +342,8 @@ def test_a_batchs_logs_are_put_into_one_zip_when_it_has_been_merged(media, tmp_p
 
 def test_a_batchs_debug_folders_are_zipped_when_it_has_been_merged(media, tmp_path):
     """DebugOutputManager.finalize_batch: each debug folder of a merged batch becomes <kind>.zip beside it and is
-    removed; one that no job wrote into is removed without a zip. (A file is laid into one folder beforehand, as a
+    removed; a folder no job wrote into is not made at all (the Python manager makes it and removes it here, with a
+    line: this app's own). (A file is laid into one folder beforehand, as a
     job's report would lie there: this batch's jobs have nothing to report.)"""
     folder = batch_of_two(media, tmp_path)
     debug = tmp_path / "out" / "A Show" / "debug"
@@ -357,7 +358,7 @@ def test_a_batchs_debug_folders_are_zipped_when_it_has_been_merged(media, tmp_pa
         assert held.read("e1/report.txt").decode("utf-8").startswith("what a job would have written")
     said = [e["text"] for e in events if e["event"] == "log" and e["text"].startswith("[DebugManager]")]
     assert said == [f"[DebugManager] Archiving debug outputs in {debug}", "[DebugManager] Created archive: ocr_debug.zip",
-                    "[DebugManager] bitmap_timing/ has no files, skipping archive", "[DebugManager] Debug output archiving complete"]
+                    "[DebugManager] Debug output archiving complete"]
 
 
 def test_logs_are_left_as_they_are_when_the_archive_is_off_and_for_a_job_added_alone(media, tmp_path):
@@ -535,8 +536,8 @@ def test_the_style_editors_script_edits_reach_the_output(media, tmp_path):
 
 
 def test_a_single_jobs_empty_debug_folders_are_gone_at_its_end(media, tmp_path):
-    """A job added alone never comes to the batch's zip step: the debug folders made for it that nothing was written
-    into are removed when it ends, one that holds a file stays."""
+    """A debug folder is made by what writes into it: a job that writes nothing has none, and a folder that is
+    there is left alone."""
     one = tmp_path / "one.mkv"
     shutil.copyfile(media / "s1.mkv", one)
     steps = tmp_path / "steps.json"

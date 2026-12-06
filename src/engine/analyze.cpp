@@ -306,14 +306,9 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     bool keep_temp = false; // (a merge that was asked to end after a step: what the step left is to be looked at)
     const auto close = [&] {
         if (!temp.empty() && !keep_temp) std::filesystem::remove_all(temp, ec);
-        // A job added alone: the debug folders made for it that nothing was written into go (a batch's are
-        // seen to when the batch has been merged, archive_debug). remove() takes an empty folder only.
-        if (!entry.batch && !done.folder.empty()) {
-            const std::string root = py::path_join(done.folder, "debug");
-            for (const char *name : {"ocr_debug", "frame_audit", "sliding_verify", "bitmap_timing"})
-                std::filesystem::remove(py::path_join(root, name), ec);
-            if (std::filesystem::remove(root, ec)) done.debug_folder.clear(); // (nothing to point at)
-        }
+        // (a debug folder is made by what writes into it: a job that wrote nothing has none to point at)
+        if (!done.debug_folder.empty() && !std::filesystem::is_directory(done.debug_folder, ec))
+            done.debug_folder.clear();
         say("=== Job Finished ===");
         if (own_log) log_close_job_files();
     };
@@ -479,14 +474,13 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
 
     // ---- the steps of a merge, each with its check (merge.cpp) ----
     run.temp = temp;
-    // ---- the job's debug folder: only what a debug setting asks for is made (reporting/debug_manager.py) ----
+    // ---- the job's debug folder (reporting/debug_manager.py): where each debug setting's output would go. The
+    // Python manager makes every folder here, used or not, and so leaves empty ones behind (an ocr_debug folder
+    // for a job with no OCR). Here a folder is made by the step that writes into it, when it writes. ----
     run.debug = audit::debug_folders(
         done.folder, source1, entry.batch,
         {settings_.get_bool("ocr.debug_output"), settings_.get_bool("video_verified.frame_audit"),
          settings_.get_bool("video_verified.debug_report"), settings_.get_bool("subtitle.bitmap_timing_debug_report")});
-    // (the matcher makes its own folder when it writes its report)
-    for (const std::string *folder : {&run.debug.ocr, &run.debug.frame_audit, &run.debug.bitmap_timing})
-        if (!folder->empty()) std::filesystem::create_directories(*folder, ec);
     if (!run.debug.ocr.empty() || !run.debug.frame_audit.empty() || !run.debug.sliding_verify.empty() ||
         !run.debug.bitmap_timing.empty())
         done.debug_folder = run.debug.root;

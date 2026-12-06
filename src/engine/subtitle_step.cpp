@@ -972,6 +972,8 @@ void Engine::image_track(JobRun &run, mux::PlanItem &item, bool pgs) {
     if (!run.debug.bitmap_timing.empty()) {
         const std::string report =
             py::path_join(run.debug.bitmap_timing, audit::bitmap_move_report_name(py::path_stem(source1), audit_key));
+        std::error_code made;
+        std::filesystem::create_directories(run.debug.bitmap_timing, made);
         std::ofstream file(report, std::ios::binary | std::ios::trunc);
         file << audit::bitmap_move_report(result);
         file.close();
