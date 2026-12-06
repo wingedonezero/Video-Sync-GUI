@@ -183,6 +183,19 @@ def apply() -> None:
 
     tracks.extract_tracks = extract_tracks
 
+    # A moved image track's per-event report is named after its job too, as the frame audit's is
+    # ("10_Source2_t5_bitmap_timing.txt"): without the job, every job of a batch writes over the one before.
+    from vsg_core.orchestrator.steps import subtitles_step
+
+    write_detail = subtitles_step._write_bitmap_timing_detail
+
+    def write_detail_named_after_the_job(audit_key, result, ctx, runner):
+        source1 = ctx.sources.get("Source 1") if ctx.sources else None
+        job = Path(str(source1)).stem + "_" if source1 else ""
+        return write_detail(job + audit_key.replace(" ", ""), result, ctx, runner)
+
+    subtitles_step._write_bitmap_timing_detail = write_detail_named_after_the_job
+
     from vsg_core.audio_processing import ogg_opus
 
     read = ogg_opus.read_ogg_opus

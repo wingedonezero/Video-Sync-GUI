@@ -48,8 +48,12 @@ DebugFolders debug_folders(const std::string &job_folder, std::string_view sourc
 // counts, and for every start and end the frame it was meant for and the
 // frame it is on. `key` is the name the move goes by ("Source 2_t5").
 std::string bitmap_move_report(const BitmapMove &move);
-// The report's file name: "<key, spaces and slashes made '_'>_bitmap_timing.txt".
-std::string bitmap_move_report_name(std::string_view key);
+// The report's file name: "<job>_<key without its spaces, slashes made '_'>_bitmap_timing.txt"
+// ("10_Source2_t5_bitmap_timing.txt"), `job` being Source 1's file name without its ending, as the frame
+// audit's and the frame matcher's reports are named. The Python app leaves the job out
+// ("Source_2_t5_bitmap_timing.txt"), so in a batch every job writes over the one before and only the last
+// job's reports are left (fixed here, 2026-12-05).
+std::string bitmap_move_report_name(std::string_view job, std::string_view key);
 
 } // namespace vsg::audit
 
