@@ -239,12 +239,23 @@ void check_stepping_correction(Check &c) {
             }
         }
 
-        // ---- the output itself: every corrected track (the FLACs) read around every seam. A jump is flagged
-        // only where the window has real sound, so that deep silence gives no false alarm. ----
+        // ---- the output itself: every corrected track of this source read around every seam. A jump is
+        // flagged only where the window has real sound, so that deep silence gives no false alarm.
+        // (The Python auditor reads every FLAC track of the output. Left out here: the tracks the plan knows
+        // are another source's, which have no seam, and the original kept beside a corrected track, which has
+        // no edit there and so has sound where the corrected one has the silence put in: a false "audible
+        // discontinuity" on DanMachi 8 and 9. Fixed here.) ----
+        std::vector<const json *> not_this_sources; // the output's streams that are no corrected track of it
+        for (const mux::PlanItem &item : c.job.items)
+            if (item.track.type == mux::TrackType::Audio && (item.is_preserved || item.track.source != source))
+                if (const json *track = output_audio_stream(c, item)) not_this_sources.push_back(track);
         std::vector<const json *> flac_tracks;
         for (const json &track : list_at(&c.output_mkvmerge, "tracks")) {
             const std::string codec = text_or(&track, "codec", "");
-            if (text_or(&track, "type", "") == "audio" && get(track, "codec") && (codec == "FLAC" || codec == "A_FLAC"))
+            if (text_or(&track, "type", "") != "audio" || !get(track, "codec") ||
+                (codec != "FLAC" && codec != "A_FLAC"))
+                continue;
+            if (std::find(not_this_sources.begin(), not_this_sources.end(), &track) == not_this_sources.end())
                 flac_tracks.push_back(&track);
         }
         // (every seam is read before anything is said of one)

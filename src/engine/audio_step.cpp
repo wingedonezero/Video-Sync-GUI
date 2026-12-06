@@ -540,6 +540,10 @@ class AudioStep {
         original.is_preserved = true;
         original.is_default = false;
         original.track.name = named(n_.preserved_label);
+        // A label set in the settings is written into the file. (The Python job writes a track's name only when
+        // the row's "apply track name" is ticked, so a label never reached the file of someone who does not name
+        // tracks. The app's own, with its own way of correcting.)
+        if (n_.originals_made_ready && !n_.preserved_label.empty()) original.apply_track_name = true;
         kept_originals.push_back(std::move(original));
         item.extracted_path = out;
         item.is_corrected = true;
@@ -547,6 +551,7 @@ class AudioStep {
         item.container_delay_ms = 0;
         item.track.codec_id = "FLAC"; // (as the Python job writes it)
         item.track.name = named(n_.corrected_label);
+        if (n_.originals_made_ready && !n_.corrected_label.empty()) item.apply_track_name = true;
         say(std::format("[SUCCESS] Stepping correction applied for {}", own_name.empty() ? "track" : own_name));
 
         audio::TrackOutcome outcome;

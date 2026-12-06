@@ -200,21 +200,29 @@ A function of the engine that takes the job's record
 (`src/engine/job_run.h`) and says how it ended; its check comes with it.
 `vsg merge --stop-after <step>` ends a job after it and keeps the work
 folder. What the step works out belongs in a module. A step that is not
-built is said by the job (message 567), never passed over in silence. Its
-progress mark is in `src/engine/analyze.cpp`.
+built is said by the job (message 567), never passed over in silence: a
+job that asks for it is not started, or its result carries a note. Its
+progress mark is in `src/engine/analyze.cpp`. A step's lines are the Python
+app's, in its order, but for the app's own (see "When the app goes its own
+way").
 
 ### A check of the final audit
 
-A function of `src/audit` (its lines, in order), a row of the table in
-`src/audit/audit.cpp`, and cases in `tests/reference/gen_audit.py`. What a
-step must hand the audit travels in the job's record.
+A function of `src/audit` (a port of one Python auditor: its lines, in its
+order), a row of the table in `src/audit/audit.cpp`, and cases in
+`tests/reference/gen_audit.py` (the Python auditor class run on written
+jobs and tool answers). What a step must hand the audit travels in the
+job's record. A check that is not built stays in the table without a
+function and in `NOT_BUILT` of `gen_audit.py`: the job then names it
+(message 567); building one takes it off both.
 
 ### Something the user can do in a job's set-up
 
 A rule in `src/jobs/setup`, a step of the steps file
-(`vsg --steps <file> setup`), an engine call in `src/engine/setup.h`, and a
-control that calls it. The window is drawn again from the set-up after
-every click. **The layout is the job's blueprint**: whatever a set-up or an
+(`vsg --steps <file> setup`), an engine call in `src/engine/setup.h` (plain
+calls: they hold nothing and run nothing), and a control that calls it. The
+window is given a set-up by `Engine::setup`, every click asks a rule what
+it means, and the rows are drawn again from the set-up. **The layout is the job's blueprint**: whatever a set-up or an
 editor changes is saved in the layout and applied by the job from it.
 
 ### A window or a control
@@ -240,96 +248,118 @@ verified). One module includes it (rule 4), and `LIBRARIES` in
 
 ## Code style
 
+Follow the code that is there. When this section and the code beside your
+change disagree, do as the code beside it does and fix this section.
+
+### Formatting
+
+- **`./build.sh format` formats; you do not.** clang-format with the repo's
+  `.clang-format` (LLVM style, 4 spaces, 120 columns, `const T &name` and
+  `T *name`). Never hand-align, never argue with what it gives. It covers
+  `src/` and `tests/unit/`, never `libs/`.
+- **Warnings are errors** (`-Wall -Wextra -Wconversion -Wshadow -Werror`),
+  and the debug build runs with the address and undefined-behaviour
+  sanitizers. A conversion that narrows is written out with `static_cast`.
+- `./build.sh lint` (clang-tidy, `.clang-tidy`) for a wider look.
+
+### Names
+
+- **Files**: `snake_case.h` and `.cpp` in every module; `PascalCase` only in
+  `src/gui`, where a file is a Qt class (`SettingsDialog.cpp`).
+- **Namespaces**: `vsg::<module>` (`vsg::stepping`, `vsg::audio`); the
+  engine is in `vsg`.
+- **Types** `PascalCase`; **functions and variables** `snake_case`;
+  **constants** `kName`; **members** end in an underscore (`settings_`).
+- **Header guards**: `VSG_<MODULE>_<FILE>_H`.
+- **A name says the thing**, in the app's own words (a seam, a kept
+  original, a set-up), not the task that added it and not a word made up
+  for the occasion.
+
+### Comments and wording
+
+- **A header opens with what the file is for**, in plain sentences: what it
+  does, and why it is done that way when that is not obvious. A port names
+  the Python file it is a port of.
+- **Comments say why**, not what the next line does.
+- **Log lines, messages and help texts are written for the person using
+  the app**: plain words, what was looked at, what was found, what was
+  done. A setting's help text says what it does, its default and what to
+  choose.
+
+### Values, errors and numbers
+
 - **Errors are values:** a function that can fail returns `Result<T>`
-  (`src/base/error.h`) with a message number from `src/base/msg.h`. Exceptions
-  are for programming errors, not for a missing file or a failed tool.
+  (`src/base/error.h`) with a message number from `src/base/msg.h`.
+  Exceptions are for programming errors, not for a missing file or a
+  failed tool.
 - **Every warning and error has a message number** (`Msg`), never reused.
   Tests check the number, not the wording.
-- **Maths functions whose last digit matters go through `src/base/crmath.h`**
-  (`cr::sin`, `cr::tan`, `cr::log10`, ...: CORE-MATH, always the nearest
-  double). The system's `sin`, `tan`, `exp`, `log10` are not always right in
-  the last digit and change with the CPU. `sqrt` is exact as it is.
 - **Exact types** (`src/base/types.h`): `Ms`, `Ns`, `Frames`, `Samples`,
   `Rational`. No floating point for anything on a discrete grid; no bare
   `int64_t` for a time or a count in an interface.
+- **Maths functions whose last digit matters go through
+  `src/base/crmath.h`** (`cr::sin`, `cr::tan`, `cr::log10`, ...: CORE-MATH,
+  always the nearest double). The system's are not always right in the last
+  digit and change with the CPU. `sqrt` is exact as it is.
+- **No fused multiply-add** (`-ffp-contract=off`): float arithmetic gives
+  the same bits whatever CPU the build targets.
 - **Events are typed structs** (`src/engine/events.h`); text and JSON are
-  renderings (`src/engine/text.cpp`, `src/cli/main.cpp`). A new event needs
-  both.
-- **Processes go through `run_process`** (`src/base/process.h`): children die
-  with the app, cancel is honoured, how a child ended is always reported.
-- **No fused multiply-add** (`-ffp-contract=off`): float arithmetic gives the
-  same bits whatever CPU the build targets.
-- **Warnings are errors** (`-Wall -Wextra -Wconversion -Wshadow -Werror`);
-  the debug build runs with the address and undefined-behaviour sanitizers.
-- **The GUI is built with `QT_NO_KEYWORDS`:** write `Q_EMIT`, `Q_SIGNALS`,
-  `Q_SLOTS`, so Qt's macros cannot rewrite names in our own headers.
-- **Comments say why**, in plain words; headers open with what the file is for.
-- **Tests never write to the system temp folder** (it may be a RAM disk):
-  pytest's temp files go to `build/pytest-tmp`.
-- **Run the tests of what a change added or touched, not the whole suite**
-  (it takes half an hour in each build): `./build.sh test tests/test_x.py`
-  or `-k`. The whole suite is run when the maintainer asks for it.
+  renderings of them. A new event needs both.
+
+### Processes, logs and folders
+
+- **Tools are run with `media::run_tool`**, which goes through
+  `run_process` (`src/base/process.h`): children die with the app, cancel
+  is honoured, how a child ended is always reported, and every tool run is
+  logged the same way.
 - **The app log is not a job log.** It takes warnings, errors, what
   libraries say and the lines written for it (`log_app`: a start, a
   command's end). What a command does step by step goes to the front end
   and, in a job, to the job's own log files. The command line adds to
   `logs/vsg.log`; the window starts a file at every start.
-- **A folder the app uses is asked of `resolve_folders`** (`src/base/folders.h`),
-  never put together from the program's folder in place: `.config` next to
-  the programs (settings, logs, OCR lists, fonts, models), `sync_output`,
-  `temp_work`. `vsg folders` lists them.
-- **The GUI holds no rule.** What a window shows is an engine call's
-  answer; a rule a dialog needs is written in a module, gets an engine
-  call and a `vsg` command, and the window uses that.
+- **A folder the app uses is asked of `resolve_folders`**
+  (`src/base/folders.h`), never put together from the program's folder in
+  place: `.config` next to the programs (settings, logs, OCR lists, fonts,
+  models), `sync_output`, `temp_work`. `vsg folders` lists them.
 - **A job writes into its own place**: a folder under the output folder (a
-  batch's jobs share one, a job added alone has its own), its log there
-  (a merged batch's logs are zipped into one file, `log.archive_logs`),
-  what its debug settings ask for under `<its folder>/debug/`
-  (`src/audit/debug_output.h`), its work folder under the temp folder,
-  removed when the job ends
-  (`src/engine/analyze.cpp`). A step's lines are the Python app's, in its
-  order (but for the app's own lines: see "When the app goes its own
-  way"); the reference for a step is the Python job itself, run on made
-  files (`tests/reference/gen_analyze.py`; for a merge
-  `tests/reference/gen_job.py`, which stops the Python job before the
-  first step that is not built: move `STOP_BEFORE` on with each step;
-  for a job with a stepped source `tests/reference/gen_job_stepping.py`,
-  on `stepping_job_media.py`'s files, in the same way (and
-  `gen_merge_stepping.py` for such a job merged to its output file);
-  for a merge to its output file `tests/reference/gen_merge.py`, whose
-  cases stay inside what is built and whose outputs are taken apart
-  again, `job_media.output_facts`).
-- **A step of a merge** is a function of the engine that takes the job's
-  record (`src/engine/job_run.h`) and says how it ended; its check comes
-  with it; `vsg merge --stop-after <step>` ends a job after it and keeps
-  the work folder. What a step works out belongs in a module. A step
-  that is not built yet is said by the job (message 567), never passed
-  over in silence: a job that asks for it is not started, or its result
-  carries a note.
-- **A set-up is changed through the engine's rules** (`src/engine/setup.h`:
-  plain calls, they hold nothing and run nothing). The window is given a
-  set-up by `Engine::setup`, every click asks a rule what it means, and
-  the rows are drawn again from the set-up; `vsg --steps <file> setup`
-  does the same steps from a file. A new thing a user can do in the
-  set-up is a rule in `src/jobs/setup`, a step of the steps file, and a
-  control that calls it. A layout's file is the Python app's
-  (`temp_work/job_layouts/<job id>.json`).
-- **A check of the final audit** is a function of `src/audit` (a port of
-  one Python auditor: its lines, in its order), a row of the table in
-  `src/audit/audit.cpp`, and cases in `tests/reference/gen_audit.py`
-  (the Python auditor class run on written jobs and tool answers). A
-  check that is not built stays in the table without a function and in
-  `NOT_BUILT` of `gen_audit.py`: the job then names it (message 567) and
-  the merge test sets its lines aside. Building one takes it off both.
-- **A new setting needs no change to the settings window** when its name
-  is the Python app's (the key, or group and key): its row turns on by
-  itself, and its name comes off `NOT_BUILT` in `tests/test_gui_settings.py`.
-  A setting the Python window has no row for gets a place in
-  `src/gui/SettingsLayout.cpp` (`kNative`).
-- **The GUI is tested through `vsg-gui --test-script <file>`**: steps that
-  do what a user would, and `state` (what the window shows, as JSON) or
-  `snapshot` (a picture). A new control gets a step and a field of the
-  state (`tests/test_gui_window.py`).
+  batch's jobs share one, a job added alone has its own), its log there (a
+  merged batch's logs are zipped, `log.archive_logs`), what its debug
+  settings ask for under `<its folder>/debug/`, made when something is
+  written (`src/audit/debug_output.h`), and its work folder under the temp
+  folder, removed when the job ends. A job's layout is kept apart from all
+  of that (`temp_work/job_layouts/<job id>.json`), so outputs can be
+  deleted and a job run again.
+
+### Tests
+
+- **A test's name is a sentence saying what must hold**
+  (`test_a_silence_at_the_change_is_the_seam`).
+- **pytest drives the real programs**: `vsg --json` through
+  `tests/helpers.py`, the window through `vsg-gui --test-script <file>`
+  (steps that do what a user would; `state` gives what the window shows as
+  JSON, `snapshot` a picture). Small pure rules get a `TEST(...)` in
+  `tests/unit/` (`vsg-unit`).
+- **Tests are for results.** One compact test for a behaviour; none for the
+  wording of a label or a tooltip.
+- **Run the tests of what a change added or touched, not the whole suite.**
+- **Break the rule once on purpose** to see a new test fail, then put it
+  back.
+- **Tests never write to the system temp folder** (it may be a RAM disk):
+  pytest's temp files go to `build/pytest-tmp`.
+- **No test fetches from outside this machine** (see "Libraries").
+- **Reference data is made by a script and committed**
+  (`tests/reference/gen_<piece>.py` writes `tests/data/<piece>.json`); it
+  is never edited by hand.
+
+### Commits
+
+- **To the branch you were given, never to `main`**; commit or push only
+  when asked.
+- **The first line says what is now true**, in plain words, lower case, no
+  prefix ("a job added alone leaves no empty debug folders behind"). The
+  body says why, and what it was tried on.
+- One change, one commit: a fix and its test together; documents with the
+  change they describe.
 
 ## When the app goes its own way
 
@@ -405,6 +435,14 @@ Working beside the maintainer's jobs:
 3. Write the test that requires the native output to equal Python's for every
    case. Then break the native rule on purpose once, to see the test fail.
 4. Record the piece under "Ported and matched" in the plan.
+
+**The references of a job** are the Python job itself, run on made files:
+`tests/reference/gen_analyze.py` for the analysis; `gen_job.py` for a merge
+up to a step (it stops the Python job before the first step that is not
+built: move `STOP_BEFORE` on with each step); `gen_job_stepping.py` and
+`gen_merge_stepping.py` for a job with a stepped source (on
+`stepping_job_media.py`'s files); `gen_merge.py` for a merge to its output
+file, whose outputs are taken apart again (`job_media.output_facts`).
 
 A reference script is run with the environment the Python app really runs in
 (the deployed app's own `.venv`), not with a copy that may have drifted: a
