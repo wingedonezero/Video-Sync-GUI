@@ -267,7 +267,7 @@ change disagree, do as the code beside it does and fix this section.
 - **Files**: `snake_case.h` and `.cpp` in every module; `PascalCase` only in
   `src/gui`, where a file is a Qt class (`SettingsDialog.cpp`).
 - **Namespaces**: `vsg::<module>` (`vsg::stepping`, `vsg::audio`); the
-  engine and the front ends are in `vsg`.
+  engine is in `vsg`.
 - **Types** `PascalCase`; **functions and variables** `snake_case`;
   **constants** `kName`; **members** end in an underscore (`settings_`).
 - **Header guards**: `VSG_<MODULE>_<FILE>_H`.
