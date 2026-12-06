@@ -232,6 +232,13 @@ commands:
                              after it are lined up as sequences of pictures: which frames
                              either has alone (told as runs of one picture), where the same
                              sequence goes on, and whether that is the audio's step
+  stepping place <data file> <Source 1's file> <source file> [<cuts file>]
+                             place: where in each seam the correction's edit goes: a place that
+                             is quiet (10 ms under -70 dB) in every audio track of the source
+                             file. Silence is put in at the middle of the longest such stretch;
+                             audio is taken out where both ends of what goes lie in quiet. A
+                             seam with no such place is not placed, and each track's quietest
+                             level there is said. The places are written to <cuts file>
   stepping verify <cuts file> <Source 1's file> <source file>
                              verify: every cut checked against Source 1's audio: a second of the
                              source 5, 3 and 1 s before a cut must line up with Source 1 at the
@@ -606,6 +613,25 @@ json to_json(const vsg::EventSteppingSeams &e) {
     return {{"event", "stepping_seams"},      {"data_file", e.data_file}, {"src1_file", e.src1_file},
             {"src2_file", e.src2_file},       {"track", e.track},         {"seams", std::move(seams)},
             {"pictures", std::move(pictures)}};
+}
+
+json to_json(const vsg::EventSteppingPlace &e) {
+    json placements = json::array();
+    for (const vsg::stepping::Placement &p : e.placements) {
+        json quietest = json::object();
+        for (const auto &[label, db] : p.quietest_db) quietest[label] = db;
+        placements.push_back({{"index", p.index},
+                              {"placed", p.placed},
+                              {"reason", p.reason},
+                              {"src_time_s", p.src_time_s},
+                              {"correction_ms", p.correction_ms},
+                              {"quiet_from_s", p.quiet_from_s},
+                              {"quiet_to_s", p.quiet_to_s},
+                              {"quietest_db", std::move(quietest)}});
+    }
+    return {{"event", "stepping_place"}, {"data_file", e.data_file}, {"src1_file", e.src1_file},
+            {"src2_file", e.src2_file},  {"tracks", e.tracks},       {"placements", std::move(placements)},
+            {"written", e.written}};
 }
 
 json to_json(const vsg::EventSteppingVerify &e) {
@@ -1797,7 +1823,9 @@ const Command kCommands[] = {
     {"correlate", 2, 2, "correlate takes two files"},
     {"stepping", 2, 7,
      "stepping takes zones <data file>, cuts <data file> <source file> [<cuts file>], refine <cuts file> <Source 1's "
-     "file> <source file> [<cuts file to write>], seams <data file> <Source 1's file> <source file>, verify <cuts "
+     "file> <source file> [<cuts file to write>], seams <data file> <Source 1's file> <source file>, place <data file> "
+     "<Source 1's file> <source file> [<cuts "
+     "file>], verify <cuts "
      "file> <Source 1's file> <source file>, trial <data "
      "file> "
      "<cuts file> <Source 1's file> <source file> [<match %> [<windows %>]], or edits <data file> <cuts file> <rate> "
@@ -2246,6 +2274,10 @@ int main(int argc, char **argv) {
         } else if (args[0] == "seams" && args.size() == 4) {
             status = engine.stepping_seams(args[1], args[2], ref_track, args[3],
                                            tgt_track_given ? std::optional(tgt_track) : std::nullopt, stepping_groups);
+        } else if (args[0] == "place" && (args.size() == 4 || args.size() == 5)) {
+            status = engine.stepping_place(args[1], args[2], ref_track, args[3],
+                                           tgt_track_given ? std::optional(tgt_track) : std::nullopt, stepping_groups,
+                                           args.size() == 5 ? args[4] : std::string());
         } else if (args[0] == "verify" && args.size() == 4) {
             status = engine.stepping_verify(args[1], args[2], ref_track, args[3], tgt_track);
         } else if (args[0] == "trial" && args.size() >= 5) {

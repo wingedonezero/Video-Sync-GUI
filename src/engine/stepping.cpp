@@ -318,16 +318,15 @@ Status Engine::stepping_refine(const std::string &cuts_file, const std::string &
     return finish("stepping refine", Status::Ok);
 }
 
-Status Engine::stepping_seams(const std::string &data_file, const std::string &src1_file, int64_t ref_stream,
-                              const std::string &src2_file, std::optional<int64_t> tgt_stream,
-                              const std::vector<int64_t> &valid) {
-    begin();
-    const auto failed = [&](const Error &error) {
-        log_error(error);
-        return finish("stepping seams", cancel_.load() ? Status::Cancelled : Status::Failed);
-    };
+std::optional<EventSteppingSeams> Engine::audio_seams(const std::string &data_file, const std::string &src1_file,
+                                                      int64_t ref_stream, const std::string &src2_file,
+                                                      std::optional<int64_t> tgt_stream,
+                                                      const std::vector<int64_t> &valid) {
     const auto data = stepping::load_stepping_data(data_file);
-    if (!data) return failed(data.error());
+    if (!data) {
+        log_error(data.error());
+        return std::nullopt;
+    }
     std::vector<int64_t> groups = valid;
     if (groups.empty())
         for (const analysis::ClusterDiagnostic &c : data->clusters) groups.push_back(c.cluster_id);
@@ -345,7 +344,10 @@ Status Engine::stepping_seams(const std::string &data_file, const std::string &s
     // the stretches, as the job makes them (the source's own chapter marks let a small group be given back)
     const auto chapters = media::run_tool({ffprobe, "-v", "error", "-show_chapters", "-of", "json", src2_file},
                                           tool_log_options(), &cancel_);
-    if (!chapters) return failed(chapters.error());
+    if (!chapters) {
+        log_error(chapters.error());
+        return std::nullopt;
+    }
     const std::vector<double> chapter_times = stepping::chapter_times_of(*chapters, lines);
     out.zones = stepping::find_transition_zones(*data, groups, true, chapter_times, lines);
     say();
@@ -354,13 +356,102 @@ Status Engine::stepping_seams(const std::string &data_file, const std::string &s
         const bool soxr = settings_.get_bool("analysis.use_soxr");
         const auto ref =
             analysis::decode_audio(src1_file, ref_stream, analysis::kDefaultSampleRate, soxr, ffmpeg, &cancel_);
-        if (!ref) return failed(ref.error());
+        if (!ref) {
+            log_error(ref.error());
+            return std::nullopt;
+        }
         const auto src =
             analysis::decode_audio(src2_file, out.track, analysis::kDefaultSampleRate, soxr, ffmpeg, &cancel_);
-        if (!src) return failed(src.error());
+        if (!src) {
+            log_error(src.error());
+            return std::nullopt;
+        }
         out.seams = stepping::find_seams(ref->samples, src->samples, analysis::kDefaultSampleRate, out.zones, lines);
         say();
     }
+    return out;
+}
+
+Status Engine::stepping_place(const std::string &data_file, const std::string &src1_file, int64_t ref_stream,
+                              const std::string &src2_file, std::optional<int64_t> tgt_stream,
+                              const std::vector<int64_t> &valid, const std::string &cuts_out) {
+    begin();
+    const auto ended = [&](Status status) {
+        return finish("stepping place", cancel_.load() ? Status::Cancelled : status);
+    };
+    auto found = audio_seams(data_file, src1_file, ref_stream, src2_file, tgt_stream, valid);
+    if (!found) return ended(Status::Failed);
+    EventSteppingPlace out;
+    out.data_file = data_file;
+    out.src1_file = src1_file;
+    out.src2_file = src2_file;
+    out.seams = std::move(found->seams);
+    // every audio track of the source, as the seams' track was decoded
+    const std::string ffmpeg = tool_path("ffmpeg", true);
+    const bool soxr = settings_.get_bool("analysis.use_soxr");
+    stepping::TrackStreams streams;
+    if (const auto info = media::read_mkv_info(tool_path("mkvmerge", false), src2_file, tool_log_options(), &cancel_))
+        streams = stepping::audio_track_map(info->tracks);
+    if (streams.empty()) streams.emplace_back(std::format("track {}", found->track), found->track);
+    std::vector<std::vector<float>> audio;
+    for (const auto &[label, index] : streams) {
+        auto decoded = analysis::decode_audio(src2_file, index, analysis::kDefaultSampleRate, soxr, ffmpeg, &cancel_);
+        if (!decoded) {
+            log_error(decoded.error());
+            return ended(Status::Failed);
+        }
+        audio.push_back(std::move(decoded->samples));
+        out.tracks.push_back(label);
+    }
+    std::vector<stepping::PlaceTrack> tracks;
+    for (size_t k = 0; k < audio.size(); k++) tracks.push_back({out.tracks[k], audio[k]});
+    std::vector<std::string> lines;
+    out.placements = stepping::place_edits(out.seams, tracks, analysis::kDefaultSampleRate, lines);
+    for (const std::string &line : lines) log_text(LogLevel::Info, "{}", line);
+    if (cancel_.load()) return ended(Status::Cancelled);
+    const bool all = std::all_of(out.placements.begin(), out.placements.end(),
+                                 [](const stepping::Placement &p) { return p.placed; });
+    if (!cuts_out.empty() && all && !out.placements.empty()) {
+        std::vector<stepping::SplicePoint> points;
+        for (const stepping::Placement &p : out.placements) {
+            const stepping::Seam &seam = out.seams[static_cast<size_t>(p.index - 1)];
+            stepping::SplicePoint point;
+            point.src2_time_s = p.src_time_s;
+            point.ref_time_s = p.src_time_s + seam.delay_before_ms / 1000;
+            point.delay_before_ms = seam.delay_before_ms;
+            point.delay_after_ms = seam.delay_after_ms;
+            point.correction_ms = p.correction_ms;
+            stepping::SilenceZone zone;
+            zone.start_s = p.quiet_from_s;
+            zone.end_s = p.quiet_to_s;
+            zone.center_s = (p.quiet_from_s + p.quiet_to_s) / 2;
+            zone.duration_ms = (p.quiet_to_s - p.quiet_from_s) * 1000;
+            zone.avg_db = -70.0;
+            zone.source = "seam";
+            point.silence_zone = zone;
+            points.push_back(std::move(point));
+        }
+        std::ofstream written(cuts_out, std::ios::binary | std::ios::trunc);
+        written << stepping::cuts_text(points);
+        written.close();
+        if (!written) {
+            log_error(Error{Msg::SteppingCutsNotWritten, std::format("The cuts could not be written: {}", cuts_out)});
+            return ended(Status::Failed);
+        }
+        out.written = cuts_out;
+    }
+    send(std::move(out));
+    return ended(Status::Ok);
+}
+
+Status Engine::stepping_seams(const std::string &data_file, const std::string &src1_file, int64_t ref_stream,
+                              const std::string &src2_file, std::optional<int64_t> tgt_stream,
+                              const std::vector<int64_t> &valid) {
+    begin();
+    auto found = audio_seams(data_file, src1_file, ref_stream, src2_file, tgt_stream, valid);
+    if (!found) return finish("stepping seams", cancel_.load() ? Status::Cancelled : Status::Failed);
+    EventSteppingSeams &out = *found;
+    const std::string ffprobe = tool_path("ffprobe", true);
     // ---- the pictures at each seam, when both videos can be matched frame for frame
     if (!out.seams.empty() && !cancel_.load()) {
         out.pictures.resize(out.seams.size());

@@ -526,6 +526,29 @@ std::string text_of(const EventSteppingSeams &e) {
     return out;
 }
 
+std::string text_of(const EventSteppingPlace &e) {
+    int64_t placed = 0;
+    for (const stepping::Placement &p : e.placements) placed += p.placed;
+    std::string out = std::format("{}: {} of {} edits placed, held against {} audio track(s)", e.src2_file, placed,
+                                  e.placements.size(), e.tracks.size());
+    for (const stepping::Placement &p : e.placements) {
+        if (p.placed)
+            out += p.correction_ms < 0
+                       ? std::format("\n  edit {}: {:.3f} ms taken out from {:.6f} s of the source on", p.index,
+                                     -p.correction_ms, p.src_time_s)
+                       : std::format("\n  edit {}: {:.3f} ms of silence put in at {:.6f} s of the source (quiet in "
+                                     "every track from {:.3f} s to {:.3f} s)",
+                                     p.index, p.correction_ms, p.src_time_s, p.quiet_from_s, p.quiet_to_s);
+        else {
+            out += std::format("\n  edit {}: NOT PLACED ({})", p.index, p.reason);
+            for (const auto &[label, db] : p.quietest_db)
+                out += std::format("\n    {}: its quietest in the seam is {:.1f} dB", label, db);
+        }
+    }
+    if (!e.written.empty()) out += "\n  written: " + e.written;
+    return out;
+}
+
 std::string text_of(const EventSteppingVerify &e) {
     if (!e.checked)
         return std::format("{} cuts not checked: the source's audio is at {} Hz, Source 1's is taken at 48000 Hz",

@@ -43,6 +43,7 @@
 #include "stepping/edits.h"
 #include "stepping/edl.h"
 #include "stepping/frame_refine.h"
+#include "stepping/place.h"
 #include "stepping/seam.h"
 #include "stepping/sequence.h"
 #include "stepping/verify.h"
@@ -455,6 +456,15 @@ struct EventSteppingSeams {
     std::vector<Pictures> pictures;
 };
 
+// Where in each seam the edit goes.                         (JSON "stepping_place")
+struct EventSteppingPlace {
+    std::string data_file, src1_file, src2_file;
+    std::vector<std::string> tracks; // the source's audio tracks that were held to be quiet there
+    std::vector<stepping::Seam> seams;
+    std::vector<stepping::Placement> placements;
+    std::string written; // the cuts file written, when one was asked for and every seam was placed
+};
+
 // Every cut checked against Source 1's audio.              (JSON "stepping_verify")
 struct EventSteppingVerify {
     std::string cuts_file, src1_file, src2_file;
@@ -731,11 +741,11 @@ using Event =
                  EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventRomaji, EventFetched, EventModels,
                  EventExternalSubtitles, EventEditTrack, EventJobStarted, EventLogsArchived, EventJobFinished,
                  EventExtracted, EventAttachments, EventAudioDelay, EventSteppingZones, EventSteppingCuts,
-                 EventSteppingRefine, EventSteppingSeams, EventSteppingVerify, EventSteppingTrial, EventSteppingEdits,
-                 EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation,
-                 EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties, EventVideoComparison,
-                 EventFrameTable, EventSubtitleFrame, EventFonts, EventFontLibrary, EventFontsAdded, EventPreview,
-                 EventPreviewFrame, EventToolOutput, EventResult>;
+                 EventSteppingRefine, EventSteppingSeams, EventSteppingPlace, EventSteppingVerify, EventSteppingTrial,
+                 EventSteppingEdits, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded,
+                 EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
+                 EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventFonts, EventFontLibrary,
+                 EventFontsAdded, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;
