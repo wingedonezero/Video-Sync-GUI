@@ -219,6 +219,28 @@ commands:
                              Only for two progressive videos of one frame rate, neither
                              MPEG-1/2; a place it cannot make sure of keeps the audio's time.
                              The pictures are compared on the GPU (pHash)
+  stepping seams <data file> <Source 1's file> <source file>
+                             seams: where the delay really changes at each step, found in the
+                             audio millisecond by millisecond: the 10 ms round each are held
+                             against Source 1's at the delay before the step and at the delay
+                             after it; quiet audio says nothing. Given for each: up to where the
+                             source is surely at the delay before, from where surely at the
+                             delay after, and how much of what lies between is quiet
+                             (--ref-track, --tgt-track, --groups). When both files have video
+                             that can be matched frame for frame (progressive H.264, H.265,
+                             AV1, VP9), the frames of both from 8 s before each seam to 8 s
+                             after it are lined up as sequences of pictures: which frames
+                             either has alone (told as runs of one picture), where the same
+                             sequence goes on, and whether that is the audio's step
+  stepping place <data file> <Source 1's file> <source file> [<cuts file>]
+                             place: where in each seam the correction's edit goes: a place that
+                             is quiet (10 ms under -70 dB) in every track that gets the edit:
+                             --tracks <n,n,...>, audio streams of the source file (0 is the
+                             first), or every audio track of it. The seam itself is found on
+                             the track the analysis measured (--tgt-track). Silence is put in at the middle of the longest such stretch;
+                             audio is taken out where both ends of what goes lie in quiet. A
+                             seam with no such place is not placed, and each track's quietest
+                             level there is said. The places are written to <cuts file>
   stepping verify <cuts file> <Source 1's file> <source file>
                              verify: every cut checked against Source 1's audio: a second of the
                              source 5, 3 and 1 s before a cut must line up with Source 1 at the
@@ -293,7 +315,8 @@ options:
   --role <name>              track-list, extract, attachments: the source the file is
                              ("Source 1", the default); correlate: the second file's
                              name in the log ("Source 2")
-  --tracks <id,id,...>       extract: only these track ids (default: every track)
+  --tracks <id,id,...>       extract: only these track ids (default: every track); stepping
+                             place: the audio streams that get the edit
   --ref-track <n>            correlate: which audio stream of the first file (0, the
                              default, is its first)
   --tgt-track <n>            correlate: which audio stream of the second file
@@ -545,6 +568,73 @@ json to_json(const vsg::EventSteppingRefine &e) {
     return {{"event", "stepping_refine"},  {"cuts_file", e.cuts_file},
             {"src1_video", e.src1_video},  {"src2_video", e.src2_video},
             {"points", std::move(points)}, {"written", e.written.empty() ? json(nullptr) : json(e.written)}};
+}
+
+json to_json(const vsg::EventSteppingSeams &e) {
+    json seams = json::array();
+    for (const vsg::stepping::Seam &s : e.seams)
+        seams.push_back({{"index", s.index},
+                         {"delay_before_ms", s.delay_before_ms},
+                         {"delay_after_ms", s.delay_after_ms},
+                         {"found", s.found},
+                         {"reason", s.reason},
+                         {"before_end_s", s.before_end_s},
+                         {"after_start_s", s.after_start_s},
+                         {"quiet_ms", s.quiet_ms},
+                         {"loudest_db", s.loudest_db},
+                         {"stray", s.stray}});
+    json pictures = json::array();
+    const auto runs = [](const std::vector<vsg::stepping::PictureRun> &rs) {
+        json out = json::array();
+        for (const vsg::stepping::PictureRun &r : rs)
+            out.push_back({{"first", r.first}, {"length", r.length}, {"brightness", r.brightness}});
+        return out;
+    };
+    for (const vsg::EventSteppingSeams::Pictures &p : e.pictures) {
+        json differences = json::array();
+        for (const vsg::stepping::SequenceDifference &d : p.found.differences)
+            differences.push_back({{"ref_alone", d.ref_alone},
+                                   {"src_alone", d.src_alone},
+                                   {"ref_resumes", d.ref_resumes},
+                                   {"src_resumes", d.src_resumes},
+                                   {"ref_runs", runs(d.ref_runs)},
+                                   {"src_runs", runs(d.src_runs)}});
+        pictures.push_back({{"done", p.done},
+                            {"reason", p.reason},
+                            {"expected", p.expected},
+                            {"net", p.found.net()},
+                            {"agrees", p.agrees},
+                            {"ref_first", p.ref_first},
+                            {"ref_frames", p.ref_frames},
+                            {"src_first", p.src_first},
+                            {"src_frames", p.src_frames},
+                            {"paired", p.found.paired},
+                            {"same", p.found.same},
+                            {"noise", p.found.noise},
+                            {"differences", std::move(differences)}});
+    }
+    return {{"event", "stepping_seams"},      {"data_file", e.data_file}, {"src1_file", e.src1_file},
+            {"src2_file", e.src2_file},       {"track", e.track},         {"seams", std::move(seams)},
+            {"pictures", std::move(pictures)}};
+}
+
+json to_json(const vsg::EventSteppingPlace &e) {
+    json placements = json::array();
+    for (const vsg::stepping::Placement &p : e.placements) {
+        json quietest = json::object();
+        for (const auto &[label, db] : p.quietest_db) quietest[label] = db;
+        placements.push_back({{"index", p.index},
+                              {"placed", p.placed},
+                              {"reason", p.reason},
+                              {"src_time_s", p.src_time_s},
+                              {"correction_ms", p.correction_ms},
+                              {"quiet_from_s", p.quiet_from_s},
+                              {"quiet_to_s", p.quiet_to_s},
+                              {"quietest_db", std::move(quietest)}});
+    }
+    return {{"event", "stepping_place"}, {"data_file", e.data_file}, {"src1_file", e.src1_file},
+            {"src2_file", e.src2_file},  {"tracks", e.tracks},       {"placements", std::move(placements)},
+            {"written", e.written}};
 }
 
 json to_json(const vsg::EventSteppingVerify &e) {
@@ -1736,7 +1826,10 @@ const Command kCommands[] = {
     {"correlate", 2, 2, "correlate takes two files"},
     {"stepping", 2, 7,
      "stepping takes zones <data file>, cuts <data file> <source file> [<cuts file>], refine <cuts file> <Source 1's "
-     "file> <source file> [<cuts file to write>], verify <cuts file> <Source 1's file> <source file>, trial <data "
+     "file> <source file> [<cuts file to write>], seams <data file> <Source 1's file> <source file>, place <data file> "
+     "<Source 1's file> <source file> [<cuts "
+     "file>], verify <cuts "
+     "file> <Source 1's file> <source file>, trial <data "
      "file> "
      "<cuts file> <Source 1's file> <source file> [<match %> [<windows %>]], or edits <data file> <cuts file> <rate> "
      "[<start offset ms>]"},
@@ -2181,6 +2274,13 @@ int main(int argc, char **argv) {
                                           args.size() == 4 ? args[3] : std::string(), snap_to);
         } else if (args[0] == "refine" && (args.size() == 4 || args.size() == 5)) {
             status = engine.stepping_refine(args[1], args[2], args[3], args.size() == 5 ? args[4] : std::string());
+        } else if (args[0] == "seams" && args.size() == 4) {
+            status = engine.stepping_seams(args[1], args[2], ref_track, args[3],
+                                           tgt_track_given ? std::optional(tgt_track) : std::nullopt, stepping_groups);
+        } else if (args[0] == "place" && (args.size() == 4 || args.size() == 5)) {
+            status = engine.stepping_place(args[1], args[2], ref_track, args[3],
+                                           tgt_track_given ? std::optional(tgt_track) : std::nullopt, stepping_groups,
+                                           args.size() == 5 ? args[4] : std::string(), track_ids);
         } else if (args[0] == "verify" && args.size() == 4) {
             status = engine.stepping_verify(args[1], args[2], ref_track, args[3], tgt_track);
         } else if (args[0] == "trial" && args.size() >= 5) {

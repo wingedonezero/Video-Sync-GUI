@@ -43,6 +43,9 @@
 #include "stepping/edits.h"
 #include "stepping/edl.h"
 #include "stepping/frame_refine.h"
+#include "stepping/place.h"
+#include "stepping/seam.h"
+#include "stepping/sequence.h"
 #include "stepping/verify.h"
 #include "subtitles/data.h"
 #include "subtitles/editor.h"
@@ -435,6 +438,33 @@ struct EventSteppingRefine {
     std::string written; // the cuts file written, when one was asked for
 };
 
+// Where the delay changes at each step, by the audio.       (JSON "stepping_seams")
+struct EventSteppingSeams {
+    std::string data_file, src1_file, src2_file;
+    int64_t track = 0; // the source's audio stream that was gone through
+    std::vector<stepping::TransitionZone> zones;
+    std::vector<stepping::Seam> seams;
+    // What the two videos' pictures say at each seam (one for each seam, in order).
+    struct Pictures {
+        bool done = false;
+        std::string reason;   // when not done: why
+        int64_t expected = 0; // the frames the audio's step makes: over 0, the source lacks them
+        int64_t ref_first = 0, ref_frames = 0, src_first = 0, src_frames = 0; // the blocks that were compared
+        stepping::SequenceComparison found;
+        bool agrees = false; // the pictures count the frames the audio's step makes
+    };
+    std::vector<Pictures> pictures;
+};
+
+// Where in each seam the edit goes.                         (JSON "stepping_place")
+struct EventSteppingPlace {
+    std::string data_file, src1_file, src2_file;
+    std::vector<std::string> tracks; // the source's audio tracks that were held to be quiet there
+    std::vector<stepping::Seam> seams;
+    std::vector<stepping::Placement> placements;
+    std::string written; // the cuts file written, when one was asked for and every seam was placed
+};
+
 // Every cut checked against Source 1's audio.              (JSON "stepping_verify")
 struct EventSteppingVerify {
     std::string cuts_file, src1_file, src2_file;
@@ -711,11 +741,11 @@ using Event =
                  EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventRomaji, EventFetched, EventModels,
                  EventExternalSubtitles, EventEditTrack, EventJobStarted, EventLogsArchived, EventJobFinished,
                  EventExtracted, EventAttachments, EventAudioDelay, EventSteppingZones, EventSteppingCuts,
-                 EventSteppingRefine, EventSteppingVerify, EventSteppingTrial, EventSteppingEdits, EventAudioFrames,
-                 EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff,
-                 EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable,
-                 EventSubtitleFrame, EventFonts, EventFontLibrary, EventFontsAdded, EventPreview, EventPreviewFrame,
-                 EventToolOutput, EventResult>;
+                 EventSteppingRefine, EventSteppingSeams, EventSteppingPlace, EventSteppingVerify, EventSteppingTrial,
+                 EventSteppingEdits, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded,
+                 EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
+                 EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventFonts, EventFontLibrary,
+                 EventFontsAdded, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;

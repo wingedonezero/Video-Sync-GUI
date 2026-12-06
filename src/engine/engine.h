@@ -314,6 +314,22 @@ class Engine {
     // written.
     Status stepping_refine(const std::string &cuts_file, const std::string &src1_video, const std::string &src2_video,
                            const std::string &cuts_out);
+    // Where the delay really changes at each of the analysis' steps, found in the audio millisecond by
+    // millisecond (stepping/seam.h): both tracks as the analysis decodes them, the stretches made as a job
+    // makes them. tgt_stream none: the stream the analysis was kept for.
+    Status stepping_seams(const std::string &data_file, const std::string &src1_file, int64_t ref_stream,
+                          const std::string &src2_file, std::optional<int64_t> tgt_stream,
+                          const std::vector<int64_t> &valid);
+    // Where in each seam the correction's edit goes (stepping/place.h): the seams found as stepping_seams
+    // finds them (on the track the analysis measured: the same language as Source 1's, as a rule), and for
+    // each seam a place that is quiet in every track that gets the edit. only: those tracks, as audio streams
+    // of the source file (in a job: its audio tracks that go into the output, which need not hold the measured
+    // one); none: every audio track of the file. cuts_out: the places written as a cuts file (for edits, verify and
+    // trial); empty: not written. It is not written when a seam could not be placed.
+    Status stepping_place(const std::string &data_file, const std::string &src1_file, int64_t ref_stream,
+                          const std::string &src2_file, std::optional<int64_t> tgt_stream,
+                          const std::vector<int64_t> &valid, const std::string &cuts_out,
+                          const std::optional<std::vector<int64_t>> &only = std::nullopt);
     // Every cut of a cuts file checked against Source 1's audio
     // (stepping/verify.h): a second of the source 5, 3 and 1 s before and
     // after each must line up at the delay of its side. ref_stream,
@@ -483,6 +499,11 @@ class Engine {
     Status store_setting(const std::string &name, const std::string &value);
 
   private:
+    // The first half of stepping_seams and stepping_place: the analysis' stretches and the seam in each, by the
+    // audio. Nothing: it failed, and the error is logged.
+    std::optional<EventSteppingSeams> audio_seams(const std::string &data_file, const std::string &src1_file,
+                                                  int64_t ref_stream, const std::string &src2_file,
+                                                  std::optional<int64_t> tgt_stream, const std::vector<int64_t> &valid);
     EventSink sink_;
     Settings settings_;
     std::atomic<bool> cancel_{false};
