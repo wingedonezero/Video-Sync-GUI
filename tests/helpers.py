@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -59,3 +60,21 @@ def vsg(config: Path, *args: str, env: dict[str, str] | None = None) -> Run:
         env=full_env,
     )
     return Run(completed)
+
+
+# The correlation summary's "Delay timeline (in order)" is this app's own (src/analysis/dense_summary.cpp): the
+# Python summary has no such block, so a comparison with the Python app's lines leaves it out.
+_TIMELINE = re.compile(r"^(\[\d\d:\d\d:\d\d\] ?)?\s*(Delay timeline \(in order\):|-?\d+:\d\d(:\d\d)? +- +-?\d+:\d\d(:\d\d)? +[-+]\d+ms \(|\.\.\. and \d+ more stretches)")
+
+
+def is_timeline_line(line: str) -> bool:
+    return bool(_TIMELINE.match(line))
+
+
+def without_timeline(value):
+    """A log (a list of lines, or anything holding such lists) without the delay timeline's lines."""
+    if isinstance(value, list):
+        return [without_timeline(v) for v in value if not (isinstance(v, str) and is_timeline_line(v))]
+    if isinstance(value, dict):
+        return {k: without_timeline(v) for k, v in value.items()}
+    return value

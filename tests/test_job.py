@@ -34,7 +34,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import FFMPEG, ROOT, VSG
+from helpers import FFMPEG, ROOT, VSG, is_timeline_line
 from test_gpu_correlate import needs_gpu
 
 sys.path.insert(0, str(ROOT / "tests" / "reference"))
@@ -124,6 +124,8 @@ def lines_of(messages: list[str]) -> list[str]:
         for line in message.split("\n"):
             line = re.sub(r"^\[\d\d:\d\d:\d\d\] ?", "", line).rstrip()
             if not line or line.startswith(("$ ", "[Audit] ", "[Cleanup] ", "[Tools] ", "[Stopped after ")) or line == OWN_PROCESS:
+                continue
+            if is_timeline_line(line):  # (the summary's delay timeline: this app's own)
                 continue
             line = re.sub(r"windows in [0-9.]+s \([0-9.,]+ windows/s\)", "windows in Ns", line)
             # (how long the frame matcher's passes took)
