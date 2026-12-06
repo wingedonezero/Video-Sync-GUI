@@ -532,3 +532,24 @@ def test_the_style_editors_script_edits_reach_the_output(media, tmp_path):
     merged = (apart / f"track_{track['id']}.bin").read_bytes().decode("utf-8-sig")
     dialogue = lambda text: [line for line in text.replace("\r\n", "\n").split("\n") if line.startswith(("Dialogue:", "Style:", "PlayRes"))]  # noqa: E731
     assert sorted(dialogue(merged)) == sorted(dialogue(written))
+
+
+def test_a_single_jobs_empty_debug_folders_are_gone_at_its_end(media, tmp_path):
+    """A job added alone never comes to the batch's zip step: the debug folders made for it that nothing was written
+    into are removed when it ends, one that holds a file stays."""
+    one = tmp_path / "one.mkv"
+    shutil.copyfile(media / "s1.mkv", one)
+    steps = tmp_path / "steps.json"
+    steps.write_text(json.dumps({"steps": [{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}, {"chapters": "None"}]}), encoding="utf-8")
+    assert vsg(tmp_path, "--steps", str(steps), "setup", str(one))[0] == 0
+    on = ["--set", "ocr.debug_output=true", "--set", "subtitle.bitmap_timing_debug_report=true"]
+    code, events = vsg(tmp_path, *on, "merge", str(one))
+    done = next(e for e in events if e["event"] == "job_finished")
+    assert code == 0 and done["status"] == "Merged" and done["debug_folder"] is None
+    assert not (Path(done["folder"]) / "debug").exists()
+    # a folder with something in it is left alone
+    kept = Path(done["folder"]) / "debug" / "bitmap_timing"
+    kept.mkdir(parents=True)
+    (kept / "report.txt").write_text("a report\n", encoding="utf-8")
+    code, events = vsg(tmp_path, *on, "merge", str(one))
+    assert code == 0 and sorted(p.name for p in (Path(done["folder"]) / "debug").iterdir()) == ["bitmap_timing"]

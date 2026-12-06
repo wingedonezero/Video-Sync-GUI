@@ -306,6 +306,14 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     bool keep_temp = false; // (a merge that was asked to end after a step: what the step left is to be looked at)
     const auto close = [&] {
         if (!temp.empty() && !keep_temp) std::filesystem::remove_all(temp, ec);
+        // A job added alone: the debug folders made for it that nothing was written into go (a batch's are
+        // seen to when the batch has been merged, archive_debug). remove() takes an empty folder only.
+        if (!entry.batch && !done.folder.empty()) {
+            const std::string root = py::path_join(done.folder, "debug");
+            for (const char *name : {"ocr_debug", "frame_audit", "sliding_verify", "bitmap_timing"})
+                std::filesystem::remove(py::path_join(root, name), ec);
+            if (std::filesystem::remove(root, ec)) done.debug_folder.clear(); // (nothing to point at)
+        }
         say("=== Job Finished ===");
         if (own_log) log_close_job_files();
     };
