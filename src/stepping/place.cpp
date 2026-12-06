@@ -46,6 +46,9 @@ std::vector<SplicePoint> splice_points_of(std::span<const Seam> seams, std::span
         zone.avg_db = -70.0;
         zone.source = "seam";
         point.silence_zone = zone;
+        // (what the final audit reads of a place: the silence it lies in, and that silence's length as its score)
+        point.boundary.zone = zone;
+        point.boundary.score = zone.duration_ms;
         points.push_back(std::move(point));
     }
     return points;
@@ -57,6 +60,14 @@ std::vector<Placement> place_edits(std::span<const Seam> seams, std::span<const 
     const double r = static_cast<double>(rate);
     const int64_t look = std::max<int64_t>(2, std::llround(settings.look_ms * r / 1000));
     const int64_t step = std::max<int64_t>(1, rate / 1000);
+    // the tracks that are held to be quiet, by name, for the lines
+    std::string names;
+    for (const PlaceTrack &track : tracks) names += (names.empty() ? "" : ", ") + track.label;
+    if (!tracks.empty())
+        log.push_back(std::format("[Place] Every edit must fall where these are quiet (10 ms under {:.0f} dB): {}",
+                                  settings.quiet_db, names));
+    else
+        log.push_back("[Place] No audio track of the source is corrected: the edits go into the middle of each seam.");
     for (const Seam &seam : seams) {
         Placement p;
         p.index = seam.index;
@@ -126,14 +137,15 @@ std::vector<Placement> place_edits(std::span<const Seam> seams, std::span<const 
         while (to + 1 < count && quiet[static_cast<size_t>(to + 1)]) to++;
         p.quiet_from_s = static_cast<double>(first + from * step) / r;
         p.quiet_to_s = static_cast<double>(first + to * step) / r;
+        const std::string in_what = tracks.empty() ? std::string("the seam") : names;
         log.push_back(cut > 0
                           ? std::format("[Place] Transition {}: {:.3f} ms taken out from {} of the source on; both "
-                                        "ends {} ms deep in quiet in all {} track(s)",
-                                        seam.index, -p.correction_ms, clock(p.src_time_s), best_depth, tracks.size())
+                                        "ends {} ms deep in quiet in {}",
+                                        seam.index, -p.correction_ms, clock(p.src_time_s), best_depth, in_what)
                           : std::format("[Place] Transition {}: {:.3f} ms of silence put in at {} of the source, {} "
-                                        "ms deep in a stretch quiet in all {} track(s) ({} - {})",
-                                        seam.index, p.correction_ms, clock(p.src_time_s), best_depth, tracks.size(),
-                                        clock(p.quiet_from_s), clock(p.quiet_to_s)));
+                                        "ms deep in a stretch ({} - {}) that is quiet in {}",
+                                        seam.index, p.correction_ms, clock(p.src_time_s), best_depth,
+                                        clock(p.quiet_from_s), clock(p.quiet_to_s), in_what));
         out.push_back(std::move(p));
     }
     return out;

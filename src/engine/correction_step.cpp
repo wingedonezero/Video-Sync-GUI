@@ -327,7 +327,8 @@ Engine::StepEnd Engine::correction_step(JobRun &run) {
                 if (cancel_.load()) return stopped;
                 if (!decoded) return fatal(decoded.error().text);
                 held.push_back(std::move(decoded->samples));
-                labels.push_back(std::format("track {} ({})", item.track.id, item.track.lang));
+                labels.push_back(
+                    std::format("{} track {} ({}, {})", key, item.track.id, item.track.lang, item.track.codec_id));
             }
             std::vector<stepping::PlaceTrack> tracks;
             for (size_t k = 0; k < held.size(); k++) tracks.push_back({labels[k], held[k]});

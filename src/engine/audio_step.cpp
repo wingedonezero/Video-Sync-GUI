@@ -92,6 +92,7 @@ class AudioStep {
         Ms source1_audio_delay{0}; // Source 1's measured audio track against its pictures
         // put after a corrected track's name, and after the name of the original kept beside it
         std::string corrected_label, preserved_label;
+        bool originals_made_ready = false; // (the app's own way: see keep_original)
         std::vector<SteppingIssue> *issues = nullptr;
     };
 
@@ -107,7 +108,13 @@ class AudioStep {
     // An original kept beside a corrected track keeps its codec and gets the same cut as any track, so
     // mkvmerge never cuts it itself.
     Result<audio::TrackOutcome> keep_original(mux::PlanItem &item) {
-        auto outcome = passthrough(item, "original kept beside the corrected track");
+        // The Python job leaves the original to its codec's cut, and a codec the app does not cut (FLAC, which
+        // is otherwise always made anew) to mkvmerge, which drops whole frames: the original then starts up to
+        // a frame off. With the app's own way of correcting (n_.originals_made_ready) the original is made
+        // ready as any track of the job is: a lossless one into FLAC with its delay in its samples, to the
+        // sample; another cut in its codec.
+        auto outcome = n_.originals_made_ready ? ordinary(item, "original kept beside the corrected track")
+                                               : passthrough(item, "original kept beside the corrected track");
         if (outcome) outcome->preserved_original = true;
         return outcome;
     }
@@ -130,8 +137,16 @@ class AudioStep {
             outcome.detail = detail;
             return outcome;
         }
+        return ordinary(item, "FLAC conversion not requested");
+    }
+
+    // A track that is not corrected: into FLAC with its delay in its samples when it is FLAC or asked to be,
+    // else cut in its codec. kept_reason: what is said of a track that is not to be FLAC.
+    Result<audio::TrackOutcome> ordinary(mux::PlanItem &item, const std::string &kept_reason) {
+        const std::string label = label_of(item);
+        const std::string codec_id = item.track.codec_id;
         const bool is_flac = py::upper_ascii(codec_id).contains("A_FLAC");
-        if (!(item.convert_to_flac || is_flac)) return passthrough(item, "FLAC conversion not requested");
+        if (!(item.convert_to_flac || is_flac)) return passthrough(item, kept_reason);
 
         const auto stream = probe(item.extracted_path);
         if (cancelled()) return stopped();
@@ -710,6 +725,7 @@ Engine::StepEnd Engine::audio_step(JobRun &run) {
         needs.source1_audio_delay = run.analysis.source1_audio_delay;
         needs.corrected_label = settings_.get_text("analysis.stepping_corrected_track_label");
         needs.preserved_label = settings_.get_text("analysis.stepping_preserved_track_label");
+        needs.originals_made_ready = settings_.get_bool("analysis.stepping_seam_placement");
         needs.issues = &run.stepping_issues;
         AudioStep step(std::move(needs), run.flac_conversion_skips, run.flac_conversion_failures, run.flac_conversions,
                        run.passthrough_cut_failures, run.passthrough_warnings);
