@@ -12,7 +12,7 @@ import struct
 import subprocess
 from collections import Counter
 
-from helpers import ROOT, VSG_UNIT
+from helpers import ROOT, VSG_UNIT, without_timeline
 
 DATA = ROOT / "tests" / "data" / "dense.json"
 CASES = json.loads(DATA.read_text(encoding="utf-8"))["cases"]
@@ -27,7 +27,8 @@ def number(bits: str) -> float:
 def test_same_as_python():
     out = subprocess.run([str(VSG_UNIT), "analysis", str(DATA)], capture_output=True, text=True, timeout=600)
     assert out.returncode == 0, out.stderr[-3000:]
-    results = [json.loads(line) for line in out.stdout.split("\n") if line]
+    # (the delay timeline of the summary is this app's own: helpers.without_timeline)
+    results = [without_timeline(json.loads(line)) for line in out.stdout.split("\n") if line]
     assert len(results) == len(CASES)
     wrong = [f"{ {k: str(v)[:60] for k, v in c.items() if k not in ('out', 'values')} }:\n    ours   {str(mine)[:600]}\n"
              f"    Python {str(c['out'])[:600]}" for c, mine in zip(CASES, results) if mine != c["out"]]

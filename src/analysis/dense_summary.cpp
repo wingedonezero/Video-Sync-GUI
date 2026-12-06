@@ -63,6 +63,47 @@ struct Cluster {
 
 // The groups the delays fall into, in order of their first appearance, and
 // where one gives way to the next. Nothing for a run that is uniform.
+// The distribution's delays again, in the order they come in the file (the app's own; the Python summary has
+// no such block). The distribution says how much of the file each delay has; this says where. A stretch is a
+// run of accepted windows, one after another in time, with the same whole-millisecond delay: exactly what the
+// distribution counted, cut by time, nothing regrouped. Beside the rounded delay stands the stretch's mean as
+// measured, which tells a real change of delay from one delay that lies at a rounding edge (-998.479 and
+// -998.562 read -998ms and -999ms).
+void delay_timeline(std::span<const WindowResult *const> accepted, std::vector<Note> &log) {
+    const size_t n = accepted.size();
+    if (n == 0) return;
+    std::vector<size_t> by_time(n);
+    for (size_t i = 0; i < n; i++) by_time[i] = i;
+    std::stable_sort(by_time.begin(), by_time.end(),
+                     [&](size_t a, size_t b) { return accepted[a]->start_s < accepted[b]->start_s; });
+    struct Stretch {
+        int64_t delay = 0;
+        double from = 0, to = 0;
+        std::vector<double> measured;
+    };
+    std::vector<Stretch> stretches;
+    for (const size_t i : by_time) {
+        const WindowResult &w = *accepted[i];
+        if (stretches.empty() || stretches.back().delay != w.delay.value)
+            stretches.push_back({w.delay.value, w.start_s, w.start_s, {}});
+        stretches.back().to = w.start_s;
+        stretches.back().measured.push_back(w.raw_delay_ms);
+    }
+    // (as the distribution names its top six: a file whose delay goes to and fro all through is not listed whole)
+    constexpr size_t kMost = 60;
+    log.push_back(info("  Delay timeline (in order):"));
+    for (size_t i = 0; i < stretches.size() && i < kMost; i++) {
+        const Stretch &s = stretches[i];
+        const double pct = percent_of(s.measured.size(), n);
+        std::string bar;
+        for (int64_t b = 0; b < std::min<int64_t>(50, static_cast<int64_t>(pct / 2)); b++) bar += "█";
+        log.push_back(info(std::format("    {:>7} - {:>7}  {:+6d}ms ({:+.3f}): {:5d} ({:5.1f}%) {}", fmt_time(s.from),
+                                       fmt_time(s.to), s.delay, np::mean(s.measured), s.measured.size(), pct, bar)));
+    }
+    if (stretches.size() > kMost)
+        log.push_back(info(std::format("    ... and {} more stretches", stretches.size() - kMost)));
+}
+
 void cluster_analysis(std::span<const WindowResult *const> accepted, std::span<const double> delays,
                       const SummarySettings &settings, std::vector<Note> &log) {
     const size_t n = accepted.size();
@@ -248,6 +289,7 @@ std::vector<Note> dense_summary(std::span<const WindowResult> results, int64_t s
             info(std::format("    {:+6d}ms: {:5d} ({:5.1f}%) {}", counts[i].first, counts[i].second, pct, bar)));
     }
 
+    delay_timeline(accepted, log);
     cluster_analysis(accepted, delays, settings, log);
     log.push_back(info(rule()));
     return log;

@@ -35,8 +35,6 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
 - **Other backends and models**: four more frame-match backends (SSCD mixup
   and pHash are built, the two in use), the Roformer separation models,
   other OCR engines.
-- **The debug folders' zips**: with a debug setting on, the Python app zips a
-  batch's debug folders; here they stay folders.
 - **The fonts library, what is left of it** (built 2026-12-05:
   `src/subtitles/font_library.h`, `vsg fonts tidy` / `vsg fonts add`, a job
   keeping the fonts it finds, the Fonts window, the versions named in the

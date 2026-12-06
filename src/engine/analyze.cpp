@@ -176,6 +176,9 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
                 break;
             }
         }
+        // a batch's debug folders, each zipped into one file once its jobs are through (DebugOutputManager.
+        // finalize_batch: more than one job; a job added alone keeps its folders open)
+        if (merge && queue[e].batch && ran_of_batch > 1 && !batch_folder.empty()) archive_debug(batch_folder);
         // a batch's logs, zipped into one file once its jobs are through (the Python window's "Archive logs to
         // a zip file on batch completion": more than one job, and the first one has an output)
         if (merge && queue[e].batch && ran_of_batch > 1 && !batch_folder.empty() &&
@@ -188,6 +191,49 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
     say(std::format("  - Failed jobs: {}", failed));
     if (stopped) say(std::format("  - Not run (stopped): {}", total - analyzed - failed));
     return stopped ? Status::Cancelled : failed > 0 ? Status::Failed : Status::Ok;
+}
+
+void Engine::archive_debug(const std::string &folder) {
+    // (reporting/debug_manager.py: finalize_batch, _zip_debug_feature)
+    namespace fs = std::filesystem;
+    const std::string root = py::path_join(folder, "debug");
+    std::error_code ec;
+    if (!fs::is_directory(root, ec)) return;
+    say(std::format("[DebugManager] Archiving debug outputs in {}", root));
+    // the folders the debug settings ask for, in the Python manager's order
+    const std::pair<const char *, const char *> features[] = {{"ocr_debug", "ocr.debug_output"},
+                                                              {"frame_audit", "video_verified.frame_audit"},
+                                                              {"sliding_verify", "video_verified.debug_report"},
+                                                              {"bitmap_timing", "subtitle.bitmap_timing_debug_report"}};
+    for (const auto &[name, setting] : features) {
+        if (!settings_.get_bool(setting)) continue;
+        const std::string feature = py::path_join(root, name);
+        if (!fs::is_directory(feature, ec)) continue;
+        std::vector<ZipEntry> files;
+        for (fs::recursive_directory_iterator it(feature, ec), end; !ec && it != end; it.increment(ec))
+            if (it->is_regular_file(ec))
+                files.push_back({it->path().lexically_relative(feature).generic_string(), it->path().string()});
+        if (files.empty()) {
+            // (a folder is made for every job before it is known whether the job writes into it)
+            say(std::format("[DebugManager] {}/ has no files, skipping archive", name));
+            fs::remove_all(feature, ec);
+            continue;
+        }
+        std::sort(files.begin(), files.end(), [](const ZipEntry &a, const ZipEntry &b) { return a.name < b.name; });
+        const std::string zip = py::path_join(root, std::string(name) + ".zip");
+        if (const auto written = write_zip(zip, files); !written) {
+            // (the folder stays when it could not be zipped)
+            log_line({LogLevel::Error,
+                      written.error().code,
+                      {},
+                      std::format("[DebugManager] ERROR: Failed to archive {}/: {}", name, written.error().text),
+                      false});
+            continue;
+        }
+        fs::remove_all(feature, ec);
+        say(std::format("[DebugManager] Created archive: {}.zip", name));
+    }
+    say("[DebugManager] Debug output archiving complete");
 }
 
 void Engine::archive_logs(int64_t entry, const std::string &folder) {
@@ -500,12 +546,16 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
 
     // ---- the subtitle step (subtitle_step.cpp) ----
     say("--- Subtitle Processing Phase ---");
+    // (the Python job has no mark of its own for this step, the chapters or the audit: its bar stands at the
+    // audio's 45 % through all of the subtitles. A front end that names the step would name the wrong one.)
+    send(EventProgress{"subtitles", 0.50});
     if (ended(subtitle_step(run), "Subtitle processing")) return done;
     say("[Validation] Subtitle processing phase validated successfully.");
     if (last("subtitles")) return done;
 
     // ---- the chapters (chapters_step.cpp): never the end of a job ----
     say("--- Chapters Phase ---");
+    send(EventProgress{"chapters", 0.58});
     chapters_step(run);
     if (cancel_.load()) {
         if (ended(StepEnd{Status::Cancelled, false, Msg::JobStopped, {}}, "Chapters")) return done;
@@ -549,6 +599,7 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
 
     done.output = run.output;
     // ---- the final audit (audit_step.cpp): it changes nothing and never ends a job ----
+    send(EventProgress{"final audit", 0.90});
     const audit::Outcome audited = audit_step(run);
     if (cancel_.load()) {
         if (ended(StepEnd{Status::Cancelled, false, Msg::JobStopped, {}}, "Final audit")) return done;
@@ -831,9 +882,7 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
                 first_settings.early_cluster_min_presence_pct =
                     settings_.get_number("analysis.early_cluster_min_presence_pct");
                 analysis::FirstStable first = analysis::find_first_stable_segment_delay(results, first_settings);
-                std::vector<analysis::Note> again = first.log;
                 log_notes(first.log);
-                log_notes(again);
                 if (!first.rounded || !first.raw) return std::nullopt;
                 say(std::format("[Stepping Detected] Found stepping in {}", key));
                 say(std::format("[Stepping Override] Using first segment's delay: {:+d}ms (raw: {:.3f}ms)",

@@ -32,8 +32,10 @@ DebugFolders debug_folders(const std::string &job_folder, std::string_view sourc
     return folders;
 }
 
-std::string bitmap_move_report_name(std::string_view key) {
-    std::string safe(key);
+std::string bitmap_move_report_name(std::string_view job, std::string_view key) {
+    std::string safe = std::string(job) + "_";
+    for (const char c : key)
+        if (c != ' ') safe += c;
     for (char &c : safe)
         if (c == ' ' || c == '/') c = '_';
     return safe + "_bitmap_timing.txt";

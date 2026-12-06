@@ -11,7 +11,7 @@ import struct
 import subprocess
 from collections import Counter
 
-from helpers import ROOT, VSG_UNIT
+from helpers import ROOT, VSG_UNIT, without_own_lines
 
 DATA = ROOT / "tests" / "data" / "run_analysis.json"
 CASES = json.loads(DATA.read_text(encoding="utf-8"))["cases"]
@@ -34,10 +34,11 @@ def number(bits: str) -> float:
 def test_same_as_python():
     out = subprocess.run([str(VSG_UNIT), "analysis", str(DATA)], capture_output=True, text=True, timeout=600)
     assert out.returncode == 0, out.stderr[-3000:]
-    results = [json.loads(line) for line in out.stdout.split("\n") if line]
+    # (the delay timeline of the summary and the lines of the selection are this app's own: helpers.is_own_line)
+    results = [without_own_lines(json.loads(line)) for line in out.stdout.split("\n") if line]
     assert len(results) == len(CASES)
     wrong = [f"{ {k: str(v)[:80] for k, v in c.items() if k != 'out'} }:\n    ours   {str(mine)[:700]}\n    Python {str(expected(c))[:700]}"
-             for c, mine in zip(CASES, results) if mine != expected(c)]
+             for c, mine in zip(CASES, results) if mine != without_own_lines(expected(c))]
     assert not wrong, f"{len(wrong)} of {len(CASES)} differ:\n" + "\n".join(wrong[:6])
 
 
@@ -106,3 +107,31 @@ def test_every_rule_has_cases():
     records = [c["out"]["stability"] for c in checked if c["out"]["stability"]]
     assert sum(r.get("outlier_count", 0) > 10 and len(r["outliers"]) == 10 for r in records) == 167
     assert sum(bool(r.get("cluster_issues")) for r in records) == 35
+
+
+def test_the_delay_timeline_is_the_distribution_in_the_files_order():
+    """The summary's own block (not in the Python summary): the accepted windows' whole-millisecond delays as
+    stretches in time order. Every accepted window is in exactly one stretch, neighbours never share a delay, and
+    a delay's stretches add up to its row of the distribution."""
+    import re
+    from helpers import is_timeline_line
+    out = subprocess.run([str(VSG_UNIT), "analysis", str(DATA)], capture_output=True, text=True, timeout=600)
+    results = [json.loads(line) for line in out.stdout.split("\n") if line]
+    seen = 0
+    for case, mine in zip(CASES, results):
+        if case["op"] != "summary" or not any("Delay distribution" in line for line in mine):
+            continue
+        accepted = int(re.search(r"Windows:\s+(\d+) accepted", "\n".join(mine)).group(1))
+        rows = [re.match(r"\s+\S+ +- +\S+ +([-+]\d+)ms \(([-+][\d.]+)\): +(\d+) \(", line) for line in mine if is_timeline_line(line) and "Delay timeline" not in line and "more stretches" not in line]
+        assert rows and all(rows), mine
+        stretches = [(int(r[1]), float(r[2]), int(r[3])) for r in rows]
+        if not any("more stretches" in line for line in mine):
+            assert sum(n for _, _, n in stretches) == accepted
+        assert all(a[0] != b[0] for a, b in zip(stretches, stretches[1:]))            # a new stretch is a new delay
+        assert all(abs(raw - delay) <= 0.5 + 1e-9 for delay, raw, _ in stretches)     # its mean rounds to its delay
+        top = {int(m[1]): int(m[2]) for m in (re.match(r"\s+([-+]\d+)ms:\s+(\d+) \(", line) for line in mine) if m}
+        if not any("more stretches" in line for line in mine):
+            for delay, count in top.items():
+                assert sum(n for d, _, n in stretches if d == delay) == count
+        seen += 1
+    assert seen > 100
