@@ -512,7 +512,12 @@ LayoutCheck check_layout(LayoutData &layout, const Job &job, const TrackStylesPr
             filter && filter->contains("filter_styles") && (*filter)["filter_styles"].is_array())
             for (const Ordered &style : (*filter)["filter_styles"])
                 if (style.is_string()) filter_styles.push_back(style);
-        if (const auto gone = not_in(filter_styles, styles.used); !gone.empty())
+        // A style the file has but no line uses (its lines are all comments) is not "not found": it filters
+        // nothing and is no fault. (The Python queue holds the filter against the styles in use, and so says of a
+        // style that is there, with only comment lines, that it is not in the file. Fixed here.)
+        std::vector<std::string> in_file = styles.used;
+        in_file.insert(in_file.end(), styles.defined.begin(), styles.defined.end());
+        if (const auto gone = not_in(filter_styles, in_file); !gone.empty())
             say(std::format("Filter styles not found in target file: {} - Generated track may not filter any events",
                             joined(gone, ", ")));
         const std::vector<std::string> had = sorted_names(track.original_style_list), has = sorted_names(styles.used);
