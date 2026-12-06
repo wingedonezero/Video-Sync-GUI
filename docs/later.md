@@ -15,7 +15,7 @@ How to keep it:
 - Numbers in brackets like (K183) are the item's number in the plan's
   "Python behaviour kept as it is" list, where the full account is.
 
-Last gone through: 2026-12-05.
+Last gone through: 2026-12-06.
 
 ## 1. Features not built
 
@@ -59,6 +59,48 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
 
 ## 2. To work on later (known, decided to wait)
 
+- **A stepped source's subtitles moved part by part, by the pictures' map**
+  (talked over 2026-12-06, not built; the maintainer used the fan subtitles
+  of another source for the batch at hand). The picture comparison at the
+  seams gives a map from the source's frames to Source 1's (DanMachi 1: level
+  to frame 2805, then 1 frame, then 2 from frame 15562). Tried by hand on
+  that episode's two PGS tracks: of 569 timed pieces, every one where the
+  picture moves lands on its right frame when moved by the map (375 of 375),
+  and on the wrong one when left; none lies across a seam. **But 4 pieces at
+  the end are 11 frames off**: Source 1 holds its end card longer, after the
+  last audio the analysis measures, so no seam is ever asked for there. What
+  it needs to be safe, and only where the videos can be matched frame for
+  frame: the map from the seams; then every subtitle piece's frame compared
+  with its mapped frame on Source 1; where they differ, the offset looked for
+  nearby and taken as a further part when it holds from there on; and when a
+  piece still does not land on its picture, the track is not moved by parts
+  at all and the job says so. Times only, no picture or palette touched, text
+  and image tracks alike; the sections follow the pictures' seam, not the
+  audio's (0.2 s apart on DanMachi 3 and 8). To settle when built: a piece on
+  screen across a seam; a source that has frames more (time taken out can put
+  two pieces out of order).
+- **The seam's way through a whole job has no test on made files.** Its three
+  parts are tested alone (`tests/test_stepping_seams.py`,
+  `tests/unit/test_sequence.cpp`, `test_place.cpp`) and it is tried on real
+  jobs. Wanted: one made stepped pair run as a job with
+  `analysis.stepping_seam_placement` on (the cut in the made silence, the
+  track corrected, the kept original a FLAC at 0), and one where a merged
+  track sounds through the seam (the correction not made, the note there).
+  The maintainer: not now (2026-12-06).
+- **A finer check of a corrected track.** A cut is checked by six one-second
+  windows round it and the trial by the analysis' windows; both passed a
+  track with 12 s one frame off on the Python rule's cut (the six windows
+  caught it, as a note; they now stop the correction). The seam scan run
+  over the corrected track at every seam, and over the first part, would say
+  it to the millisecond. Not built.
+- **Audio taken out at a seam** (a source that has frames more after its
+  start) is in the placement rule and its unit check, and has not come up on
+  a real file: DanMachi only ever lacks frames.
+- **`tests/test_stepping_speech.py` looks for the Silero model under the old
+  Python app's folder** when `VSG_SPEECH_MODEL` is not set, and 24 of the 31
+  stepped-job cases are then skipped without a word. Run them with
+  `VSG_SPEECH_MODEL=<the app's .config/models/silero_vad/silero_vad.jit>`.
+  Belongs with the machine's paths below.
 - **A stepped source's subtitles moved by the edit list.** Never right in the
   Python app; ported as it is and **off unless set on**. What is wrong: a
   line is moved only by how much the delay changed since the first part, and
@@ -174,6 +216,16 @@ Not met on the maintainer's files so far. When one shows, note the file here.
 
 ## 4. Open questions
 
+- **DanMachi 13 (US disc): all four audio tracks are tagged English**, so the
+  analysis measures an English track against Source 1's Japanese. The step
+  was still found (2026-12-06, analysis only); the job's correction of that
+  episode has not been read. A file whose tags are wrong needs the track
+  picked by hand in the source's settings.
+- **Differences in the pictures after the last audio** (DanMachi: every
+  episode's end card, 1 to 24 frames; seven episodes open with 23 or 24
+  frames of the US disc's own). The audio is not corrected there, by the
+  maintainer's word (nothing to hear); it matters only for subtitles (above).
+
 - **Zetman 1, the last 13 seconds**: on the merged file the corrected
   English track measures -45 ms against Source 1 there, on two windows only
   (the edit list is the Japanese track's, put on every track of the source).
@@ -184,9 +236,16 @@ Not met on the maintainer's files so far. When one shows, note the file here.
 - The whole test suite has not been run since 2026-12-04 (before stepping
   correction); only the tests of what each change touched. The release build
   was last made during stepping's part S6.
-- The app has had no daily use. One real stepped job (Zetman 1) was merged
-  end to end; OCR and video-verified sync were tried on real discs as
-  commands.
+- In daily use since 2026-12-05: one batch of 26 jobs compared with the
+  Python app's, and stepped jobs corrected the seam's way (DanMachi 1 to 6
+  read; the rest of the batch and how the seams sound are the maintainer's
+  to say). OCR and video-verified sync were tried on real discs.
+- Since the kept original is made ready by the app (b8fef74da), the 31
+  stepped-job comparisons and the 8 stepped merges with the Python app were
+  not run again; they run the Python way, which that change does not touch.
+- The seam's way has run on one show: two Blu-rays of one master, every seam
+  in a silence. Not tried: a DVD pair (audio alone finds the seam there), two
+  different masters, a seam with sound across it.
 - Paths written and not proven by a test: a job stopped in the middle of a
   step, a tool that fails in a real job, real files of a kind no made test
   file has. (Each row of the plan's Done table ends with its own list.)

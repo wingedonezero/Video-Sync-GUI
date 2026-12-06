@@ -1,292 +1,244 @@
 # CLAUDE.md
 
 Guidance for Claude Code (and any AI agent) working in this repo. Claude Code
-auto-reads this file every session. Keep it accurate and tight — if you notice a
-claim here that the code contradicts, fix the file as part of your change.
+reads this file at the start of every session. Keep it accurate and tight: if
+the code contradicts a claim here, fix the file as part of your change.
 
 ## What this is
 
-**Video/Audio Sync & Merge** — a desktop app that manually syncs and merges
-subtitle and audio tracks into MKV files. It is **analysis-first and
-manual-only**: it computes track delays (audio cross-correlation, or the
-pictures), the user explicitly picks which tracks go into the output, then
-`mkvmerge` muxes the result. There is no automatic "merge plan" inference.
+**Video/Audio Sync & Merge**: a desktop app that syncs and merges subtitle
+and audio tracks from several releases of one programme into an MKV file.
+It is **analysis-first and manual-only**: it measures each source's delay
+against Source 1 (by audio cross-correlation, or by the pictures), the user
+picks which tracks go into the output, and `mkvmerge` muxes the result.
+Nothing is ever picked for the user.
 
-The app is the **native one at the repo root: C++23 and Qt 6** (`src/`,
-`libs/`, `mk/`, `build.sh`, `tests/`). It was ported piece by piece from a
-PySide6 Python app, which is kept in `python/` as the reference.
+**The app is the native one at the repo's root: C++23 and Qt 6.** It is in
+daily use (since 2026-12-05) and is where all work goes. It was ported piece
+by piece from a PySide6 Python app, which is kept in `python/`, frozen, as
+the reference it was matched against.
 
-**`docs/later.md` is the list to work from**: what is not built, not fixed or
-not settled. Remove an entry when it is done or decided, add what is found
-while the app is in use. `docs/plans/native-rewrite.md` is the record of the
-port ("Where it stands now" at its top; every piece's notes, what was matched
-against the Python app and how); it will be retired once an architecture
-document replaces it.
+Read next, as the task needs:
 
-## The Python tree (`python/`): do not read it unless there is a reason
+| Document | What it is for |
+|---|---|
+| `docs/later.md` | **the list to work from**: what is not built, not fixed, not settled. Remove an entry when it is done or decided; add what is found in use |
+| `docs/architecture.md` | what every module holds, in full: read it before adding to a module |
+| `docs/plans/native-rewrite.md` | the record of the port: every piece, what was matched against the Python app and how ("Where it stands now" at its top) |
+| `libs/README.md` | every library: release, source, checksum, how it was verified |
+| `.github/README.md` | the README for people; keep it true when what the app does changes |
+| `python/CLAUDE.md` | the Python tree's own rules; read only when working in `python/` |
 
-- `python/` is the old Python app, **frozen**: no feature work, no fixes. It
-  stays so that the native code can be compared against it.
-- **Do not read, search or load `python/` at the start of a task or by
-  default.** Work from the native code, the plan and the tests. Open the
-  Python code only when the maintainer asks for it, when a piece is being
-  ported, or when native behaviour is being compared with the Python app's
-  (a reference script, a suspected difference, a "kept as it is" item).
-- The sections "Commands (Python app)" to "Type organization" further down
-  describe that tree and apply only when working in it. Paths in them are
-  relative to `python/`; its docs are in `python/docs/`.
+## The rules that must not be broken
 
-## Native app (C++23, Qt 6)
+These are what keep the code base in one piece. Rules 1 to 5 are enforced by
+`tests/test_layers.py` and the build's include paths: breaking one fails a
+test. The others are convention, so nothing stops you but this list.
 
-One engine, two front ends: `vsg` (command line) and `vsg-gui` (Qt 6 Widgets)
-are both written against `src/engine/engine.h` and nothing below it. GPU work
-runs in `vsg-gpu`, a worker program the engine starts for one task; it is the
-only program that links torch.
+1. **A module includes only the modules below it** (the table under "The
+   modules"). Never add an include that points up or sideways to make
+   something compile: the code is in the wrong module.
+2. **A module below the engine cannot see the engine.** Plain inputs in, a
+   result out. It knows nothing of jobs, steps, events or front ends.
+3. **The front ends (`src/cli`, `src/gui`) call only the engine**
+   (`src/engine/engine.h`) and `src/base`. Never a module directly.
+4. **Each library is included by one module only**: torch in `src/gpu`; Qt
+   in `src/gui`; FFmpeg, ffms2, zimg, libass in `src/media`; uchardet in
+   `src/subtitles`; PCRE2, enchant, OpenCV in `src/ocr`; zlib in `src/ocr`
+   and `src/base`; expat in `src/base`; libcurl in `src/net`.
+5. **The engine includes no library** (the JSON header excepted, for worker
+   messages).
+6. **The engine decides, the modules do.** A step of the engine only says
+   which module calls to make and in what order. If a piece of code could
+   be run from the command line without a job, it belongs in a module.
+7. **The GUI holds no rule.** What a window shows is an engine call's
+   answer. A rule a window needs is written in a module, gets an engine
+   call and a `vsg` command, and the window uses that.
+8. **Every behaviour is a `vsg` command first.** Both front ends then have
+   it, and it can be run and tested alone.
+9. **`python/` is frozen.** No feature work, no fixes there. Do not read,
+   search or load it at the start of a task: only when the maintainer asks,
+   when a piece is being ported, or when native behaviour is compared with
+   the Python app's.
+10. **Do not add or bump a library, and do not restructure, without asking
+    first** ("Working agreement").
 
-### Commands
+## Commands
 
-- **Build:** `./build.sh` (debug → `dist/debug/`), `./build.sh release`.
-- **Tests:** `./build.sh test` (debug build, then pytest over `tests/`);
-  arguments go to pytest: `./build.sh test -k settings`.
-- **torch:** `./build.sh torch` downloads the pinned torch (PyTorch's C++
-  package, the libtorch ROCm zip; version in `mk/torch.mk`) into
-  `/opt/libtorch/<version>/`. `local.mk` (not committed) may set `TORCH_DIR`
-  to another copy. Without torch everything but `vsg-gpu` builds. The Python
-  app runs an older torch than the native app: see "torch package" in
-  `docs/plans/native-rewrite.md` before comparing GPU results between them.
-- **Format / lint:** `./build.sh format` (clang-format), `./build.sh lint`
-  (clang-tidy).
-- **Run:** `dist/debug/vsg --help`, `dist/debug/vsg-gui`.
+- **Build:** `./build.sh` (debug, into `dist/debug/`), `./build.sh release`.
+- **Unit checks:** `make MODE=debug unit` builds `vsg-unit` (`./build.sh`
+  alone does not rebuild it).
+- **Tests:** `./build.sh test <pytest arguments>`, or, without the build,
+  `VSG_MODE=debug build/venv/bin/python -m pytest -p no:cacheprovider
+  tests/test_x.py`. **Run the tests of what a change added or touched, not
+  the whole suite** (it takes half an hour in each build); the whole suite
+  is run when the maintainer asks.
+- **Format / lint:** `./build.sh format` (clang-format; it re-wraps lines),
+  `./build.sh lint` (clang-tidy). Format the code you touched before a
+  commit.
+- **torch:** `./build.sh torch` fetches the pinned libtorch (version in
+  `mk/torch.mk`) into `/opt/libtorch/<version>/`; `local.mk` (not committed)
+  may set `TORCH_DIR`. Without torch everything but `vsg-gpu` builds.
+- **Run:** `dist/debug/vsg --help`, `dist/debug/vsg-gui`. Options go
+  **before** the command: `vsg --config x.toml --set group.key=value
+  analyze a.mkv b.mkv`. `vsg --json` gives every event as a line of JSON.
 
-### Layout (dependencies point down only)
+## The modules
 
-```
-src/gui/     Qt front end          -+ both use only the engine's calls
-src/cli/     command line          -+ and events
-             (the GUI: the main window with the queue of jobs, the add
-             pop-up, a details panel and the log, the jobs' layouts
-             (Configured, copy and paste inside a batch); the settings window,
-             laid out as the Python app's options window; a job's set-up
-             window, laid out as its "Manual Track Selection", with a
-             track's settings, a source's settings and the saved track
-             names; the OCR dictionary editor, six tabs, opened from the
-             settings window; the models window (what is installed, fetch,
-             verify, stop), opened from there and from the Tools menu; the
-             fonts window (the fonts folder by family, a font's versions
-             newest first, tidied, added to), opened the same two ways; the style editor: a preview that plays and steps by
-             frames, the track's lines, the Styles, Filtering and Fonts
-             panels, the favourite colours and their window)
-src/engine/  commands, events, the GPU worker's launcher (for one task, or
-             kept running for a task that takes many requests), a queue of
-             jobs worked through, a job's shell (its folder, its log, its
-             work folder) and its first step, the analysis, which follows
-             the source settings of the job's set-up; a merge job by its
-             layout: what its steps hand to each other (job_run.h) and the
-             steps after the analysis as far as they are built (merge.cpp:
-             the extraction, the attachments, the plan made mkvmerge's
-             options, mkvmerge run and the output put in its place;
-             audio_step.cpp: every audio track sent its way, a stepped
-             source's put right by its edit list; correction_step.cpp:
-             every stepped source's edit list found and checked, at the
-             audio step's start;
-             subtitle_step.cpp: every subtitle row's way (a text track
-             read, changed and written, in both sync modes; an image
-             track read by OCR, or moved in the app); chapters_step.cpp:
-             whose chapters the output gets and what moves them;
-             audit_step.cpp: the output read back and held against the
-             plan), a job's set-up
-             and its layout as commands, a subtitle
-             row's track made ready for the style editor (an image track
-             read by OCR first, as the job will read it; taken out once,
-             then held in memory), the editor's preview kept open for one
-             picture after another, the fonts of the user's fonts folder,
-             the OCR dictionary editor and the romaji list as commands
-             (dictionaries.cpp), a file fetched as a command (fetch.cpp),
-             the models checked and fetched (models.cpp), the fonts folder
-             as a library and a job's fonts kept in it (font_library.cpp), stepping
-             correction's parts as commands (stepping.cpp)
-src/net/     a file fetched from a web address (http, https), written
-             beside its place until it is whole, a large one gone on
-             with after a stop; the models the app uses (models: each
-             file's address, size and SHA-256, and what of a model is
-             on the machine): the only module that includes libcurl
-             (built with our OpenSSL; mk/curl.mk)
-src/media/   probing, the tool runner (text, and output streamed in pieces),
-             mkvmerge -J, hashing, a video's frame index (ffms2), its
-             pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
-             it), a frame's first plane as it is decoded, and its properties (ffprobe, mediainfo), subtitles drawn
-             on a picture (libass called directly, with fonts of a folder
-             and single font files handed over from memory; which frame a
-             time means): the only module that includes FFmpeg, ffms2, zimg and
-             libass
-src/analysis/  the audio decode and the filters before correlation, which
-             audio track is correlated, container delays, the correlation
-             run over a file (windows, silence, results, summary), groups
-             of delays, the diagnosis of drift and stepping, sync stability,
-             choosing a delay from a run's results, the global shift,
-             VideoDiff (the delay from the pictures), source separation
-             (finding the model, the windows a track is done in), the frame
-             matcher of video-verified sync (all but decoding frames and
-             describing them: those come in as functions)
-src/stepping/  stepping correction (a source whose delay against Source 1
-             changes at a few places): the analysis kept for it as a file
-             (the Python app's, byte for byte) and read back, the stretches
-             in which the delay changes, a small group given back at a
-             chapter mark, the edit list for places to cut, the edits it
-             makes of samples, edits carried out in memory; the place to
-             cut in each stretch by the source's own audio (boundary:
-             silence, sudden loud moments, the nearest zero crossing, a
-             keyframe of Source 1's video, the other audio tracks at the
-             place), the track probed and decoded for it (decode); scene
-             cuts and black frames of the source's video (scene: each
-             frame's brightness counted, read through media's frame
-             reader) and the cut put where one meets a silence; every
-             audio track asked whether anyone speaks at the place (speech:
-             what the Silero model's numbers mean; the model runs in
-             vsg-gpu, its numbers come in as a function); a place made
-             exact by the two videos' pictures (frame_refine: windows of
-             frames matched by their pHash descriptors, which come in as a
-             function; the frames between sorted into before and after the
-             seam); the two checks against Source 1 (verify: a second of
-             the source on either side of each cut matched against Source
-             1's audio; the trial track made of the edit list, and the
-             verdict on its windows); the job runs them in the Python
-             coordinator's order (src/engine/correction_step.cpp;
-             docs/plans/native-rewrite.md, "Stepping correction");
-             the app's own way of finding the cuts (seam: where the delay
-             really changes, by the audio; sequence: the two videos' frames
-             there lined up as sequences of pictures; place: the edit where
-             every corrected track is quiet), on by
-             analysis.stepping_seam_placement, the Python way kept with it off
-src/audio/   the edit plan, exact sample arithmetic, mkvmerge's packet rules
-             for raw audio, dialogue normalisation removal, Ogg Opus, the
-             passthrough cuts, the FLAC finisher, which way a job's audio
-             track goes and the delay it gets there (route: may it be FLAC,
-             Source 1's audio after its pictures, the pictures' end)
-src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
-             reading and writing those files, finding a file's encoding
-             (the only module that includes uchardet), frame grids (the real
-             time of every frame, the constant-rate formula), exact moves by
-             whole frames, rounding that keeps a time on its frame, moving a
-             track by a delay (time-based sync), lines past the video's end,
-             the frame audit (would rounding move a line to another frame),
-             the style operations (rescale to another picture, style
-             patches, fonts, sizes, the style filter), image subtitle
-             tracks read into pictures and times (VobSub, PGS) and moved
-             by a delay without touching a picture, font files (a font's
-             widths and names, the file of a font by its name; its version,
-             date and glyph count), the fonts folder kept as a library
-             (font_library: a folder for each family, a file named after
-             its font, a font's versions told apart and newest first, no
-             file twice; a tidy, and fonts added from elsewhere), what the
-             style editor shows of a track (the rows of its lines table,
-             its styles with their line counts) and the editor's document
-             (a style's controls, Reset, font replacements, the Fonts
-             panel's lists and what Apply makes of them, the filter, the
-             script edits: a resample, lines without their tags, lines
-             given another style; the records it hands back, and the one
-             function that makes the edited track of a file and those
-             records; its steps as a file)
-src/ocr/     an image subtitle track into text: the OCR model's answer
-             into lines and boxes, the lines checked against the picture's
-             pixels and grouped, the results made into a track (styles,
-             events, repeats merged, positioned lines sized), the OCR
-             folder's files (replacement rules, word lists, Subtitle Edit's
-             lists) and which words are known, the fix-ups of a line (the
-             user's rules, Subtitle Edit's fixes, the unknown words), a
-             regular expression written for Python run with PCRE2
-             (pyregex), the OCR report and the debug folder (its pictures
-             drawn with OpenCV, saved as PNG with zlib), a whole track
-             turned into text (track: every subtitle read, fixed up,
-             recorded, made into a track), the spell checker (the
-             host's enchant), the dictionary editor's rules (dict_edit:
-             what its tabs show of the OCR folder, what each of its
-             buttons does to the folder's files; its steps as a file),
-             the romaji list (romaji: kana in Latin letters, the JMdict
-             file read, the list built):
-             the only module that includes PCRE2,
-             enchant, OpenCV and zlib (the model runs in vsg-gpu; its
-             answers come in as functions)
-src/mux/     the merge plan, mkvmerge's options for it, extraction,
-             which source can give the output its chapters, a chapter
-             file made ready for the output (moved, snapped to
-             keyframes, tidied up, renamed), which font files a job
-             attaches and under which names (attachments: own names, a
-             file once, one font in two files handed to the audit)
-src/audit/   the final audit of a merged output: the output's track list,
-             stream list, packets, chapters and (when asked) its cut
-             audio tracks taken out again, held against the plan and
-             against what the steps recorded (flags, order, names,
-             languages, codecs, the video's properties, the audio's
-             channels, quality, sync and length, the passthrough cuts,
-             attachments, chapters, the subtitle formats, rescaled
-             subtitles against Source 1's black bars, the frame match's
-             confidence, the subtitle step's records, a stepping
-             correction's places and the seams it left in the output); a
-             check that is not built is named by it (the tools come in as
-             functions);
-             where a job's debug outputs go (debug_output), and the
-             per-event report of an image track moved in the app
-src/jobs/    which files make a job (a file: one job; a folder: a batch,
-             matched by file name), the order the queue shows them in, a
-             job's layout (its id, its file, the check that two jobs'
-             tracks are the same, a paste onto another job) and the rules
-             of its set-up (which tracks go into the output and what is
-             ticked on each, a track's settings, a source's settings,
-             subtitle files that are in no source, signs tracks; the steps
-             of a set-up as a file; which track and which video a row's
-             style editor opens on, its result put on the row, copy and
-             paste of style edits; the checks of a configured job against
-             its files' styles), the saved track names, the favourite
-             colours (a style's colours kept under a name)
-src/gpu/     vsg-gpu: the only sources that include torch (the correlation
-             of audio windows, reading model weights, the HTDemucs network,
-             source separation with it, the descriptors of pictures for
-             the frame matcher: pHash and SSCD mixup, the OCR model:
-             PaddleOCR-VL from its safetensors and tokenizer files, the
-             Silero speech model, on the CPU)
-src/base/    log (the app log apart from a job's log files), the folders
-             the app keeps things in, errors, message numbers, settings,
-             exact types, processes, the value a two-decimal number box
-             holds (numbox),
-             file mapping, shared memory, an XML file as a tree, a
-             large one read piece by piece, and a tree written as XML
-             (xml: the only file that includes expat), a zip file
-             written from files and a gzip file read (zip: the only file
-             of base that includes zlib), Python's text rules (pytext: its
-             digits, spaces, rounding, lower case, case folding, ...), Python's JSON
-             layout (pyjson),
-             text encodings (encoding: the Encoding Standard's decoders,
-             tables built from libs/encoding),
-             numpy's sums (npmath) and random numbers (nprandom), Python's
-             exact statistics (pystats), correctly rounded maths (crmath)
-libs/        every library, built from source (libs/README.md)
-mk/          the build rules
-tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference/
-             (scripts that run the Python app) and tests/data/ (their output)
-```
+One engine, two front ends, one GPU worker. A module may include the
+modules named after it and no others (this is `MAY_INCLUDE` in
+`tests/test_layers.py`; the full description of each is in
+`docs/architecture.md`).
 
-### Rules (enforced: the build's include paths and `tests/test_layers.py`)
+| Module | What belongs in it | May include |
+|---|---|---|
+| `src/gui` | the Qt windows; no rules | engine, base |
+| `src/cli` | the command line: arguments, usage text, events as text or JSON | engine, base |
+| `src/engine` | commands and events; a job, its steps and their order; the workers' launcher | every module below |
+| `src/audit` | the final audit of a merged output; where debug output goes | base, media, mux, audio, analysis, subtitles |
+| `src/stepping` | stepping correction: seams, edit lists, checks against Source 1 | base, media, analysis, audio |
+| `src/ocr` | image subtitles into text; the OCR folder's files; the dictionary editor's rules | base, media, subtitles |
+| `src/analysis` | audio decode for correlation, delays, groups of delays, drift and stepping diagnosis, source separation's bookkeeping, the frame matcher | base, media |
+| `src/audio` | the edit plan, sample arithmetic, cuts in a codec, the FLAC finisher, which way a track goes | base, media |
+| `src/subtitles` | subtitle data and files, frame grids, moves, styles, fonts, the style editor's document | base, media |
+| `src/mux` | the merge plan, mkvmerge's options, extraction, chapters, attachments | base, media |
+| `src/jobs` | which files make a job, layouts, the rules of a job's set-up | base, media |
+| `src/net` | downloads; the models' list | base |
+| `src/media` | probing, the tool runner, mkvmerge -J, frames and their index, subtitles drawn on a picture | base |
+| `src/gpu` | `vsg-gpu`: everything that needs torch | header-only files of base |
+| `src/base` | log, folders, errors, message numbers, settings, exact types, processes, Python's text, number and JSON rules | nothing |
 
-- **A module includes only modules below it.** A new module must be added to
-  `MAY_INCLUDE` in `tests/test_layers.py` (the test fails until it is).
-- **A module below the engine cannot see the engine.** Plain inputs in, a
-  result out; this is what lets the command line run each piece alone.
-- **The engine (and every step in it) gets no library's include path** (the
-  JSON header excepted, for worker messages). A step
-  only decides which module calls to make and in what order. If code could be
-  run by the command line without a job, it belongs in a module.
-- **torch only in `src/gpu`, Qt only in `src/gui`, FFmpeg, ffms2, zimg and
-  libass only in `src/media`, uchardet only in `src/subtitles`, PCRE2,
-  enchant and OpenCV only in `src/ocr`, zlib only in `src/ocr` and `src/base`, expat only in `src/base`,
-  libcurl only in `src/net` (OpenSSL is under it and is included by nothing of ours).**
-- **Front ends never reach past the engine.** New behaviour is an engine call
-  plus events; both front ends then get it.
-- **`src/gpu` uses only header-only files of `src/base`** (it is built apart,
-  without sanitizers, and links none of the other programs' object code; the
-  library objects it shares are CORE-MATH's log10 and log, for `crmath.h`).
+Also: `libs/` (every library, built from source), `mk/` (the build rules),
+`tests/` (pytest driving `vsg --json`; `tests/unit/` for `vsg-unit`;
+`tests/reference/` scripts that run the Python app; `tests/data/` their
+output).
 
-### Code style
+## Where does new code go?
+
+Decide this before writing anything. When two rows fit, the lower module
+wins: put the rule as low as it can live.
+
+| What you are adding | Where it goes |
+|---|---|
+| A rule about subtitle text, times, styles or fonts | `src/subtitles` |
+| A rule about audio samples, cuts or delays in a track | `src/audio` |
+| How a delay is measured or chosen from the windows | `src/analysis` |
+| Anything about a stepped source's correction | `src/stepping` |
+| What the output's tracks, flags or mkvmerge options are | `src/mux` |
+| What a job's set-up allows, a layout's contents | `src/jobs` |
+| A check of the merged output | `src/audit` |
+| Reading a media file, running a tool, decoding a frame | `src/media` |
+| Anything that needs torch (a model, a GPU sum) | `src/gpu`, asked through the engine's worker launcher |
+| Fetching a file | `src/net` |
+| A setting, a message number, a text or number rule of Python's | `src/base` |
+| The order things happen in a job; when a step is skipped or fails | `src/engine` (the step), calling the modules |
+| What a command prints; how its arguments are read | `src/cli` |
+| A control, a window, how an answer is drawn | `src/gui`, drawing an engine call's answer |
+
+A file's header comment says what the file is for, in plain words. A new
+file goes beside the files of its kind and is named for the thing, not for
+the task that added it.
+
+## How to add things
+
+Each of these is a list of every place to touch. Doing some of them and
+not the rest leaves a thing half-wired, which is the usual way a change
+goes wrong here. `vsg stepping seams` (`src/stepping/seam.h`,
+`Engine::stepping_seams`) is a small recent example of the first one.
+
+### A `vsg` command
+
+1. **The work, in a module**: a header that opens with what it is for, and
+   its `.cpp`. A function that can fail returns `Result<T>`. What it says
+   as it goes it writes into a `std::vector<std::string> &log` (or notes)
+   that the caller logs: a module does not log by itself.
+2. **A unit check or a test of the module's result** (`tests/unit/test_*.cpp`
+   with `TEST(...)`, or a pytest that drives the command).
+3. **The event** it answers with: a struct in `src/engine/events.h`, added
+   to the `Event` variant's list at the end of that file.
+4. **The engine call**: declared in `src/engine/engine.h` with a comment
+   saying what it does; written in the engine's `.cpp` of its kind. It
+   begins with `begin()`, sends its event with `send(...)`, and ends with
+   `finish("<command name>", status)`. Errors go through `log_error`.
+   Tools are run with `media::run_tool`.
+5. **The event as text**: `text_of(const Event... &)` in
+   `src/engine/text.cpp`.
+6. **The event as JSON**: `to_json(const vsg::Event... &)` in
+   `src/cli/main.cpp`.
+7. **The command line**, all in `src/cli/main.cpp`: the usage text at the
+   top (what `--help` prints), the row of `kCommands` (its argument counts
+   and its short usage), and the call in `main`.
+8. **A new option** is read where the others are and described in the
+   options list of the usage text.
+9. Run it on a real file, then the tests of what was touched.
+
+### A message number
+
+Every warning and error has one (`Msg` in `src/base/msg.h`), never reused.
+Add it at the end of its group. Tests check the number, not the wording.
+
+### A setting
+
+1. A row in `src/base/settings.cpp`: group, key, kind, default, range or
+   choices, and a help text that says what the setting does, its default
+   and what to choose. The help text is the window's tooltip.
+2. `tests/test_settings_file.py`: its default in the list.
+3. **If the Python app has a setting of that name**, the settings window
+   shows it by itself; take its name off `NOT_BUILT` in
+   `tests/test_gui_settings.py`.
+4. **If it is the app's own**: a row in `kNative` of
+   `src/gui/SettingsLayout.cpp` (tab, box, label), its name in
+   `NATIVE_ONLY` of `tests/test_gui_settings.py`, and the count of settings
+   there raised by one.
+5. Read it where it is used with `settings_.get_bool`, `get_number`,
+   `get_int` or `get_text`. A module below the engine is handed the value;
+   it does not read settings.
+
+### A step of a merge
+
+A function of the engine that takes the job's record
+(`src/engine/job_run.h`) and says how it ended; its check comes with it.
+`vsg merge --stop-after <step>` ends a job after it and keeps the work
+folder. What the step works out belongs in a module. A step that is not
+built is said by the job (message 567), never passed over in silence. Its
+progress mark is in `src/engine/analyze.cpp`.
+
+### A check of the final audit
+
+A function of `src/audit` (its lines, in order), a row of the table in
+`src/audit/audit.cpp`, and cases in `tests/reference/gen_audit.py`. What a
+step must hand the audit travels in the job's record.
+
+### Something the user can do in a job's set-up
+
+A rule in `src/jobs/setup`, a step of the steps file
+(`vsg --steps <file> setup`), an engine call in `src/engine/setup.h`, and a
+control that calls it. The window is drawn again from the set-up after
+every click. **The layout is the job's blueprint**: whatever a set-up or an
+editor changes is saved in the layout and applied by the job from it.
+
+### A window or a control
+
+It shows an engine call's answer and holds no rule (rule 7). It gets a step
+of `vsg-gui --test-script <file>` and a field of `state`
+(`tests/test_gui_window.py`). The GUI is built with `QT_NO_KEYWORDS`:
+write `Q_EMIT`, `Q_SIGNALS`, `Q_SLOTS`.
+
+### A module
+
+Only when nothing fits, and after asking. It needs a row in `MAY_INCLUDE`
+of `tests/test_layers.py` (the test fails until it has one), its build
+rule in `mk/modules.mk`, a row in the table above and a section in
+`docs/architecture.md`.
+
+### A library
+
+Ask first. Its source goes in `libs/`, pinned, built by `./build.sh`;
+record it in `libs/README.md` (release, source, checksum, how it was
+verified). One module includes it (rule 4), and `LIBRARIES` in
+`tests/test_layers.py` says which.
+
+## Code style
 
 - **Errors are values:** a function that can fail returns `Result<T>`
   (`src/base/error.h`) with a message number from `src/base/msg.h`. Exceptions
@@ -336,7 +288,8 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   (`src/audit/debug_output.h`), its work folder under the temp folder,
   removed when the job ends
   (`src/engine/analyze.cpp`). A step's lines are the Python app's, in its
-  order; the reference for a step is the Python job itself, run on made
+  order (but for the app's own lines: see "When the app goes its own
+  way"); the reference for a step is the Python job itself, run on made
   files (`tests/reference/gen_analyze.py`; for a merge
   `tests/reference/gen_job.py`, which stops the Python job before the
   first step that is not built: move `STOP_BEFORE` on with each step;
@@ -378,7 +331,70 @@ tests/       pytest (drives vsg --json), tests/unit/ (vsg-unit), tests/reference
   `snapshot` (a picture). A new control gets a step and a field of the
   state (`tests/test_gui_window.py`).
 
-### Porting a piece of the Python app
+## When the app goes its own way
+
+The port is done; what is added now is often not the Python app's. Such a
+thing is the app's own, and is kept apart from what is held against Python:
+
+- **Its own behaviour gets a setting when the Python way is still wanted
+  for comparison** (`analysis.stepping_seam_placement`: on is the app's
+  way, off the Python app's). The comparisons with the Python job then run
+  with it off (`tests/test_job.py`'s `vsg` passes it), so the references
+  stay valid and the Python way stays tested.
+- **Its own log lines are set aside on both sides of a comparison**:
+  `tests/helpers.py`, `is_own_line` (the delay timeline, the delay
+  selection's lines). A new kind of own line in a step that is compared
+  goes there.
+- **It is recorded** under "Differences from the Python app, on purpose" in
+  the plan: what it does, why, and what it was tried on. A Python rule put
+  right is "Fixed here" instead (`tests/reference/fixed_here.py`).
+- **A new method is proven on real files before it is built.** Write it as
+  a script first (scripts and scratch files outside the repo), run it on
+  the maintainer's real sources, show what it finds and where it fails,
+  and build it only when it holds. The stepping rework went this way: the
+  first forms were wrong in ways only real episodes showed.
+- **Each part is a command first**, run on a real file, then wired into
+  the job.
+
+What real files have taught, so it is not found again:
+
+- **The analysis says that a delay changes, not where.** Its windows are
+  many seconds long and report a change up to half a window late. The
+  place is found by `src/stepping/seam.h`, never by the window's time.
+- **Audio follows the audio, subtitles follow the pictures.** A source's
+  sound and picture are not always cut at the same point (0.2 s apart on
+  real discs): an audio edit goes where the audio changes, a subtitle's
+  section starts at the frame the pictures name.
+- **An edit is made in silence, in every track that gets it**, the other
+  languages' tracks too; where there is no such place the correction is
+  not made (the maintainer's ruling).
+- **A check on long windows passes a short error.** Twelve seconds one
+  frame off went through the trial track's check. A check has to look as
+  finely as the thing it guards.
+- **A still picture cannot count frames.** Two rows of pictures slide
+  against each other for nothing where nothing moves: measure each side of
+  a seam on its own moving frames first.
+- **A reference is made with the app's own environment**, not a copy (see
+  "Porting a piece").
+
+Working beside the maintainer's jobs:
+
+- **He runs real jobs on the same GPU.** Look for a running `vsg-gpu` or
+  `mkvmerge` before starting anything that needs the GPU, and wait or work
+  on the CPU when there is one. GPU work is pinned to one device (the
+  `gpu.device` setting; `HIP_VISIBLE_DEVICES=0` when a script is run by
+  hand). Machine-specific paths and overrides belong in `CLAUDE.local.md`
+  (not committed), never in this file or in the repo's data.
+- **The Python app runs an older torch than the native app**: see "torch
+  package" in `docs/plans/native-rewrite.md` before comparing GPU results
+  between them.
+- **`./build.sh` does not rebuild `vsg-unit`** (`make MODE=debug unit`
+  does), and **`./build.sh format` re-wraps lines**: an edit script that
+  matches text across lines must be written against the file as it is now.
+- **Tests are for results**: a behaviour gets one compact test; wording of
+  a tooltip or a label gets none.
+
+## Porting a piece of the Python app
 
 1. Read the Python code and port it into a module, keeping its rules (a
    comment says which Python file it is a port of).
@@ -423,7 +439,7 @@ is to hold it runs the Python app with that rule put right in place
 Tools are run with `media::run_tool`, never `run_process` directly, so every
 tool run is logged the same way.
 
-### Libraries
+## Libraries
 
 Sources in `libs/`, pinned, built by `./build.sh`; record every addition in
 `libs/README.md` (release, source, checksum, how it was verified). Qt is the
@@ -445,136 +461,6 @@ itself refuses every address that is not this machine's. A test of a fetch alway
 of its own with `--model-list`, addresses after `romaji build`): nothing may be left to fall back to the app's. Tools of the host the build needs: nasm, pkg-config, cmake, meson,
 ninja, gperf, perl, python3.
 
-## The Python reference app
-
-(Only for work in `python/`: see "The Python tree" at the top.)
-
-## Commands (Python app)
-
-- **Set up the environment (first run):** `python3 setup_gui.py` — a standalone
-  GUI (run with *system* Python) that builds the `.venv`, installs dependencies,
-  and fetches optional GPU / OCR / audio-separator packages and model weights.
-  Skip this if `CLAUDE.local.md` says this machine is already set up.
-- **All Python commands run from `python/`** (`cd python` first).
-- **Run the app:** `./run.sh` (sets ROCm env vars, activates `.venv`, launches),
-  or from inside the venv: `python main.py`.
-- **Tests:** `pytest tests/` (single file: `pytest tests/test_pgs_timing.py`).
-- **Format:** `ruff format .`
-- **Lint (autofix + import sort):** `ruff check --fix .`
-- **Type-check:** `pyright`
-- **Pre-commit (runs ruff on commit):** install once with `pre-commit install`;
-  run on demand with `pre-commit run --all-files`.
-
-Per the gradual-migration policy below, run format/lint on the **files you
-touched**, not the whole repo.
-
-## Architecture (Python app, paths relative to `python/`)
-
-### Job flow
-
-`MainController` (`vsg_qt/main_window/`) discovers jobs and hands each to a
-`JobWorker` (`vsg_qt/worker/`, a background `QThreadPool` task — nothing blocks
-the UI thread). The worker runs the core pipeline:
-
-```
-analyze (compute SEC/TER delays) → global shift (remove negative offsets)
-→ extract tracks → audio processing (stepping and lossless → FLAC through the
-finisher, delay baked in to the sample, mkvmerge --sync 0; every other track
-cut by the app in its own codec, whole frames, mkvmerge --sync >= 0) → subtitle transforms
-→ chapters + attachments → mux (mkvmerge) → post-process/validate
-```
-
-`CommandRunner` (`vsg_core/io/`) is the single choke point that shells out to
-external tools with streamed log/progress callbacks.
-
-### Design invariants (don't break these without explicit approval)
-
-- **Manual track selection only** — no auto-merge inference.
-- **Analysis-first** — delays are computed *before* extraction/mux; a global
-  *non-destructive* shift eliminates negative offsets.
-- **UI guardrails:** REF video only (no SEC/TER video); exactly one Default per
-  type (audio/subs); at most one Forced subtitle; SRT→ASS toggle enabled only
-  for real SRT inputs.
-
-### `vsg_core/` (backend)
-
-- `analysis/` — audio cross-correlation + VideoDiff delay analysis, stream probing, source separation
-- `audio_processing/` — sample-exact FLAC finisher: edit plan (start cut / silence / end cap) → one ffmpeg encode → verified output; passthrough cuts for tracks that keep their codec (`frames.py` = mkvmerge's packet rules, `passthrough.py`, `dialnorm.py`, `ogg_opus.py`), so mkvmerge never cuts audio itself
-- `audit/` — append-only JSON audit trail of timing values at each pipeline step
-- `chapters/` — extract / rename / shift chapters, snap to keyframes
-- `correction/` — audio timing corrections: stepping (silence-gated segments; applied through `audio_processing/`). PAL / linear drift correction is disconnected (detected and reported only) — see `docs/plans/drift-correction.md`
-- `extraction/` — extract tracks & attachments from MKV containers
-- `io/` — `CommandRunner` (external-tool execution with streamed logging)
-- `job_discovery.py` — find single-file or batch jobs; match files by name across folders
-- `job_layouts/` — persist / reapply per-file track-layout templates
-- `models/` — shared dataclasses & Literal type aliases (see *Type organization*)
-- `mux/` — `OptionsBuilder` (generate `mkvmerge` JSON option tokens)
-- `orchestrator/` — modular pipeline steps with per-step validation
-- `pipeline_components/` — pipeline building blocks (log manager, validators, planners, executors, auditors)
-- `pipeline.py` — `JobPipeline`: coordinates one sync job end-to-end
-- `postprocess/` — final output validation / audio rebasing
-- `reporting/` — batch reports + debug output management
-- `subtitles/` — SubtitleData container, ASS/SRT parse+write, sync/stepping/style/font operations, OCR for image subs (VobSub/PGS), CFR/VFR frame timing
-- `system/` — GPU/threading environment setup
-- `config.py` — `AppConfig`: load/save `settings.json`, path resolution
-- `font_manager.py` — font scan/parse (fontTools + fontconfig), replacement tracking
-- `favorite_colors.py` — persisted subtitle style color favorites
-
-### `vsg_qt/` (GUI)
-
-`main_window/` (slim `MainWindow` shell + `MainController` logic), `worker/`
-(`JobWorker` thread), and feature dialogs: `manual_selection_dialog/` (track
-picker), `options_dialog/` (settings), `subtitle_editor/`, `track_settings_dialog/`,
-`source_settings_dialog/`, `job_queue_dialog/`, plus resample / OCR-dictionary /
-sync-exclusion / report / favorites / font-manager dialogs.
-
-### External binaries (invoked via `vsg_core/io` `CommandRunner`)
-
-`mkvmerge`, `mkvextract`, `ffmpeg`, `ffprobe`, and optionally the external
-`videodiff` tool. VapourSynth (with the ffms2 source filter, whose index also
-supplies each video's real frame timestamps) is a Python library, not a
-subprocess.
-
-- **MKVToolNix = the user's MKVToolNix-Mod** (MKVToolNix 103.0 + fixes,
-  `mkvmerge v103.0.50`, installed as the system `mkvtoolnix` debs; full change
-  list in its `MOD_CHANGES.md`). What matters here: video from elementary
-  streams is timed exactly from the stream's own clock (stock 103.0 summed
-  frame lengths cut to whole ns, storing ~1 frame in 20 one ms early). The app
-  always muxes Source 1's video from an extracted raw stream, so the output
-  carries the disc's frame times, and a rip made with the mod has the same
-  times as its output (the frame table read from Source 1 matches the output
-  frame for frame). Rips made with stock 103.0 are 1 ms early on those frames.
-  Audio packetizing, negative `--sync` cutting and ms rounding are unchanged
-  from 103.0. mkvextract now writes VC-1 as a `.vc1` elementary stream, not AVI.
-  Don't add workarounds for 103.0's early frames.
-- **FFmpeg = the user's FFmpeg fork** (9.0.2 + patches), picked via the
-  `ffmpeg_dir` setting (put first on PATH; each job logs the build). The audio
-  finisher's strict decoding relies on its fixes: DTS-HD MA lossy frames and
-  TrueHD integrity failures are errors under `-err_detect explode` (stock
-  FFmpeg only warns), and FLAC block size matches 7.1. PyAV and
-  VapourSynth/ffms2 keep the system FFmpeg libraries.
-
-## Environment gotchas
-
-> Machine-specific paths and overrides (venv/model location, "setup already
-> done", etc.) live in **`CLAUDE.local.md`** — gitignored, not committed, but
-> auto-read if present. Check it for this machine's specifics.
-
-- **Use the project `.venv`** (`run.sh` activates it). User config lives in
-  `settings.json` in `python/` and is **gitignored** — it is per-user state,
-  not committed.
-- **GPU is AMD/ROCm on a dual-GPU box.** All GPU work MUST pin to device 0:
-  `main.py` sets `HIP_VISIBLE_DEVICES=0` (via `setdefault`, so explicit overrides
-  win) **before** torch/llama load, and subprocesses inherit it. Do not unset it
-  — the iGPU SIGSEGVs on first kernel launch.
-- **`main.py` sets critical env before any heavy import** (BLAS/OpenMP thread
-  caps to 1 to avoid scipy/numpy segfaults in multi-job runs, plus the GPU pin).
-  Don't reorder those lines or move imports above them.
-- **Pinned deps — don't bump casually** (`pyproject.toml` explains why):
-  `PySide6==6.8.2` matches the Debian 13 system Qt (Breeze theme + KIO);
-  `av==16.1.0` because 17.x needs `sws_free_context()` absent from Debian
-  FFmpeg 7.1.3 (and it's built `--no-binary av` for subtitle-filter support).
-
 ## Working agreement (process)
 
 - **Discuss before non-trivial changes.** First: (1) explain the plan,
@@ -594,8 +480,9 @@ subprocess.
   Don't add or bump a library unprompted.
 - **Research, don't assume.** When an API/behavior is uncertain, check official
   docs or upstream source. If you can't verify, say so and propose the safest path.
-- **No giant diffs (gradual migration).** Format/lint and dict→dataclass
-  conversions only in files you're already editing. Never mass-reformat the repo.
+- **No giant diffs.** Format only the code you touched (`./build.sh format`
+  re-wraps whole files: look at what it changed). Never mass-reformat or
+  reorganise the repo.
 - **Validate risky changes** (parsing, timing, IO, concurrency, data
   transforms): add/extend tests or give a concrete validation plan (commands +
   expected output). See `tests/` for the existing timing/subtitle suites
@@ -625,71 +512,3 @@ else's fault (a bad rip, a flaky tool) but turn out to be ours:
   the typical file on the happy path.
 - **For a discrete grid (frames, samples, ticks), compute it exactly** with
   integer arithmetic; don't approximate a quantized value with floats.
-
-## Code style (Python app) — "Rust-like Python" (Python 3.11+)
-
-Explicit, typed, structured. Prioritize correctness, clarity, and
-maintainability over cleverness. Tooling is enforced — **Ruff format**
-(line length 88, double quotes), **Ruff check** (incl. import sorting), and
-**Pyright** (standard mode). Follow `pyproject.toml`; don't hand-format or
-bikeshed formatting.
-
-- **Explicit over implicit** — no stringly-typed APIs, no `**kwargs` passthrough soup.
-- **Types on ALL functions**, public and private. No `Any` without a comment justifying it.
-- **Structs over dicts** — dataclasses, not `Dict[str, Any]`.
-- **Fail fast** — validate at boundaries, trust internal code.
-- **Readable** — small functions, clear names; comments/docstrings explain
-  *why*, not *what*, and only when the intent isn't obvious.
-
-### Dataclasses
-
-- New dataclasses: `@dataclass(slots=True)`.
-- Immutable value objects (results, flags, computed data): add `frozen=True`.
-- Keep mutable for builders/accumulators (Context, editor state).
-- Canonical examples live in `vsg_core/models/`.
-
-### Dict vs dataclass
-
-- **New structured data → dataclass**, never raw dicts.
-- **Existing dicts → convert only when you modify that code.** The repo still has
-  ~140 legacy `Dict[str, Any]`; migrate gradually, don't sweep.
-- **External JSON / tool output** (`mkvmerge -J`, `ffprobe`) → `TypedDict` at the
-  parse boundary, convert to a dataclass internally.
-- **Validated external input** (config, tool-output parsing that needs coercion)
-  → Pydantic v2. Internal domain models & hot paths → stdlib dataclasses.
-- **Simple key→value maps** are fine as `dict[str, ConcreteType]`.
-
-### Serialized fields: Literal, not Enum
-
-Fields that serialize to JSON (AppSettings, config) use **Literal type aliases**,
-not Enums — JSON-native, no `.value`, type-checked. Shared aliases live in
-`vsg_core/models/types.py` (e.g. `TrackTypeStr`, `AnalysisModeStr`, `SnapModeStr`).
-All `AppSettings` fields must be JSON-native: `str` / `int` / `float` / `bool` /
-`list` / `None`.
-
-### Banned patterns (fix when you're already in that code)
-
-| Bad | Good |
-|-----|------|
-| `Dict[str, Any]` | dataclass or `TypedDict` |
-| `List[Dict[str, Any]]` | `list[SomeDataclass]` |
-| `config: dict` | `config: AppSettings` |
-| `**kwargs` passthrough | explicit parameters |
-
-### Type organization
-
-- **Shared across 2+ unrelated modules → `vsg_core/models/`**
-  (`types.py` aliases, `media.py`, `jobs.py`, `settings.py`, `context_types.py`,
-  `converters.py`).
-- **Used in one subpackage → keep it local** (e.g.
-  `vsg_core/subtitles/data.py`, `vsg_core/subtitles/edit_plan.py`).
-- Rule of thumb: if you need to import a type into an *unrelated* module, move it
-  to `models/`.
-
-## Reference
-
-- **`docs/plans/native-rewrite.md`** — the native rewrite: decisions, layout,
-  dependency map, proof status.
-- **`python/docs/README.md`** — exhaustive technical docs (analysis math, mkvmerge
-  tokenization, pipeline phases, UI guardrails). Trust the code over its
-  directory-tree section, which predates the current package split.
