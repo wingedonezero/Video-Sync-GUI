@@ -221,6 +221,17 @@ Not met on the maintainer's files so far. When one shows, note the file here.
   was still found (2026-12-06, analysis only); the job's correction of that
   episode has not been read. A file whose tags are wrong needs the track
   picked by hand in the source's settings.
+- **DanMachi 8, Source 3 (the fan release whose subtitles are used): its
+  video has one frame more than Source 1's (34097 against 34096)**, and
+  video-verified sync finds it level at the first three places it looks
+  (to 32 % of the file) and 1 frame off at the other six. It takes the
+  -1 frame of the six ("LOW confidence, 6/9"), so the subtitles of the first
+  third are a frame off, and the frame audit counts about 930 and 1035
+  "duration issues" on the two tracks. One delay cannot be right for a
+  subtitle source whose video steps: this is the same thing as "a stepped
+  source's subtitles moved part by part" above, met on a source whose audio
+  does not step (its audio is Source 1's). Seen 2026-12-06; not looked into
+  further (where the frame is, whether other episodes have it).
 - **Differences in the pictures after the last audio** (DanMachi: every
   episode's end card, 1 to 24 frames; seven episodes open with 23 or 24
   frames of the US disc's own). The audio is not corrected there, by the
