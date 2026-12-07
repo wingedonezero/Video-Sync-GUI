@@ -17,6 +17,7 @@
 #include <QStringList>
 
 class QLineEdit;
+class QComboBox;
 class QListWidget;
 
 // What joins the windows that show the saved names to the engine: a window
@@ -29,8 +30,9 @@ class TrackNamesLink : public QObject {
     using QObject::QObject;
 
   Q_SIGNALS:
-    void asked(const QString &action, const QString &first, const QString &second);
-    void arrived(const QStringList &names, bool changed);
+    // audio: the audio tracks' list, not the subtitle tracks'
+    void asked(const QString &action, const QString &first, const QString &second, bool audio);
+    void arrived(const QStringList &names, bool changed, bool audio);
 };
 
 class TrackNamesDialog : public QDialog {
@@ -38,8 +40,11 @@ class TrackNamesDialog : public QDialog {
 
   public:
     // selectMode: a name is picked for a track; else the list is only looked after.
+    // audio: the audio tracks' list (a track's kind says which when a name is picked; when the lists are looked
+    // after, the window has a box to go from one to the other).
     // initialText: what Add offers to start with (the track's custom name as typed so far).
-    TrackNamesDialog(TrackNamesLink *link, bool selectMode, const QString &initialText, QWidget *parent = nullptr);
+    TrackNamesDialog(TrackNamesLink *link, bool selectMode, bool audio, const QString &initialText,
+                     QWidget *parent = nullptr);
 
     QString selectedName() const { return selected_; }
 
@@ -56,8 +61,12 @@ class TrackNamesDialog : public QDialog {
     void remove();
     void useSelected();
 
+    void ask(const QString &action, const QString &first = QString(), const QString &second = QString());
+
     TrackNamesLink *link_;
     bool selectMode_;
+    bool audio_;
+    QComboBox *kind_ = nullptr; // which list, when the lists are looked after
     QString initialText_, selected_;
     QString selectNext_; // the name to stand on once the list is back
     QStringList all_;    // the engine's list, sorted as it is shown

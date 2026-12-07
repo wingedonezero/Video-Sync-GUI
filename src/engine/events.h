@@ -214,6 +214,7 @@ struct EventTrackNames {
     std::string file; // where they are kept
     std::vector<std::string> names;
     bool changed = false;
+    bool audio = false; // the audio tracks' list, not the subtitle tracks'
 };
 
 // The favourite colours, in the order they were added; as they stand, or

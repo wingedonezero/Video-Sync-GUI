@@ -97,8 +97,8 @@ void EngineHost::runLayoutPaste(const vsg::jobs::LayoutData &copied, const vsg::
     engine_->layout_paste(copied, entry, onto);
 }
 
-void EngineHost::runTrackNames(const QString &action, const QString &first, const QString &second) {
-    engine_->track_names(action.toStdString(), first.toStdString(), second.toStdString());
+void EngineHost::runTrackNames(const QString &action, const QString &first, const QString &second, bool audio) {
+    engine_->track_names(action.toStdString(), first.toStdString(), second.toStdString(), audio);
 }
 
 void EngineHost::runOcrDictionaries(const QString &request) {

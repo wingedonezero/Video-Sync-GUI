@@ -179,10 +179,11 @@ def test_a_saved_name_is_picked_for_a_subtitle_tracks_custom_name(files, tmp_pat
         {"do": "snapshot", "of": "names", "file": str(tmp_path / "names.png")},
         {"do": "names-select", "text": "Signs & Songs"}, {"do": "names-use"}, dict(STATE), dict(OK), dict(STATE),         # 6, 7
         settings(4), {"do": "track-saved"}, {"do": "names-select", "text": "Dialogue (full)"}, {"do": "names-double-click"}, dict(OK), dict(STATE),  # 8
-        settings(1), {"do": "track-saved"}, dict(STATE), dict(CANCEL),                                                    # 9: audio has no saved names
+        # 9, 10: an audio track has a list of its own, empty so far; a name added there and used
+        settings(1), {"do": "track-saved"}, dict(STATE), {"do": "names-add", "text": "English (Funimation)"}, {"do": "names-use"}, dict(OK), dict(STATE),
     ])
     first = states[0]["track_names"]
-    assert first == {"title": "Select Custom Name", "search": "", "names": [], "current": "", "select_mode": True}
+    assert first == {"title": "Select Custom Name", "search": "", "names": [], "current": "", "select_mode": True, "audio": False}
     assert names(states[1]) == ["Banana", "dialogue", "Signs & Songs"] and states[1]["track_names"]["current"] == "Banana"  # (the one added last)
     assert names(states[2]) == ["Signs & Songs"] and names(states[3]) == []
     assert names(states[4]) == ["Banana", "Dialogue (full)", "Signs & Songs"] and states[4]["track_names"]["current"] == "Dialogue (full)"
@@ -190,22 +191,34 @@ def test_a_saved_name_is_picked_for_a_subtitle_tracks_custom_name(files, tmp_pat
     assert states[6]["track_names"] is None and states[6]["track_settings"]["name"] == "Signs & Songs"
     assert states[7]["setup"]["rows"][3]["badges"] == "Name: Signs & Songs"
     assert states[8]["setup"]["rows"][4]["badges"] == "Name: Dialogue (full)"
-    assert states[9]["track_names"] is None and states[9]["track_settings"]["saved_names"] is False
+    assert states[9]["track_names"] == {"title": "Select Custom Audio Name", "search": "", "names": [], "current": "", "select_mode": True,
+                                        "audio": True}
+    assert states[10]["setup"]["rows"][1]["badges"].endswith("Name: English (Funimation)")
     # kept beside the settings file, as the Python app writes it; and what the command line lists
     file = tmp_path / "track_names.json"
     assert file.read_text(encoding="utf-8") == json.dumps({"version": 1, "names": ["Signs & Songs", "Dialogue (full)"]}, indent=2, ensure_ascii=False)
     assert vsg(tmp_path / "vsg.toml", "track-names").one("track_names")["names"] == ["Dialogue (full)", "Signs & Songs"]
+    # the audio tracks' list is a file of its own, and a command of its own
+    assert json.loads((tmp_path / "audio_track_names.json").read_text(encoding="utf-8")) == {"version": 1, "names": ["English (Funimation)"]}
+    assert vsg(tmp_path / "vsg.toml", "audio-names").one("track_names") | {"file": ""} == {
+        "event": "track_names", "file": "", "names": ["English (Funimation)"], "changed": False, "audio": True}
     assert (tmp_path / "names.png").stat().st_size > 2000
 
 
 def test_the_saved_names_are_looked_after_from_the_settings_window(tmp_path):
     for name in ("one", "Two", "three"):
         assert vsg(tmp_path / "vsg.toml", "track-names", "add", name).status == "ok"
-    listed, removed, closed = window(tmp_path, [{"do": "press", "button": "settings"}, {"do": "settings-tab", "title": "Merge Behavior"},
-                                                 {"do": "press", "button": "manage-track-names"}, dict(STATE), {"do": "names-select", "text": "Two"},
-                                                 {"do": "names-remove"}, dict(STATE), {"do": "names-close"}, dict(STATE)])
+    assert vsg(tmp_path / "vsg.toml", "audio-names", "add", "Japanese (Bandai Visual)").status == "ok"
+    listed, removed, audio, back, closed = window(tmp_path, [
+        {"do": "press", "button": "settings"}, {"do": "settings-tab", "title": "Merge Behavior"},
+        {"do": "press", "button": "manage-track-names"}, dict(STATE), {"do": "names-select", "text": "Two"}, {"do": "names-remove"}, dict(STATE),
+        # the audio tracks' list is looked after in the same window
+        {"do": "names-kind", "text": "audio"}, dict(STATE), {"do": "names-kind", "text": "subtitles"}, dict(STATE),
+        {"do": "names-close"}, dict(STATE)])
     assert listed["track_names"] == {"title": "Manage Custom Track Names", "search": "", "names": ["one", "three", "Two"], "current": "one",
-                                     "select_mode": False}
+                                     "select_mode": False, "audio": False}
     assert removed["track_names"]["names"] == ["one", "three"]
+    assert audio["track_names"]["names"] == ["Japanese (Bandai Visual)"] and audio["track_names"]["audio"] is True
+    assert back["track_names"]["names"] == ["one", "three"] and back["track_names"]["audio"] is False
     assert closed["track_names"] is None and closed["settings"] is not None
     assert json.loads((tmp_path / "track_names.json").read_text(encoding="utf-8"))["names"] == ["one", "three"]

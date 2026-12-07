@@ -3,6 +3,11 @@
 // config folder. The track settings offer it for a subtitle track's custom
 // name; the settings window has it to be looked after.
 //
+// Audio tracks have a list of their own, with the same rules, in
+// audio_track_names.json beside it ("English (Funimation)", "Japanese
+// (Bandai Visual)": names that tell one release's audio from another's).
+// That list is this app's own; the Python app has none.
+//
 // A port of the Python app's vsg_core/track_names.py (TrackNamesManager)
 // and of the list's search in vsg_qt/track_names_dialog.py: the same file,
 // the same rules (a name is kept without the space around it; two names
@@ -20,7 +25,8 @@
 
 namespace vsg::jobs {
 
-std::string track_names_file(const std::string &config_dir);
+// The subtitle tracks' list, or the audio tracks'.
+std::string track_names_file(const std::string &config_dir, bool audio = false);
 
 // The names as the file keeps them (in the order they were added). No file:
 // none. A file that cannot be read or is not what it must be: an error (the

@@ -1,5 +1,6 @@
 #include "TrackNamesDialog.h"
 
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QInputDialog>
@@ -13,13 +14,30 @@
 
 QPointer<TrackNamesDialog> TrackNamesDialog::current_;
 
-TrackNamesDialog::TrackNamesDialog(TrackNamesLink *link, bool selectMode, const QString &initialText, QWidget *parent)
-    : QDialog(parent), link_(link), selectMode_(selectMode), initialText_(initialText.trimmed()) {
+TrackNamesDialog::TrackNamesDialog(TrackNamesLink *link, bool selectMode, bool audio, const QString &initialText,
+                                   QWidget *parent)
+    : QDialog(parent), link_(link), selectMode_(selectMode), audio_(audio), initialText_(initialText.trimmed()) {
     current_ = this;
-    setWindowTitle(selectMode ? tr("Select Custom Name") : tr("Manage Custom Track Names"));
+    setWindowTitle(selectMode ? (audio ? tr("Select Custom Audio Name") : tr("Select Custom Name"))
+                              : tr("Manage Custom Track Names"));
     setMinimumSize(420, 380);
 
     auto *layout = new QVBoxLayout(this);
+    if (!selectMode) {
+        // the two lists are looked after in one window
+        kind_ = new QComboBox(this);
+        kind_->addItem(tr("Names for subtitle tracks"));
+        kind_->addItem(tr("Names for audio tracks"));
+        kind_->setCurrentIndex(audio ? 1 : 0);
+        kind_->setToolTip(tr("Subtitle tracks and audio tracks each have a list of their own."));
+        connect(kind_, &QComboBox::currentIndexChanged, this, [this](int index) {
+            audio_ = index == 1;
+            all_.clear();
+            refresh();
+            ask(QStringLiteral("list"));
+        });
+        layout->addWidget(kind_);
+    }
     search_ = new QLineEdit(this);
     search_->setPlaceholderText(tr("Search…"));
     search_->setClearButtonEnabled(true);
@@ -70,12 +88,17 @@ TrackNamesDialog::TrackNamesDialog(TrackNamesLink *link, bool selectMode, const 
     layout->addWidget(buttons);
 
     // the list is the engine's: asked for now, and shown again whenever it comes
-    connect(link_, &TrackNamesLink::arrived, this, [this](const QStringList &names, bool) {
+    connect(link_, &TrackNamesLink::arrived, this, [this](const QStringList &names, bool, bool audioList) {
+        if (audioList != audio_) return; // the other list's
         all_ = names;
         refresh();
     });
-    Q_EMIT link_->asked(QStringLiteral("list"), QString(), QString());
+    ask(QStringLiteral("list"));
     search_->setFocus();
+}
+
+void TrackNamesDialog::ask(const QString &action, const QString &first, const QString &second) {
+    Q_EMIT link_->asked(action, first, second, audio_);
 }
 
 QString TrackNamesDialog::currentName() const {
@@ -98,19 +121,19 @@ void TrackNamesDialog::refresh() {
 void TrackNamesDialog::add(const QString &name) {
     if (name.trimmed().isEmpty()) return;
     selectNext_ = name.trimmed();
-    Q_EMIT link_->asked(QStringLiteral("add"), name, QString());
+    ask(QStringLiteral("add"), name);
 }
 
 void TrackNamesDialog::rename(const QString &name) {
     const QString old = currentName();
     if (old.isEmpty() || name.trimmed().isEmpty()) return;
     selectNext_ = name.trimmed();
-    Q_EMIT link_->asked(QStringLiteral("rename"), old, name);
+    ask(QStringLiteral("rename"), old, name);
 }
 
 void TrackNamesDialog::remove() {
     const QString name = currentName();
-    if (!name.isEmpty()) Q_EMIT link_->asked(QStringLiteral("remove"), name, QString());
+    if (!name.isEmpty()) ask(QStringLiteral("remove"), name);
 }
 
 void TrackNamesDialog::useSelected() {
@@ -156,6 +179,12 @@ bool TrackNamesDialog::testStep(const QJsonObject &step) {
         Q_EMIT list_->itemDoubleClicked(list_->currentItem());
         return true;
     }
+    // which list is looked after: "audio" or "subtitles"
+    if (what == QLatin1String("names-kind")) {
+        if (!kind_) return false;
+        kind_->setCurrentIndex(text == QLatin1String("audio") ? 1 : 0);
+        return true;
+    }
     if (what == QLatin1String("names-close")) {
         reject();
         return true;
@@ -170,5 +199,6 @@ QJsonObject TrackNamesDialog::state() const {
             {QStringLiteral("search"), search_->text()},
             {QStringLiteral("names"), QJsonArray::fromStringList(shown)},
             {QStringLiteral("current"), currentName()},
-            {QStringLiteral("select_mode"), selectMode_}};
+            {QStringLiteral("select_mode"), selectMode_},
+            {QStringLiteral("audio"), audio_}};
 }

@@ -115,7 +115,7 @@ vsg::jobs::TrackSettings TrackSettingsDialog::values() const {
 }
 
 void TrackSettingsDialog::openSavedNames() {
-    auto *dialog = new TrackNamesDialog(names_, true, name_->text(), this);
+    auto *dialog = new TrackNamesDialog(names_, true, offer_.audio_options, name_->text(), this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     connect(dialog, &QDialog::accepted, this, [this, dialog] {
         if (!dialog->selectedName().isEmpty()) name_->setText(dialog->selectedName());

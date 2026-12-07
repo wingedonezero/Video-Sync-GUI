@@ -127,6 +127,25 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
   out late by the shift (K180).
 - **Spectrogram Correlation** can report a delay of 0 with high confidence
   on files the other methods agree about (K16). Only for multi-analysis.
+- **An OCR line's box is only as good as the model's, where the model cuts
+  it short** (2026-12-07, left as it is by the maintainer's word: the text
+  is what matters, originals are kept and fan subtitles used where there
+  are any). The model runs in 16-bit floats in both apps (its weights are
+  published in 16-bit). On 256 real DVD pictures the fast way, the exact
+  way and the same weights with 32-bit arithmetic read the same words on
+  every one; of 434 boxes the fast way differs from 32-bit on 55 and the
+  exact way on 53, by 1 to 3 of the model's thousandths (about half a
+  pixel each): neither is the closer one. The box is then shrunk to the
+  pixels inside it (`src/ocr/reading.h`, step 3) but never grown: on
+  Magikano 1, subtitle 22, "of the Yoshikawa family" has ink to row 341
+  and the model's box ends at 337 (fast) or 338 (exact), the tails of the
+  letters cut off. If it is taken up: let the pixels set the edges both
+  ways (grow to the ink, stopping at an empty row or column and at
+  another line's box), which gives the same box however the model is run;
+  as a script on real tracks first, to see how many boxes grow and
+  whether any run into a neighbour. How common a cut-short box is has not
+  been counted. Scripts: `ocr_precision_modes.py`, `ocr_attention_modes.py`
+  in the maintainer's layouts folder.
 - **How the OCR model is run** (exact, or the faster fused kernel); **the
   pixel-check counts**, kept only with debug output on (K75); **a fading PGS
   subtitle's end**. Parked 2026-11-28.
@@ -266,6 +285,23 @@ Not met on the maintainer's files so far. When one shows, note the file here.
   Parts 1 to 3 are right. Not settled.
 
 ## 5. Not verified
+
+- **Next, by the maintainer's word (2026-12-07):** set the tests' Python
+  environment up again so that the references run on the deployed Python
+  app's own venv, and delete the two doubled environments of about 30 GB
+  that were kept for the port (the native app needs about 2 GB beside
+  torch's 7). List what would be deleted and get a yes first.
+- VobSub through a real job: once (Magikano 1, 2026-12-07: two VobSub
+  tracks read by OCR again from an output the Python app made on
+  2026-11-15). Against that output: the same text on all 571 pictures, the
+  same counts in every log line (clean, empty, grouping, lines sized to
+  their boxes, font size, confidence, unknown words), the dialogue track
+  the same to the byte, the signs track one line 1 pixel lower (27 of 674
+  of the model's boxes are 1 or 2 pixels off: the two apps run different
+  torch packages), the same font file attached. The debug folder's list of
+  unknown words comes in another order than the Python app's.
+- The track content check has run on real jobs with H.264, FLAC, PGS and
+  ASS only; see "Track content check: codecs not tried yet" in section 3.
 
 - The whole test suite has not been run since 2026-12-04 (before stepping
   correction); only the tests of what each change touched. The release build

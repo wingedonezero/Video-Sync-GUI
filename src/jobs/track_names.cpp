@@ -17,8 +17,8 @@ namespace vsg::jobs {
 
 namespace fs = std::filesystem;
 
-std::string track_names_file(const std::string &config_dir) {
-    return (fs::path(config_dir) / "track_names.json").string();
+std::string track_names_file(const std::string &config_dir, bool audio) {
+    return (fs::path(config_dir) / (audio ? "audio_track_names.json" : "track_names.json")).string();
 }
 
 Result<std::vector<std::string>> load_track_names(const std::string &file) {
