@@ -70,7 +70,9 @@ src/net/     a file fetched from a web address (http, https), written
              on the machine): the only module that includes libcurl
              (built with our OpenSSL; mk/curl.mk)
 src/media/   probing, the tool runner (text, and output streamed in pieces),
-             mkvmerge -J, hashing, a video's frame index (ffms2), its
+             mkvmerge -J, hashing, a track's content as one checksum that
+             does not depend on the file it sits in (track_content: bytes,
+             NAL units, a script's lines), a video's frame index (ffms2), its
              pictures as RGB (ffms2, then zimg as VapourSynth's resize calls
              it), a frame's first plane as it is decoded, and its properties (ffprobe, mediainfo), subtitles drawn
              on a picture (libass called directly, with fonts of a folder
@@ -182,7 +184,10 @@ src/audit/   the final audit of a merged output: the output's track list,
              confidence, the subtitle step's records, a stepping
              correction's places and the seams it left in the output); a
              check that is not built is named by it (the tools come in as
-             functions);
+             functions); and the app's own check after those: every
+             track's content read back as a checksum and held against its
+             source, or against the file a step wrote of it
+             (content_check);
              where a job's debug outputs go (debug_output), and the
              per-event report of an image track moved in the app
 src/jobs/    which files make a job (a file: one job; a folder: a batch,

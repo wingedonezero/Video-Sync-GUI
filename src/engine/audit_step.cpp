@@ -34,6 +34,8 @@ audit::Outcome Engine::audit_step(JobRun &run) {
     job.trim_audio_to_video_duration = settings_.get_bool("mux.trim_audio_to_video_duration");
     job.verify_passthrough_frames = settings_.get_bool("mux.verify_passthrough_frames");
     job.rename_chapters = settings_.get_bool("chapters.rename_chapters");
+    job.verify_track_content = settings_.get_bool("mux.verify_track_content");
+    job.mkvmerge_removes_dialnorm = settings_.get_bool("mux.apply_dialog_norm_gain");
     job.source_delays = run.analysis.delays;
     job.global_shift = run.analysis.global_shift;
     job.subtitle_delays_ms = run.subtitle_delays_ms;

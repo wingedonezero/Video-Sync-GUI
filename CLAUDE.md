@@ -216,6 +216,12 @@ job's record. A check that is not built stays in the table without a
 function and in `NOT_BUILT` of `gen_audit.py`: the job then names it
 (message 567); building one takes it off both.
 
+A check that is the app's own (no Python auditor behind it) is not a row of
+that table: it runs after the table's checks, behind a setting, so the
+reference cases never see it (`src/audit/content_check.cpp`, the tracks'
+content, behind `mux.verify_track_content`; `tests/test_job.py`'s `vsg`
+turns it off for the comparisons with the Python job).
+
 ### Something the user can do in a job's set-up
 
 A rule in `src/jobs/setup`, a step of the steps file

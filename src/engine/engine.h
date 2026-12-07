@@ -67,7 +67,12 @@ class Engine {
     // are there; with make, the ones a window makes at its start are made.
     Status folders(bool make);
     Status probe(const std::string &path); // a media file's streams
-    Status gpu_info();                     // starts the GPU worker and reports what it finds
+    // Each track's content as one checksum that does not depend on the file
+    // it sits in (media/track_content.h): the same track in a source, in a
+    // step's file and in a merged output has the same value. The whole file
+    // is read once.
+    Status checksum(const std::string &path);
+    Status gpu_info(); // starts the GPU worker and reports what it finds
     // mkvmerge's arguments for the merge plan in a JSON file (mux/plan_json.h),
     // with the mux settings in effect.
     Status mux_options(const std::string &plan_path);

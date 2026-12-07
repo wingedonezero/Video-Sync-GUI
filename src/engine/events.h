@@ -33,6 +33,7 @@
 #include "media/mkv_info.h"
 #include "media/probe.h"
 #include "media/tools.h"
+#include "media/track_content.h"
 #include "media/track_list.h"
 #include "media/video_properties.h"
 #include "mux/chapters.h"
@@ -89,6 +90,12 @@ struct EventTool {
 // A media file's container and streams.                      (JSON "file")
 struct EventFile {
     media::FileInfo file;
+};
+
+// Each track's content as one checksum (media/track_content.h). (JSON "track_content")
+struct EventTrackContent {
+    std::string path;
+    std::vector<media::TrackContent> tracks;
 };
 
 // What the GPU worker found.                                 (JSON "gpu")
@@ -735,17 +742,16 @@ struct EventResult {
     Status status = Status::Ok;
 };
 
-using Event =
-    std::variant<EventLog, EventProgress, EventSetting, EventTool, EventFile, EventGpu, EventMuxOptions, EventTracks,
-                 EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
-                 EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventRomaji, EventFetched, EventModels,
-                 EventExternalSubtitles, EventEditTrack, EventJobStarted, EventLogsArchived, EventJobFinished,
-                 EventExtracted, EventAttachments, EventAudioDelay, EventSteppingZones, EventSteppingCuts,
-                 EventSteppingRefine, EventSteppingSeams, EventSteppingPlace, EventSteppingVerify, EventSteppingTrial,
-                 EventSteppingEdits, EventAudioFrames, EventAudioOpus, EventAudioCut, EventAudioFinish, EventDecoded,
-                 EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr, EventSubtitles, EventVideoProperties,
-                 EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventFonts, EventFontLibrary,
-                 EventFontsAdded, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
+using Event = std::variant<
+    EventLog, EventProgress, EventSetting, EventTool, EventFile, EventTrackContent, EventGpu, EventMuxOptions,
+    EventTracks, EventTrackList, EventFolders, EventJobs, EventSetup, EventLayout, EventLayoutStates, EventTrackNames,
+    EventJobPlan, EventFavoriteColors, EventOcrDictionaries, EventRomaji, EventFetched, EventModels,
+    EventExternalSubtitles, EventEditTrack, EventJobStarted, EventLogsArchived, EventJobFinished, EventExtracted,
+    EventAttachments, EventAudioDelay, EventSteppingZones, EventSteppingCuts, EventSteppingRefine, EventSteppingSeams,
+    EventSteppingPlace, EventSteppingVerify, EventSteppingTrial, EventSteppingEdits, EventAudioFrames, EventAudioOpus,
+    EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr,
+    EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventFonts,
+    EventFontLibrary, EventFontsAdded, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
 
 // Called from the thread that runs the command.
 using EventSink = std::function<void(const Event &)>;
