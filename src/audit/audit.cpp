@@ -436,6 +436,15 @@ Outcome final_audit(Job job, const std::string &output, const Tools &tools, cons
                                       std::make_move_iterator(check.stepping_notes.end()));
     }
 
+    // The app's own check, after the Python app's: the tracks' content.
+    if (job.verify_track_content) {
+        say("\n--- Auditing Track Content ---");
+        Check check{job, output, *listed, streams, metadata, log, "TrackContent", {}, {}};
+        check_track_content(check);
+        outcome.issues.insert(outcome.issues.end(), std::make_move_iterator(check.issues.begin()),
+                              std::make_move_iterator(check.issues.end()));
+    }
+
     say("\n========================================");
     if (outcome.issues.empty()) {
         say("✅ FINAL AUDIT PASSED - NO ISSUES FOUND");

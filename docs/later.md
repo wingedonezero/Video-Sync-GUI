@@ -182,9 +182,32 @@ references, so each needs those made again):**
   can carry one clip only: one with a drawn or an inverted clip of its own
   could not take it). It would alter a large share of a script's lines.
 
+- **Attachments by checksum.** The audit holds a font in the output against
+  its file by name and size only. The track content check
+  (`mux.verify_track_content`) could take the attachments out of the output
+  and compare them byte for byte; put off when the check was built
+  (2026-12-06).
+- **A video's damage in a source that has no checksum from its rip.** The
+  track content check proves the output holds what the source held; it
+  cannot say a web file or an encode was whole when it came. Only decoding
+  it and watching for errors would, and not reliably. Not built.
+
 ## 3. To look at when it shows on a real file
 
 Not met on the maintainer's files so far. When one shows, note the file here.
+
+- **Track content check: codecs not tried yet** (`src/audit/content_check.cpp`,
+  the lists `kTried` and `kTriedAsFile`). The audit says "has not been tried
+  with this check yet" for a codec outside the lists, with what it found, and
+  does not count it. When one shows on a real file: run the round trip
+  (`checksum_trial.py`, `checksum_file_vs_track.py` in the maintainer's
+  layouts folder: mkvextract, mkvmerge, compare), and add the codec when it
+  holds. Not tried on real files: TrueHD, E-AC-3, VC-1, SRT, MP2, 32-bit
+  PCM, MPEG-4 part 2 (all of these came through the same on the tests' made
+  files), Vorbis and ALAC (which did **not** come through the same on the
+  made files: look at why before adding them). A file a step writes that
+  has no form yet: `.srt` (the text without numbers and times), `.aac` (a
+  header on every frame that a Matroska track has not), `.eac3`, `.thd`.
 
 - **The audit's "Display aspect ratio mismatch"** on a video whose shape the
   container stores as whole pixels ("16:9" against "427:240"): the two are

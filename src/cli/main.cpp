@@ -34,6 +34,10 @@ commands:
                              (--set changes one for a single run and writes nothing)
   tools                      the external programs the app runs: where, which version
   probe <file>               a media file's container and streams (FFmpeg's libraries)
+  checksum <file>            each track's content as one checksum that does not depend
+                             on the file it sits in: the same track in a source and in
+                             a merged output has the same value (times are not part of
+                             it). The whole file is read once
   tracks <file>              a file's tracks and attachments as mkvmerge reports them,
                              with each track's container delay
   track-list <file>          a file's tracks, each described in one line with ffprobe's
@@ -382,6 +386,21 @@ json to_json(const vsg::EventSetting &e) {
 json to_json(const vsg::EventTool &e) {
     return {{"event", "tool"},           {"name", e.tool.name},   {"path", e.tool.path},
             {"version", e.tool.version}, {"found", e.tool.found}, {"bundled", e.tool.bundled}};
+}
+
+json to_json(const vsg::EventTrackContent &e) {
+    json tracks = json::array();
+    for (const vsg::media::TrackContent &t : e.tracks)
+        tracks.push_back({{"stream", t.stream},
+                          {"kind", t.kind},
+                          {"codec", t.codec},
+                          {"form", t.form},
+                          {"digest", t.digest},
+                          {"bytes", t.bytes},
+                          {"units", t.units},
+                          {"odd", t.odd},
+                          {"odd_why", t.odd_why}});
+    return {{"event", "track_content"}, {"path", e.path}, {"tracks", std::move(tracks)}};
 }
 
 json to_json(const vsg::EventFile &e) {
@@ -1789,6 +1808,7 @@ const Command kCommands[] = {
     {"tools", 0, 0, "tools takes no arguments"},
     {"gpu-info", 0, 0, "gpu-info takes no arguments"},
     {"probe", 1, 1, "probe takes one file"},
+    {"checksum", 1, 1, "checksum takes one file"},
     {"tracks", 1, 1, "tracks takes one file"},
     {"track-list", 1, 1, "track-list takes one file"},
     {"folders", 0, 1, "folders takes nothing, or the word make"},
@@ -2138,6 +2158,7 @@ int main(int argc, char **argv) {
     if (command == "tools") status = engine.tools();
     if (command == "gpu-info") status = engine.gpu_info();
     if (command == "probe") status = engine.probe(args[0]);
+    if (command == "checksum") status = engine.checksum(args[0]);
     if (command == "tracks") status = engine.tracks(args[0]);
     if (command == "track-list") status = engine.track_list(args[0], role);
     if (command == "jobs") status = engine.jobs(args);

@@ -48,6 +48,8 @@ const NativePlace kNative[] = {
     {"ocr.config_dir", "Storage & Tools", "Paths", "OCR Rules and Word Lists:"},
     {"analysis.stepping_seam_placement", "Stepping Correction", "Boundary Refinement",
      "Find Each Edit's Place by the Seam"},
+    {"mux.verify_track_content", "Merge Behavior", "Post-Merge Finalization",
+     "Hold every track's content against what went in"},
     {"tools.mkvmerge", "Storage & Tools", "Tools", "mkvmerge:"},
     {"tools.mkvextract", "Storage & Tools", "Tools", "mkvextract:"},
     {"tools.mkvpropedit", "Storage & Tools", "Tools", "mkvpropedit:"},

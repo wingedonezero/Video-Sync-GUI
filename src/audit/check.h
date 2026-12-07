@@ -140,6 +140,8 @@ void check_chapters(Check &c);
 void check_audio_passthrough(Check &c);
 void check_subtitle_formats(Check &c);
 void check_subtitle_bars(Check &c);
+// (content_check.cpp: the app's own, run after the others when the job asks for it)
+void check_track_content(Check &c);
 
 } // namespace vsg::audit
 

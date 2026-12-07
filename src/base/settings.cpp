@@ -128,6 +128,16 @@ const std::vector<SettingDef> &table() {
          "Off: only each cut track's first frame time is checked.\n"
          "Turn it on when you want proof for a file; leave it off for everyday batches.",
          false},
+        {"mux", "verify_track_content", SettingKind::Bool, "true", 0, 0, {},
+         "After the merge, read every track of the output back as one checksum and hold it against\n"
+         "what went in: the same track in its source file, or, for a track the job changed (audio made\n"
+         "a FLAC or cut, edited subtitles), the file the step wrote. A track damaged on the way through\n"
+         "the work folder or the merge fails the audit. The checksums are in the job's log, and\n"
+         "'vsg checksum <file>' gives them for any file later. Times are not part of it.\n"
+         "It reads the output and each source once more: about 15 s for a Blu-ray episode.\n"
+         "A codec not yet tried with this check is reported with a warning and not counted.\n"
+         "Recommended: on.",
+         false},
         {"chapters", "rename_chapters", SettingKind::Bool, "false", 0, 0, {},
          "Give the output's chapters plain names in order: \"Chapter 01\", \"Chapter 02\", and so on. Each\n"
          "keeps the language of its first name. Use it when a source's chapter names are empty, wrong\n"

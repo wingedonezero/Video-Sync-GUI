@@ -60,6 +60,16 @@ std::string text_of(const EventFile &e) {
     return out;
 }
 
+std::string text_of(const EventTrackContent &e) {
+    std::string out = e.path;
+    for (const media::TrackContent &t : e.tracks) {
+        out += std::format("\n  #{} {:<9} {:<18} {}  {} bytes, {} {}", t.stream, t.kind, t.codec, t.digest, t.bytes,
+                           t.units, t.form == "bytes" ? "packets" : t.form);
+        if (t.odd) out += std::format("  NOT IN ITS FORM: {}", t.odd_why);
+    }
+    return out;
+}
+
 std::string text_of(const EventGpu &e) {
     return std::format("torch {}\n  GPU available: {}\n  devices: {} (HIP_VISIBLE_DEVICES={})\n"
                        "  self check (a transform there and back on the GPU): largest error {:.3g}",

@@ -52,6 +52,7 @@ NATIVE_ONLY = {
     "Analysis": ["analysis.source_separation_timeout", "analysis.min_accepted_pct", "analysis.videodiff_sample_fps", "analysis.videodiff_match_threshold",
                  "analysis.videodiff_min_matches", "analysis.videodiff_inlier_threshold_ms"],
     "Stepping Correction": ["analysis.stepping_seam_placement"],
+    "Merge Behavior": ["mux.verify_track_content"],
     "OCR": ["ocr.spell_checker"],
     "Logging": ["log.level", "log.tail_lines", "log.archive_logs"],
 }
@@ -198,7 +199,7 @@ def test_a_number_box_holds_what_is_typed_to_its_range_and_decimals(tmp_path):
 def test_every_setting_of_the_engine_is_in_the_window_once_with_its_value(opened):
     engine = {e["name"]: e for e in opened["engine"]}
     built = [(tab["title"], r) for tab in opened["settings"]["tabs"] for r in tab["rows"] if r["built"]]
-    assert sorted(r["native"] for _, r in built) == sorted(engine) and len(engine) == 142
+    assert sorted(r["native"] for _, r in built) == sorted(engine) and len(engine) == 143
     for title, row in built:
         setting = engine[row["native"]]
         assert row["value"] == setting["value"] and row["kind"] == setting["kind"], row["native"]

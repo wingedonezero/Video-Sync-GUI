@@ -308,6 +308,17 @@ Status Engine::probe(const std::string &path) {
     return finish("probe", Status::Ok);
 }
 
+Status Engine::checksum(const std::string &path) {
+    begin();
+    auto tracks = media::track_contents(path);
+    if (!tracks) {
+        log_error(tracks.error());
+        return finish("checksum", Status::Failed);
+    }
+    send(EventTrackContent{path, std::move(*tracks)});
+    return finish("checksum", Status::Ok);
+}
+
 Status Engine::mux_options(const std::string &plan_path) {
     begin();
     std::ifstream file(plan_path, std::ios::binary);

@@ -46,6 +46,7 @@ enum class Msg : int {
                            // that cannot be turned into RGB)
 
     SubtitleDrawFailed = 307, // subtitles could not be drawn on a picture (libass not started, a script it cannot read)
+    TrackContentFailed = 308, // a file's tracks could not be read to their end for their checksums
 
     // 400: GPU worker
     GpuWorkerMissing = 400,

@@ -152,6 +152,9 @@ struct Job {
     bool trim_audio_to_video_duration = false;
     bool verify_passthrough_frames = false; // the cut tracks taken out of the output again, frame by frame
     bool rename_chapters = false;
+    // every track's content read back and held against what went in (the app's own check)
+    bool verify_track_content = false;
+    bool mkvmerge_removes_dialnorm = false; // mkvmerge was told to take dialogue normalization out of AC-3
     // The analysis' delays (the global shift is in them). No delays at all:
     // the Python job's "ctx.delays is None".
     bool has_delays = true;
