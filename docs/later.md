@@ -272,8 +272,15 @@ Not met on the maintainer's files so far. When one shows, note the file here.
   app's own venv, and delete the two doubled environments of about 30 GB
   that were kept for the port (the native app needs about 2 GB beside
   torch's 7). List what would be deleted and get a yes first.
-- VobSub tracks have not been through a real job (PGS, ASS and stepping
-  correction have, about 40 episodes).
+- VobSub through a real job: once (Magikano 1, 2026-12-07: two VobSub
+  tracks read by OCR again from an output the Python app made on
+  2026-11-15). Against that output: the same text on all 571 pictures, the
+  same counts in every log line (clean, empty, grouping, lines sized to
+  their boxes, font size, confidence, unknown words), the dialogue track
+  the same to the byte, the signs track one line 1 pixel lower (27 of 674
+  of the model's boxes are 1 or 2 pixels off: the two apps run different
+  torch packages), the same font file attached. The debug folder's list of
+  unknown words comes in another order than the Python app's.
 - The track content check has run on real jobs with H.264, FLAC, PGS and
   ASS only; see "Track content check: codecs not tried yet" in section 3.
 
