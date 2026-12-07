@@ -301,7 +301,8 @@ std::string text_of(const EventJobPlan &e) {
 }
 
 std::string text_of(const EventTrackNames &e) {
-    std::string out = std::format("{} saved track name(s){}:", e.names.size(), e.changed ? " (changed)" : "");
+    std::string out = std::format("{} saved {} name(s){}:", e.names.size(), e.audio ? "audio track" : "track",
+                                  e.changed ? " (changed)" : "");
     for (const std::string &name : e.names) out += "\n  " + name;
     return out;
 }

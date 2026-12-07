@@ -314,11 +314,12 @@ Status Engine::external_subtitles(const std::vector<std::string> &files) {
     return finish("external-subtitles", Status::Ok);
 }
 
-Status Engine::track_names(const std::string &action, const std::string &first, const std::string &second) {
+Status Engine::track_names(const std::string &action, const std::string &first, const std::string &second, bool audio) {
+    const char *command = audio ? "audio-names" : "track-names";
     begin();
     // beside the settings file in use (.config/vsg.toml unless another is named), like the logs: a second settings
     // file (a test, another set-up) has its own list
-    const std::string file = jobs::track_names_file(std::filesystem::path(where().logs).parent_path().string());
+    const std::string file = jobs::track_names_file(std::filesystem::path(where().logs).parent_path().string(), audio);
     auto loaded = jobs::load_track_names(file);
     // a file that cannot be used is said, and the list starts empty (the file stays until a name is saved)
     if (!loaded) log_line({LogLevel::Warning, loaded.error().code, {}, loaded.error().text, false});
@@ -342,20 +343,20 @@ Status Engine::track_names(const std::string &action, const std::string &first, 
             log_msg(Msg::TrackNameRefused, LogLevel::Warning, "the name is not removed: it is not in the list: {}",
                     first);
     } else if (action != "list" && action != "find") {
-        log_msg(Msg::TrackNameRefused, LogLevel::Error, "track-names takes add, rename, remove or find; not {}",
+        log_msg(Msg::TrackNameRefused, LogLevel::Error, "{} takes add, rename, remove or find; not {}", command,
                 action);
-        return finish("track-names", Status::Failed);
+        return finish(command, Status::Failed);
     }
     if (changed) {
         if (auto saved = jobs::save_track_names(file, names); !saved) {
             log_error(saved.error());
-            return finish("track-names", Status::Failed);
+            return finish(command, Status::Failed);
         }
     }
     names = jobs::sorted_track_names(std::move(names));
     if (action == "find") names = jobs::find_track_names(names, first);
-    send(EventTrackNames{file, std::move(names), changed});
-    return finish("track-names", Status::Ok);
+    send(EventTrackNames{file, std::move(names), changed, audio});
+    return finish(command, Status::Ok);
 }
 
 Status Engine::favorite_colors(const std::string &action, const std::string &first, const std::string &second,

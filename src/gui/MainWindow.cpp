@@ -219,10 +219,11 @@ MainWindow::MainWindow(vsg::EngineOptions options, Start start) : start_(std::mo
     connect(previewLink_, &PreviewLink::closeAsked, this,
             [this] { askPreview([host = host_] { host->runPreviewClose(); }); });
     namesLink_ = new TrackNamesLink(this);
-    connect(namesLink_, &TrackNamesLink::asked, this,
-            [this](const QString &action, const QString &first, const QString &second) {
-                ask([host = host_, action, first, second] { host->runTrackNames(action, first, second); });
-            });
+    connect(
+        namesLink_, &TrackNamesLink::asked, this,
+        [this](const QString &action, const QString &first, const QString &second, bool audio) {
+            ask([host = host_, action, first, second, audio] { host->runTrackNames(action, first, second, audio); });
+        });
     modelsLink_ = new ModelsLink(this);
     connect(modelsLink_, &ModelsLink::asked, this, [this](const QString &action, const QStringList &ids) {
         modelsWorking_ = true;
@@ -520,9 +521,12 @@ void MainWindow::onEvent(const vsg::Event &event) {
         QStringList all;
         for (const std::string &name : names->names) all.append(text(name));
         if (names->changed)
-            appendLine(tr("Saved track names: %1, kept in %2").arg(all.size()).arg(text(names->file)),
-                       vsg::LogLevel::Info);
-        Q_EMIT namesLink_->arrived(all, names->changed); // the windows show them
+            appendLine(
+                (names->audio ? tr("Saved audio track names: %1, kept in %2") : tr("Saved track names: %1, kept in %2"))
+                    .arg(all.size())
+                    .arg(text(names->file)),
+                vsg::LogLevel::Info);
+        Q_EMIT namesLink_->arrived(all, names->changed, names->audio); // the windows show them
         return;
     }
     if (const auto *states = std::get_if<vsg::EventLayoutStates>(&event)) {
@@ -878,7 +882,7 @@ void MainWindow::settingsListed(vsg::Status status) {
     settingsDialog_ = new SettingsDialog(settings, this);
     settingsDialog_->setAttribute(Qt::WA_DeleteOnClose);
     connect(settingsDialog_, &SettingsDialog::trackNamesRequested, this, [this] {
-        auto *names = new TrackNamesDialog(namesLink_, false, QString(), settingsDialog_);
+        auto *names = new TrackNamesDialog(namesLink_, false, false, QString(), settingsDialog_);
         names->setAttribute(Qt::WA_DeleteOnClose);
         names->open();
     });

@@ -44,7 +44,7 @@ class EngineHost : public QObject {
     void runLayoutPaste(const vsg::jobs::LayoutData &copied, const vsg::Engine::QueueEntry &entry,
                         const std::vector<size_t> &onto);
     // the saved track names: the list, or a name added, renamed, removed
-    void runTrackNames(const QString &action, const QString &first, const QString &second);
+    void runTrackNames(const QString &action, const QString &first, const QString &second, bool audio);
     // subtitle files that are in no source, looked at to be taken into a set-up
     void runExternalSubtitles(const QStringList &files);
     // the style editor: a row's track made ready (in the folder of this set-up window's visit), that folder removed,

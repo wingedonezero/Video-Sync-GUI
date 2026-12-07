@@ -109,6 +109,9 @@ commands:
   track-names [add <name> | rename <old> <new> | remove <name> | find <text>]
                              the saved track names (offered for a subtitle track's custom name):
                              the list, or one added, renamed or removed, or those that hold a text
+  audio-names [add <name> | rename <old> <new> | remove <name> | find <text>]
+                             the same for audio tracks: a list of its own (offered for an audio
+                             track's custom name), to tell one release's audio from another's
   favorite-colors [add <name> <colour> | update <id> <name> [<colour>] | remove <id>]
                              the favourite colours (kept for a subtitle style's colours in the
                              style editor): the list, or one added, changed or removed. A colour
@@ -1719,7 +1722,7 @@ json to_json(const vsg::EventJobPlan &e) {
 }
 
 json to_json(const vsg::EventTrackNames &e) {
-    return {{"event", "track_names"}, {"file", e.file}, {"names", e.names}, {"changed", e.changed}};
+    return {{"event", "track_names"}, {"file", e.file}, {"names", e.names}, {"changed", e.changed}, {"audio", e.audio}};
 }
 
 json to_json(const vsg::EventTrackList &e) {
@@ -1825,6 +1828,7 @@ const Command kCommands[] = {
     {"edit-track", 1, 2, "edit-track takes a file and, for a track inside it, the track's id"},
     {"edit-row", 1, 64, "edit-row takes Source 1 and the other sources, with --row <n>"},
     {"track-names", 0, 3, "track-names takes nothing, or add <name>, rename <old> <new>, remove <name> or find <text>"},
+    {"audio-names", 0, 3, "audio-names takes nothing, or add <name>, rename <old> <new>, remove <name> or find <text>"},
     {"favorite-colors", 0, 4,
      "favorite-colors takes nothing, or add <name> <colour>, update <id> <name> [<colour>] or remove <id>"},
     {"ocr-dict", 0, 0, "ocr-dict takes no arguments (what to do and what to show: --steps <file>)"},
@@ -2197,11 +2201,12 @@ int main(int argc, char **argv) {
         status = engine.edit_row_sources(args, job_number, static_cast<size_t>(*edit_row), edit_folder, steps_path,
                                          ocr_work.answers_in);
     }
-    if (command == "track-names") {
+    if (command == "track-names" || command == "audio-names") {
         const std::string action = args.empty() ? "list" : args[0];
         const size_t wanted = action == "list" ? args.size() : action == "rename" ? 3 : 2;
         if (args.size() != wanted) return usage_error(known->usage);
-        status = engine.track_names(action, args.size() > 1 ? args[1] : "", args.size() > 2 ? args[2] : "");
+        status = engine.track_names(action, args.size() > 1 ? args[1] : "", args.size() > 2 ? args[2] : "",
+                                    command == "audio-names");
     }
     if (command == "favorite-colors") {
         const std::string action = args.empty() ? "list" : args[0];

@@ -688,6 +688,7 @@ TrackSettingsOffer track_settings_offer(std::string_view type, std::string_view 
     const auto has = [&](std::string_view part) { return codec.find(part) != std::string::npos; };
     TrackSettingsOffer offer;
     if (type == "audio") {
+        offer.saved_names = true;
         offer.audio_options = true;
         // a lossless codec (PCM, TrueHD, MLP, DTS: whether a DTS track is lossless is found out when the job runs);
         // a FLAC track needs no box, it is encoded again whenever its delay changes it

@@ -155,7 +155,7 @@ const std::vector<LanguageChoice> &language_choices();
 
 // What the window shows for a kind of track, and which of it can be changed.
 struct TrackSettingsOffer {
-    bool saved_names = false;      // the saved names, for the custom name: subtitles
+    bool saved_names = false;      // the saved names, for the custom name: subtitles, and audio (a list of its own)
     bool audio_options = false;    // the audio group is shown
     bool to_flac = false;          // ... and its box can be ticked: a lossless codec that is not FLAC already
     bool subtitle_options = false; // the subtitle group is shown (rescale and the size can be changed)

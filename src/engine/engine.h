@@ -208,8 +208,10 @@ class Engine {
     // text first), "add" (first), "rename" (first to second), "remove"
     // (first). An EventTrackNames; a name that is not added, renamed or
     // removed (empty, there already, not there) is a warning and the list
-    // stays as it is.
-    Status track_names(const std::string &action, const std::string &first = {}, const std::string &second = {});
+    // stays as it is. audio: the audio tracks' list, kept in a file of its
+    // own beside the other.
+    Status track_names(const std::string &action, const std::string &first = {}, const std::string &second = {},
+                       bool audio = false);
     // The favourite colours (jobs/favorite_colors.h), kept beside the settings
     // file: "list"; "add" (first: the name as it was typed, second: the
     // colour, "#AARRGGBB" or "#RRGGBB"); "update" (first: the id, second: the
