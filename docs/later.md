@@ -127,6 +127,25 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
   out late by the shift (K180).
 - **Spectrogram Correlation** can report a delay of 0 with high confidence
   on files the other methods agree about (K16). Only for multi-analysis.
+- **An OCR line's box is only as good as the model's, where the model cuts
+  it short** (2026-12-07, left as it is by the maintainer's word: the text
+  is what matters, originals are kept and fan subtitles used where there
+  are any). The model runs in 16-bit floats in both apps (its weights are
+  published in 16-bit). On 256 real DVD pictures the fast way, the exact
+  way and the same weights with 32-bit arithmetic read the same words on
+  every one; of 434 boxes the fast way differs from 32-bit on 55 and the
+  exact way on 53, by 1 to 3 of the model's thousandths (about half a
+  pixel each): neither is the closer one. The box is then shrunk to the
+  pixels inside it (`src/ocr/reading.h`, step 3) but never grown: on
+  Magikano 1, subtitle 22, "of the Yoshikawa family" has ink to row 341
+  and the model's box ends at 337 (fast) or 338 (exact), the tails of the
+  letters cut off. If it is taken up: let the pixels set the edges both
+  ways (grow to the ink, stopping at an empty row or column and at
+  another line's box), which gives the same box however the model is run;
+  as a script on real tracks first, to see how many boxes grow and
+  whether any run into a neighbour. How common a cut-short box is has not
+  been counted. Scripts: `ocr_precision_modes.py`, `ocr_attention_modes.py`
+  in the maintainer's layouts folder.
 - **How the OCR model is run** (exact, or the faster fused kernel); **the
   pixel-check counts**, kept only with debug output on (K75); **a fading PGS
   subtitle's end**. Parked 2026-11-28.
