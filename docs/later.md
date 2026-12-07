@@ -267,6 +267,16 @@ Not met on the maintainer's files so far. When one shows, note the file here.
 
 ## 5. Not verified
 
+- **Next, by the maintainer's word (2026-12-07):** set the tests' Python
+  environment up again so that the references run on the deployed Python
+  app's own venv, and delete the two doubled environments of about 30 GB
+  that were kept for the port (the native app needs about 2 GB beside
+  torch's 7). List what would be deleted and get a yes first.
+- VobSub tracks have not been through a real job (PGS, ASS and stepping
+  correction have, about 40 episodes).
+- The track content check has run on real jobs with H.264, FLAC, PGS and
+  ASS only; see "Track content check: codecs not tried yet" in section 3.
+
 - The whole test suite has not been run since 2026-12-04 (before stepping
   correction); only the tests of what each change touched. The release build
   was last made during stepping's part S6.

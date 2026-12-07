@@ -25,6 +25,21 @@ its own row under "Differences from the Python app, on purpose" or
 - **Compared with the Python app on a real batch** (Outlaw Star, 26
   jobs): the logs' results, 212 debug reports and two outputs stream for
   stream are the same; 7.2 against 7.1 minutes a job.
+- **The correlation held against the Python app on a second real batch**
+  (DanMachi season 4, 22 episodes, 2 sources each, 2026-12-07): the
+  Python app's own analysis (its job code, its settings file, its venv
+  and ffmpeg) gives, with GCC-PHAT, every figure of the 22 real jobs'
+  logs, the raw delays to six decimals; and with both GCC-PHAT and SCC
+  run side by side, the native analysis and the Python analysis are the
+  same in every figure on all 22. (In such a run both apps take the
+  delay from SCC, the first method, so its last digit can read 0.000001
+  ms off a merge's.) Scripts: `s4_python_analysis.py`,
+  `s4_native_analysis.sh`, `s4_compare.py` in the maintainer's layouts
+  folder.
+- **About 40 real episodes merged** over four seasons of one show
+  (2026-12-06 and 07), with stepping correction, PGS, ASS, FLAC and the
+  track content check: every audit passed. VobSub has not been through a
+  real job yet.
 - **Fixed on real jobs:** multi-correlation ran in a merge; the OCR
   model's position table (boxes came out small on real PGS: the
   reference had been made with a newer `transformers` than the app's);
