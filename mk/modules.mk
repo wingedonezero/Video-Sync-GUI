@@ -97,7 +97,7 @@ $(NET_BUNDLE): $(net_OBJS) $(BUILD)/curl/.installed $(ROOT)/mk/modules.mk
 $(eval $(call our_module,audio,$(JSON_INC),))
 
 # ---- analysis ----
-$(eval $(call our_module,analysis,$(JSON_INC),))
+$(eval $(call our_module,analysis,$(JSON_INC) $(OPENCV_INC),$(BUILD)/opencv/.installed))
 
 # ---- subtitles ----
 subtitles_EXTRA := $(UCHARDET_OBJS)

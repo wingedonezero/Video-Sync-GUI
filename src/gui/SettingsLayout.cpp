@@ -50,6 +50,8 @@ const NativePlace kNative[] = {
      "Find Each Edit's Place by the Seam"},
     {"mux.verify_track_content", "Merge Behavior", "Post-Merge Finalization",
      "Hold every track's content against what went in"},
+    {"video_verified.picture_map", "Subtitles", "Video-Verified Settings (Sliding-Window Matcher)",
+     "Picture Map for Interlaced Sources (experimental)"},
     {"tools.mkvmerge", "Storage & Tools", "Tools", "mkvmerge:"},
     {"tools.mkvextract", "Storage & Tools", "Tools", "mkvextract:"},
     {"tools.mkvpropedit", "Storage & Tools", "Tools", "mkvpropedit:"},

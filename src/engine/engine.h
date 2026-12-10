@@ -21,6 +21,7 @@
 #include "base/settings.h"
 #include "engine/events.h"
 #include "engine/setup.h"
+#include "subtitles/picture_map_move.h"
 
 namespace vsg {
 
@@ -362,6 +363,15 @@ class Engine {
     // the pictures themselves (VideoDiff): every frame of both reduced to a
     // fingerprint, the frames matched, the delay most matches agree on.
     Status videodiff(const std::string &ref_path, const std::string &tgt_path);
+    // The picture map of another release's video onto an interlaced or telecined Source 1 (analysis/picture_map.h):
+    // both videos read through as pictures, held against each other by the GPU worker, and the other video's
+    // frames crossed off in order against Source 1's halves. out_folder: where the map is written
+    // (picture_map.json); empty: nowhere. Experimental: nothing in a job uses it yet.
+    Status picture_map(const std::string &source1, const std::string &other, const std::string &out_folder);
+    // A subtitle file of the other release put on Source 1 by a picture map that picture_map wrote: only its
+    // lines' times change (subtitles/picture_map_move.h). Written as out's ending says, with a report of every
+    // line beside it (<out>.report.json). No video is read.
+    Status picture_map_apply(const std::string &map_file, const std::string &subtitle, const std::string &out);
     // Reads a subtitle file (.ass, .ssa, .srt, .vtt) and reports what it
     // holds. With out, also writes it again as that name's ending says
     // (.ass, .ssa, .srt), its times rounded as rounding says ("floor",
@@ -612,6 +622,9 @@ class Engine {
         bool merging = false;
     };
     Status correlate_pair(const PairWork &work, std::optional<EventCorrelation> &out, Error &error);
+    // times: the map as the subtitle code takes it, when wanted
+    Status picture_map_pair(const std::string &source1, const std::string &other, const std::string &out_folder,
+                            EventPictureMap &out, Error &error, subtitles::PictureTimes *times = nullptr);
     Status videodiff_pair(const std::string &ref_path, const std::string &tgt_path, std::optional<EventVideoDiff> &out,
                           Error &error);
 
@@ -658,6 +671,11 @@ class Engine {
     // the reading failed (the image track then stays as it is)
     std::optional<subtitles::Data> ocr_row(JobRun &run, mux::PlanItem &item, std::vector<mux::PlanItem> &kept);
     // an image track (PGS, VobSub) moved by its delay in the app, and its audit
+    // The picture map for one source of a job (video_verified.picture_map): made, checked, and kept in the job's
+    // record. Gives the one move in ms for the source's image tracks; nothing: not made or not trusted, and the
+    // source is synced as if the setting were off.
+    std::optional<double> picture_map_source(JobRun &run, const std::string &key, const std::string &path,
+                                             double audio_delay_ms);
     void image_track(JobRun &run, mux::PlanItem &item, bool pgs);
     // chapters_step.cpp: a source's chapters made ready for the output (never the end of a job); one source's
     // chapter file worked on and written into the work folder, or nothing when it has none

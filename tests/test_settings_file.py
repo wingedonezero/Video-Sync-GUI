@@ -134,6 +134,7 @@ DEFAULTS = {
     "video_verified.hash_size": "32",
     "video_verified.frame_audit": "false",
     "video_verified.debug_report": "false",
+    "video_verified.picture_map": "false",
     "video_verified.model_dir": "",
     "ocr.cleanup_enabled": "true",
     "ocr.spell_checker": "true",

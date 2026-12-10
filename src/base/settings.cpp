@@ -766,6 +766,17 @@ const std::vector<SettingDef> &table() {
          "(<the job's folder>/debug/sliding_verify), one file for each source and backend.\n"
          "For finding out why a match went wrong; no effect on the result.",
          false},
+        {"video_verified", "picture_map", SettingKind::Bool, "false", 0, 0, {},
+         "Experimental. For a Source 1 that is a DVD or another interlaced or telecined video, where\n"
+         "video-verified sync cannot match frames and keeps the audio's delay: both videos are read\n"
+         "through twice, held against each other picture by picture on the GPU (a few minutes a\n"
+         "source), and every start and end of a text subtitle is put on the half of the frame its\n"
+         "picture begins on. Only the times change. VobSub and PGS tracks are moved by one shift\n"
+         "found the same way. When the pictures cannot be matched well, the audio's delay is used as\n"
+         "before and the log says why.\n"
+         "Off (the default): such sources are synced by the audio's delay, as they always were.\n"
+         "Only used in video-verified mode; a job of two progressive videos never comes here.",
+         false},
         {"video_verified", "model_dir", SettingKind::Text, "", 0, 0, {},
          "The folder the frame model (SSCD) is kept in.\n"
          "Empty: .config/models/sscd next to the programs, which is where the Models window puts it.", false},

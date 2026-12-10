@@ -161,6 +161,9 @@ enum class Msg : int {
     FrameMatchCrossCheck = 744,   // the second way of describing frames failed, or gives another answer
     FrameMatchModelMissing = 745, // the model that describes frames is not in the model folder
     FrameMatchReportFailed = 746, // the matcher's report could not be written
+    PictureMapFrames = 747,       // the picture map: a video gave another number of pictures than it has frame times
+    PictureMapFailed = 748,       // the picture map could not be made (a video unreadable, the worker's answer short)
+    PictureMapNotWritten = 749,   // the picture map's file could not be written
 
     // 750: stepping correction
     SteppingDataUnreadable = 750,  // a stepped source's kept analysis (its JSON file) cannot be read

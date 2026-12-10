@@ -3129,6 +3129,26 @@ that's fine").
 
 ### Differences from the Python app, on purpose
 
+- **The picture map** (experimental, 2026-12-10; `vsg picture-map`,
+  `vsg picture-map-apply`; nothing in a job uses it yet). The app's own:
+  no Python file behind it. For an interlaced or telecined Source 1 it
+  finds on which half of which stored frame every frame of another
+  release's video begins (both videos read through twice by our ffmpeg,
+  held against each other by the GPU worker, the other's frames crossed
+  off in order), and moves a text subtitle's times by that, each written
+  inside its half. Worked out as scripts on the maintainer's discs and
+  encodes; the app's code gives the scripts' result frame for frame on
+  Yumeria's two DVDs and its encode and on Princess (three parts), and on
+  Samurai's fansub but 30 of 34,771 frames (our ffmpeg 9.0.2 scales
+  another picture size not quite as the system's 7.1.5, which the scripts
+  ran on). After that its times were made whole numbers (1/240000 s, "a
+  frame that begins exactly at a time is on screen") and its stills for
+  the laying are spread evenly over the video: no frame moves on the disc
+  pairs, 2 and 57 on Samurai, 375 of 35,330 on Yumeria's encode with the
+  same score against the changes read by eye. OpenCV is included by
+  `src/analysis` as well as `src/ocr` for it (its video module is built
+  for one routine), by the maintainer's ruling.
+
 - **Run Queue passes over a job that is not set up without a message
   window.** The Python queue window puts up "N job(s) are not configured
   and will be skipped." before it starts. Here such a job's row says

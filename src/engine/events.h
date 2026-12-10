@@ -16,6 +16,8 @@
 #include "analysis/dense.h"
 #include "analysis/diagnosis.h"
 #include "analysis/frame_match.h"
+#include "analysis/picture_lay.h"
+#include "analysis/picture_map.h"
 #include "analysis/sync_stability.h"
 #include "analysis/videodiff.h"
 #include "audio/finisher.h"
@@ -600,6 +602,43 @@ struct EventFrameMatch {
     std::optional<analysis::CrossCheck> cross_check;
 };
 
+// On which half of which stored frame of an interlaced or telecined Source 1 every frame of another release's
+// video begins (the picture map).                             (JSON "picture_map")
+struct EventPictureMap {
+    std::string source1, other;
+    int64_t stored_frames = 0, halves = 0, other_frames = 0;
+    analysis::PictureLay lay; // how the other picture lies on Source 1's
+    struct Part {
+        double from_s = 0;    // of Source 1
+        double distance_s = 0; // the other video's time less Source 1's there, by the clear changes
+    };
+    std::vector<Part> parts;   // one when no release has frames the other has not
+    double distance_ms = 0;    // the one distance for the whole file
+    int64_t distances_alike = 1; // how many distances next to each other fit exactly alike (same-tape discs: many)
+    double distance_next_best_more = 0;
+    bool held_to_distance = false;
+    double strays_halves = 0;
+    int64_t clear_changes = 0;
+    int64_t frames_with_two_halves = 0;
+    std::string map_file; // where the map was written; empty: nowhere
+};
+
+// A subtitle file's times moved onto Source 1 by a picture map.   (JSON "picture_map_apply")
+struct EventPictureMapApply {
+    std::string map_file, subtitle, out, report_file;
+    int64_t lines = 0;           // lines that were moved (comments are not)
+    int64_t not_placed = 0;      // times the map does not cover: moved by the one distance
+    int64_t read_back_wrong = 0; // times that do not come out on the half given
+    int64_t other_changes = 0;   // anything but a time that changed
+    int64_t on_second_half = 0;  // starts whose picture begins on a frame's second half
+    struct Flagged {
+        int64_t line = 0;
+        double start_ms = 0; // in its own file
+        std::string text, flags;
+    };
+    std::vector<Flagged> flagged;
+};
+
 // An image subtitle track turned into text.                   (JSON "ocr")
 struct EventOcr {
     std::string input;                                                   // the track's file (.idx or .sup)
@@ -750,7 +789,7 @@ using Event = std::variant<
     EventExternalSubtitles, EventEditTrack, EventJobStarted, EventLogsArchived, EventJobFinished, EventExtracted,
     EventAttachments, EventAudioDelay, EventSteppingZones, EventSteppingCuts, EventSteppingRefine, EventSteppingSeams,
     EventSteppingPlace, EventSteppingVerify, EventSteppingTrial, EventSteppingEdits, EventAudioFrames, EventAudioOpus,
-    EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventOcr,
+    EventAudioCut, EventAudioFinish, EventDecoded, EventCorrelation, EventVideoDiff, EventFrameMatch, EventPictureMap, EventPictureMapApply, EventOcr,
     EventSubtitles, EventVideoProperties, EventVideoComparison, EventFrameTable, EventSubtitleFrame, EventFonts,
     EventFontLibrary, EventFontsAdded, EventPreview, EventPreviewFrame, EventToolOutput, EventResult>;
 

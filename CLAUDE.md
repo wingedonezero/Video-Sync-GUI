@@ -44,7 +44,7 @@ test. The others are convention, so nothing stops you but this list.
    (`src/engine/engine.h`) and `src/base`. Never a module directly.
 4. **Each library is included by one module only**: torch in `src/gpu`; Qt
    in `src/gui`; FFmpeg, ffms2, zimg, libass in `src/media`; uchardet in
-   `src/subtitles`; PCRE2, enchant, OpenCV in `src/ocr`; zlib in `src/ocr`
+   `src/subtitles`; PCRE2, enchant in `src/ocr`; OpenCV in `src/ocr` and `src/analysis`; zlib in `src/ocr`
    and `src/base`; expat in `src/base`; libcurl in `src/net`.
 5. **The engine includes no library** (the JSON header excepted, for worker
    messages).

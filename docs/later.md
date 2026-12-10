@@ -21,6 +21,29 @@ Last gone through: 2026-12-06.
 
 Each was set aside by the maintainer; none is needed for his usual jobs.
 
+- **The picture map: what is left** (experimental; subtitles of another
+  release onto an interlaced or telecined Source 1). Built: `vsg picture-map`
+  (the map), `vsg picture-map-apply` (a text subtitle's times moved by it),
+  and in a job behind `video_verified.picture_map` (off by default; Settings,
+  Subtitles, the Video-Verified box): in video-verified mode, for a Source 1
+  that is MPEG-2, interlaced or soft-telecined, every other source's frames
+  are mapped onto it, its text tracks are moved by the map and its image
+  tracks by the map's one move (a file with parts: the audio's delay). The
+  research version it is held to is in
+  `~/Desktop/Makemkv/Tests/Intelaced/picture_map_v1`. Not built: VobSub and
+  PGS by the map itself; a real check of its own before it writes (the one
+  there is loose: 80 % of the frames found, 20 clear changes); the check on
+  the pictures and the flags for near-ties (on an encode about 1 frame in
+  100 tips on a thousandth of a point of the laying); keeping a line's
+  length (start and end are placed apart: on Samurai's fansub 62 of 352
+  lines change length by a frame or more); the pulldown check; a global
+  shift (the map is not made then); a progressive Source 1 with an
+  interlaced other source (never run); PAL; a debug folder of its own (its
+  files go into `debug/sliding_verify`). The gate is "Source 1 is stored as
+  fields in any way": a purely soft-telecined Source 1 comes to the map too;
+  to be narrowed if that proves a nuisance (maintainer, 2026-12-10). Run so
+  far on Samurai (also as a whole job), Yumeria, Princess; Rosario (1080i)
+  only in the research version.
 - **Drift correction** (PAL and linear). Found and reported, not corrected.
   Disconnected in the Python app as well. Our FFmpeg already has Rubberband
   for it.
