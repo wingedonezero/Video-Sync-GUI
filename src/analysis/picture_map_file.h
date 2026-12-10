@@ -35,6 +35,8 @@ struct PictureMapRead {
     std::vector<double> other_time;
     std::vector<int64_t> first_half;
     double distance_ms = 0;
+    bool knows_sharp = false;          // the file says where the other video's picture changes sharply
+    std::vector<int64_t> sharp_frames; // those frames of the other video, in order
 };
 Result<PictureMapRead> read_picture_map_file(const std::string &text);
 

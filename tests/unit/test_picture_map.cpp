@@ -201,3 +201,40 @@ TEST(a_time_is_written_clear_of_the_half_before_as_a_player_times_it) {
     CHECK_EQ(data.events[0].start_ms, 460.0);
     CHECK_EQ(moved.read_back_wrong, int64_t{0});
 }
+
+TEST(with_the_shift_first_a_frame_out_of_place_is_not_followed_but_a_change_of_scene_is) {
+    // Film at 24 pictures a second on a telecined Source 1: frame k begins on half 2.5 k, rounded up. Frame 20 is
+    // out of place by two halves in the map (as an encode's frame can be).
+    const auto map_of = [](std::vector<int64_t> sharp) {
+        subtitles::PictureTimes map;
+        for (int h = 0; h < 110; h++) {
+            map.half_time_s.push_back(h * 1001.0 / 60000.0);
+            map.half_frame.push_back(h / 2);
+        }
+        for (int k = 0; k < 40; k++) {
+            map.other_time_s.push_back(k * 1001.0 / 24000.0);
+            map.first_half.push_back((5 * k + 1) / 2);
+        }
+        map.first_half[20] += 2;
+        map.knows_sharp = true;
+        map.sharp_frames = std::move(sharp);
+        return map;
+    };
+    const auto start_half = [&](bool shift_first, std::vector<int64_t> sharp) {
+        subtitles::Data data;
+        subtitles::Event line, layer;
+        line.start_ms = 20 * 1001.0 / 24.0 - 10.0; // frame 20
+        line.end_ms = 30 * 1001.0 / 24.0;
+        layer = line; // a second line of the same times
+        data.events = {line, layer};
+        const subtitles::PictureMapMove moved =
+            subtitles::move_by_picture_map(data, map_of(std::move(sharp)), 10, shift_first);
+        CHECK_EQ(moved.read_back_wrong, int64_t{0});
+        CHECK_EQ(data.events[0].start_ms, data.events[1].start_ms);
+        CHECK_EQ(data.events[0].end_ms, data.events[1].end_ms);
+        return moved.lines[0].start.half;
+    };
+    CHECK_EQ(start_half(false, {}), int64_t{52});  // the map alone: where it has the frame
+    CHECK_EQ(start_half(true, {}), int64_t{50});   // the shift first: where the frame belongs
+    CHECK_EQ(start_half(true, {20}), int64_t{52}); // a change of scene is exact
+}

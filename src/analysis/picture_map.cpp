@@ -603,6 +603,12 @@ PictureMap map_pictures(const PictureTable &table, const PictureMapSettings &set
     out.strays_halves = crossed.strays_halves;
     out.changes = std::move(crossed.changes);
     out.first_half = first_halves(out.shown, m);
+    // (the measure the clear changes are found by, without asking where the frame went)
+    for (int64_t p = 3; p < m; p++) {
+        const auto change = [&](int64_t q) { return static_cast<double>(table.other_change[static_cast<size_t>(q)]); };
+        if (change(p) > 14 && change(p) > 4 * std::max({change(p - 3), change(p - 2), change(p - 1), 1.5}))
+            out.sharp_frames.push_back(p);
+    }
     for (int64_t k = 0; k < m; k++) {
         const int64_t next = k + 1 < m ? out.first_half[static_cast<size_t>(k + 1)] : n;
         if (next - out.first_half[static_cast<size_t>(k)] >= 2) out.frames_with_two_halves++;

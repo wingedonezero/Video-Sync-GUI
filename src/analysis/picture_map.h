@@ -149,6 +149,9 @@ struct PictureMap {
     int64_t frames_with_two_halves = 0;
     double strays_halves = 0;
     ClearChanges changes;
+    // The other video's frames whose picture differs sharply from the one before (a change of scene, a hard
+    // flash): by its own pictures alone, wherever they went on Source 1. A line that ends on one must end there.
+    std::vector<int64_t> sharp_frames;
 };
 PictureMap map_pictures(const PictureTable &table, const PictureMapSettings &settings, std::vector<std::string> &log);
 
