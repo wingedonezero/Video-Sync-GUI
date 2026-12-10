@@ -13,6 +13,7 @@ namespace vsg::subtitles {
 namespace {
 
 constexpr double kHalfMs = 1001.0 / 60.0;
+constexpr double kClearMs = 0.5; // how far after the half before a written time has to be
 
 // The first place in a rising row whose value is at least `value`.
 int64_t first_at_least(const std::vector<double> &row, double value) {
@@ -55,10 +56,14 @@ PictureMapMove move_by_picture_map(Data &data, const PictureTimes &map, int64_t 
         const double before = h > 0 ? ours[static_cast<size_t>(h - 1)] : at - kHalfMs;
         const double early = std::clamp(theirs[static_cast<size_t>(c)] - t, 0.0, 40.0);
         double v = down(at - early);
-        if (v <= before + 0.5) v = down(before) + unit; // not out of the half: the first step after the half before
+        // Not on the half before, as a player sees it: a deinterlacing player shows a frame's second half at the
+        // middle of two stored frames' times, which the file holds in whole milliseconds, so up to 0.32 ms after
+        // the time here. A time that close to the half before is on screen a half early (2026-12-10: a sign of
+        // Samurai Harem's episode 2, one of every fifteen times). The first step clear of it by half a millisecond.
+        if (v <= before + kClearMs) v = std::floor((before + kClearMs) / unit + 1e-6) * unit + unit;
         if (v > at + 0.01) v = down(at);
         moved.to_ms = std::max(v, 0.0);
-        if (seen_on(moved.to_ms) != h) out.read_back_wrong++;
+        if (seen_on(moved.to_ms) != h || (h > 0 && moved.to_ms <= before + kClearMs)) out.read_back_wrong++;
         // where the one distance alone puts that frame: the first half at or after its time less the distance
         const int64_t alone = first_at_least(ours, theirs[static_cast<size_t>(c)] - map.distance_ms - 1e-3);
         moved.from_distance_halves = h - std::min(alone, halves - 1);

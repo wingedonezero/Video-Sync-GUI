@@ -43,7 +43,14 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
   `<Source 1>_<source>_picture_map`, and for each text track a report to
   read, `<track>_picture_map.txt`, beside the JSON one). The gate is "Source 1 is stored as
   fields in any way": a purely soft-telecined Source 1 comes to the map too;
-  to be narrowed if that proves a nuisance (maintainer, 2026-12-10). Run so
+  to be narrowed if that proves a nuisance (maintainer, 2026-12-10). A line
+  whose picture begins on a stored frame's second half is written for that
+  half: exact with a deinterlacing player, one stored frame late without
+  one (the woven frame shows without the line; seen on Samurai's episode
+  titles). To try as a choice, not built: start such a line on the whole
+  woven frame (then a half early when deinterlaced). A frame of three
+  halves (soft telecine) is not thought through: a deinterlacer makes two
+  fields of it, the second at the middle of its time. Run so
   far on Samurai (also as a whole job), Yumeria, Princess; Rosario (1080i)
   only in the research version.
 - **Drift correction** (PAL and linear). Found and reported, not corrected.
