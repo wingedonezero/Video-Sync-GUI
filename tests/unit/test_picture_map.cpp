@@ -180,3 +180,24 @@ TEST(a_time_the_map_does_not_cover_takes_the_one_distance_and_is_named) {
     CHECK_EQ(data.events[0].end_ms, 4980.0);
     CHECK(!moved.lines[0].flags.empty());
 }
+
+TEST(a_time_is_written_clear_of_the_half_before_as_a_player_times_it) {
+    // Stored frames at 433 and 467 ms: a deinterlacing player shows the first one's second half at the middle,
+    // 450.0 ms, a little after the 449.68 ms it has here. A line the other video's frame of 500 ms begins,
+    // timed 29 ms before it, cannot be written 450: it would be on screen with the half before.
+    subtitles::PictureTimes map;
+    map.half_time_s = {0.433, 0.433 + 1001.0 / 60000.0, 0.467, 0.467 + 1001.0 / 60000.0};
+    map.half_frame = {0, 0, 1, 1};
+    map.other_time_s = {0.500, 0.542};
+    map.first_half = {2, 3};
+    map.distance_ms = 33.0;
+    subtitles::Data data;
+    subtitles::Event line;
+    line.start_ms = 471.0;
+    line.end_ms = 542.0;
+    data.events = {line};
+    const subtitles::PictureMapMove moved = subtitles::move_by_picture_map(data, map, 10);
+    CHECK_EQ(moved.lines[0].start.half, int64_t{2});
+    CHECK_EQ(data.events[0].start_ms, 460.0);
+    CHECK_EQ(moved.read_back_wrong, int64_t{0});
+}
