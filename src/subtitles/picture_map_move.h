@@ -35,11 +35,13 @@ namespace vsg::subtitles {
 
 // The map as plain numbers (what analysis/picture_map_file.h writes).
 struct PictureTimes {
-    std::vector<double> half_time_s;  // per half of Source 1 as it plays
-    std::vector<int64_t> half_frame;  // its stored frame
-    std::vector<double> other_time_s; // per frame of the other video
-    std::vector<int64_t> first_half;  // the half of Source 1 it begins on
-    double distance_ms = 0;           // the other video's time less Source 1's, for the whole file
+    std::vector<double> half_time_s;   // per half of Source 1 as it plays
+    std::vector<int64_t> half_frame;   // its stored frame
+    std::vector<double> other_time_s;  // per frame of the other video
+    std::vector<int64_t> first_half;   // the half of Source 1 it begins on
+    double distance_ms = 0;            // the other video's time less Source 1's, for the whole file
+    bool knows_sharp = false;          // the map says where the other video's picture changes sharply
+    std::vector<int64_t> sharp_frames; // those frames of the other video, in order
 };
 
 // Where one time of a line went.
@@ -51,6 +53,8 @@ struct MovedTime {
     int64_t frame = -1;               // its stored frame
     int64_t half_of_frame = 0;        // 0: the frame's first half shown, 1: its second, 2: its first shown again
     int64_t from_distance_halves = 0; // how many halves from where the one distance alone puts it
+    std::string by = "map";           // "map", "change" (a sharp change of picture), "shift" or "far" (see below)
+    int64_t map_half = -1;            // by the shift: the half the map had for its frame
 };
 
 struct MovedLine {
@@ -66,10 +70,26 @@ struct PictureMapMove {
     int64_t not_placed = 0;      // times the map did not cover
     int64_t read_back_wrong = 0; // times that do not come out on the half given (must be 0)
     int64_t other_changes = 0;   // anything but a time that differs after the move (must be 0)
+    bool shift_first = false;    // the times were put by the shift first (see move_by_picture_map)
+    int64_t by_map = 0;          // times on the half the map has, within one half of the shift
+    int64_t on_change = 0;       // times on the half the map has: the picture changes sharply there
+    int64_t by_shift = 0;        // times on the shift's own half: the map had the frame two halves away or more
+    int64_t far_from_shift = 0;  // times left on the map's half: too far from the shift for a frame out of place
 };
 
 // unit_ms: what the file the track is written to can hold (10 for ASS, 1 for SRT).
-PictureMapMove move_by_picture_map(Data &data, const PictureTimes &map, int64_t unit_ms);
+//
+// shift_first (the maintainer's rule, 2026-12-10): one shift moves every line of a piece alike, so times that
+// are the same in the track's own file stay the same, lines stay in order and keep their lengths; then every
+// time, a start or an end alike, is put on its frame. The shift is that of the time's own part of the file
+// (the middle of the distances of the frames around it). A time goes on the half the map has for its frame
+// when that is within one half of the shifted time (the pulldown) or when the picture changes sharply on that
+// frame (a change of scene: it has to be exact); else on the shifted time's own half, for a single frame of an
+// encode sits a frame early or late and is not to be followed. A frame more than six halves from the shift
+// is no frame out of place (a join between parts): the map's half stays. What is decided depends on the time
+// alone. Without it, or with a map that does not say where the sharp changes are, every time goes where the
+// map has its frame.
+PictureMapMove move_by_picture_map(Data &data, const PictureTimes &map, int64_t unit_ms, bool shift_first = false);
 
 // The move as a report (JSON): every line that was moved, with where its start and its end went. `data` is the
 // track after the move; `about` goes in as it is (which map, which file).

@@ -348,6 +348,8 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
         times_out->other_time_s = times[1];
         times_out->first_half = map.first_half;
         times_out->distance_ms = map.distance.seconds * 1000.0;
+        times_out->knows_sharp = true;
+        times_out->sharp_frames = map.sharp_frames;
     }
     if (!out_folder.empty()) {
         std::error_code made;
@@ -391,7 +393,13 @@ Status Engine::picture_map_apply(const std::string &map_file, const std::string 
     times.other_time_s = read->other_time;
     times.first_half = read->first_half;
     times.distance_ms = read->distance_ms;
-    const subtitles::PictureMapMove moved = subtitles::move_by_picture_map(*data, times, unit_ms);
+    times.knows_sharp = read->knows_sharp;
+    times.sharp_frames = read->sharp_frames;
+    const bool shift_first = settings_.get_bool("video_verified.picture_map_shift_first");
+    if (shift_first && !times.knows_sharp)
+        say("[PictureMap] this map was written before it noted the picture's sharp changes: every time is put by "
+            "the map alone (make the map again for the shift first)");
+    const subtitles::PictureMapMove moved = subtitles::move_by_picture_map(*data, times, unit_ms, shift_first);
     if (moved.other_changes != 0 || moved.read_back_wrong != 0)
         return failed(
             Error{Msg::PictureMapFailed,

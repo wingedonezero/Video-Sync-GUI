@@ -37,6 +37,7 @@ std::string picture_map_file(const std::string &source1, const std::string &othe
         {"half_shows", map.shown},
         {"other_time", other_times},
         {"first_half", map.first_half},
+        {"other_sharp", map.sharp_frames},
     };
     return out.dump();
 }
@@ -54,6 +55,9 @@ Result<PictureMapRead> read_picture_map_file(const std::string &text) {
         out.other_time = file.at("other_time").get<std::vector<double>>();
         out.first_half = file.at("first_half").get<std::vector<int64_t>>();
         out.distance_ms = file.at("distance_ms").get<double>();
+        // (a map written before 2026-12-10 does not say)
+        out.knows_sharp = file.contains("other_sharp");
+        if (out.knows_sharp) out.sharp_frames = file.at("other_sharp").get<std::vector<int64_t>>();
     } catch (const nlohmann::json::exception &e) {
         return fail(Msg::PictureMapFailed, std::string("the picture map cannot be read: ") + e.what());
     }

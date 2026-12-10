@@ -13,7 +13,9 @@ namespace vsg::subtitles {
 namespace {
 
 constexpr double kHalfMs = 1001.0 / 60.0;
-constexpr double kClearMs = 0.5; // how far after the half before a written time has to be
+constexpr int64_t kAround = 120;  // frames of the other video before or after one: its part of the file
+constexpr int64_t kFarHalves = 6; // further from the shift than this is no frame out of place
+constexpr double kClearMs = 0.5;  // how far after the half before a written time has to be
 
 // The first place in a rising row whose value is at least `value`.
 int64_t first_at_least(const std::vector<double> &row, double value) {
@@ -22,8 +24,9 @@ int64_t first_at_least(const std::vector<double> &row, double value) {
 
 } // namespace
 
-PictureMapMove move_by_picture_map(Data &data, const PictureTimes &map, int64_t unit_ms) {
+PictureMapMove move_by_picture_map(Data &data, const PictureTimes &map, int64_t unit_ms, bool shift_first) {
     PictureMapMove out;
+    out.shift_first = shift_first && map.knows_sharp;
     const auto frames = static_cast<int64_t>(map.other_time_s.size());
     const auto halves = static_cast<int64_t>(map.half_time_s.size());
     const auto unit = static_cast<double>(unit_ms);
@@ -34,20 +37,8 @@ PictureMapMove move_by_picture_map(Data &data, const PictureTimes &map, int64_t 
     // the half a written time is first seen on
     const auto seen_on = [&](double ms) { return first_at_least(ours, ms - 0.01); };
 
-    const auto move = [&](double t) {
-        MovedTime moved;
-        moved.from_ms = t;
-        // the frame of the other video on screen from this time (a time up to 1 ms after a frame's own still
-        // means that frame: times are written rounded)
-        const int64_t c = first_at_least(theirs, t - 1.0);
-        const int64_t h = c < frames ? map.first_half[static_cast<size_t>(c)] : halves;
-        if (c >= frames || h < 0 || h >= halves) {
-            moved.to_ms = std::max(down(t - map.distance_ms), 0.0);
-            out.not_placed++;
-            return moved;
-        }
-        moved.placed = true;
-        moved.other_frame = c;
+    // a time of the other video's frame c, written into half h of Source 1
+    const auto put = [&](MovedTime &moved, int64_t h, int64_t c, double t) {
         moved.half = h;
         moved.frame = map.half_frame[static_cast<size_t>(h)];
         for (int64_t g = h; g > 0 && map.half_frame[static_cast<size_t>(g - 1)] == moved.frame; g--)
@@ -67,6 +58,68 @@ PictureMapMove move_by_picture_map(Data &data, const PictureTimes &map, int64_t 
         // where the one distance alone puts that frame: the first half at or after its time less the distance
         const int64_t alone = first_at_least(ours, theirs[static_cast<size_t>(c)] - map.distance_ms - 1e-3);
         moved.from_distance_halves = h - std::min(alone, halves - 1);
+    };
+
+    // the shift of the part of the file a frame is in: the middle of the distances of the frames before it or
+    // of those after it, whichever its own distance is nearer to (at a join between parts one of the two is
+    // the other part's)
+    const auto distance_of = [&](int64_t k) {
+        const int64_t g = map.first_half[static_cast<size_t>(k)];
+        return g >= 0 && g < halves ? theirs[static_cast<size_t>(k)] - ours[static_cast<size_t>(g)] : std::nan("");
+    };
+    const auto middle = [&](int64_t first, int64_t last) {
+        std::vector<double> values;
+        for (int64_t k = std::max<int64_t>(first, 0); k <= std::min(last, frames - 1); k++)
+            if (const double d = distance_of(k); !std::isnan(d)) values.push_back(d);
+        if (values.empty()) return std::nan("");
+        std::nth_element(values.begin(), values.begin() + static_cast<std::ptrdiff_t>(values.size() / 2), values.end());
+        return values[values.size() / 2];
+    };
+    const auto shift_at = [&](int64_t c) {
+        const double own = distance_of(c), before = middle(c - kAround, c), after = middle(c, c + kAround);
+        if (std::isnan(before)) return after;
+        if (std::isnan(after)) return before;
+        return std::abs(before - own) <= std::abs(after - own) ? before : after;
+    };
+
+    const auto move = [&](double t) {
+        MovedTime moved;
+        moved.from_ms = t;
+        // the frame of the other video on screen from this time (a time up to 1 ms after a frame's own still
+        // means that frame: times are written rounded)
+        const int64_t c = first_at_least(theirs, t - 1.0);
+        const int64_t h = c < frames ? map.first_half[static_cast<size_t>(c)] : halves;
+        if (c >= frames || h < 0 || h >= halves) {
+            moved.to_ms = std::max(down(t - map.distance_ms), 0.0);
+            out.not_placed++;
+            return moved;
+        }
+        moved.placed = true;
+        moved.other_frame = c;
+        int64_t on = h;
+        if (out.shift_first) {
+            const double shift = shift_at(c);
+            int64_t alone = std::isnan(shift) ? h : first_at_least(ours, theirs[static_cast<size_t>(c)] - shift);
+            if (alone > 0 &&
+                (alone >= halves || theirs[static_cast<size_t>(c)] - shift - ours[static_cast<size_t>(alone - 1)] <=
+                                        ours[static_cast<size_t>(alone)] - (theirs[static_cast<size_t>(c)] - shift)))
+                alone--;
+            if (std::abs(h - alone) <= 1) {
+                out.by_map++;
+            } else if (std::binary_search(map.sharp_frames.begin(), map.sharp_frames.end(), c)) {
+                moved.by = "change";
+                out.on_change++;
+            } else if (std::abs(h - alone) > kFarHalves) {
+                moved.by = "far";
+                out.far_from_shift++;
+            } else {
+                moved.by = "shift";
+                moved.map_half = h;
+                on = alone;
+                out.by_shift++;
+            }
+        }
+        put(moved, on, c, t);
         return moved;
     };
 
@@ -131,7 +184,9 @@ std::string picture_map_report(const PictureMapMove &moved, const Data &data, co
                               {"half", t.half},
                               {"frame", t.frame},
                               {"half_of_frame", t.half_of_frame},
-                              {"from_distance_halves", t.from_distance_halves}};
+                              {"from_distance_halves", t.from_distance_halves},
+                              {"by", t.by},
+                              {"map_half", t.map_half}};
     };
     nlohmann::json rows = nlohmann::json::array();
     for (const MovedLine &line : moved.lines) {
@@ -150,6 +205,11 @@ std::string picture_map_report(const PictureMapMove &moved, const Data &data, co
     out["distance_ms"] = map.distance_ms;
     out["moved"] = moved.moved;
     out["not_placed"] = moved.not_placed;
+    out["shift_first"] = moved.shift_first;
+    out["by_map"] = moved.by_map;
+    out["on_change"] = moved.on_change;
+    out["by_shift"] = moved.by_shift;
+    out["far_from_shift"] = moved.far_from_shift;
     out["lines"] = rows;
     return out.dump(1);
 }
@@ -198,6 +258,16 @@ std::string picture_map_report_text(const PictureMapMove &moved, const Data &dat
     out += std::format("#   {:<34}: {}\n", "times not on the half given", moved.read_back_wrong);
     out += std::format("#   {:<34}: {}\n", "changes that are no time", moved.other_changes);
     out += std::format("#   {:<34}: {}\n", "lines to look at", flagged);
+    if (moved.shift_first) {
+        out += "#\n# How each time was put (one shift for its part of the file, then on its frame; starts and ends "
+               "alike,\n"
+               "# so times that are the same in the track's own file are the same here):\n";
+        out += std::format("#   {:<34}: {}\n", "m  the map's half, by the shift", moved.by_map);
+        out += std::format("#   {:<34}: {}\n", "c  the map's half, a sharp change", moved.on_change);
+        out += std::format("#   {:<34}: {} (the map had the frame two halves away or more)\n",
+                           "s  the shift's own half", moved.by_shift);
+        out += std::format("#   {:<34}: {}\n", "f  the map's half, far from the shift", moved.far_from_shift);
+    }
     out += "#\n# Where the starts are (the half of a stored frame of Source 1 the line's picture begins on):\n";
     out += std::format("#   {:<34}: {}\n", "a frame's first half", on_half[0]);
     out += std::format("#   {:<34}: {}\n", "a frame's second half (mixed frame)", on_half[1]);
@@ -214,14 +284,18 @@ std::string picture_map_report_text(const PictureMapMove &moved, const Data &dat
             return t.placed ? std::format("f{:<6} h{} {:+d}", t.frame, t.half_of_frame + 1, t.from_distance_halves)
                             : std::string("not covered  ");
         };
-        return std::format("{:>5}  {} -> {}  {:<14}  {} -> {}  {:<14}  {:>+3}  {}", line.line,
+        // (how the start and the end were put: the letters of the list above; with s, how far the map was)
+        const auto by = [](const MovedTime &t) {
+            return t.map_half < 0 ? t.by.substr(0, 1) : std::format("s{:+d}", t.map_half - t.half);
+        };
+        return std::format("{:>5}  {} -> {}  {:<14}  {} -> {}  {:<14}  {:>+3}  {:<7}  {}", line.line,
                            clock(line.start.from_ms), clock(line.start.to_ms), place(line.start),
                            clock(line.end.from_ms), clock(line.end.to_ms), place(line.end), line.longer_by_halves,
-                           one_line(of.text));
+                           by(line.start) + " " + by(line.end), one_line(of.text));
     };
     const std::string head = " line  start: own      -> on Source 1   frame   half  vs shift  end: own        -> on "
                              "Source 1   frame   half  vs "
-                             "shift  length  text\n";
+                             "shift  length  put by   text\n";
     out += std::format("\n== LINES TO LOOK AT ({}) ==\n", flagged);
     if (flagged) out += head;
     for (const MovedLine &line : moved.lines) {

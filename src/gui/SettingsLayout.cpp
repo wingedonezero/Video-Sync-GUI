@@ -52,6 +52,8 @@ const NativePlace kNative[] = {
      "Hold every track's content against what went in"},
     {"video_verified.picture_map", "Subtitles", "Video-Verified Settings (Sliding-Window Matcher)",
      "Picture Map for Interlaced Sources (experimental)"},
+    {"video_verified.picture_map_shift_first", "Subtitles", "Video-Verified Settings (Sliding-Window Matcher)",
+     "Picture Map: One Shift, Then Each Time on Its Frame"},
     {"tools.mkvmerge", "Storage & Tools", "Tools", "mkvmerge:"},
     {"tools.mkvextract", "Storage & Tools", "Tools", "mkvextract:"},
     {"tools.mkvpropedit", "Storage & Tools", "Tools", "mkvpropedit:"},

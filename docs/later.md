@@ -34,9 +34,7 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
   PGS by the map itself; a real check of its own before it writes (the one
   there is loose: 80 % of the frames found, 20 clear changes); the check on
   the pictures and the flags for near-ties (on an encode about 1 frame in
-  100 tips on a thousandth of a point of the laying); keeping a line's
-  length (start and end are placed apart: on Samurai's fansub 62 of 352
-  lines change length by a frame or more); the pulldown check; a global
+  100 tips on a thousandth of a point of the laying); the pulldown check; a global
   shift (the map is not made then); a progressive Source 1 with an
   interlaced other source (never run); PAL; a debug folder of its own (its
   files go into `debug/sliding_verify`: each job's map in
@@ -51,8 +49,16 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
   woven frame (then a half early when deinterlaced). A frame of three
   halves (soft telecine) is not thought through: a deinterlacer makes two
   fields of it, the second at the middle of its time. Run so
-  far on Samurai (also as a whole job), Yumeria, Princess; Rosario (1080i)
-  only in the research version.
+  far on Samurai (a whole season by the maintainer, 2026-12-10), Yumeria,
+  Princess, and Rosario's first episode (1080i) through the commands. A
+  line's times are put by one shift first and then on their frames
+  (`video_verified.picture_map_shift_first`, on): judged by eye on a few
+  lines only; a sign that comes on inside a shot where an encode has a
+  frame out of place stays on the shift, up to a frame off (none seen). A
+  progressive pair is not to come to the map but when its source is
+  stepped, and only after that is proven on a stepped pair: every frame
+  matched, nothing skipped but black frames at the joins (maintainer,
+  2026-12-10; no such pair at hand).
 - **Drift correction** (PAL and linear). Found and reported, not corrected.
   Disconnected in the Python app as well. Our FFmpeg already has Rubberband
   for it.

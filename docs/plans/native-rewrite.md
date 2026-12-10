@@ -3148,6 +3148,21 @@ that's fine").
   same score against the changes read by eye. OpenCV is included by
   `src/analysis` as well as `src/ocr` for it (its video module is built
   for one routine), by the maintainer's ruling.
+  How a line's times are read off the map is the maintainer's rule
+  (2026-12-10, `video_verified.picture_map_shift_first`, on; off is the
+  first way, each time where the map has its frame): one shift for a piece
+  moves every line alike, then every start and end alike is put on its
+  frame, on the map's half when that is within one half of the shift or
+  when the picture changes sharply there, else on the shift's own half. An
+  encode made by inverse telecine has single frames a frame out of place
+  (of 565 lines of Samurai's fansub that run from one change of scene to
+  another, 75 are two halves or more longer or shorter on the disc), and
+  those are not followed. What is decided depends on the time alone, so
+  lines of the same times stay together. On the season's first three
+  episodes 14 to 26 lines an episode differ from the first way, by 50 ms
+  at most; on the US disc (four parts) none; Rosario's first episode
+  (1080i, its ending's credits at video rate, where the encode runs at
+  29.97) 24 of 551. A job's muxed times are those of the command.
 
 - **Run Queue passes over a job that is not set up without a message
   window.** The Python queue window puts up "N job(s) are not configured

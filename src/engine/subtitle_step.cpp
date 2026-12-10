@@ -305,7 +305,8 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
             // they are final (no frame grid is handed to the writer, so nothing is rounded after) ----
             const int64_t unit_ms = kind == ".srt" && !item.convert_to_ass ? 1 : 10;
             subtitles::Data trial = data;
-            const subtitles::PictureMapMove by_map = subtitles::move_by_picture_map(trial, mapped->second, unit_ms);
+            const subtitles::PictureMapMove by_map = subtitles::move_by_picture_map(
+                trial, mapped->second, unit_ms, settings_.get_bool("video_verified.picture_map_shift_first"));
             if (by_map.other_changes == 0 && by_map.read_back_wrong == 0) {
                 data = std::move(trial);
                 moved = by_map.moved;

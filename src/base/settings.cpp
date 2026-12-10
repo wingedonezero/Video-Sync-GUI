@@ -777,6 +777,16 @@ const std::vector<SettingDef> &table() {
          "Off (the default): such sources are synced by the audio's delay, as they always were.\n"
          "Only used in video-verified mode; a job of two progressive videos never comes here.",
          false},
+        {"video_verified", "picture_map_shift_first", SettingKind::Bool, "true", 0, 0, {},
+         "For the picture map above (experimental). One shift moves every line of a piece alike, so\n"
+         "times that are the same in the subtitle file stay the same, and lines keep their order and\n"
+         "their lengths. Then every start and every end is put on its frame: on the half the map has\n"
+         "for its picture when that is within one half of the shift, or when the picture changes\n"
+         "sharply there (a change of scene); else it stays on the shift. For a release whose single\n"
+         "frames sit a frame early or late (an encode made by inverse telecine).\n"
+         "On (the default). Off: every time goes where the map has its frame, however far that is\n"
+         "from the shift (the first way it was built; kept for comparing).",
+         false},
         {"video_verified", "model_dir", SettingKind::Text, "", 0, 0, {},
          "The folder the frame model (SSCD) is kept in.\n"
          "Empty: .config/models/sscd next to the programs, which is where the Models window puts it.", false},
