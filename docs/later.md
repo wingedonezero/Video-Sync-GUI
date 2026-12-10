@@ -39,7 +39,9 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
   lines change length by a frame or more); the pulldown check; a global
   shift (the map is not made then); a progressive Source 1 with an
   interlaced other source (never run); PAL; a debug folder of its own (its
-  files go into `debug/sliding_verify`). The gate is "Source 1 is stored as
+  files go into `debug/sliding_verify`: each job's map in
+  `<Source 1>_<source>_picture_map`, and for each text track a report to
+  read, `<track>_picture_map.txt`, beside the JSON one). The gate is "Source 1 is stored as
   fields in any way": a purely soft-telecined Source 1 comes to the map too;
   to be narrowed if that proves a nuisance (maintainer, 2026-12-10). Run so
   far on Samurai (also as a whole job), Yumeria, Princess; Rosario (1080i)

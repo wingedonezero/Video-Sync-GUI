@@ -81,7 +81,7 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
             [&](std::span<const uint8_t> bytes) {
                 text.append(reinterpret_cast<const char *>(bytes.data()), bytes.size());
             },
-            &cancel_);
+            &cancel_, {}, LogLevel::Detail);
         if (!ran) return std::unexpected(ran.error());
         return text;
     };
@@ -138,6 +138,7 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
     const std::unique_ptr<GpuSession> session = std::move(*started);
     const auto *numbers = reinterpret_cast<const float *>(output_block->bytes().data());
 
+    say("[PictureMap] reading both videos through (the first of two readings)");
     // ---- 2 both videos once: each picture's change from the one before (the small pictures stay in the worker)
     std::array<std::vector<float>, 2> change;
     for (size_t which = 0; which < 2; which++) {
@@ -202,10 +203,12 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
         std::vector<uint8_t> bytes;
         const auto ran = media::stream_tool(
             media::gray_still_command(ffmpeg, paths[which], video[which], kWidth, kHeight, time_s), "ffmpeg",
-            [&](std::span<const uint8_t> piece) { bytes.insert(bytes.end(), piece.begin(), piece.end()); }, &cancel_);
+            [&](std::span<const uint8_t> piece) { bytes.insert(bytes.end(), piece.begin(), piece.end()); }, &cancel_,
+            {}, LogLevel::Detail);
         if (!ran || bytes.size() < kPicture) return {};
         return {bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(kPicture)};
     };
+    say("[PictureMap] fetching stills of both videos for the laying");
     std::vector<analysis::StillPair> pairs;
     for (const int64_t f : analysis::lay_stills(change[0], change[1], base)) {
         if (cancel_.load()) return Status::Cancelled;
@@ -224,6 +227,7 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
         !reply)
         return failed(reply.error());
 
+    say("[PictureMap] reading both videos through again: every stored frame against the other video's frames near it");
     // ---- 5 both videos again: every stored frame against the other video's frames near it
     analysis::PictureTable table;
     table.base = base;
@@ -300,28 +304,42 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
     out.strays_halves = map.strays_halves;
     out.clear_changes = static_cast<int64_t>(map.changes.frame.size());
     out.frames_with_two_halves = map.frames_with_two_halves;
-    // the parts, read off the clear changes: a new part begins where the distance jumps by more than a tenth of
-    // a second and the changes after it stay there (three of them at least: one stray change is no part)
+    // The parts, read off every frame of the other video that has a half of its own: how far its time is from that
+    // half's. A new part begins where that distance, evened out over three seconds, has moved by more than a
+    // tenth of a second and stays there for three seconds (a release that has frames the other has not). Clear
+    // changes alone miss a part that has none, as an opening under other credits.
     {
-        const std::vector<double> &d = map.changes.distance;
-        const auto when = [&](size_t c) { return map.halves.time[static_cast<size_t>(map.changes.half[c])]; };
-        size_t from = 0;
-        const auto close_part = [&](size_t to) {
-            std::vector<double> distances(d.begin() + static_cast<std::ptrdiff_t>(from),
-                                          d.begin() + static_cast<std::ptrdiff_t>(to));
-            std::sort(distances.begin(), distances.end());
-            out.parts.push_back(
-                {from == 0 ? 0.0 : when(from), distances.empty() ? std::nan("") : distances[distances.size() / 2]});
-        };
-        for (size_t c = 1; c < d.size(); c++) {
-            if (std::abs(d[c] - d[c - 1]) <= 0.1) continue;
-            bool stays = c + 2 < d.size();
-            for (size_t k = c + 1; stays && k <= c + 2; k++) stays = std::abs(d[k] - d[c]) <= 0.1;
-            if (!stays) continue;
-            close_part(c);
-            from = c;
+        std::vector<double> apart, when;
+        const auto halves = static_cast<int64_t>(map.halves.time.size());
+        for (int64_t k = 0; k < m; k++) {
+            const int64_t h = map.first_half[static_cast<size_t>(k)];
+            const int64_t next = k + 1 < m ? map.first_half[static_cast<size_t>(k + 1)] : halves;
+            if (h >= halves || next <= h) continue; // no half of its own
+            apart.push_back(times[1][static_cast<size_t>(k)] - map.halves.time[static_cast<size_t>(h)]);
+            when.push_back(map.halves.time[static_cast<size_t>(h)]);
         }
-        close_part(d.size());
+        const auto middle = [&](size_t from, size_t to) {
+            std::vector<double> some(apart.begin() + static_cast<std::ptrdiff_t>(from),
+                                     apart.begin() + static_cast<std::ptrdiff_t>(to));
+            if (some.empty()) return std::nan("");
+            std::nth_element(some.begin(), some.begin() + static_cast<std::ptrdiff_t>(some.size() / 2), some.end());
+            return some[some.size() / 2];
+        };
+        constexpr size_t kSpan = 90; // frames: about three seconds
+        size_t from = 0;
+        double now = apart.empty() ? std::nan("") : middle(0, std::min(kSpan, apart.size()));
+        for (size_t k = kSpan; k + kSpan <= apart.size(); k++) {
+            const double ahead = middle(k, k + kSpan);
+            if (std::abs(ahead - now) <= 0.1) continue;
+            // the first frame from which it is at the new distance
+            size_t begins = k;
+            while (begins < k + kSpan && std::abs(apart[begins] - ahead) > 0.05) begins++;
+            out.parts.push_back({from == 0 ? 0.0 : when[from], middle(from, begins)});
+            from = begins;
+            now = ahead;
+            k = begins + kSpan;
+        }
+        out.parts.push_back({from == 0 ? 0.0 : when[from], apart.empty() ? std::nan("") : middle(from, apart.size())});
     }
 
     if (times_out) {
@@ -404,6 +422,9 @@ Status Engine::picture_map_apply(const std::string &map_file, const std::string 
     report << subtitles::picture_map_report(moved, *data, times, unit_ms,
                                             {{"map", map_file}, {"subtitle", subtitle}, {"out", out_path}});
     report.close();
+    std::ofstream(out_path + ".report.txt", std::ios::binary | std::ios::trunc) << subtitles::picture_map_report_text(
+        moved, *data, times, unit_ms, py::path_name(subtitle),
+        {{"map", map_file}, {"Source 1", read->source1}, {"the other video", read->other}});
     if (!report) return failed(Error{Msg::PictureMapNotWritten, event.report_file + " could not be written"});
     send(event);
     return finish("picture-map-apply", Status::Ok);

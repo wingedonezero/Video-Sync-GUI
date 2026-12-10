@@ -322,7 +322,17 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
                         py::path_join(run.debug.sliding_verify, audit_name + "_picture_map_report.json");
                     std::ofstream(report, std::ios::binary | std::ios::trunc) << subtitles::picture_map_report(
                         by_map, data, mapped->second, unit_ms, {{"source", *source_key}, {"track", audit_name}});
-                    say("[PictureMap]   report: " + report);
+                    // and the same for a person to read
+                    const std::string readable =
+                        py::path_join(run.debug.sliding_verify, audit_name + "_picture_map.txt");
+                    const auto facts = run.picture_map_found.find(*source_key);
+                    std::ofstream(readable, std::ios::binary | std::ios::trunc) << subtitles::picture_map_report_text(
+                        by_map, data, mapped->second, unit_ms,
+                        std::format("{} / track {} / {}", *source_key, id,
+                                    item.track.lang.empty() ? "und" : item.track.lang),
+                        facts != run.picture_map_found.end() ? facts->second
+                                                             : std::vector<std::pair<std::string, std::string>>{});
+                    say("[PictureMap]   report: " + readable);
                 }
             } else {
                 log_line(
@@ -796,7 +806,9 @@ std::optional<double> Engine::picture_map_source(JobRun &run, const std::string 
     if (!run.debug.sliding_verify.empty()) {
         std::string name = key;
         std::erase(name, ' ');
-        folder = py::path_join(run.debug.sliding_verify, "picture_map_" + name);
+        // (a batch's jobs share the debug folder: Source 1's name keeps each job's map apart)
+        folder =
+            py::path_join(run.debug.sliding_verify, std::format("{}_{}_picture_map", py::path_stem(source1), name));
     }
     EventPictureMap map;
     Error error;
@@ -841,6 +853,29 @@ std::optional<double> Engine::picture_map_source(JobRun &run, const std::string 
             key, audio_delay_ms));
     say(std::format("[PictureMap] ✓ {} → Source 1: text tracks by the map; one move {:+.3f}ms (audio: {:+.3f}ms)", key,
                     delay_ms, audio_delay_ms));
+    {
+        std::vector<std::pair<std::string, std::string>> facts;
+        facts.emplace_back("Source 1", py::path_name(source1));
+        facts.emplace_back("the other video", py::path_name(path));
+        facts.emplace_back("frames", std::format("Source 1 {} stored frames ({} halves as they play), the other {}",
+                                                 map.stored_frames, map.halves, map.other_frames));
+        facts.emplace_back("found", std::format("{} of {} frames with two halves or more", map.frames_with_two_halves,
+                                                map.other_frames));
+        facts.emplace_back("clear changes", std::format("{}, straying {:.2f} halves from their neighbours",
+                                                        map.clear_changes, map.strays_halves));
+        facts.emplace_back("their picture on ours",
+                           std::format("size {:.4f} x {:.4f}, moved {:+.2f} {:+.2f}, brightness x{:.3f} {:+.1f}, by {}",
+                                       map.lay.scale_x, map.lay.scale_y, map.lay.shift_x, map.lay.shift_y, map.lay.gain,
+                                       map.lay.offset, map.lay.whole ? "whole points" : "parts of a point"));
+        for (size_t i = 0; i < map.parts.size(); i++)
+            facts.emplace_back(std::format("part {} of {}", i + 1, map.parts.size()),
+                               std::format("from {:.1f} s of Source 1: move by {:+.0f} ms", map.parts[i].from_s,
+                                           -map.parts[i].distance_s * 1000.0));
+        facts.emplace_back("image tracks",
+                           std::format("moved by {:+.3f} ms{}", delay_ms,
+                                       map.parts.size() == 1 ? "" : " (the audio's delay: the file has parts)"));
+        run.picture_map_found[key] = std::move(facts);
+    }
     run.subtitle_delays_ms[key] = delay_ms;
     run.picture_maps[key] = std::move(times);
     if (!map.map_file.empty()) say("[PictureMap]   written: " + map.map_file);

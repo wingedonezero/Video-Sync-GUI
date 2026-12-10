@@ -76,6 +76,12 @@ PictureMapMove move_by_picture_map(Data &data, const PictureTimes &map, int64_t 
 std::string picture_map_report(const PictureMapMove &moved, const Data &data, const PictureTimes &map, int64_t unit_ms,
                                const std::vector<std::pair<std::string, std::string>> &about);
 
+// The same for a person to read: what was found (`about`, a line each), the counts, the lines to look at, and
+// every line with where its start and its end went.
+std::string picture_map_report_text(const PictureMapMove &moved, const Data &data, const PictureTimes &map,
+                                    int64_t unit_ms, const std::string &title,
+                                    const std::vector<std::pair<std::string, std::string>> &about);
+
 } // namespace vsg::subtitles
 
 #endif
