@@ -23,6 +23,10 @@
 //   vsg-gpu vad-session <request>
 //                                 the same, piece after piece as they are asked for on
 //                                 standard input, the model loaded once
+//   vsg-gpu compare-session <request>
+//                                 two videos' pictures held against each other point by
+//                                 point, piece after piece as asked for on standard
+//                                 input: no model (compare.h)
 //   vsg-gpu htdemucs-forward <request>
 //                                 one pass of the HTDemucs network over a block of
 //                                 audio, with the value after every stage (htdemucs.h):
@@ -48,6 +52,7 @@
 
 #include "base/worker_protocol.h"
 #include "gpu/checkpoint.h"
+#include "gpu/compare.h"
 #include "gpu/correlate.h"
 #include "gpu/describe.h"
 #include "gpu/htdemucs.h"
@@ -241,6 +246,7 @@ int main(int argc, char **argv) {
         if (std::strcmp(argv[1], "separate") == 0 && argc == 3) return vsg::gpu::task_separate(argv[2]);
         if (std::strcmp(argv[1], "describe") == 0 && argc == 3) return vsg::gpu::task_describe(argv[2]);
         if (std::strcmp(argv[1], "describe-session") == 0 && argc == 3) return vsg::gpu::task_describe_session(argv[2]);
+        if (std::strcmp(argv[1], "compare-session") == 0 && argc == 3) return vsg::gpu::task_compare_session(argv[2]);
         if (std::strcmp(argv[1], "ocr") == 0 && argc == 3) return vsg::gpu::task_ocr(argv[2]);
         if (std::strcmp(argv[1], "ocr-session") == 0 && argc == 3) return vsg::gpu::task_ocr_session(argv[2]);
         if (std::strcmp(argv[1], "vad") == 0 && argc == 3) return vsg::gpu::task_vad(argv[2]);
