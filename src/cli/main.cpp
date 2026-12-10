@@ -270,6 +270,19 @@ commands:
   videodiff <file> <other file>
                              the delay of the second file's video against the first's,
                              from the pictures: frames of both matched by fingerprint
+  picture-map <source 1> <other file> [<folder>]
+                             experimental. For an interlaced or telecined Source 1 (a DVD, a
+                             1080i disc): on which half of which stored frame every frame of
+                             the other file's video begins. Both videos are read through
+                             twice and held against each other picture by picture (GPU),
+                             then the other's frames are crossed off in order. With a
+                             folder, the map is written there (picture_map.json)
+  picture-map-apply <map file> <subtitle file> <out file>
+                             experimental. A subtitle file of the other release (.ass, .srt)
+                             put on Source 1 by a map that picture-map wrote: only its lines'
+                             times change, each written inside the half of the frame its
+                             picture begins on. Written as <out file>'s ending says, with a
+                             report of every line beside it (<out file>.report.json)
   sub-info <file>            a subtitle file (.ass, .ssa, .srt, .vtt): the encoding it was read
                              with, its lines, styles and sections, what looks wrong
   sub-convert <file> <out>   read a subtitle file and write it again as <out>'s ending
@@ -1207,6 +1220,53 @@ json to_json(const vsg::EventOcr &e) {
             {"replayed", e.replayed}};
 }
 
+json to_json(const vsg::EventPictureMap &e) {
+    json parts = json::array();
+    for (const vsg::EventPictureMap::Part &part : e.parts)
+        parts.push_back({{"from_s", part.from_s}, {"distance_ms", part.distance_s * 1000.0}});
+    return {{"event", "picture_map"},
+            {"source1", e.source1},
+            {"other", e.other},
+            {"stored_frames", e.stored_frames},
+            {"halves", e.halves},
+            {"other_frames", e.other_frames},
+            {"lay",
+             {{"scale_x", e.lay.scale_x},
+              {"scale_y", e.lay.scale_y},
+              {"shift_x", e.lay.shift_x},
+              {"shift_y", e.lay.shift_y},
+              {"gain", e.lay.gain},
+              {"offset", e.lay.offset},
+              {"whole", e.lay.whole},
+              {"stills", e.lay.stills}}},
+            {"parts", parts},
+            {"distance_ms", e.distance_ms},
+            {"distances_alike", e.distances_alike},
+            {"distance_next_best_more", e.distance_next_best_more},
+            {"held_to_distance", e.held_to_distance},
+            {"strays_halves", e.strays_halves},
+            {"clear_changes", e.clear_changes},
+            {"frames_with_two_halves", e.frames_with_two_halves},
+            {"map_file", e.map_file}};
+}
+
+json to_json(const vsg::EventPictureMapApply &e) {
+    json flagged = json::array();
+    for (const vsg::EventPictureMapApply::Flagged &line : e.flagged)
+        flagged.push_back({{"line", line.line}, {"start_ms", line.start_ms}, {"text", line.text}, {"flags", line.flags}});
+    return {{"event", "picture_map_apply"},
+            {"map_file", e.map_file},
+            {"subtitle", e.subtitle},
+            {"out", e.out},
+            {"report_file", e.report_file},
+            {"lines", e.lines},
+            {"not_placed", e.not_placed},
+            {"read_back_wrong", e.read_back_wrong},
+            {"other_changes", e.other_changes},
+            {"on_second_half", e.on_second_half},
+            {"flagged", flagged}};
+}
+
 json to_json(const vsg::EventVideoDiff &e) {
     const vsg::analysis::VideoDiffResult &r = e.result;
     return {{"event", "videodiff"},
@@ -1848,6 +1908,8 @@ const Command kCommands[] = {
      "audio-finish takes the file, a delay in ms, the FLAC to write and, if wanted, the video's end in ns"},
     {"decode", 1, 2, "decode takes a file and, if wanted, which audio stream (0 is the first)"},
     {"correlate", 2, 2, "correlate takes two files"},
+    {"picture-map-apply", 3, 3, "picture-map-apply takes the map file, the subtitle file and the file to write"},
+    {"picture-map", 2, 3, "picture-map takes Source 1, the other file and, if wanted, the folder to write the map in"},
     {"stepping", 2, 7,
      "stepping takes zones <data file>, cuts <data file> <source file> [<cuts file>], refine <cuts file> <Source 1's "
      "file> <source file> [<cuts file to write>], seams <data file> <Source 1's file> <source file>, place <data file> "
@@ -2326,6 +2388,9 @@ int main(int argc, char **argv) {
         }
     }
     if (command == "videodiff") status = engine.videodiff(args[0], args[1]);
+    if (command == "picture-map-apply") status = engine.picture_map_apply(args[0], args[1], args[2]);
+    if (command == "picture-map")
+        status = engine.picture_map(args[0], args[1], args.size() > 2 ? args[2] : std::string());
     if (command == "sub-info") status = engine.subtitles(args[0], "", "");
     if (command == "sub-convert") {
         if (subtitle_work.frames_of.empty() != subtitle_work.index_folder.empty())

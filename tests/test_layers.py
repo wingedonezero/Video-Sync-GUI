@@ -54,7 +54,8 @@ LIBRARIES = {
     "expat": (re.compile(r"^expat\.h$"), {"base"}),
     "enchant": (re.compile(r"^enchant(\+\+)?\.h$"), {"ocr"}),
     "PCRE2": (re.compile(r"^pcre2\.h$"), {"ocr"}),
-    "OpenCV": (re.compile(r"^opencv2/"), {"ocr"}),
+    # the OCR debug pictures; how one release's picture lies on another's (analysis/picture_lay)
+    "OpenCV": (re.compile(r"^opencv2/"), {"ocr", "analysis"}),
     "zlib": (re.compile(r"^zlib\.h$"), {"ocr", "base"}),
     # downloads; OpenSSL is under libcurl and is named by no source of ours
     "libcurl": (re.compile(r"^curl/"), {"net"}),

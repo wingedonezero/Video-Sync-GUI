@@ -362,6 +362,15 @@ class Engine {
     // the pictures themselves (VideoDiff): every frame of both reduced to a
     // fingerprint, the frames matched, the delay most matches agree on.
     Status videodiff(const std::string &ref_path, const std::string &tgt_path);
+    // The picture map of another release's video onto an interlaced or telecined Source 1 (analysis/picture_map.h):
+    // both videos read through as pictures, held against each other by the GPU worker, and the other video's
+    // frames crossed off in order against Source 1's halves. out_folder: where the map is written
+    // (picture_map.json); empty: nowhere. Experimental: nothing in a job uses it yet.
+    Status picture_map(const std::string &source1, const std::string &other, const std::string &out_folder);
+    // A subtitle file of the other release put on Source 1 by a picture map that picture_map wrote: only its
+    // lines' times change (subtitles/picture_map_move.h). Written as out's ending says, with a report of every
+    // line beside it (<out>.report.json). No video is read.
+    Status picture_map_apply(const std::string &map_file, const std::string &subtitle, const std::string &out);
     // Reads a subtitle file (.ass, .ssa, .srt, .vtt) and reports what it
     // holds. With out, also writes it again as that name's ending says
     // (.ass, .ssa, .srt), its times rounded as rounding says ("floor",
@@ -612,6 +621,8 @@ class Engine {
         bool merging = false;
     };
     Status correlate_pair(const PairWork &work, std::optional<EventCorrelation> &out, Error &error);
+    Status picture_map_pair(const std::string &source1, const std::string &other, const std::string &out_folder,
+                            EventPictureMap &out, Error &error);
     Status videodiff_pair(const std::string &ref_path, const std::string &tgt_path, std::optional<EventVideoDiff> &out,
                           Error &error);
 

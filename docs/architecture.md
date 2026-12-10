@@ -78,7 +78,9 @@ src/media/   probing, the tool runner (text, and output streamed in pieces),
              on a picture (libass called directly, with fonts of a folder
              and single font files handed over from memory; which frame a
              time means): the only module that includes FFmpeg, ffms2, zimg and
-             libass
+             libass;
+             a whole video read through as brightness pictures of one size by
+             the ffmpeg program (gray_pipe: for the picture map)
 src/analysis/  the audio decode and the filters before correlation, which
              audio track is correlated, container delays, the correlation
              run over a file (windows, silence, results, summary), groups
@@ -87,7 +89,13 @@ src/analysis/  the audio decode and the filters before correlation, which
              VideoDiff (the delay from the pictures), source separation
              (finding the model, the windows a track is done in), the frame
              matcher of video-verified sync (all but decoding frames and
-             describing them: those come in as functions)
+             describing them: those come in as functions); the picture
+             map, experimental (picture_map: on which half of which stored
+             frame of an interlaced or telecined Source 1 every frame of
+             another release begins; the rough distance by parts, the
+             crossing off, one distance for the file; picture_lay: how the
+             other picture lies on Source 1's, the one file here that
+             includes OpenCV; picture_map_file: the map as a file)
 src/stepping/  stepping correction (a source whose delay against Source 1
              changes at a few places): the analysis kept for it as a file
              (the Python app's, byte for byte) and read back, the stretches
@@ -132,7 +140,10 @@ src/subtitles/  subtitle data (everything an ASS, SRT or WebVTT file holds),
              the frame audit (would rounding move a line to another frame),
              the style operations (rescale to another picture, style
              patches, fonts, sizes, the style filter), image subtitle
-             tracks read into pictures and times (VobSub, PGS) and moved
+             tracks read into pictures and times (VobSub, PGS) and moved,
+             a text track's times moved by the picture map
+             (picture_map_move: times only, each inside the half of the
+             frame its picture begins on)
              by a delay without touching a picture, font files (a font's
              widths and names, the file of a font by its name; its version,
              date and glyph count), the fonts folder kept as a library
@@ -207,7 +218,9 @@ src/gpu/     vsg-gpu: the only sources that include torch (the correlation
              source separation with it, the descriptors of pictures for
              the frame matcher: pHash and SSCD mixup, the OCR model:
              PaddleOCR-VL from its safetensors and tokenizer files, the
-             Silero speech model, on the CPU)
+             Silero speech model, on the CPU; two videos' pictures held
+             against each other point by point, for the picture map: no
+             model)
 src/base/    log (the app log apart from a job's log files), the folders
              the app keeps things in, errors, message numbers, settings,
              exact types, processes, the value a two-decimal number box

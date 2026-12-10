@@ -21,6 +21,24 @@ Last gone through: 2026-12-06.
 
 Each was set aside by the maintainer; none is needed for his usual jobs.
 
+- **The picture map in a job** (experimental; subtitles of another release
+  onto an interlaced or telecined Source 1, where video-verified sync keeps
+  the audio delay today). Built as two commands, `vsg picture-map` (the map)
+  and `vsg picture-map-apply` (a text subtitle's times moved by it); the
+  research version it is held to is in
+  `~/Desktop/Makemkv/Tests/Intelaced/picture_map_v1`. Not built: the setting
+  (off by default) and the job's two tie-ins in `src/engine/subtitle_step.cpp`
+  (the map found where MPEG-2 and interlaced sources are passed over; a text
+  track moved by it in place of the one delay); VobSub and PGS, which are to
+  take the one shift value for now (a file with parts: the audio delay);
+  its own check before it writes; the check on the pictures and the flags
+  for near-ties (on an encode about 1 frame in 100 tips on a thousandth of a
+  point of the laying); keeping a line's length (start and end are placed
+  apart: on Samurai's fansub 62 of 352 lines change length by a frame or
+  more); the pulldown check; a progressive Source 1 with an interlaced other
+  source (never run); PAL. Run so far on Samurai, Yumeria, Princess; Rosario
+  (1080i) only in the research version.
+
 - **Drift correction** (PAL and linear). Found and reported, not corrected.
   Disconnected in the Python app as well. Our FFmpeg already has Rubberband
   for it.
