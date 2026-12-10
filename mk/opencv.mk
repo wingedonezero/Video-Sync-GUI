@@ -30,7 +30,11 @@ $(call args_stamp,$(BUILD)/opencv/args,$(OPENCV_ARGS))
 
 # Configured and built when the arguments change (the sources are a release:
 # they do not change under us; after editing them, remove build/<mode>/opencv).
+# From an empty folder each time: CMake keeps what it was told before, and a
+# module switched on in the arguments stayed off in a folder that had been
+# configured without it (the video module, 2026-12-10).
 $(BUILD)/opencv/.installed: $(BUILD)/opencv/args $(ZLIB_LIB)
+	@rm -rf $(BUILD)/opencv/build $(BUILD)/opencv/install
 	@mkdir -p $(BUILD)/opencv/build
 	cd $(BUILD)/opencv/build && cmake -S $(OPENCV_SRC) -B . -G "Unix Makefiles" $(OPENCV_ARGS) > $(BUILD)/opencv/configure.log 2>&1 \
 	    || { tail -30 $(BUILD)/opencv/configure.log; exit 1; }

@@ -1,8 +1,10 @@
 #include "subtitles/picture_map_move.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
+#include <map>
 
 #include <json.hpp>
 
@@ -145,6 +147,86 @@ std::string picture_map_report(const PictureMapMove &moved, const Data &data, co
     out["not_placed"] = moved.not_placed;
     out["lines"] = rows;
     return out.dump(1);
+}
+
+std::string picture_map_report_text(const PictureMapMove &moved, const Data &data, const PictureTimes &map,
+                                    int64_t unit_ms, const std::string &title,
+                                    const std::vector<std::pair<std::string, std::string>> &about) {
+    const auto clock = [](double ms) {
+        const auto whole = static_cast<int64_t>(std::llround(std::max(ms, 0.0)));
+        return std::format("{}:{:02d}:{:02d}.{:03d}", whole / 3600000, whole / 60000 % 60, whole / 1000 % 60,
+                           whole % 1000);
+    };
+    const auto one_line = [](std::string text) {
+        for (char &c : text)
+            if (c == '\n' || c == '\r') c = ' ';
+        return text.size() > 70 ? text.substr(0, 70) + "..." : text;
+    };
+    // a count of every value, as "-1: 12, 0: 300, +1: 40"
+    const auto counted = [](const std::map<int64_t, int64_t> &values) {
+        std::string out;
+        for (const auto &[value, count] : values)
+            out += std::format("{}{:+d}: {}", out.empty() ? "" : ", ", value, count);
+        return out.empty() ? std::string("none") : out;
+    };
+    std::map<int64_t, int64_t> starts, ends, lengths;
+    std::array<int64_t, 3> on_half{};
+    int64_t flagged = 0;
+    for (const MovedLine &line : moved.lines) {
+        if (line.start.placed) {
+            starts[line.start.from_distance_halves]++;
+            on_half[static_cast<size_t>(std::clamp<int64_t>(line.start.half_of_frame, 0, 2))]++;
+        }
+        if (line.end.placed) ends[line.end.from_distance_halves]++;
+        if (line.start.placed && line.end.placed) lengths[line.longer_by_halves]++;
+        flagged += !line.flags.empty();
+    }
+    std::string out = "# Picture map, the move of a track — " + title + "\n";
+    for (const auto &[name, value] : about) out += std::format("# {:<22}: {}\n", name, value);
+    out += std::format("# {:<22}: {} ms (a time is written as a whole number of these, inside its half)\n", "unit",
+                       unit_ms);
+    out +=
+        std::format("# {:<22}: {:+.2f} ms (the other video's time less Source 1's)\n", "one distance", map.distance_ms);
+    out += "#\n# What was done (only times change; comments are not moved):\n";
+    out += std::format("#   {:<34}: {}\n", "lines moved", moved.moved);
+    out += std::format("#   {:<34}: {}\n", "times the map does not cover", moved.not_placed);
+    out += std::format("#   {:<34}: {}\n", "times not on the half given", moved.read_back_wrong);
+    out += std::format("#   {:<34}: {}\n", "changes that are no time", moved.other_changes);
+    out += std::format("#   {:<34}: {}\n", "lines to look at", flagged);
+    out += "#\n# Where the starts are (the half of a stored frame of Source 1 the line's picture begins on):\n";
+    out += std::format("#   {:<34}: {}\n", "a frame's first half", on_half[0]);
+    out += std::format("#   {:<34}: {}\n", "a frame's second half (mixed frame)", on_half[1]);
+    out += std::format("#   {:<34}: {}\n", "a repeated half", on_half[2]);
+    out += "#\n# Against the one distance alone, in halves (0: where the plain shift puts it; +: later):\n";
+    out += std::format("#   {:<34}: {}\n", "starts", counted(starts));
+    out += std::format("#   {:<34}: {}\n", "ends", counted(ends));
+    out += "#\n# A line's length on Source 1 against its own length, in halves:\n";
+    out += std::format("#   {}\n", counted(lengths));
+
+    const auto row = [&](const MovedLine &line) {
+        const Event &of = data.events[static_cast<size_t>(line.line)];
+        const auto place = [](const MovedTime &t) {
+            return t.placed ? std::format("f{:<6} h{} {:+d}", t.frame, t.half_of_frame + 1, t.from_distance_halves)
+                            : std::string("not covered  ");
+        };
+        return std::format("{:>5}  {} -> {}  {:<14}  {} -> {}  {:<14}  {:>+3}  {}", line.line,
+                           clock(line.start.from_ms), clock(line.start.to_ms), place(line.start),
+                           clock(line.end.from_ms), clock(line.end.to_ms), place(line.end), line.longer_by_halves,
+                           one_line(of.text));
+    };
+    const std::string head = " line  start: own      -> on Source 1   frame   half  vs shift  end: own        -> on "
+                             "Source 1   frame   half  vs "
+                             "shift  length  text\n";
+    out += std::format("\n== LINES TO LOOK AT ({}) ==\n", flagged);
+    if (flagged) out += head;
+    for (const MovedLine &line : moved.lines) {
+        if (line.flags.empty()) continue;
+        out += row(line) + "\n";
+        for (const std::string &flag : line.flags) out += "         ^ " + flag + "\n";
+    }
+    out += std::format("\n== EVERY LINE ({}) ==\n", moved.lines.size()) + head;
+    for (const MovedLine &line : moved.lines) out += row(line) + "\n";
+    return out;
 }
 
 } // namespace vsg::subtitles

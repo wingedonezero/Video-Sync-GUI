@@ -148,6 +148,8 @@ struct Engine::JobRun {
     // a source whose pictures were mapped onto an interlaced or telecined Source 1 (video_verified.picture_map):
     // its text tracks' times are looked up in the map, one by one
     std::map<std::string, subtitles::PictureTimes> picture_maps;
+    // what each such map found, a line each, for the report of a track moved by it
+    std::map<std::string, std::vector<std::pair<std::string, std::string>>> picture_map_found;
     // every other source's video as it was looked at
     std::map<std::string, media::VideoProperties> video_properties;
     // every moved track's frame audit, by "<Source 1's name>_<source>_t<id>" (for the final audit)

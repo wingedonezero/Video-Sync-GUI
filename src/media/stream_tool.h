@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "base/error.h"
+#include "base/log.h"
 #include "media/run_tool.h"
 
 namespace vsg::media {
@@ -31,9 +32,12 @@ namespace vsg::media {
 // error ("ffmpeg").
 // folder: where the tool is run (empty: where the app runs), for a tool that
 // is given file names without their folder.
+// said: the level the "$ command" line is logged at. One of hundreds of runs alike (a still picture fetched) is a
+// detail line, so that a job's log is not filled with them; a failure is an error line whatever this is.
 Result<void> stream_tool(const std::vector<std::string> &argv, std::string_view name,
                          const std::function<void(std::span<const uint8_t>)> &on_bytes,
-                         const std::atomic<bool> *cancel = nullptr, const std::string &folder = {});
+                         const std::atomic<bool> *cancel = nullptr, const std::string &folder = {},
+                         LogLevel said = LogLevel::Info);
 
 // The pure part, for a tool that failed: the log lines and the error's text,
 // from everything it wrote to its error output and how it ended (a negative

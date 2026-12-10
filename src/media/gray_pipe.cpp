@@ -163,7 +163,7 @@ void GrayPipe::run(std::vector<std::string> command) {
             held_.insert(held_.end(), bytes.begin(), bytes.end());
             changed_.notify_all();
         },
-        &stop_);
+        &stop_, {}, LogLevel::Detail);
     const std::lock_guard lock(mutex_);
     ended_ = true;
     // (a pipe stopped by its reader, who had enough, did not fail)
