@@ -4,6 +4,8 @@
 #include <cmath>
 #include <format>
 
+#include <json.hpp>
+
 namespace vsg::subtitles {
 
 namespace {
@@ -110,6 +112,39 @@ PictureMapMove move_by_picture_map(Data &data, const PictureTimes &map, int64_t 
         if (a.is_comment && (a.start_ms != b.start_ms || a.end_ms != b.end_ms)) out.other_changes++;
     }
     return out;
+}
+
+std::string picture_map_report(const PictureMapMove &moved, const Data &data, const PictureTimes &map, int64_t unit_ms,
+                               const std::vector<std::pair<std::string, std::string>> &about) {
+    const auto time = [](const MovedTime &t) {
+        return nlohmann::json{{"from_ms", t.from_ms},
+                              {"to_ms", t.to_ms},
+                              {"placed", t.placed},
+                              {"other_frame", t.other_frame},
+                              {"half", t.half},
+                              {"frame", t.frame},
+                              {"half_of_frame", t.half_of_frame},
+                              {"from_distance_halves", t.from_distance_halves}};
+    };
+    nlohmann::json rows = nlohmann::json::array();
+    for (const MovedLine &line : moved.lines) {
+        const Event &of = data.events[static_cast<size_t>(line.line)];
+        rows.push_back({{"line", line.line},
+                        {"style", of.style},
+                        {"text", of.text},
+                        {"start", time(line.start)},
+                        {"end", time(line.end)},
+                        {"longer_by_halves", line.longer_by_halves},
+                        {"flags", line.flags}});
+    }
+    nlohmann::json out;
+    for (const auto &[name, value] : about) out[name] = value;
+    out["unit_ms"] = unit_ms;
+    out["distance_ms"] = map.distance_ms;
+    out["moved"] = moved.moved;
+    out["not_placed"] = moved.not_placed;
+    out["lines"] = rows;
+    return out.dump(1);
 }
 
 } // namespace vsg::subtitles

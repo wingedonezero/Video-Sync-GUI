@@ -67,7 +67,7 @@ Status Engine::picture_map(const std::string &source1, const std::string &other,
 }
 
 Status Engine::picture_map_pair(const std::string &source1, const std::string &other, const std::string &out_folder,
-                                EventPictureMap &out, Error &error) {
+                                EventPictureMap &out, Error &error, subtitles::PictureTimes *times_out) {
     const std::string ffmpeg = tool_path("ffmpeg", true), ffprobe = tool_path("ffprobe", true);
     const auto failed = [&](Error why) {
         error = std::move(why);
@@ -324,6 +324,13 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
         close_part(d.size());
     }
 
+    if (times_out) {
+        times_out->half_time_s = map.halves.time;
+        times_out->half_frame = map.halves.frame;
+        times_out->other_time_s = times[1];
+        times_out->first_half = map.first_half;
+        times_out->distance_ms = map.distance.seconds * 1000.0;
+    }
     if (!out_folder.empty()) {
         std::error_code made;
         std::filesystem::create_directories(out_folder, made);
@@ -384,42 +391,18 @@ Status Engine::picture_map_apply(const std::string &map_file, const std::string 
     event.not_placed = moved.not_placed;
     event.read_back_wrong = moved.read_back_wrong;
     event.other_changes = moved.other_changes;
-    nlohmann::json rows = nlohmann::json::array();
-    const auto time_json = [](const subtitles::MovedTime &t) {
-        return nlohmann::json{{"from_ms", t.from_ms},
-                              {"to_ms", t.to_ms},
-                              {"placed", t.placed},
-                              {"other_frame", t.other_frame},
-                              {"half", t.half},
-                              {"frame", t.frame},
-                              {"half_of_frame", t.half_of_frame},
-                              {"from_distance_halves", t.from_distance_halves}};
-    };
     for (const subtitles::MovedLine &line : moved.lines) {
         const subtitles::Event &of = data->events[static_cast<size_t>(line.line)];
         if (line.start.placed && line.start.half_of_frame == 1) event.on_second_half++;
-        rows.push_back({{"line", line.line},
-                        {"style", of.style},
-                        {"text", of.text},
-                        {"start", time_json(line.start)},
-                        {"end", time_json(line.end)},
-                        {"longer_by_halves", line.longer_by_halves},
-                        {"flags", line.flags}});
-        if (!line.flags.empty()) {
-            std::string flags;
-            for (const std::string &flag : line.flags) flags += (flags.empty() ? "" : "; ") + flag;
-            event.flagged.push_back({line.line, line.start.from_ms, of.text.substr(0, 60), flags});
-        }
+        if (line.flags.empty()) continue;
+        std::string flags;
+        for (const std::string &flag : line.flags) flags += (flags.empty() ? "" : "; ") + flag;
+        event.flagged.push_back({line.line, line.start.from_ms, of.text.substr(0, 60), flags});
     }
     event.report_file = out_path + ".report.json";
     std::ofstream report(event.report_file, std::ios::binary | std::ios::trunc);
-    report << nlohmann::json{{"map", map_file},
-                             {"subtitle", subtitle},
-                             {"out", out_path},
-                             {"unit_ms", unit_ms},
-                             {"distance_ms", read->distance_ms},
-                             {"lines", rows}}
-                  .dump(1);
+    report << subtitles::picture_map_report(moved, *data, times, unit_ms,
+                                            {{"map", map_file}, {"subtitle", subtitle}, {"out", out_path}});
     report.close();
     if (!report) return failed(Error{Msg::PictureMapNotWritten, event.report_file + " could not be written"});
     send(event);

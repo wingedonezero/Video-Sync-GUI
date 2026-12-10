@@ -298,7 +298,45 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
 
         const auto known =
             mode == "video-verified" && source_key ? run.video_verified.find(*source_key) : run.video_verified.end();
-        if (known != run.video_verified.end()) {
+        const auto mapped =
+            mode == "video-verified" && source_key ? run.picture_maps.find(*source_key) : run.picture_maps.end();
+        if (known != run.video_verified.end() && mapped != run.picture_maps.end()) {
+            // ---- the picture map (experimental): every start and end looked up by itself; only times change, and
+            // they are final (no frame grid is handed to the writer, so nothing is rounded after) ----
+            const int64_t unit_ms = kind == ".srt" && !item.convert_to_ass ? 1 : 10;
+            subtitles::Data trial = data;
+            const subtitles::PictureMapMove by_map = subtitles::move_by_picture_map(trial, mapped->second, unit_ms);
+            if (by_map.other_changes == 0 && by_map.read_back_wrong == 0) {
+                data = std::move(trial);
+                moved = by_map.moved;
+                int64_t flagged = 0;
+                for (const subtitles::MovedLine &line : by_map.lines) flagged += !line.flags.empty();
+                say(std::format(
+                    "[PictureMap] {} lines moved by {}'s picture map (times only); {} time(s) not covered by "
+                    "the map; {} line(s) to look at",
+                    moved, *source_key, by_map.not_placed, flagged));
+                if (!run.debug.sliding_verify.empty()) {
+                    std::error_code made;
+                    fs::create_directories(run.debug.sliding_verify, made);
+                    const std::string report =
+                        py::path_join(run.debug.sliding_verify, audit_name + "_picture_map_report.json");
+                    std::ofstream(report, std::ios::binary | std::ios::trunc) << subtitles::picture_map_report(
+                        by_map, data, mapped->second, unit_ms, {{"source", *source_key}, {"track", audit_name}});
+                    say("[PictureMap]   report: " + report);
+                }
+            } else {
+                log_line(
+                    {LogLevel::Warning,
+                     Msg::PictureMapFailed,
+                     {},
+                     std::format("[PictureMap] the move by the map is not clean ({} times not on their half, {} other "
+                                 "changes): the one delay is used for this track",
+                                 by_map.read_back_wrong, by_map.other_changes),
+                     false});
+                moved = subtitles::apply_delay_to_events(data, known->second.corrected_delay_ms);
+            }
+            item.sync_recorded = true;
+        } else if (known != run.video_verified.end()) {
             // ---- video-verified: the source's delay was measured on its pictures once, for all its tracks ----
             const JobRun::VideoVerified &found = known->second;
             say(found.fallback
@@ -684,10 +722,22 @@ void Engine::video_verified_pass(JobRun &run) {
 
         JobRun::VideoVerified found;
         found.original_delay_ms = found.corrected_delay_ms = total_delay_ms;
-        // the gate: MPEG-2 (a DVD: what it says of itself does not tell soft telecine, hard telecine and real
-        // interlacing apart) and interlaced video are not matched; the audio's delay stands
         const std::string codec = props.codec_name.value_or("");
         const bool mpeg2 = codec == "mpeg2video" || codec == "mpeg1video";
+        // (video_verified.picture_map, experimental, off by default) An interlaced or telecined Source 1: the
+        // other source's frames are mapped onto its halves, and its text tracks are moved by that map. Anything
+        // that keeps the map from being trusted leaves this source to what follows, as if the setting were off.
+        if (settings_.get_bool("video_verified.picture_map")) {
+            if (const auto by_map = picture_map_source(run, key, source->path, total_delay_ms)) {
+                found.corrected_delay_ms = *by_map;
+                found.details.reason = "picture-map";
+                run.video_verified[key] = std::move(found);
+                continue;
+            }
+        }
+        if (cancel_.load()) return;
+        // the gate: MPEG-2 (a DVD: what it says of itself does not tell soft telecine, hard telecine and real
+        // interlacing apart) and interlaced video are not matched; the audio's delay stands
         if (mpeg2 || props.content_type == "interlaced") {
             const std::string why = mpeg2 ? "MPEG-2" : "interlaced";
             say(std::format("[VideoVerified] {}: {} content detected (type={}, codec={})", key, why, props.content_type,
@@ -723,6 +773,78 @@ void Engine::video_verified_pass(JobRun &run) {
     say("\n" + rule);
     say("[VideoVerified] Frame alignment complete");
     say(rule + "\n");
+}
+
+std::optional<double> Engine::picture_map_source(JobRun &run, const std::string &key, const std::string &path,
+                                                 double audio_delay_ms) {
+    const auto say = [](std::string text) { log_line({LogLevel::Info, Msg::None, {}, std::move(text), false}); };
+    // only for a Source 1 stored as fields: a DVD (MPEG-2), an interlaced or a soft-telecined video
+    const std::string &source1 = run.job->sources.front().path;
+    const media::VideoProperties *one = run.source1_properties ? &*run.source1_properties : nullptr;
+    const std::string codec = one ? one->codec_name.value_or("") : "";
+    const bool fields = one && (codec == "mpeg2video" || codec == "mpeg1video" || one->content_type == "interlaced" ||
+                                one->content_type == "soft_telecine");
+    if (!fields) return std::nullopt;
+    if (run.analysis.raw_global_shift_ms != 0.0) {
+        say(std::format("[PictureMap] {}: a global shift is in use ({:+.1f}ms): the picture map is not made", key,
+                        run.analysis.raw_global_shift_ms));
+        return std::nullopt;
+    }
+    say(std::format(
+        "[PictureMap] {}: Source 1 is stored as fields: mapping this source's frames onto it (experimental)", key));
+    std::string folder;
+    if (!run.debug.sliding_verify.empty()) {
+        std::string name = key;
+        std::erase(name, ' ');
+        folder = py::path_join(run.debug.sliding_verify, "picture_map_" + name);
+    }
+    EventPictureMap map;
+    Error error;
+    subtitles::PictureTimes times;
+    const Status status = picture_map_pair(source1, path, folder, map, error, &times);
+    if (status != Status::Ok) {
+        if (status == Status::Failed)
+            log_line({LogLevel::Warning,
+                      error.code,
+                      {},
+                      std::format("[PictureMap] {}: no map ({}): the audio's delay is used", key, error.text),
+                      false});
+        return std::nullopt;
+    }
+    say(std::format(
+        "[PictureMap] {}: {} of {} frames found with two halves or more; {} clear changes, straying {:.2f} halves; "
+        "parts: {}",
+        key, map.frames_with_two_halves, map.other_frames, map.clear_changes, map.strays_halves, map.parts.size()));
+    for (const EventPictureMap::Part &part : map.parts)
+        say(std::format("[PictureMap]   from {:.1f}s of Source 1: move by {:+.0f}ms", part.from_s,
+                        -part.distance_s * 1000.0));
+    // its own check (a first, loose one): most of the other video's frames must be there, and enough clear
+    // changes to have steadied the crossing off
+    const bool enough = map.other_frames > 0 && map.frames_with_two_halves * 10 >= map.other_frames * 8;
+    if (!enough || map.clear_changes < 20 || std::isnan(map.strays_halves) || map.parts.empty()) {
+        log_line({LogLevel::Warning,
+                  Msg::PictureMapFailed,
+                  {},
+                  std::format("[PictureMap] {}: the map is not trusted ({}): the audio's delay is used", key,
+                              !enough ? "too few of the other video's frames were found" : "too few clear changes"),
+                  false});
+        return std::nullopt;
+    }
+    // what image tracks are moved by (and what mkvmerge is told): the one move, where the file has one part
+    double delay_ms = audio_delay_ms;
+    if (map.parts.size() == 1 && !std::isnan(map.parts[0].distance_s))
+        delay_ms = -map.parts[0].distance_s * 1000.0;
+    else
+        say(std::format(
+            "[PictureMap] {}: the file has parts: image tracks keep the audio's delay ({:+.1f}ms); text tracks "
+            "follow the map",
+            key, audio_delay_ms));
+    say(std::format("[PictureMap] ✓ {} → Source 1: text tracks by the map; one move {:+.3f}ms (audio: {:+.3f}ms)", key,
+                    delay_ms, audio_delay_ms));
+    run.subtitle_delays_ms[key] = delay_ms;
+    run.picture_maps[key] = std::move(times);
+    if (!map.map_file.empty()) say("[PictureMap]   written: " + map.map_file);
+    return delay_ms;
 }
 
 std::optional<subtitles::Data> Engine::ocr_row(JobRun &run, mux::PlanItem &item, std::vector<mux::PlanItem> &kept) {

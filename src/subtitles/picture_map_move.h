@@ -26,6 +26,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "subtitles/data.h"
@@ -69,6 +70,11 @@ struct PictureMapMove {
 
 // unit_ms: what the file the track is written to can hold (10 for ASS, 1 for SRT).
 PictureMapMove move_by_picture_map(Data &data, const PictureTimes &map, int64_t unit_ms);
+
+// The move as a report (JSON): every line that was moved, with where its start and its end went. `data` is the
+// track after the move; `about` goes in as it is (which map, which file).
+std::string picture_map_report(const PictureMapMove &moved, const Data &data, const PictureTimes &map, int64_t unit_ms,
+                               const std::vector<std::pair<std::string, std::string>> &about);
 
 } // namespace vsg::subtitles
 
