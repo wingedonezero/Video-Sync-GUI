@@ -166,7 +166,6 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
             const EventJobFinished done =
                 run_job(queue[e], static_cast<int64_t>(e), static_cast<int64_t>(j), number, total, merge);
             send(done);
-            say(std::format("--- Job Summary for {}: {} ---", done.name, py::upper_ascii(done.status)));
             if (++ran_of_batch == 1 && !done.output.empty()) batch_folder = done.folder;
             if (done.status == "Analyzed" || done.status == "Partial" || done.status == "Merged") ++analyzed;
             if (!done.notes.empty()) ++noted;
@@ -280,6 +279,11 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
         log_line({LogLevel::Error, code, {}, text, false});
         done.error = std::move(text);
     };
+    // how the job ended, said by the job itself: inside its own log file when it has one (the queue said it after
+    // the file was closed, so the file never held it)
+    const auto summary = [&] {
+        say(std::format("--- Job Summary for {}: {} ---", done.name, py::upper_ascii(done.status)));
+    };
 
     // ---- the job's folder and its own log ----
     const Folders folders = where();
@@ -289,6 +293,7 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     if (ec) {
         fail(Msg::JobFolderFailed,
              std::format("The job's folder could not be made: {}: {}", done.folder, ec.message()));
+        summary();
         return done;
     }
     done.log_file = done.folder + "/" + py::path_stem(source1) + ".log";
@@ -297,6 +302,7 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     if (own_log) {
         if (auto opened = log_open_job_files(done.log_file, "", true); !opened) {
             fail(Msg::JobFolderFailed, opened.error().text);
+            summary();
             return done;
         }
     }
@@ -310,6 +316,7 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
         if (!done.debug_folder.empty() && !std::filesystem::is_directory(done.debug_folder, ec))
             done.debug_folder.clear();
         say("=== Job Finished ===");
+        summary();
         if (own_log) log_close_job_files();
     };
 
