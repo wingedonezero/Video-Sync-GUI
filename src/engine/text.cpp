@@ -883,27 +883,9 @@ std::string text_of(const EventVideoDiff &e) {
 }
 
 std::string text_of(const EventPictureMap &e) {
-    std::string out =
-        std::format("{} onto {}\n  Source 1: {} stored frames, {} halves as they play; the other video: {} frames",
-                    e.other, e.source1, e.stored_frames, e.halves, e.other_frames);
-    out += std::format(
-        "\n  their picture on ours: size {:.4f} x {:.4f}, moved {:+.2f} {:+.2f}; brightness x{:.3f} {:+.1f}; "
-        "from {} stills; laid by {}",
-        e.lay.scale_x, e.lay.scale_y, e.lay.shift_x, e.lay.shift_y, e.lay.gain, e.lay.offset, e.lay.stills,
-        e.lay.whole ? "whole points" : "parts of a point");
-    out += std::format("\n  parts: {}", e.parts.size());
-    for (const EventPictureMap::Part &part : e.parts)
-        out += std::format("\n    from {:.1f} s: the other video's time less Source 1's {:+.0f} ms", part.from_s,
-                           part.distance_s * 1000.0);
-    out += std::format(
-        "\n  one distance for the file: {:+.2f} ms ({} distances fit exactly alike; the next costs {:.1f} more){}",
-        e.distance_ms, e.distances_alike, e.distance_next_best_more,
-        e.held_to_distance ? "; every frame held within one stored frame of it"
-                           : "; not held to it (the file has parts)");
-    out += std::format("\n  clear changes: {}, straying {:.2f} halves from their neighbours", e.clear_changes,
-                       e.strays_halves);
-    out += std::format("\n  frames of the other video with two halves or more of Source 1: {} of {}",
-                       e.frames_with_two_halves, e.other_frames);
+    // (every fact of the map stands in its section of the log, written as it went: this is its result alone)
+    std::string out = std::format("{} onto {}: {} of {} frames found; {} part(s); one distance {:+.2f} ms", e.other,
+                                  e.source1, e.frames_with_two_halves, e.other_frames, e.parts.size(), e.distance_ms);
     if (!e.map_file.empty()) out += "\n  written: " + e.map_file;
     return out;
 }

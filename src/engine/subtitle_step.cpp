@@ -282,8 +282,6 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
                 total_delay_ms = raw->second;
         }
         const double global_shift_ms = run.analysis.raw_global_shift_ms;
-        media::detect_video_fps(source1, tool_path("ffprobe", true), tool_log_options(), &cancel_);
-        if (cancel_.load()) return fail(Msg::JobStopped, {});
         // Source 1's constant-rate formula (none for MPEG-2, interlaced, a variable rate) and its frame grid: its
         // real frame times, or the formula where they cannot be read
         run.source1_clock.reset();
@@ -801,8 +799,7 @@ std::optional<double> Engine::picture_map_source(JobRun &run, const std::string 
                         run.analysis.raw_global_shift_ms));
         return std::nullopt;
     }
-    say(std::format(
-        "[PictureMap] {}: Source 1 is stored as fields: mapping this source's frames onto it (experimental)", key));
+    picture_map_open(std::format("{} onto Source 1 (experimental: Source 1 is stored as fields)", key));
     std::string folder;
     if (!run.debug.sliding_verify.empty()) {
         std::string name = key;
@@ -814,7 +811,7 @@ std::optional<double> Engine::picture_map_source(JobRun &run, const std::string 
     EventPictureMap map;
     Error error;
     subtitles::PictureTimes times;
-    const Status status = picture_map_pair(source1, path, folder, map, error, &times);
+    const Status status = picture_map_pair(source1, path, key, folder, map, error, &times);
     if (status != Status::Ok) {
         if (status == Status::Failed)
             log_line({LogLevel::Warning,
@@ -822,15 +819,9 @@ std::optional<double> Engine::picture_map_source(JobRun &run, const std::string 
                       {},
                       std::format("[PictureMap] {}: no map ({}): the audio's delay is used", key, error.text),
                       false});
+        picture_map_close();
         return std::nullopt;
     }
-    say(std::format(
-        "[PictureMap] {}: {} of {} frames found with two halves or more; {} clear changes, straying {:.2f} halves; "
-        "parts: {}",
-        key, map.frames_with_two_halves, map.other_frames, map.clear_changes, map.strays_halves, map.parts.size()));
-    for (const EventPictureMap::Part &part : map.parts)
-        say(std::format("[PictureMap]   from {:.1f}s of Source 1: move by {:+.0f}ms", part.from_s,
-                        -part.distance_s * 1000.0));
     // its own check (a first, loose one): most of the other video's frames must be there, and enough clear
     // changes to have steadied the crossing off
     const bool enough = map.other_frames > 0 && map.frames_with_two_halves * 10 >= map.other_frames * 8;
@@ -841,19 +832,20 @@ std::optional<double> Engine::picture_map_source(JobRun &run, const std::string 
                   std::format("[PictureMap] {}: the map is not trusted ({}): the audio's delay is used", key,
                               !enough ? "too few of the other video's frames were found" : "too few clear changes"),
                   false});
+        picture_map_close();
         return std::nullopt;
     }
     // what image tracks are moved by (and what mkvmerge is told): the one move, where the file has one part
     double delay_ms = audio_delay_ms;
-    if (map.parts.size() == 1 && !std::isnan(map.parts[0].distance_s))
-        delay_ms = -map.parts[0].distance_s * 1000.0;
-    else
-        say(std::format(
-            "[PictureMap] {}: the file has parts: image tracks keep the audio's delay ({:+.1f}ms); text tracks "
-            "follow the map",
-            key, audio_delay_ms));
-    say(std::format("[PictureMap] ✓ {} → Source 1: text tracks by the map; one move {:+.3f}ms (audio: {:+.3f}ms)", key,
-                    delay_ms, audio_delay_ms));
+    const bool one_move = map.parts.size() == 1 && !std::isnan(map.parts[0].distance_s);
+    if (one_move) delay_ms = -map.parts[0].distance_s * 1000.0;
+    picture_map_row("Result", one_move ? std::format("\u2713 text tracks follow the map; image tracks move {:+.3f} ms "
+                                                     "(audio: {:+.3f} ms)",
+                                                     delay_ms, audio_delay_ms)
+                                       : std::format("\u2713 text tracks follow the map; the file has parts: image "
+                                                     "tracks keep the audio's delay ({:+.3f} ms)",
+                                                     audio_delay_ms));
+    picture_map_close();
     {
         std::vector<std::pair<std::string, std::string>> facts;
         facts.emplace_back("Source 1", py::path_name(source1));
@@ -879,7 +871,6 @@ std::optional<double> Engine::picture_map_source(JobRun &run, const std::string 
     }
     run.subtitle_delays_ms[key] = delay_ms;
     run.picture_maps[key] = std::move(times);
-    if (!map.map_file.empty()) say("[PictureMap]   written: " + map.map_file);
     return delay_ms;
 }
 

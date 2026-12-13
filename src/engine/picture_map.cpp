@@ -54,20 +54,49 @@ void say(std::string text) {
     log_line({LogLevel::Info, Msg::None, {}, std::move(text), false});
 }
 
+std::string rule() {
+    std::string out;
+    for (int i = 0; i < 70; i++) out += "\u2500";
+    return out;
+}
+
+// a line under a row: what a stage found, as the analysis words it
+void under(std::string text) {
+    say("                   " + std::move(text));
+}
+
 } // namespace
+
+void Engine::picture_map_open(const std::string &title) {
+    say("");
+    say(rule());
+    say("  PICTURE MAP \u2014 " + title);
+    say(rule());
+}
+
+void Engine::picture_map_row(std::string_view name, const std::string &value) {
+    say(std::format("  {:<15}{}", std::string(name) + ":", value));
+}
+
+void Engine::picture_map_close() {
+    say(rule());
+}
 
 Status Engine::picture_map(const std::string &source1, const std::string &other, const std::string &out_folder) {
     begin();
     EventPictureMap event;
     Error error;
-    const Status status = picture_map_pair(source1, other, out_folder, event, error);
+    picture_map_open(std::format("{} onto {}", py::path_name(other), py::path_name(source1)));
+    const Status status = picture_map_pair(source1, other, "Other video", out_folder, event, error);
     if (status == Status::Failed) log_error(error);
+    picture_map_close();
     if (status == Status::Ok) send(event);
     return finish("picture-map", status);
 }
 
-Status Engine::picture_map_pair(const std::string &source1, const std::string &other, const std::string &out_folder,
-                                EventPictureMap &out, Error &error, subtitles::PictureTimes *times_out) {
+Status Engine::picture_map_pair(const std::string &source1, const std::string &other, const std::string &other_name,
+                                const std::string &out_folder, EventPictureMap &out, Error &error,
+                                subtitles::PictureTimes *times_out) {
     const std::string ffmpeg = tool_path("ffmpeg", true), ffprobe = tool_path("ffprobe", true);
     const auto failed = [&](Error why) {
         error = std::move(why);
@@ -102,8 +131,9 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
         if (times[which].size() < 200)
             return failed(Error{Msg::PictureMapFailed,
                                 std::format("{}: too few frames to map ({})", paths[which], times[which].size())});
-        say(std::format("{}: {} x {}{}, {} frames", which == 0 ? "Source 1" : "the other video", video[which].width,
-                        video[which].height, video[which].fields ? ", stored as fields" : "", times[which].size()));
+        picture_map_row(which == 0 ? "Source 1" : other_name,
+                        std::format("{} x {}{}, {} frames", video[which].width, video[which].height,
+                                    video[which].fields ? ", stored as fields" : "", times[which].size()));
     }
     const auto n = static_cast<int64_t>(times[0].size()), m = static_cast<int64_t>(times[1].size());
     // how Source 1 stores its frames: read while the pictures are (it decodes the whole video)
@@ -138,7 +168,7 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
     const std::unique_ptr<GpuSession> session = std::move(*started);
     const auto *numbers = reinterpret_cast<const float *>(output_block->bytes().data());
 
-    say("[PictureMap] reading both videos through (the first of two readings)");
+    picture_map_row("Reading 1", "both videos through");
     // ---- 2 both videos once: each picture's change from the one before (the small pictures stay in the worker)
     std::array<std::vector<float>, 2> change;
     for (size_t which = 0; which < 2; which++) {
@@ -184,7 +214,7 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
     // ---- 3 where the two roughly lie
     std::vector<std::string> notes;
     const auto say_notes = [&] {
-        for (std::string &note : notes) say(std::move(note));
+        for (std::string &note : notes) under(std::move(note));
         notes.clear();
     };
     std::memcpy(frames_block->bytes().data(), plan.frames.data(), plan.frames.size() * sizeof(int64_t));
@@ -208,7 +238,7 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
         if (!ran || bytes.size() < kPicture) return {};
         return {bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(kPicture)};
     };
-    say("[PictureMap] fetching stills of both videos for the laying");
+    picture_map_row("Laying", "stills of both videos");
     std::vector<analysis::StillPair> pairs;
     for (const int64_t f : analysis::lay_stills(change[0], change[1], base)) {
         if (cancel_.load()) return Status::Cancelled;
@@ -227,7 +257,7 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
         !reply)
         return failed(reply.error());
 
-    say("[PictureMap] reading both videos through again: every stored frame against the other video's frames near it");
+    picture_map_row("Reading 2", "every stored frame against the other video's frames near it");
     // ---- 5 both videos again: every stored frame against the other video's frames near it
     analysis::PictureTable table;
     table.base = base;
@@ -341,6 +371,15 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
         }
         out.parts.push_back({from == 0 ? 0.0 : when[from], apart.empty() ? std::nan("") : middle(from, apart.size())});
     }
+    picture_map_row("Found",
+                    std::format("{} of {} frames with two halves or more ({:.1f}%); {} clear changes, "
+                                "straying {:.2f} halves",
+                                out.frames_with_two_halves, m,
+                                100.0 * static_cast<double>(out.frames_with_two_halves) / static_cast<double>(m),
+                                out.clear_changes, out.strays_halves));
+    picture_map_row("Parts", std::to_string(out.parts.size()));
+    for (const EventPictureMap::Part &part : out.parts)
+        under(std::format("from {:.1f} s of Source 1: move {:+.3f} ms", part.from_s, -part.distance_s * 1000.0));
 
     if (times_out) {
         times_out->half_time_s = map.halves.time;
@@ -360,6 +399,7 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
         file.close();
         if (!file) return failed(Error{Msg::PictureMapNotWritten, std::format("{} could not be written", path)});
         out.map_file = path;
+        picture_map_row("Map file", path);
         // the table the map was made from, as it is (32-bit floats: stored frame, the 21 frames of the other
         // video round the one opposite, the two halves), so a result can be looked into without reading the
         // videos again

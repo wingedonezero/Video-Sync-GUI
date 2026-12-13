@@ -622,9 +622,15 @@ class Engine {
         bool merging = false;
     };
     Status correlate_pair(const PairWork &work, std::optional<EventCorrelation> &out, Error &error);
-    // times: the map as the subtitle code takes it, when wanted
-    Status picture_map_pair(const std::string &source1, const std::string &other, const std::string &out_folder,
-                            EventPictureMap &out, Error &error, subtitles::PictureTimes *times = nullptr);
+    // times: the map as the subtitle code takes it, when wanted. other_name: what its row is called ("Source 2")
+    Status picture_map_pair(const std::string &source1, const std::string &other, const std::string &other_name,
+                            const std::string &out_folder, EventPictureMap &out, Error &error,
+                            subtitles::PictureTimes *times = nullptr);
+    // the picture map's section of a log (as the correlation summary's): a ruled title, rows of a name and a
+    // value written as the map goes, a closing rule (picture_map.cpp)
+    static void picture_map_open(const std::string &title);
+    static void picture_map_row(std::string_view name, const std::string &value);
+    static void picture_map_close();
     Status videodiff_pair(const std::string &ref_path, const std::string &tgt_path, std::optional<EventVideoDiff> &out,
                           Error &error);
 

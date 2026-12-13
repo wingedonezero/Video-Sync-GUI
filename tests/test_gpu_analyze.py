@@ -195,9 +195,11 @@ def test_a_job_added_alone_has_a_folder_and_a_log_of_its_own(media, tmp_path):
     texts = [e["text"] for e in events if e["event"] == "log"]
     # (in the file a warning is marked as one and carries its number, as on the terminal)
     plain = [re.sub(r" \(#\d+\)$", "", re.sub(r"^(\[\d\d:\d\d:\d\d\] )(WARNING|ERROR): ", r"\1", line)) for line in log]
-    assert lines_of(plain) == lines_of(texts[:texts.index("=== Job Finished ===") + 1])
+    assert lines_of(plain) == lines_of(texts[:texts.index("=== Job Finished ===") + 2])
     assert sum(line.startswith("WARNING: ", 11) for line in log) == sum(e["level"] == "warning" for e in events if e["event"] == "log")
-    assert log[0].endswith("=== Starting Job: ref.mkv ===") and log[-2].endswith("=== Job Finished ===")
+    # (the file ends with how the job ended, after its last step)
+    assert log[0].endswith("=== Starting Job: ref.mkv ===") and log[-3].endswith("=== Job Finished ===")
+    assert log[-2].endswith("--- Job Summary for ref.mkv: ANALYZED ---")
     # which ffmpeg and ffprobe the job runs, each with its build alone, as the Python app writes it
     assert [re.fullmatch(r"\[\d\d:\d\d:\d\d\] \[Tools\] (ffmpeg|ffprobe): (\S.*)/\1 \((\S+)\)", line) is not None for line in log[1:3]] == [True, True]
     assert "version" not in log[1] and "Copyright" not in log[1]
