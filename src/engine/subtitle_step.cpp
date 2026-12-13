@@ -282,8 +282,6 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
                 total_delay_ms = raw->second;
         }
         const double global_shift_ms = run.analysis.raw_global_shift_ms;
-        media::detect_video_fps(source1, tool_path("ffprobe", true), tool_log_options(), &cancel_);
-        if (cancel_.load()) return fail(Msg::JobStopped, {});
         // Source 1's constant-rate formula (none for MPEG-2, interlaced, a variable rate) and its frame grid: its
         // real frame times, or the formula where they cannot be read
         run.source1_clock.reset();

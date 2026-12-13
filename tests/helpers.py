@@ -81,9 +81,21 @@ def is_selection_line(line: str) -> bool:
     return bool(_SELECTION.match(line))
 
 
+# The Python job probes Source 1's frame rate again for every text subtitle track, and reads nothing of the answer
+# (the rate comes from the properties read once for the job, the frame times from the frame index); this app makes
+# no such probe, so its two lines are the Python job's alone (docs/plans/native-rewrite.md, "Differences from the
+# Python app, on purpose").
+_RATE_PROBE = re.compile(r"^(\[\d\d:\d\d:\d\d\] ?)?\[FPS Detection\]")
+
+
+def is_rate_probe_line(line: str) -> bool:
+    return bool(_RATE_PROBE.match(line))
+
+
 def is_own_line(line: str) -> bool:
-    """A line this app words its own way: set aside on both sides of a comparison with the Python app."""
-    return is_timeline_line(line) or is_selection_line(line)
+    """A line this app words its own way, or one it does not say: set aside on both sides of a comparison with the
+    Python app."""
+    return is_timeline_line(line) or is_selection_line(line) or is_rate_probe_line(line)
 
 
 def without_own_lines(value):

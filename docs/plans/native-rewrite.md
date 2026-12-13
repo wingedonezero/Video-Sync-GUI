@@ -3854,6 +3854,15 @@ that's fine").
   what is logged come out the same. **The trial track's samples are
   handed to ffmpeg in a file**, not on its standard input as the Python
   app does (the tool runner has no input side); the FLAC is the same.
+- **Source 1's frame rate is not probed again for every text subtitle
+  track** (2026-12-13). The Python job runs ffprobe on Source 1 for each
+  text track in its subtitle step and reads nothing of the answer: the
+  rate comes from the properties read once for the job, the frame times
+  from the frame index. The port kept the call so that the job's lines
+  matched; it is gone, and with it the two `[FPS Detection]` lines a
+  track. The comparisons with the Python job set those lines aside
+  (`tests/helpers.py`, `is_rate_probe_line`); `media::detect_video_fps`
+  stays, checked against the Python app on its own (`video_properties`).
 
 ### Next
 
