@@ -42,6 +42,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -126,8 +127,9 @@ struct CrossedOff {
     ClearChanges changes;
 };
 // Crossed off, then again steadied by its own changes. `cost` as in cross_off.
+// how: which crossing off it is, for its line ("free", "held to one distance")
 CrossedOff cross_off_twice(const PlayedHalves &halves, const PictureTable &table, const std::vector<double> &cost,
-                           const PictureMapSettings &settings, std::vector<std::string> &log);
+                           const PictureMapSettings &settings, std::string_view how, std::vector<std::string> &log);
 
 // One distance for the whole file: at every distance tried (a quarter of a half apart, 40 halves either way of
 // the rough one) the sum over all halves of how badly the frame on screen at (the half's time + distance) fits.

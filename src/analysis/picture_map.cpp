@@ -129,9 +129,9 @@ std::vector<int64_t> rough_opposite(const RoughPlan &plan, const std::vector<flo
     std::string parts;
     for (size_t row = 0; row < rows; row++)
         if (row == 0 || taken[row] != taken[row - 1])
-            parts += std::format("{}{:.1f} s: {:+.2f} s", parts.empty() ? "" : ", ",
-                                 times[static_cast<size_t>(plan.frames[row])], plan.offsets[taken[row]]);
-    log.push_back("rough offset (from s of Source 1): " + parts);
+            parts += std::format("{}{:+.2f} s from {:.1f} s", parts.empty() ? "" : ", ", plan.offsets[taken[row]],
+                                 times[static_cast<size_t>(plan.frames[row])]);
+    log.push_back("rough offset " + parts + " of Source 1");
 
     const std::vector<int64_t> theirs = ticks_of(other_times);
     std::vector<int64_t> opposite(static_cast<size_t>(n));
@@ -404,7 +404,7 @@ ClearChanges clear_changes(const PlayedHalves &halves, const PictureTable &table
 } // namespace
 
 CrossedOff cross_off_twice(const PlayedHalves &halves, const PictureTable &table, const std::vector<double> &cost,
-                           const PictureMapSettings &settings, std::vector<std::string> &log) {
+                           const PictureMapSettings &settings, std::string_view how, std::vector<std::string> &log) {
     const int64_t span = halves.span;
     const auto n = static_cast<int64_t>(halves.frame.size());
     const auto m = static_cast<int64_t>(table.other_times.size());
@@ -415,6 +415,7 @@ CrossedOff cross_off_twice(const PlayedHalves &halves, const PictureTable &table
 
     CrossedOff out;
     double factor = 1.0;
+    std::string counted; // what each pass found, said once for the two
     for (int pass = 0; pass < 3; pass++) {
         out.shown = run(cost, factor);
         if (pass == 2) break;
@@ -425,8 +426,9 @@ CrossedOff cross_off_twice(const PlayedHalves &halves, const PictureTable &table
                          settings.half_more_or_less
                    : 0.0;
         factor = std::max(wanted, 1.0);
-        log.push_back(std::format("stretches that do not count alike {} of {}", unlike, of));
+        counted += std::format("{}{} of {}", counted.empty() ? "" : ", then ", unlike, of);
     }
+    log.push_back(std::format("crossing off, {}: stretches that do not count alike {}", how, counted));
     out.cost_factor = factor;
     out.changes = clear_changes(halves, table, out.shown);
 
@@ -575,11 +577,10 @@ PictureMap map_pictures(const PictureTable &table, const PictureMapSettings &set
     const int64_t span = halves.span;
     const auto n = static_cast<int64_t>(halves.frame.size());
     const auto m = static_cast<int64_t>(table.other_times.size());
-    log.push_back(
-        std::format("Source 1: {} stored frames, {} halves as they play; the other video: {} frames; parts: {}",
-                    table.base.size(), n, m, halves.parts.size()));
+    log.push_back(std::format("Source 1: {} stored frames, {} halves as they play; jumps in the rough offset: {}",
+                              table.base.size(), n, halves.parts.size()));
 
-    CrossedOff crossed = cross_off_twice(halves, table, halves.cost, settings, log);
+    CrossedOff crossed = cross_off_twice(halves, table, halves.cost, settings, "free", log);
     out.distance = one_distance(halves, table);
     out.held_to_distance = halves.parts.empty();
     if (out.held_to_distance) {
@@ -597,7 +598,7 @@ PictureMap map_pictures(const PictureTable &table, const PictureMapSettings &set
                     held[static_cast<size_t>(g * span + c)] += settings.past_one_frame;
             }
         }
-        crossed = cross_off_twice(halves, table, held, settings, log);
+        crossed = cross_off_twice(halves, table, held, settings, "held to one distance", log);
     }
     out.shown = std::move(crossed.shown);
     out.strays_halves = crossed.strays_halves;
@@ -613,10 +614,8 @@ PictureMap map_pictures(const PictureTable &table, const PictureMapSettings &set
         const int64_t next = k + 1 < m ? out.first_half[static_cast<size_t>(k + 1)] : n;
         if (next - out.first_half[static_cast<size_t>(k)] >= 2) out.frames_with_two_halves++;
     }
-    log.push_back(std::format("one distance {:+.2f} ms; its clear changes {}, straying {:.2f} halves; frames with two "
-                              "halves or more {} of {}",
-                              out.distance.seconds * 1000.0, out.changes.frame.size(), out.strays_halves,
-                              out.frames_with_two_halves, m));
+    // (what it found with it, the frames and the clear changes, is the map's Found row)
+    log.push_back(std::format("one distance {:+.2f} ms", out.distance.seconds * 1000.0));
     return out;
 }
 

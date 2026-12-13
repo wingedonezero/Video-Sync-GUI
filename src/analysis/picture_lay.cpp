@@ -216,7 +216,7 @@ PictureLay lay_pictures(const std::vector<StillPair> &all_pairs, std::vector<std
         size_t spots = 0;
     };
     std::optional<Found> best;
-    const std::array<std::pair<Fit, const char *>, 2> starts{{{Fit{}, "as it is"}, {guess, "the first guess"}}};
+    const std::array<std::pair<Fit, const char *>, 2> starts{{{Fit{}, "as it is"}, {guess, "from a guess"}}};
     for (const auto &[start, name] : starts) {
         Fit fit = start;
         std::vector<Spot> spots;
@@ -242,7 +242,7 @@ PictureLay lay_pictures(const std::vector<StillPair> &all_pairs, std::vector<std
             fit.e *= 1 - down.slope;
         }
         if (spots.size() < 60) continue;
-        log.push_back(std::format("the laying from {}: size {:.5f} x {:.5f}, moved {:+.3f} {:+.3f}; {} spots, usually "
+        log.push_back(std::format("tried {}: size {:.5f} x {:.5f}, moved {:+.3f} {:+.3f}; {} spots, usually "
                                   "left over {:.3f} across {:.3f} up and down, agreeing {:.0f}% {:.0f}%",
                                   name, fit.a, fit.e, fit.c, fit.f, spots.size(), across.left_over, down.left_over,
                                   100 * across.agreeing, 100 * down.agreeing));
@@ -289,7 +289,7 @@ PictureLay lay_pictures(const std::vector<StillPair> &all_pairs, std::vector<std
     out.offset = median(std::move(offsets));
     out.whole = std::abs(fit.a - 1) < 3e-4 && std::abs(fit.e - 1) < 3e-4 &&
                 std::max(std::abs(fit.c - std::round(fit.c)), std::abs(fit.f - std::round(fit.f))) < 0.06;
-    log.push_back(std::format("their picture on ours: size {:.4f} x {:.4f}, moved {:+.2f} {:+.2f}; brightness x{:.3f} "
+    log.push_back(std::format("taken: size {:.4f} x {:.4f}, moved {:+.2f} {:+.2f}; brightness x{:.3f} "
                               "{:+.1f}; from {} stills; laid by {}",
                               fit.a, fit.e, fit.c, fit.f, out.gain, out.offset, out.stills,
                               out.whole ? "whole points" : "parts of a point"));
