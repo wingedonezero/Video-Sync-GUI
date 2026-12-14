@@ -71,6 +71,7 @@ const NativePlace kNative[] = {
     {"analysis.videodiff_min_matches", "Analysis", "VideoDiff", "Minimum Matches:"},
     {"analysis.videodiff_inlier_threshold_ms", "Analysis", "VideoDiff", "Inlier Threshold (ms):"},
     {"ocr.spell_checker", "OCR", "Post-Processing", "Look for unknown words with the spell checker"},
+    {"ocr.font_name_sd", "OCR", "Output", "SD Font (Source 1 under 1080p):"},
     {"log.level", "Logging", "Log Output", "Lines Shown:"},
     {"log.tail_lines", "Logging", "Log Output", "Tail Lines on Success:"},
     {"log.archive_logs", "Logging", "Log Output", "Archive a batch's logs to a zip file when it has finished"},

@@ -50,6 +50,12 @@ int64_t font_size_for(int64_t picture_height, double ratio_percent) {
     return py::round_half_even(static_cast<double>(picture_height) * ratio_percent / 100);
 }
 
+const std::string &font_for_source1(int64_t width, int64_t height, const std::string &font,
+                                    const std::string &sd_font) {
+    const bool small = width < 1920 && height < 1080;
+    return small && !py::strip(sd_font).empty() ? sd_font : font;
+}
+
 Result<TrackOutcome> run_track(const subtitles::ImageParse &parsed, const TrackJob &job, const Recogniser &recogniser,
                                const TrackCallbacks &callbacks) {
     const auto began = std::chrono::steady_clock::now();

@@ -1349,7 +1349,7 @@ Result<ocr::TrackOutcome> Engine::ocr_track(const Ocr &work, bool no_files, OcrR
     job.keep = {settings_.get_bool("ocr.pgs_keep_bot_colors"), settings_.get_bool("ocr.pgs_keep_top_colors"),
                 settings_.get_bool("ocr.pgs_keep_pos_colors")};
     job.font_size_ratio = settings_.get_number("ocr.font_size_ratio");
-    job.font_name = settings_.get_text("ocr.font_name");
+    job.font_name = work.font_name ? *work.font_name : settings_.get_text("ocr.font_name");
     // (for the style editor nothing is written: no report, no debug folder)
     job.generate_report = !no_files && settings_.get_bool("ocr.generate_report");
     job.debug_output = !no_files && settings_.get_bool("ocr.debug_output");

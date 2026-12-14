@@ -823,7 +823,16 @@ const std::vector<SettingDef> &table() {
          "output, and is measured to size positioned lines to their boxes on the disc. Of a font the\n"
          "folder holds in several versions, the newest is used.\n"
          "(none): Arial is named, nothing is attached or measured.\n"
-         "A single style can still be given another font afterwards in the style editor.",
+         "A single style can still be given another font afterwards in the style editor.\n"
+         "In a job whose Source 1 is under 1080 lines and under 1920 wide (a DVD, an SD Blu-ray), the\n"
+         "SD font below is used instead when one is set.",
+         false},
+        {"ocr", "font_name_sd", SettingKind::Text, "", 0, 0, {},
+         "The OCR font for a job whose Source 1 is a small picture: under 1080 lines and under 1920\n"
+         "wide (a DVD, an SD Blu-ray). It is named, attached and measured as the font above is; only\n"
+         "which font it is changes, the size is the same ratio. What the subtitles were read from does\n"
+         "not count: DVD subtitles put onto a Blu-ray's Source 1 get the font above.\n"
+         "(none): the font above is used for every Source 1.",
          false},
         {"ocr", "generate_report", SettingKind::Bool, "true", 0, 0, {},
          "Write a report of each OCR run beside the logs: every event with its text and confidence,\n"

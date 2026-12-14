@@ -96,6 +96,11 @@ std::string ocr_language(const std::string &code);
 // goes to the even neighbour, as in the Python app).
 int64_t font_size_for(int64_t picture_height, double ratio_percent);
 
+// The OCR font for a job's Source 1 of this size: `sd_font` when it is set and the picture is under 1080 lines
+// and under 1920 wide (a DVD, an SD Blu-ray; a cropped 1920x800 encode is not small), else `font`. Only the
+// output's picture counts, not the picture the subtitles were read from.
+const std::string &font_for_source1(int64_t width, int64_t height, const std::string &font, const std::string &sd_font);
+
 Result<TrackOutcome> run_track(const subtitles::ImageParse &parsed, const TrackJob &job, const Recogniser &recogniser,
                                const TrackCallbacks &callbacks);
 
