@@ -142,6 +142,7 @@ DEFAULTS = {
     "ocr.low_confidence_threshold": "60.0",
     "ocr.font_size_ratio": "5.8",
     "ocr.font_name": "",
+    "ocr.font_name_sd": "",
     "ocr.generate_report": "true",
     "ocr.debug_output": "false",
     "ocr.pgs_save_object_crops": "false",

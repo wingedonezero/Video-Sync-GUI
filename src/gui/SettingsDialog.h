@@ -13,6 +13,8 @@
 #include <QPair>
 #include <QString>
 
+#include <vector>
+
 #include "EngineHost.h"
 
 class QComboBox;
@@ -80,9 +82,9 @@ class SettingsDialog : public QDialog {
 
     QList<Row> rows_;
     void applyLinks(); // rows shown, hidden and greyed by what other rows are set to, as in the Python window
-    QComboBox *modelCombo_ = nullptr; // "Separation Model": the separation models of the app's list
-    QComboBox *fontCombo_ = nullptr;  // "Default Font": the fonts folder's fonts, each drawn in itself
-    QLabel *sizeLine_ = nullptr;      // under "Font Size Ratio": what the ratio makes of three picture heights
+    QComboBox *modelCombo_ = nullptr;     // "Separation Model": the separation models of the app's list
+    std::vector<QComboBox *> fontCombos_; // "Default Font", "SD Font": the fonts folder's fonts, each drawn in itself
+    QLabel *sizeLine_ = nullptr;          // under "Font Size Ratio": what the ratio makes of three picture heights
     QTabWidget *tabs_ = nullptr;
     QLabel *footer_ = nullptr;
     QLabel *problem_ = nullptr;

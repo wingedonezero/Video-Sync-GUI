@@ -886,6 +886,16 @@ std::optional<subtitles::Data> Engine::ocr_row(JobRun &run, mux::PlanItem &item,
     work.debug_folder = run.debug.ocr;
     if (!merge_ocr_answers_.empty())
         work.answers_in = py::path_join(merge_ocr_answers_, py::path_name(input) + ".answers.json");
+    // The font, by Source 1's picture (looked at once at the start of the step): one choice for the run, which
+    // names and measures it, and for the attaching below.
+    const std::string hd_font = settings_.get_text("ocr.font_name"), sd_font = settings_.get_text("ocr.font_name_sd");
+    if (!py::strip(sd_font).empty() && run.source1_properties) {
+        const int64_t width = run.source1_properties->width, height = run.source1_properties->height;
+        const std::string &chosen = ocr::font_for_source1(width, height, hd_font, sd_font);
+        work.font_name = chosen;
+        say(std::format("[OCR] Source 1 is {}x{}: {} font '{}'", width, height, &chosen == &sd_font ? "SD" : "HD",
+                        py::strip(chosen).empty() ? "(none)" : py::strip(chosen)));
+    }
     const auto began = std::chrono::steady_clock::now();
     OcrRun how;
     Result<ocr::TrackOutcome> outcome = ocr_track(work, false, how);
@@ -914,7 +924,7 @@ std::optional<subtitles::Data> Engine::ocr_row(JobRun &run, mux::PlanItem &item,
     // The user's default OCR font: the styles are named with it already; here its file is put among the row's
     // font replacements, the one way a font of the fonts folder gets attached. A replacement the style editor
     // made for a style stands.
-    const std::string font = py::strip(settings_.get_text("ocr.font_name"));
+    const std::string font = py::strip(work.font_name ? *work.font_name : settings_.get_text("ocr.font_name"));
     if (font.empty()) return std::move(outcome->track);
     const std::optional<std::string> file = subtitles::find_font_file(font, where().fonts);
     if (!file) {

@@ -317,7 +317,8 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                 if (box->findText(row.original) < 0) box->addItem(row.original); // a value of the file's own
                 box->setCurrentText(row.original);
                 row.editor = field = box;
-            } else if (row.native == QLatin1String("ocr.font_name")) {
+            } else if (row.native == QLatin1String("ocr.font_name") ||
+                       row.native == QLatin1String("ocr.font_name_sd")) {
                 // a list of the fonts folder's fonts, each drawn in itself, as the Python window has it; filled
                 // when the engine has listed the folder (setFonts). Until then: none, and the font that is set.
                 auto *box = new QComboBox;
@@ -326,7 +327,7 @@ SettingsDialog::SettingsDialog(const QList<vsg::EventSetting> &settings, QWidget
                 box->addItem(tr("(none)"), QString());
                 if (!row.original.isEmpty()) box->addItem(row.original, row.original);
                 box->setCurrentIndex(box->count() - 1);
-                fontCombo_ = box;
+                fontCombos_.push_back(box);
                 row.editor = field = box;
             } else if (row.kind == QLatin1String("bool")) {
                 auto *box = new QCheckBox(asked ? QString() : row.label);
@@ -580,26 +581,26 @@ void SettingsDialog::applyLinks() {
 }
 
 void SettingsDialog::setFonts(const vsg::EventFonts &fonts) {
-    if (!fontCombo_) return;
-    const QString picked = fontCombo_->currentData().toString();
-    const QSignalBlocker quiet(fontCombo_);
-    fontCombo_->clear();
-    fontCombo_->addItem(tr("(none)"), QString());
-    for (const vsg::subtitles::FontChoice &choice : fonts.choices) {
-        // each font by the name a style names it by, once: of a font there in several versions the first, which
-        // is the newest and the one that is used
-        const QString name = QString::fromStdString(choice.libass_name);
-        if (choice.path.empty() || name.isEmpty() || fontCombo_->findData(name) >= 0) continue;
-        fontCombo_->addItem(name, name);
-        const int entry = fontCombo_->count() - 1;
-        fontCombo_->setItemData(entry, fontFace(QString::fromStdString(choice.path), 12, fontCombo_->font()),
-                                Qt::FontRole);
-        fontCombo_->setItemData(entry, QSize(220, 28), Qt::SizeHintRole);
-        fontCombo_->setItemData(entry, QString::fromStdString(choice.path), Qt::ToolTipRole);
+    for (QComboBox *box : fontCombos_) {
+        const QString picked = box->currentData().toString();
+        const QSignalBlocker quiet(box);
+        box->clear();
+        box->addItem(tr("(none)"), QString());
+        for (const vsg::subtitles::FontChoice &choice : fonts.choices) {
+            // each font by the name a style names it by, once: of a font there in several versions the first,
+            // which is the newest and the one that is used
+            const QString name = QString::fromStdString(choice.libass_name);
+            if (choice.path.empty() || name.isEmpty() || box->findData(name) >= 0) continue;
+            box->addItem(name, name);
+            const int entry = box->count() - 1;
+            box->setItemData(entry, fontFace(QString::fromStdString(choice.path), 12, box->font()), Qt::FontRole);
+            box->setItemData(entry, QSize(220, 28), Qt::SizeHintRole);
+            box->setItemData(entry, QString::fromStdString(choice.path), Qt::ToolTipRole);
+        }
+        if (!picked.isEmpty() && box->findData(picked) < 0)
+            box->addItem(tr("%1  (not in the fonts folder)").arg(picked), picked);
+        box->setCurrentIndex(std::max(0, box->findData(picked)));
     }
-    if (!picked.isEmpty() && fontCombo_->findData(picked) < 0)
-        fontCombo_->addItem(tr("%1  (not in the fonts folder)").arg(picked), picked);
-    fontCombo_->setCurrentIndex(std::max(0, fontCombo_->findData(picked)));
 }
 
 void SettingsDialog::setBusy(bool busy) {
