@@ -1166,6 +1166,13 @@ Result<void> Settings::store(std::string_view name, std::string_view value) {
     return path_.empty() ? Result<void>{} : write_file();
 }
 
+Result<void> Settings::store_all(const std::vector<std::pair<std::string, std::string>> &changes,
+                                 std::vector<std::pair<std::string, Error>> &refused) {
+    for (const auto &[name, value] : changes)
+        if (auto r = set(name + "=" + value); !r) refused.emplace_back(name, r.error());
+    return path_.empty() ? Result<void>{} : write_file();
+}
+
 namespace {
 size_t must_find(std::string_view name, SettingKind kind) {
     int index = find(name);

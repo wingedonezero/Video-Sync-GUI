@@ -263,13 +263,14 @@ Status Engine::settings() {
 Status Engine::set_settings(const std::vector<std::pair<std::string, std::string>> &changes) {
     begin();
     const auto defs = Settings::defs();
-    bool all = true;
+    // (all of them, then the file written once: its .bak is the file from before this save)
+    std::vector<std::pair<std::string, Error>> refused;
+    const Result<void> written = settings_.store_all(changes, refused);
+    bool all = refused.empty() && written.has_value();
+    for (const auto &[name, error] : refused) log_error(error);
+    if (!written) log_error(written.error());
     for (const auto &[name, value] : changes) {
-        if (auto r = settings_.store(name, value); !r) {
-            log_error(r.error());
-            all = false;
-            continue;
-        }
+        if (!written || std::ranges::any_of(refused, [&](const auto &one) { return one.first == name; })) continue;
         for (size_t i = 0; i < defs.size(); i++)
             if (std::string(defs[i].group) + "." + std::string(defs[i].key) == name) send(setting_event(settings_, i));
     }

@@ -14,6 +14,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/error.h"
@@ -51,6 +52,11 @@ class Settings {
 
     // Changes a setting and rewrites the file (a front end's kept values).
     Result<void> store(std::string_view name, std::string_view value);
+    // Changes several settings and rewrites the file once (a front end's Save), so the file kept as .bak is the
+    // one from before them all. A change that is refused goes into `refused` (by its name) and the rest are made;
+    // the error is the file's, when it cannot be written.
+    Result<void> store_all(const std::vector<std::pair<std::string, std::string>> &changes,
+                           std::vector<std::pair<std::string, Error>> &refused);
 
     // By "group.key". Asking for a name or kind the program does not have is
     // a programming error and aborts.
