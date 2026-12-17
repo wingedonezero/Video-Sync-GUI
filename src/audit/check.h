@@ -61,6 +61,7 @@ class Metadata {
         return tools_.run(tool, args);
     }
     const Tools &tools() const { return tools_; }
+    bool stopped() const { return tools_.cancel && tools_.cancel->load(); }
 
   private:
     const Tools &tools_;

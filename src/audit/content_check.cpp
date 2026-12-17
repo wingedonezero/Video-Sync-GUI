@@ -61,7 +61,9 @@ void check_track_content(Check &c) {
     const auto started = std::chrono::steady_clock::now();
     c.log("  Each track's content is read from the output and held against what went in (times are not part of it).");
 
-    const auto output = media::track_contents(c.output);
+    const std::atomic<bool> *stop = c.metadata.tools().cancel;
+    const auto output = media::track_contents(c.output, {}, stop);
+    if (c.metadata.stopped()) return; // (Stop pressed: the job ends as stopped, nothing found)
     if (!output) {
         c.report(std::format("The output could not be read for its tracks' content: {}", output.error().text), true);
         return;
@@ -84,7 +86,10 @@ void check_track_content(Check &c) {
     for (const mux::PlanItem &item : c.job.items)
         if (const std::string *file = from_source(item)) wanted[*file].push_back(static_cast<int>(item.track.id));
     std::map<std::string, Result<std::vector<media::TrackContent>>> sources;
-    for (const auto &[file, streams] : wanted) sources.emplace(file, media::track_contents(file, streams));
+    for (const auto &[file, streams] : wanted) {
+        sources.emplace(file, media::track_contents(file, streams, stop));
+        if (c.metadata.stopped()) return;
+    }
 
     size_t compared = 0, not_counted = 0;
     const size_t issues_before = c.issues.size();
@@ -167,8 +172,9 @@ void check_track_content(Check &c) {
             continue;
         }
         // (a VobSub track is two files, and the plan names the pictures': the index beside it is the one read)
-        const auto file = media::track_contents(extension == ".sub" ? py::path_with_suffix(*item.extracted_path, ".idx")
-                                                                    : *item.extracted_path);
+        const auto file = media::track_contents(
+            extension == ".sub" ? py::path_with_suffix(*item.extracted_path, ".idx") : *item.extracted_path, {}, stop);
+        if (c.metadata.stopped()) return;
         if (!file || file->empty()) {
             c.report(std::format("{}: the file it was merged from could not be read ({})", label,
                                  file ? "no track in it" : file.error().text));

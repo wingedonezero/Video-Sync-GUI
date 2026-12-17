@@ -21,6 +21,7 @@
 #define VSG_AUDIT_AUDIT_H
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -215,6 +216,8 @@ struct Tools {
                         const std::vector<std::array<int64_t, 4>> &regions, int64_t rate_num, int64_t rate_den,
                         double duration_s)>
         drawn_in;
+    // The job's Stop: a check that reads whole files ends its reading when it is set. Not set: never stopped.
+    const std::atomic<bool> *cancel = nullptr;
 };
 
 using Log = std::function<void(const Line &)>;

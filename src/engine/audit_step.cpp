@@ -111,6 +111,7 @@ audit::Outcome Engine::audit_step(JobRun &run) {
         job.chapter_source = audit::ChapterSource{asked.requested, asked.actual, asked.reason, asked.pinned_from};
 
     audit::Tools tools;
+    tools.cancel = &cancel_;
     tools.run = [this](const std::string &tool, const std::vector<std::string> &args) -> std::optional<std::string> {
         std::vector<std::string> argv{tool == "mkvmerge"     ? extract_tools().mkvmerge
                                       : tool == "mkvextract" ? extract_tools().mkvextract
