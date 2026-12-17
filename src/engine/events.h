@@ -393,6 +393,9 @@ struct EventJobFinished {
     bool audited = false;
     std::vector<audit::Issue> audit_issues;
     std::vector<std::string> audit_not_built;
+    // the output's tracks the content check found DIFFERENT from what went in (the audit's errors: that check is
+    // the only one that has any). The file is kept, but such a job is not a clean merge.
+    int64_t damaged_tracks = 0;
     std::string folder, log_file;
     std::string debug_folder; // <folder>/debug, when a debug setting had the job write there
 };

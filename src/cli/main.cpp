@@ -1379,6 +1379,7 @@ json to_json(const vsg::EventJobFinished &e) {
                          {{"check", issue.auditor}, {"severity", issue.severity}, {"message", issue.message}});
                  return json{{"ran", e.audited}, {"issues", std::move(issues)}, {"not_built", e.audit_not_built}};
              }()},
+            {"damaged_tracks", e.damaged_tracks},
             {"folder", e.folder},
             {"log_file", e.log_file},
             {"debug_folder", e.debug_folder.empty() ? json(nullptr) : json(e.debug_folder)}};

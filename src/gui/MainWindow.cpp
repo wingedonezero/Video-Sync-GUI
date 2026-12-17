@@ -681,13 +681,14 @@ void MainWindow::startQueue(bool merge) {
             job.stability.clear();
             job.result.clear();
             job.output.clear();
+            job.damaged = 0;
         }
         queue.push_back(std::move(one));
     }
     running_ = true;
     stopping_ = false;
     merging_ = merge;
-    analyzed_ = failed_ = skipped_ = 0;
+    analyzed_ = failed_ = skipped_ = damaged_ = 0;
     QList<Place> selected;
     for (const QTreeWidgetItem *item : tree_->selectedItems()) selected.append(placeOf(item));
     fillTree(selected);
@@ -717,12 +718,13 @@ void MainWindow::showJob(Place place) {
 
 void MainWindow::paintJob(QTreeWidgetItem *row, const QueueJob &job) const {
     row->setText(C_STATUS, job.status);
-    // red: it failed; amber: it went through and something wants a look; green: it went through
-    const QColor colour = job.result == QLatin1String("Failed")     ? QColor(0xd0, 0x30, 0x30)
-                          : !job.notes.isEmpty()                    ? QColor(0xb0, 0x80, 0x00)
-                          : job.result == QLatin1String("Analyzed") ? QColor(0x20, 0x90, 0x40)
-                          : job.result == QLatin1String("Merged")   ? QColor(0x20, 0x90, 0x40)
-                                                                    : QColor();
+    // red: it failed, or its output has a damaged track; amber: it went through and something wants a look;
+    // green: it went through
+    const QColor colour = job.result == QLatin1String("Failed") || job.damaged > 0 ? QColor(0xd0, 0x30, 0x30)
+                          : !job.notes.isEmpty()                                   ? QColor(0xb0, 0x80, 0x00)
+                          : job.result == QLatin1String("Analyzed")                ? QColor(0x20, 0x90, 0x40)
+                          : job.result == QLatin1String("Merged")                  ? QColor(0x20, 0x90, 0x40)
+                                                                                   : QColor();
     row->setData(C_STATUS, Qt::ForegroundRole, colour.isValid() ? QVariant(colour) : QVariant());
     // the tip: why it failed, what wants a look, or (before a run) what of its layout does not fit: the engine's words
     std::vector<std::string> issues;
@@ -734,8 +736,9 @@ void MainWindow::paintJob(QTreeWidgetItem *row, const QueueJob &job) const {
 }
 
 QString MainWindow::batchStatus(const QueueEntry &entry) const {
-    int analyzed = 0, merged = 0, failed = 0, noted = 0, skipped = 0;
+    int analyzed = 0, merged = 0, failed = 0, noted = 0, skipped = 0, damaged = 0;
     for (const QueueJob &job : entry.jobs) {
+        damaged += job.damaged > 0 ? 1 : 0;
         analyzed += job.result == QLatin1String("Analyzed") ? 1 : 0;
         merged += job.result == QLatin1String("Merged") ? 1 : 0;
         failed += job.result == QLatin1String("Failed") ? 1 : 0;
@@ -745,6 +748,7 @@ QString MainWindow::batchStatus(const QueueEntry &entry) const {
     QString said = tr("%1 job(s)").arg(entry.jobs.size());
     if (merged + skipped > 0) {
         said += tr(": %1 merged").arg(merged);
+        if (damaged > 0) said += tr(", %1 with a damaged track").arg(damaged);
         if (noted > 0) said += tr(", %1 with notes").arg(noted);
         if (failed > 0) said += tr(", %1 failed").arg(failed);
         if (skipped > 0) said += tr(", %1 not set up").arg(skipped);
@@ -809,7 +813,11 @@ void MainWindow::jobFinished(const vsg::EventJobFinished &finished) {
     for (const std::string &track : finished.flac_conversions) job.madeFlac.append(text(track));
     job.debugFolder = text(finished.debug_folder);
     // the status says when something wants a look; the panel says what
-    job.status = job.notes.isEmpty()     ? job.result
+    job.damaged = static_cast<int>(finished.damaged_tracks);
+    if (job.damaged > 0) ++damaged_;
+    job.status = job.damaged == 1        ? tr("%1 · damaged track").arg(job.result)
+                 : job.damaged > 1       ? tr("%1 · %2 damaged tracks").arg(job.result).arg(job.damaged)
+                 : job.notes.isEmpty()   ? job.result
                  : job.notes.size() == 1 ? tr("%1 · 1 note").arg(job.result)
                                          : tr("%1 · %2 notes").arg(job.result).arg(job.notes.size());
     job.stability.clear();
@@ -867,6 +875,7 @@ void MainWindow::queueDone(vsg::Status status) {
                        .arg(merging_ ? tr("merged") : tr("analyzed"))
                        .arg(failed_);
     if (skipped_ > 0) said += tr(", %1 not set up (passed over)").arg(skipped_);
+    if (damaged_ > 0) said += tr(", %1 with a damaged track").arg(damaged_);
     statusBar()->showMessage(said);
     // the window was closed during the run: now it can be
     if (closeWhenStopped_) QTimer::singleShot(0, this, [this] { close(); });

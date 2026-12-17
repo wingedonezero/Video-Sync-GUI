@@ -133,7 +133,7 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
             passed_over[e].push_back(skip);
             total += skip ? 0 : 1;
         }
-    int64_t number = 0, analyzed = 0, failed = 0, noted = 0;
+    int64_t number = 0, analyzed = 0, failed = 0, noted = 0, damaged = 0;
     bool stopped = false;
     for (size_t e = 0; e < queue.size() && !stopped; ++e) {
         int64_t ran_of_batch = 0;
@@ -169,6 +169,7 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
             if (++ran_of_batch == 1 && !done.output.empty()) batch_folder = done.folder;
             if (done.status == "Analyzed" || done.status == "Partial" || done.status == "Merged") ++analyzed;
             if (!done.notes.empty()) ++noted;
+            if (done.damaged_tracks > 0) ++damaged;
             if (done.status == "Failed") ++failed;
             if (done.status == "Stopped") {
                 stopped = true;
@@ -187,6 +188,7 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
     say_after_gap("--- Batch Summary ---");
     say(std::format("  - Successful jobs: {}", analyzed));
     say(std::format("  - Jobs with notes: {}", noted));
+    if (damaged > 0) say(std::format("  - Jobs with a damaged track: {}", damaged));
     say(std::format("  - Failed jobs: {}", failed));
     if (stopped) say(std::format("  - Not run (stopped): {}", total - analyzed - failed));
     return stopped ? Status::Cancelled : failed > 0 ? Status::Failed : Status::Ok;
@@ -617,8 +619,10 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     done.audit_issues = audited.issues;
     done.audit_not_built = audited.not_built;
     if (!audited.read) done.notes.push_back("the output was not checked: its track list could not be read back");
-    for (const audit::Issue &issue : audited.issues)
+    for (const audit::Issue &issue : audited.issues) {
         done.notes.push_back(std::format("final audit, {}: {}", issue.auditor, issue.message));
+        if (issue.severity == "error") ++done.damaged_tracks;
+    }
     // (what the audit's stepping check found is the correction's note as well, as in the Python job's result)
     for (const audit::SteppingNote &note : audited.stepping_notes)
         done.notes.push_back(std::format("stepping correction, {} ({}): {}", note.source, note.severity, note.message));
