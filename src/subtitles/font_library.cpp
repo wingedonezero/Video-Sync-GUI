@@ -191,19 +191,39 @@ void remove_emptied(const std::string &root, const std::set<std::string> &folder
     }
 }
 
-// Files moved to their places in two passes, so that one may take the place another leaves.
+// Files moved to their places in two passes, so that one may take the place another leaves. Each is set aside
+// under a name that is free; when a move fails, what was moved is put back where it came from, so that the folder
+// is as it was and no file is left hidden.
 Result<int> move_all(const std::string &root, const std::vector<std::pair<std::string, std::string>> &moves) {
-    std::vector<std::pair<std::string, std::string>> waiting; // (set aside as, the place)
+    struct Move {
+        std::string from, aside, to;
+    };
+    std::vector<Move> set_aside, placed;
     std::set<std::string> left;
+    std::error_code ec;
+    // (back in the order opposite to the way out; what cannot be put back is said in the error)
+    const auto undo = [&](Error error) -> Result<int> {
+        for (auto it = placed.rbegin(); it != placed.rend(); ++it)
+            if (const Result<void> back = move_to(it->to, it->aside); !back) error.text += "; and " + back.error().text;
+        for (auto it = set_aside.rbegin(); it != set_aside.rend(); ++it)
+            if (const Result<void> back = move_to(it->aside, it->from); !back)
+                error.text += "; and " + back.error().text;
+        return std::unexpected(std::move(error));
+    };
     int n = 0;
     for (const auto &[from, place] : moves) {
-        const std::string aside = py::path_join(root, std::format(".moving-{}", n++));
-        if (const Result<void> moved = move_to(from, aside); !moved) return std::unexpected(moved.error());
-        waiting.emplace_back(aside, py::path_join(root, place));
+        std::string aside;
+        do {
+            aside = py::path_join(root, std::format(".moving-{}", n++));
+        } while (fs::exists(fs::symlink_status(aside, ec)));
+        if (const Result<void> moved = move_to(from, aside); !moved) return undo(moved.error());
+        set_aside.push_back({from, aside, py::path_join(root, place)});
         left.insert(fs::path(from).parent_path().string());
     }
-    for (const auto &[aside, to] : waiting)
-        if (const Result<void> moved = move_to(aside, to); !moved) return std::unexpected(moved.error());
+    for (const Move &move : set_aside) {
+        if (const Result<void> moved = move_to(move.aside, move.to); !moved) return undo(moved.error());
+        placed.push_back(move);
+    }
     remove_emptied(root, left);
     return static_cast<int>(moves.size());
 }
