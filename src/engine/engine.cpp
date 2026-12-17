@@ -152,6 +152,7 @@ Status Engine::folders(bool make) {
 }
 
 Status Engine::init(const EngineOptions &options) {
+    verbose_ = options.verbose;
     show_detail_ = options.verbose;
     program_ = options.program;
     session_ = options.session;
@@ -272,6 +273,8 @@ Status Engine::set_settings(const std::vector<std::pair<std::string, std::string
         for (size_t i = 0; i < defs.size(); i++)
             if (std::string(defs[i].group) + "." + std::string(defs[i].key) == name) send(setting_event(settings_, i));
     }
+    // (which lines are shown: from now on, not from the next start)
+    show_detail_ = verbose_ || settings_.get_text("log.level") == "detail";
     return finish("set", all ? Status::Ok : Status::Failed);
 }
 
