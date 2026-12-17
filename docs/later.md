@@ -271,6 +271,16 @@ references, so each needs those made again):**
 
 ## 3. To look at when it shows on a real file
 
+- **One track added twice as two ordinary rows** (code review, 2026-12-17,
+  #9; the maintainer does not add a track twice, the only double use being
+  a signs track made with Create Signs Track, which has its own copy). The
+  job takes a track out of its file once, and two rows of it work on that
+  one file: the second reads what the first saved, a delay put in by the
+  app is put in twice, and both output tracks carry the second row's
+  version (`src/engine/merge.cpp`, the tracks taken out; the subtitle step
+  saves over the file it read). Two outside files of one name share one
+  copy in the work folder the same way (#7). To do if it is ever wanted:
+  each row after the first its own copy.
 Not met on the maintainer's files so far. When one shows, note the file here.
 
 - **Track content check: codecs not tried yet** (`src/audit/content_check.cpp`,
