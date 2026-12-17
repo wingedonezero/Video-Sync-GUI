@@ -567,3 +567,16 @@ def test_an_ocr_that_fails_is_a_note_on_the_job(media, tmp_path):
     done = next(e for e in events if e["event"] == "job_finished")
     assert code == 0 and done["status"] == "Merged"
     assert [n for n in done["notes"] if n.startswith("OCR failed")] == ["OCR failed, the image track is kept: Source 2, track 6 (jpn)"], done["notes"]
+
+
+@needs_gpu
+def test_a_signs_track_and_its_full_track_each_have_their_end_checked(media, tmp_path):
+    sources = [str(media / "s1.mkv"), str(media / "s2.mkv")]
+    # (both worked on in the app: a row passed on to mkvmerge as it is has no end check)
+    set_up([{"add": ["Source 1", 0]}, {"add": ["Source 2", 4]}, {"signs": ["Source 2", 4]}, {"options": [1, {"size_multiplier": 1.5}]},
+            {"options": [2, {"size_multiplier": 1.5}]}, {"chapters": "None"}], sources, media, tmp_path)
+    code, events = vsg(tmp_path, "merge", *sources)
+    assert code == 0
+    lines = [line for e in events if e["event"] == "log" for line in e["text"].split("\n")]
+    ends = [line for line in lines if "last subtitle ends at" in line]
+    assert len(ends) == 2, ends  # one for each of the two text tracks, neither in the other's place

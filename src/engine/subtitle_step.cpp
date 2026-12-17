@@ -450,8 +450,10 @@ Result<void> Engine::subtitle_track(JobRun &run, mux::PlanItem &item, std::optio
                             clamp->events_clamped, clamp->events_dropped, clamp->clamp_target_ms));
     }
     const std::string track_name = item.track.name.empty() ? std::format("Track {}", id) : item.track.name;
-    JobRun::first_seen(run.duration_audit_order, std::format("{}_t{}", item.track.source, id));
-    run.duration_audits[std::format("{}_t{}", item.track.source, id)] = subtitles::audit_subtitle_duration(
+    // (a track made from another, a signs track, is a row of its own: its result does not take the other's place)
+    const std::string duration_key = std::format("{}_t{}{}", item.track.source, id, item.is_generated ? "_gen" : "");
+    JobRun::first_seen(run.duration_audit_order, duration_key);
+    run.duration_audits[duration_key] = subtitles::audit_subtitle_duration(
         data.events, video_duration_ms, std::format("{} ({})", track_name, item.track.source),
         clamp ? &*clamp : nullptr);
 

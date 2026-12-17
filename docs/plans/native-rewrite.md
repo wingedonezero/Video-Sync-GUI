@@ -2809,6 +2809,19 @@ a mistake or a doubtful choice. None is changed without a decision.
 
 ### Fixed here: the Python app is wrong
 
+**A signs track's end check no longer takes its full track's place**
+(found by a code review, 2026-12-17; built on the maintainer's word). The
+final audit says of every text track whether its last line ends before
+the video does. The Python job kept each result by "<source>_t<track
+id>", which a signs track made from a track shares with it: the signs
+track's result replaced the full track's, and the full track was never
+reported. Here a made track's result is kept apart ("_gen", as the frame
+audit's name already has it), and both are reported. Only the audit's
+report changes; neither track's content does. The merge references were
+made again with the same rule put into the Python app (`fixed_here.py`):
+the one case with a signs track now has the full track's line too, and
+nothing else of any case changed.
+
 **The Ogg Opus reader checks the pages it takes** (the maintainer's
 ruling, 2026-12-05: Opus is what he has when a dub exists nowhere
 else, "so maybe we should fix that so long as it doesn't affect or

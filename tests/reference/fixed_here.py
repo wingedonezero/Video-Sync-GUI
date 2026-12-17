@@ -28,6 +28,10 @@ apply() is called once by a reference script, before it runs anything.
     took every page as it came: a page with a wrong checksum was cut and written like a sound one, a missing page
     was not noticed, and a file that ends inside a page gave short packets. Fixed: such a file is refused (and so
     left to mkvmerge, with the reason said).
+  * The final audit's check that a text track ends with the video (track_processor.process_subtitle_track). Its
+    result was kept by "<source>_t<track id>", which a signs track made from a track shares with it: the signs
+    track's result took the full track's place, and the full track was never reported. Fixed: a made track's result
+    is kept apart ("_gen").
 """
 
 import copy
@@ -238,3 +242,26 @@ def apply() -> None:
     from vsg_core.postprocess.auditors import audio_passthrough
 
     passthrough.read_ogg_opus = audio_passthrough.read_ogg_opus = read_sound_ogg
+
+    # a made track's end check kept apart from the track it was made from
+    from vsg_core.subtitles import track_processor
+
+    class Results(dict):
+        made = False  # (the row being worked on is a made one: its key is set apart)
+
+        def __setitem__(self, key, value):
+            super().__setitem__(f"{key}_gen" if Results.made else key, value)
+
+    process = track_processor.process_subtitle_track
+
+    def process_subtitle_track(*args, **kwargs):
+        ctx, item = kwargs["ctx"], kwargs["item"]
+        if not isinstance(ctx.subtitle_duration_audit_results, Results):
+            ctx.subtitle_duration_audit_results = Results(ctx.subtitle_duration_audit_results)
+        Results.made = bool(getattr(item, "is_generated", False))
+        try:
+            return process(*args, **kwargs)
+        finally:
+            Results.made = False
+
+    track_processor.process_subtitle_track = process_subtitle_track
