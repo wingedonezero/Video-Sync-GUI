@@ -32,6 +32,12 @@ apply() is called once by a reference script, before it runs anything.
     result was kept by "<source>_t<track id>", which a signs track made from a track shares with it: the signs
     track's result took the full track's place, and the full track was never reported. Fixed: a made track's result
     is kept apart ("_gen").
+
+apply_audit() is called by the final audit's reference (gen_audit.py) alone:
+
+  * The final audit when ffprobe gives no answer for the output (FinalAuditor.run). The eight checks that need its
+    answer were passed over without a word, and the audit could say it passed. Fixed: after the checks, a warning
+    names the ones that were not made.
 """
 
 import copy
@@ -265,3 +271,40 @@ def apply() -> None:
             Results.made = False
 
     track_processor.process_subtitle_track = process_subtitle_track
+
+
+# the checks of the final audit that need ffprobe's answer for the output (FinalAuditor.run's table), in its order
+NEEDS_FFPROBE = ["Video Core Metadata (HDR, 3D, Color)", "Dolby Vision Metadata", "Object-Based Audio (Atmos/DTS:X)",
+                 "Codec Integrity", "Audio Channel Layouts", "Audio Quality Parameters", "Audio Duration vs Video",
+                 "Rescaled Subtitles vs Black Bars"]
+
+
+def apply_audit() -> None:
+    from vsg_core.postprocess import final_auditor
+    from vsg_core.postprocess.auditors.issue import AuditIssue
+
+    run = final_auditor.FinalAuditor.run
+
+    def run_saying_what_was_not_made(self, *args, **kwargs):
+        # (the last check of the table, Attachments, always runs: the warning comes after it, where the native audit
+        # writes it, and its issue is among the audit's)
+        last = final_auditor.AttachmentsAuditor
+
+        class Last(last):
+            def run(self, final_mkv_path, final_mkvmerge_data, final_ffprobe_data=None):
+                found = super().run(final_mkv_path, final_mkvmerge_data, final_ffprobe_data)
+                if not final_ffprobe_data:
+                    message = (f"ffprobe could not read the output: {len(NEEDS_FFPROBE)} check(s) were not made "
+                               f"({'; '.join(NEEDS_FFPROBE)})")
+                    self.log(f"[WARNING] {message}")
+                    self.issues.append(AuditIssue(auditor="FinalAuditor", severity="warning", message=message))
+                return found
+
+        Last.__name__ = Last.__qualname__ = last.__name__  # (an issue is named after its check's class)
+        final_auditor.AttachmentsAuditor = Last
+        try:
+            return run(self, *args, **kwargs)
+        finally:
+            final_auditor.AttachmentsAuditor = last
+
+    final_auditor.FinalAuditor.run = run_saying_what_was_not_made

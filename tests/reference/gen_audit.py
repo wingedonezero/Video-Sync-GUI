@@ -44,6 +44,9 @@ from vsg_core.postprocess import final_auditor  # noqa: E402
 from vsg_core.subtitles.frame_utils.frame_table import FrameGridNote  # noqa: E402
 from vsg_core.subtitles.operations.duration_audit import SubtitleDurationAuditResult  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fixed_here  # noqa: E402
+
 WORK = ROOT / "build" / "reference-work" / "audit"
 FILES = WORK / "files"
 OUT, S1, S2, S3 = "/out/s1.mkv", "/media/s1.mkv", "/media/s2.mkv", "/media/s3.mka"
@@ -1563,6 +1566,7 @@ def checked(case: dict, lines: list, runner) -> dict:
 
 
 def main() -> None:
+    fixed_here.apply_audit()  # (the audit's rule fixed in the native app: tests/reference/fixed_here.py)
     shutil.rmtree(WORK, ignore_errors=True)
     FILES.mkdir(parents=True)
     for make in (track_flags, track_order, languages_and_names, codecs, flac, attachments, video_checks, audio_checks, analysis_checks, stepping_checks,

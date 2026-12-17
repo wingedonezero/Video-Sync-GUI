@@ -42153,11 +42153,19 @@
      "✅ All track names are correct.",
      "\n--- Auditing Attachments ---",
      "✅ No attachments were planned or found.",
+     "[WARNING] ffprobe could not read the output: 8 check(s) were not made (Video Core Metadata (HDR, 3D, Color); Dolby Vision Metadata; Object-Based Audio (Atmos/DTS:X); Codec Integrity; Audio Channel Layouts; Audio Quality Parameters; Audio Duration vs Video; Rescaled Subtitles vs Black Bars)",
      "\n========================================",
-     "✅ FINAL AUDIT PASSED - NO ISSUES FOUND",
+     "⚠️  FINAL AUDIT FOUND 1 POTENTIAL ISSUE(S)",
+     "    Please review the warnings above.",
      "========================================\n"
     ],
-    "issues": [],
+    "issues": [
+     [
+      "FinalAuditor",
+      "warning",
+      "ffprobe could not read the output: 8 check(s) were not made (Video Core Metadata (HDR, 3D, Color); Dolby Vision Metadata; Object-Based Audio (Atmos/DTS:X); Codec Integrity; Audio Channel Layouts; Audio Quality Parameters; Audio Duration vs Video; Rescaled Subtitles vs Black Bars)"
+     ]
+    ],
     "notes": []
    }
   },
@@ -42305,11 +42313,19 @@
      "✅ All track names are correct.",
      "\n--- Auditing Attachments ---",
      "✅ No attachments were planned or found.",
+     "[WARNING] ffprobe could not read the output: 8 check(s) were not made (Video Core Metadata (HDR, 3D, Color); Dolby Vision Metadata; Object-Based Audio (Atmos/DTS:X); Codec Integrity; Audio Channel Layouts; Audio Quality Parameters; Audio Duration vs Video; Rescaled Subtitles vs Black Bars)",
      "\n========================================",
-     "✅ FINAL AUDIT PASSED - NO ISSUES FOUND",
+     "⚠️  FINAL AUDIT FOUND 1 POTENTIAL ISSUE(S)",
+     "    Please review the warnings above.",
      "========================================\n"
     ],
-    "issues": [],
+    "issues": [
+     [
+      "FinalAuditor",
+      "warning",
+      "ffprobe could not read the output: 8 check(s) were not made (Video Core Metadata (HDR, 3D, Color); Dolby Vision Metadata; Object-Based Audio (Atmos/DTS:X); Codec Integrity; Audio Channel Layouts; Audio Quality Parameters; Audio Duration vs Video; Rescaled Subtitles vs Black Bars)"
+     ]
+    ],
     "notes": []
    }
   },

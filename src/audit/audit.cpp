@@ -418,8 +418,12 @@ Outcome final_audit(Job job, const std::string &output, const Tools &tools, cons
     const json *streams = probed && truthy(&*probed) ? &*probed : nullptr;
 
     Metadata metadata(tools, log);
+    std::vector<std::string> unasked; // the checks that need ffprobe's answer, when it gave none
     for (const Entry &entry : table()) {
-        if (entry.info.needs_ffprobe && !streams) continue;
+        if (entry.info.needs_ffprobe && !streams) {
+            unasked.push_back(entry.info.label);
+            continue;
+        }
         say(std::format("\n--- Auditing {} ---", entry.info.label));
         if (!entry.run) {
             // (the stepping check has nothing to say of a job no source of which is flagged for correction)
@@ -434,6 +438,16 @@ Outcome final_audit(Job job, const std::string &output, const Tools &tools, cons
         outcome.stepping_notes.insert(outcome.stepping_notes.end(),
                                       std::make_move_iterator(check.stepping_notes.begin()),
                                       std::make_move_iterator(check.stepping_notes.end()));
+    }
+
+    // (the Python audit passed over these in silence, and so could say it passed: fixed here)
+    if (!unasked.empty()) {
+        std::string names;
+        for (const std::string &label : unasked) names += (names.empty() ? "" : "; ") + label;
+        std::string message =
+            std::format("ffprobe could not read the output: {} check(s) were not made ({})", unasked.size(), names);
+        log({Line::Kind::Finding, false, "[WARNING] " + message});
+        outcome.issues.push_back({"FinalAuditor", "warning", std::move(message)});
     }
 
     // The app's own check, after the Python app's: the tracks' content.

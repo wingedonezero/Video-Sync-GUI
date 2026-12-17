@@ -2809,6 +2809,17 @@ a mistake or a doubtful choice. None is changed without a decision.
 
 ### Fixed here: the Python app is wrong
 
+**The final audit says which checks it could not make** (found by a
+code review, 2026-12-17; built on the maintainer's word). When ffprobe
+gives no answer for the output, the eight checks that need it (video
+metadata, Dolby Vision, object audio, codec, channels, audio quality,
+audio length, black bars) were passed over without a word, and the audit
+could end "PASSED - NO ISSUES FOUND". Now a warning after the checks
+names the ones that were not made, so the job has a note. The audit's
+reference runs the Python auditor with the same warning put in
+(`fixed_here.apply_audit`); its two cases of an output ffprobe cannot
+read are the only ones that changed.
+
 **A Source 1 reference track picked in the set-up gives the delays its
 own start** (found by a code review, 2026-12-17; built on the
 maintainer's word). Another source's delay is what is measured against a

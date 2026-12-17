@@ -32,7 +32,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import FFMPEG, ROOT
+from helpers import FFMPEG, FFPROBE, ROOT
 from test_gpu_correlate import needs_gpu
 from test_job import answers_of, lines_of, neutral, vsg, without_ocr_notes
 
@@ -600,3 +600,19 @@ def test_a_picked_source_1_track_gives_the_delay_its_own_start(media, tmp_path):
     # its start, 120 ms, and the 256 samples AC-3's decoder puts in front of the sound (the Commentary is AC-3, the
     # Japanese track PCM)
     assert delay["commentary"] - delay["auto"] == pytest.approx(120.0 + 256 / 48), delay
+
+
+def test_the_checks_ffprobe_cannot_answer_for_are_a_finding_not_a_pass(media, tmp_path):
+    """ffprobe that answers for every file but the output (a stand-in in front of the real one): the audit cannot make
+    the checks that need its answer, and says so; it does not pass."""
+    stand_in = tmp_path / "ffprobe"
+    stand_in.write_text(f'#!/bin/sh\nfor a in "$@"; do case "$a" in {tmp_path / "out"}/*) exit 1;; esac; done\nexec "{FFPROBE}" "$@"\n',
+                        encoding="utf-8")
+    stand_in.chmod(0o755)
+    source = str(media / "s1.mkv")
+    set_up([{"add": ["Source 1", 0]}, {"add": ["Source 1", 1]}, {"chapters": "None"}], [source], media, tmp_path)
+    code, events = vsg(tmp_path, "--set", f"tools.ffprobe={stand_in}", "merge", source)
+    done = next(e for e in events if e["event"] == "job_finished")
+    assert code == 0 and done["status"] == "Merged"
+    found = [n for n in done["notes"] if "ffprobe could not read the output" in n]
+    assert len(found) == 1 and "8 check(s) were not made" in found[0], done["notes"]
