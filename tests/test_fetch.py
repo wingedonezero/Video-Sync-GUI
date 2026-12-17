@@ -15,6 +15,7 @@ show a certificate the given list vouches for, for the name asked.
 import hashlib
 import os
 import subprocess
+import time
 
 import pytest
 
@@ -110,6 +111,15 @@ def test_a_test_run_fetches_from_this_machine_only(config, tmp_path, address):
     assert os.environ["VSG_FETCH_ONLY_LOCAL"] == "1"
     text = failed(vsg(config, "fetch", address, str(tmp_path / "got.bin")), 871)
     assert "may fetch only from this machine" in text and not (tmp_path / "got.bin").exists()
+
+
+def test_a_test_run_is_not_sent_on_away_from_this_machine(config, tmp_path, site):
+    # (192.0.2.1 is an address kept for documentation: nothing answers there; the connection is never tried)
+    site.routes["/away"] = ("redirect", "http://192.0.2.1:9/file.bin")
+    began = time.monotonic()
+    text = failed(vsg(config, "fetch", site.url("/away"), str(tmp_path / "got.bin")), 871)
+    assert "sent on to an address that is not this machine's" in text and time.monotonic() - began < 10
+    assert not (tmp_path / "got.bin").exists()
 
 
 @pytest.mark.parametrize("address", ["ftp://127.0.0.1/file.bin", "file:///etc/hostname", "127.0.0.1/file.bin", "HTTPS//x"])

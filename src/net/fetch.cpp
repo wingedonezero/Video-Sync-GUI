@@ -2,11 +2,15 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <format>
 #include <mutex>
 
+#include <arpa/inet.h>
 #include <curl/curl.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 
 namespace vsg::net {
 
@@ -22,7 +26,33 @@ struct Transfer {
     int64_t offset = 0; // what was there before this go
     bool write_failed = false;
     const FetchRequest *request = nullptr;
+    bool only_local = false;      // VSG_FETCH_ONLY_LOCAL: every connection goes to this machine or is not made
+    bool refused_address = false; // a connection was not made for that
 };
+
+// Before every connection libcurl makes, a redirected one too: with only_local, one to an address that is not
+// this machine's is not made. (The address asked for is held against the list before the fetch; where a server
+// sends the request on is only known here.)
+curl_socket_t open_socket(void *user, curlsocktype purpose, curl_sockaddr *address) {
+    auto &transfer = *static_cast<Transfer *>(user);
+    if (transfer.only_local && purpose == CURLSOCKTYPE_IPCXN) {
+        bool local = false;
+        if (address->family == AF_INET) {
+            sockaddr_in in{};
+            std::memcpy(&in, &address->addr, sizeof in);
+            local = (ntohl(in.sin_addr.s_addr) >> 24) == 127;
+        } else if (address->family == AF_INET6) {
+            sockaddr_in6 in6{};
+            std::memcpy(&in6, &address->addr, sizeof in6);
+            local = IN6_IS_ADDR_LOOPBACK(&in6.sin6_addr);
+        }
+        if (!local) {
+            transfer.refused_address = true;
+            return CURL_SOCKET_BAD;
+        }
+    }
+    return ::socket(address->family, address->socktype, address->protocol);
+}
 
 size_t on_body(char *data, size_t size, size_t count, void *user) {
     auto &transfer = *static_cast<Transfer *>(user);
@@ -115,6 +145,11 @@ Result<Fetched> fetch_once(const FetchRequest &request, const std::string &ca, i
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, on_progress);
     curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &transfer);
     curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    if (const char *only_local = std::getenv("VSG_FETCH_ONLY_LOCAL"); only_local && *only_local) {
+        transfer.only_local = true;
+        curl_easy_setopt(curl, CURLOPT_OPENSOCKETFUNCTION, open_socket);
+        curl_easy_setopt(curl, CURLOPT_OPENSOCKETDATA, &transfer);
+    }
 
     const CURLcode code = curl_easy_perform(curl);
     Fetched fetched;
@@ -142,6 +177,12 @@ Result<Fetched> fetch_once(const FetchRequest &request, const std::string &ca, i
     if (transfer.write_failed || (code == CURLE_OK && !closed))
         return failed(Msg::FetchFailed, std::format("{} could not be written (is the disk full?)", part),
                       request.resume);
+    if (transfer.refused_address)
+        return failed(Msg::FetchRefused,
+                      std::format("{} is not fetched: it was sent on to an address that is not this machine's, and "
+                                  "this run may fetch only from this machine (VSG_FETCH_ONLY_LOCAL is set)",
+                                  request.url),
+                      false);
     if (code == CURLE_RANGE_ERROR && from > 0) {
         *range_refused = true;
         return failed(Msg::FetchFailed, std::format("{} cannot send the rest of the file alone", request.url), false);
