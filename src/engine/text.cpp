@@ -380,6 +380,7 @@ std::string text_of(const EventJobFinished &e) {
     for (const EventJobFinished::SourceDelay &d : e.delays)
         out += std::format("\n  {}: {:+d} ms (raw {:+.6f})", d.source, d.delay.value, d.raw_ms);
     if (!e.delays.empty()) out += std::format("\n  global shift: +{} ms", e.global_shift.value);
+    if (e.damaged_tracks > 0) out += std::format("\n  damaged track(s): {} (see the final audit)", e.damaged_tracks);
     for (const std::string &note : e.notes) out += std::format("\n  note: {}", note);
     return out;
 }

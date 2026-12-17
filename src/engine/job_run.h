@@ -68,6 +68,9 @@ struct Engine::StepOutcome {
     std::vector<SteppingPlan> stepping_plans;
     // the track of each other source its delay was measured on (mkvmerge's track id)
     std::map<std::string, int64_t> correlation_track_ids;
+    // Source 1's audio track the delays were measured against (counted among its audio tracks): the one picked in
+    // its set-up, else the first of the analysis language. Stepping correction finds and checks against it too.
+    std::optional<int64_t> source1_ref_index;
 };
 
 // How a step of a merge ended. A failure is either the step's own (a tool
@@ -105,6 +108,9 @@ struct Engine::JobRun {
     // was refused; and what is to be known of a track that went through
     std::vector<std::string> flac_conversion_skips, flac_conversion_failures, passthrough_cut_failures,
         passthrough_warnings;
+    // ---- what the subtitle step leaves ----
+    // the image tracks whose OCR failed (the image track is kept), by their label
+    std::vector<std::string> ocr_failures;
     // ---- what stepping correction leaves (correction_step.cpp) ----
     // A stepped source's edit list (the first part's delay, then every place with the delay after it): for its
     // subtitles, and, once a trial track made with it matched Source 1, for its audio.

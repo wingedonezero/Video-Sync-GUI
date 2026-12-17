@@ -254,7 +254,7 @@ def test_what_the_engine_cannot_store_is_said_and_the_window_stays(tmp_path):
         tmp_path.chmod(0o755)
         config.chmod(0o644)
     problem = refused["settings"]["problem"].split("\n")
-    assert len(problem) == 2 and all("vsg.toml" in line for line in problem)  # every refusal, one a line
+    assert len(problem) == 1 and "vsg.toml" in problem[0]  # (the file is written once for the whole save)
     assert refused["settings"]["busy"] is False
     shown = {r["native"]: r["value"] for tab in refused["settings"]["tabs"] for r in tab["rows"] if r["built"]}
     assert (shown["gpu.device"], shown["tools.mediainfo"]) == ("3", "some-program")  # as set, to be saved again
@@ -290,6 +290,19 @@ def test_set_writes_settings_to_the_file(config):
     assert {f["name"]: f["path"] for f in vsg(config, "folders").one("folders")["folders"]}["temp"] == "/work here"
     # back to a default: the value is written like any other
     assert vsg(config, "set", "gpu.device", "0").one("setting")["changed"] is False
+
+
+def test_a_save_of_several_settings_keeps_the_file_from_before_it_as_the_backup(config):
+    assert vsg(config, "settings").status == "ok"  # (the file is made)
+    before = config.read_text(encoding="utf-8")
+    assert vsg(config, "set", "gpu.device", "2", "ocr.font_name", "A Font").status == "ok"
+    assert Path(f"{config}.bak").read_text(encoding="utf-8") == before
+
+
+def test_a_setting_given_for_one_run_is_not_written_when_another_is_saved(config):
+    assert vsg(config, "--set", "gpu.device=3", "set", "ocr.font_name", "A Font").status == "ok"
+    values = {e["name"]: e["value"] for e in vsg(config, "settings").of("setting")}
+    assert (values["gpu.device"], values["ocr.font_name"]) == ("0", "A Font")
 
 
 def test_set_refuses_what_a_setting_cannot_be_and_stores_the_rest(config):

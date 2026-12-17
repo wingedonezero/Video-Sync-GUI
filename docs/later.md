@@ -97,6 +97,46 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
 
 ## 2. To work on later (known, decided to wait)
 
+- **An output folder on another drive** (code review, 2026-12-17, #3; the
+  maintainer's outputs are on the drive of the temp folder). The merged file
+  is made in the temp folder and moved to the output folder; on another
+  drive it cannot be moved and is copied straight over the final name
+  (`merge_output`, `src/engine/merge.cpp`), so a copy cut short or a full
+  drive leaves a part file there in the place of a good one. To do: copy to
+  a name beside it, then rename it into place.
+- **Removing one of two copies of a job in the queue** deletes the layout
+  the other copy uses too (code review, 2026-12-17, #16; it needs the same
+  job added twice). To do: delete a layout only when no job left in the
+  queue uses it.
+- **Outside subtitle files, the rest of what the code review found**
+  (2026-12-17, #7, #8, #34; beside the pasted-layout entry above; the
+  maintainer seldom adds outside files): two outside files of one name
+  share one copy in the work folder (the second replaces the first, and
+  both output tracks have its lines); a signs track made from the second
+  outside file can take the first's file and timing (every outside track
+  is "External", track 0); an outside WebVTT file is read but cannot be
+  written, so a job that works on it fails at the subtitle step, after the
+  analysis and the audio.
+- **A signs track with no styles chosen** (code review, 2026-12-17; not a
+  big deal for the maintainer). A row made by Create Signs Track keeps the
+  styles picked in the style editor; merged before any are picked (the row
+  says "Needs Config"), the job keeps every line, so the output has a
+  second full dialogue track named as signs, and the job does not say so.
+  And with the filter on "Include" and nothing ticked the editor shows no
+  dialogue kept while the job keeps all of it (`kept_lines` in
+  `src/subtitles/editor.cpp` against `apply_style_filter` in
+  `style_ops.cpp`): one rule for both, and a note on the job (or the job
+  refused) when the row was never set up. The "Needs Config" badge's rule
+  is in the window (`SetupDialog.cpp`), against rule 7.
+- **A layout pasted across a batch keeps the first episode's external
+  subtitle file** (code review, 2026-12-17): `rows_for_target`
+  (`src/jobs/layout.cpp`) gives a pasted row the other job's file only for a
+  source of the same name, and an outside file's source is "External", so
+  every pasted episode would get episode 1's subtitles, with no warning. The
+  maintainer seldom adds outside files; to do if they come into use more,
+  without changing layouts more than that needs: leave such a row out of
+  pasted copies and say so, or take the other episode's file where its name
+  follows the episode's.
 - **A stepped source's subtitles moved part by part, by the pictures' map**
   (talked over 2026-12-06, not built; the maintainer used the fan subtitles
   of another source for the batch at hand). The picture comparison at the
@@ -251,6 +291,16 @@ references, so each needs those made again):**
 
 ## 3. To look at when it shows on a real file
 
+- **One track added twice as two ordinary rows** (code review, 2026-12-17,
+  #9; the maintainer does not add a track twice, the only double use being
+  a signs track made with Create Signs Track, which has its own copy). The
+  job takes a track out of its file once, and two rows of it work on that
+  one file: the second reads what the first saved, a delay put in by the
+  app is put in twice, and both output tracks carry the second row's
+  version (`src/engine/merge.cpp`, the tracks taken out; the subtitle step
+  saves over the file it read). Two outside files of one name share one
+  copy in the work folder the same way (#7). To do if it is ever wanted:
+  each row after the first its own copy.
 Not met on the maintainer's files so far. When one shows, note the file here.
 
 - **Track content check: codecs not tried yet** (`src/audit/content_check.cpp`,
@@ -401,6 +451,26 @@ So that these are not asked again. The reason is the maintainer's.
   shown (K4): mkvmerge and mkvextract print no such line.
 - The batch report and its windows, the audit trail file, and 19 settings
   rows that switch nothing here are left out for good.
+- From the code review of 2026-12-17:
+  - Two jobs added alone whose Source 1 files have the same name
+    (`ShowA/1.mkv`, `ShowB/1.mkv`) write into the same `output/1/`, the
+    second replacing the first's file and log; two batches from folders of
+    one name share a folder the same way. The maintainer adds single jobs
+    for a film or a test episode, and knows it.
+  - A batch's log zip has one name, so a rerun replaces it: the maintainer
+    reruns a whole batch or one episode, never part of a batch.
+  - Two copies of the app starting a job on a file of one name in the same
+    second would share a work folder (`orch_<name>_<second>`), and the
+    first to end would remove it under the other (#4): the maintainer runs
+    one copy of the app.
+  - Closing the window removes every saved layout of the temp folder, also
+    any a command-line run made (#16): meant so (a layout lives as long as
+    the window's queue, as in the Python app), and the maintainer runs one
+    copy of the app.
+  - A font picked in the style editor from the fonts library can be renamed
+    there by a job that brings a second version of it, and that job then
+    does not attach it: the maintainer's jobs take their fonts from the
+    sources and the OCR font, and the library already holds the common ones.
 
 ## Fixed since the port (for the record)
 

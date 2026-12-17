@@ -189,6 +189,12 @@ int64_t GrayPipe::take(int64_t count, uint8_t *into) {
     return taken;
 }
 
+void GrayPipe::stop() {
+    const std::lock_guard lock(mutex_);
+    stop_ = true;
+    changed_.notify_all();
+}
+
 Result<void> GrayPipe::finish() {
     std::unique_lock lock(mutex_);
     changed_.wait(lock, [this] { return ended_; });

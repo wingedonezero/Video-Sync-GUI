@@ -525,7 +525,8 @@ class Engine {
     EventSink sink_;
     Settings settings_;
     std::atomic<bool> cancel_{false};
-    bool show_detail_ = false;
+    std::atomic<bool> show_detail_{false}; // (read by the log's sink, which other threads write to)
+    bool verbose_ = false;                 // --verbose: detail lines whatever log.level says
     std::string program_ = "vsg";
     bool session_ = false;
     bool results_to_file_ = false; // --log: a command's results are written to the file too

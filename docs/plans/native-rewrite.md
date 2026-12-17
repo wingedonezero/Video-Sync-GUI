@@ -2809,6 +2809,43 @@ a mistake or a doubtful choice. None is changed without a decision.
 
 ### Fixed here: the Python app is wrong
 
+**The final audit says which checks it could not make** (found by a
+code review, 2026-12-17; built on the maintainer's word). When ffprobe
+gives no answer for the output, the eight checks that need it (video
+metadata, Dolby Vision, object audio, codec, channels, audio quality,
+audio length, black bars) were passed over without a word, and the audit
+could end "PASSED - NO ISSUES FOUND". Now a warning after the checks
+names the ones that were not made, so the job has a note. The audit's
+reference runs the Python auditor with the same warning put in
+(`fixed_here.apply_audit`); its two cases of an output ffprobe cannot
+read are the only ones that changed.
+
+**A Source 1 reference track picked in the set-up gives the delays its
+own start** (found by a code review, 2026-12-17; built on the
+maintainer's word). Another source's delay is what is measured against a
+Source 1 audio track plus that track's start in the file. With a track
+picked in Source 1's Correlation Settings ("Use as Reference"), the
+Python job measured against it but added the start of the first track
+of the analysis language; and stepping correction found and checked its
+seams against that first track. Here both are the picked track. Without
+a pick nothing changes (the same track either way: the job and stepping
+references are as they were). Tried on the made Source 1 whose
+Commentary track starts 120 ms late: picked, the delay carries the
+120 ms (and AC-3's 256 samples of decoder delay), where it was lost.
+
+**A signs track's end check no longer takes its full track's place**
+(found by a code review, 2026-12-17; built on the maintainer's word). The
+final audit says of every text track whether its last line ends before
+the video does. The Python job kept each result by "<source>_t<track
+id>", which a signs track made from a track shares with it: the signs
+track's result replaced the full track's, and the full track was never
+reported. Here a made track's result is kept apart ("_gen", as the frame
+audit's name already has it), and both are reported. Only the audit's
+report changes; neither track's content does. The merge references were
+made again with the same rule put into the Python app (`fixed_here.py`):
+the one case with a signs track now has the full track's line too, and
+nothing else of any case changed.
+
 **The Ogg Opus reader checks the pages it takes** (the maintainer's
 ruling, 2026-12-05: Opus is what he has when a dub exists nowhere
 else, "so maybe we should fix that so long as it doesn't affect or

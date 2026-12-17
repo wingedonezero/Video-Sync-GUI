@@ -21,6 +21,7 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QMimeData>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -323,9 +324,27 @@ MainWindow::~MainWindow() {
 }
 
 void MainWindow::closeEvent(QCloseEvent *event) {
+    // During a run the engine's thread is busy with the queue: nothing asked of it below could be done before the
+    // queue ends (the window froze until its last job). So the run is stopped first, and the window closes when it
+    // has ended.
+    if (running_) {
+        if (!closeWhenStopped_) {
+            const bool stop =
+                testing_ || QMessageBox::question(this, tr("A queue is running"),
+                                                  tr("Stop the job that is running and close?")) == QMessageBox::Yes;
+            if (!stop) {
+                event->ignore();
+                return;
+            }
+            closeWhenStopped_ = true;
+            stopQueue();
+        }
+        event->ignore();
+        return;
+    }
     // The window's size is a kept setting: stored through the engine, in its
     // thread. A test's window is not the user's.
-    if (ready_ && !testing_ && !start_.smokeTest) {
+    if (ready_ && (!testing_ || closeAsUser_) && !start_.smokeTest) {
         const QSize size = this->size();
         QMetaObject::invokeMethod(
             host_,
@@ -337,7 +356,6 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     }
     // The layouts are kept for the queue of the window that is open: gone when it closes, as in the Python app.
     if (ready_ && !start_.smokeTest) {
-        if (running_) host_->cancel();
         QMetaObject::invokeMethod(host_, [host = host_] { host->runLayoutClear(); }, Qt::BlockingQueuedConnection);
         // ... and what an open set-up window's style editor took out of the files
         if (setupDialog_ && setupDialog_->editedSomething())
@@ -663,13 +681,20 @@ void MainWindow::startQueue(bool merge) {
             job.stability.clear();
             job.result.clear();
             job.output.clear();
+            job.damaged = 0;
+            // (and what the details panel shows of the last run: a job this run does not reach shows none of it)
+            job.audit.clear();
+            job.madeFlac.clear();
+            job.debugFolder.clear();
+            job.logFile.clear();
+            job.folder.clear();
         }
         queue.push_back(std::move(one));
     }
     running_ = true;
     stopping_ = false;
     merging_ = merge;
-    analyzed_ = failed_ = skipped_ = 0;
+    analyzed_ = failed_ = skipped_ = damaged_ = 0;
     QList<Place> selected;
     for (const QTreeWidgetItem *item : tree_->selectedItems()) selected.append(placeOf(item));
     fillTree(selected);
@@ -699,12 +724,13 @@ void MainWindow::showJob(Place place) {
 
 void MainWindow::paintJob(QTreeWidgetItem *row, const QueueJob &job) const {
     row->setText(C_STATUS, job.status);
-    // red: it failed; amber: it went through and something wants a look; green: it went through
-    const QColor colour = job.result == QLatin1String("Failed")     ? QColor(0xd0, 0x30, 0x30)
-                          : !job.notes.isEmpty()                    ? QColor(0xb0, 0x80, 0x00)
-                          : job.result == QLatin1String("Analyzed") ? QColor(0x20, 0x90, 0x40)
-                          : job.result == QLatin1String("Merged")   ? QColor(0x20, 0x90, 0x40)
-                                                                    : QColor();
+    // red: it failed, or its output has a damaged track; amber: it went through and something wants a look;
+    // green: it went through
+    const QColor colour = job.result == QLatin1String("Failed") || job.damaged > 0 ? QColor(0xd0, 0x30, 0x30)
+                          : !job.notes.isEmpty()                                   ? QColor(0xb0, 0x80, 0x00)
+                          : job.result == QLatin1String("Analyzed")                ? QColor(0x20, 0x90, 0x40)
+                          : job.result == QLatin1String("Merged")                  ? QColor(0x20, 0x90, 0x40)
+                                                                                   : QColor();
     row->setData(C_STATUS, Qt::ForegroundRole, colour.isValid() ? QVariant(colour) : QVariant());
     // the tip: why it failed, what wants a look, or (before a run) what of its layout does not fit: the engine's words
     std::vector<std::string> issues;
@@ -716,8 +742,9 @@ void MainWindow::paintJob(QTreeWidgetItem *row, const QueueJob &job) const {
 }
 
 QString MainWindow::batchStatus(const QueueEntry &entry) const {
-    int analyzed = 0, merged = 0, failed = 0, noted = 0, skipped = 0;
+    int analyzed = 0, merged = 0, failed = 0, noted = 0, skipped = 0, damaged = 0;
     for (const QueueJob &job : entry.jobs) {
+        damaged += job.damaged > 0 ? 1 : 0;
         analyzed += job.result == QLatin1String("Analyzed") ? 1 : 0;
         merged += job.result == QLatin1String("Merged") ? 1 : 0;
         failed += job.result == QLatin1String("Failed") ? 1 : 0;
@@ -727,6 +754,7 @@ QString MainWindow::batchStatus(const QueueEntry &entry) const {
     QString said = tr("%1 job(s)").arg(entry.jobs.size());
     if (merged + skipped > 0) {
         said += tr(": %1 merged").arg(merged);
+        if (damaged > 0) said += tr(", %1 with a damaged track").arg(damaged);
         if (noted > 0) said += tr(", %1 with notes").arg(noted);
         if (failed > 0) said += tr(", %1 failed").arg(failed);
         if (skipped > 0) said += tr(", %1 not set up").arg(skipped);
@@ -756,6 +784,12 @@ void MainWindow::jobStarted(const vsg::EventJobStarted &started) {
     showJob(place);
     if (QTreeWidgetItem *row = itemAt(place)) tree_->scrollToItem(row);
     if (stopAtJob_ > 0 && started.number == stopAtJob_) stopQueue(); // (the tests)
+    // a Stop asked before the queue began was undone by the engine's start: asked again now
+    if (stopping_) host_->cancel();
+    if (closeAtJob_ > 0 && started.number == closeAtJob_) { // (the tests: closed as the user closes it)
+        closeAsUser_ = true;
+        close();
+    }
 }
 
 void MainWindow::jobFinished(const vsg::EventJobFinished &finished) {
@@ -785,7 +819,11 @@ void MainWindow::jobFinished(const vsg::EventJobFinished &finished) {
     for (const std::string &track : finished.flac_conversions) job.madeFlac.append(text(track));
     job.debugFolder = text(finished.debug_folder);
     // the status says when something wants a look; the panel says what
-    job.status = job.notes.isEmpty()     ? job.result
+    job.damaged = static_cast<int>(finished.damaged_tracks);
+    if (job.damaged > 0) ++damaged_;
+    job.status = job.damaged == 1        ? tr("%1 · damaged track").arg(job.result)
+                 : job.damaged > 1       ? tr("%1 · %2 damaged tracks").arg(job.result).arg(job.damaged)
+                 : job.notes.isEmpty()   ? job.result
                  : job.notes.size() == 1 ? tr("%1 · 1 note").arg(job.result)
                                          : tr("%1 · %2 notes").arg(job.result).arg(job.notes.size());
     job.stability.clear();
@@ -843,7 +881,10 @@ void MainWindow::queueDone(vsg::Status status) {
                        .arg(merging_ ? tr("merged") : tr("analyzed"))
                        .arg(failed_);
     if (skipped_ > 0) said += tr(", %1 not set up (passed over)").arg(skipped_);
+    if (damaged_ > 0) said += tr(", %1 with a damaged track").arg(damaged_);
     statusBar()->showMessage(said);
+    // the window was closed during the run: now it can be
+    if (closeWhenStopped_) QTimer::singleShot(0, this, [this] { close(); });
 }
 
 void MainWindow::openSettings() {
@@ -1572,6 +1613,11 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
             return true;
         }
         return false;
+    }
+    if (what == QLatin1String("close-at")) {
+        // the window closed by the user as that job of the next run begins (counted from 1)
+        closeAtJob_ = step.value(QStringLiteral("job")).toInt();
+        return true;
     }
     if (what == QLatin1String("stop-at")) {
         // Stop pressed as that job of the next run begins (counted from 1)

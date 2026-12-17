@@ -23,6 +23,7 @@
 #ifndef VSG_MEDIA_TRACK_CONTENT_H
 #define VSG_MEDIA_TRACK_CONTENT_H
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -54,8 +55,10 @@ struct TrackContent {
 // The content of a file's video, audio and subtitle streams, read to the
 // file's end in one pass: those named in `streams`, or all of them when it
 // is empty. A script file (.ass, .ssa) is read as text and gives one track
-// in the "lines" form. Fails with MediaOpenFailed or TrackContentFailed.
-Result<std::vector<TrackContent>> track_contents(const std::string &path, const std::vector<int> &streams = {});
+// in the "lines" form. Fails with MediaOpenFailed or TrackContentFailed, or
+// with JobStopped as soon as `cancel` is set (a whole file can take minutes).
+Result<std::vector<TrackContent>> track_contents(const std::string &path, const std::vector<int> &streams = {},
+                                                 const std::atomic<bool> *cancel = nullptr);
 
 } // namespace vsg::media
 

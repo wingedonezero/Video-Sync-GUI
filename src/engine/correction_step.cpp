@@ -215,7 +215,18 @@ Engine::StepEnd Engine::correction_step(JobRun &run) {
         const std::string ref_lang = analysis::normalize_lang(settings_.get_text("analysis.lang_source1")).value_or("");
         const auto info1 = media::read_mkv_info(mkvmerge, source1, tool_log_options(), &cancel_);
         if (cancel_.load()) return stopped;
-        const auto ref_stream = info1 ? analysis::audio_stream_for(*info1, ref_lang) : std::nullopt;
+        // the track the analysis measured against (the one picked in the set-up, when one is), else as it chose
+        std::optional<std::pair<size_t, int64_t>> ref_stream;
+        if (info1 && run.analysis.source1_ref_index) {
+            std::vector<int64_t> audio_ids;
+            for (const media::MkvTrack &track : info1->tracks)
+                if (track.type == "audio") audio_ids.push_back(track.id);
+            const int64_t at = *run.analysis.source1_ref_index;
+            if (at >= 0 && at < static_cast<int64_t>(audio_ids.size()))
+                ref_stream = std::pair{static_cast<size_t>(at), audio_ids[static_cast<size_t>(at)]};
+        } else if (info1) {
+            ref_stream = analysis::audio_stream_for(*info1, ref_lang);
+        }
         const bool by_seam = settings_.get_bool("analysis.stepping_seam_placement");
         std::vector<stepping::SplicePoint> points;
         std::optional<std::vector<float>> ref_audio; // (the seam's way decodes it here; the check then has it)

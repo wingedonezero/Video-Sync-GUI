@@ -172,10 +172,15 @@ def test_a_place_taken_by_something_else_stops_the_tidy_and_loses_nothing(config
     blocker = folder / "Arial" / "Arial-BoldMT (v7.00).ttf"
     blocker.parent.mkdir()
     blocker.mkdir()  # (a folder of that name: no font file, so the plan does not know it)
-    before = sorted(sums(folder).values())
+    before = sums(folder)
     run, _ = tidy(config, folder, "--apply")
     assert run.status == "failed" and len(run.log(880)) == 1 and "is there already" in run.log(880)[0]["text"]
-    assert sorted(sums(folder).values()) == before
+    # every file is back where it was, none left set aside
+    assert sums(folder) == before and not list(folder.rglob(".moving-*"))
+    # and with the place free again a tidy goes through
+    blocker.rmdir()
+    run, event = tidy(config, folder, "--apply")
+    assert run.status == "ok" and event["moved"] == 53
 
 
 def test_no_folder(config, tmp_path):

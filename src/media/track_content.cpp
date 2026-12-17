@@ -378,7 +378,8 @@ struct FreePacket {
 
 } // namespace
 
-Result<std::vector<TrackContent>> track_contents(const std::string &path, const std::vector<int> &streams) {
+Result<std::vector<TrackContent>> track_contents(const std::string &path, const std::vector<int> &streams,
+                                                 const std::atomic<bool> *cancel) {
     if (is_script(path)) return script_content(path);
 
     AVFormatContext *raw = nullptr;
@@ -443,6 +444,7 @@ Result<std::vector<TrackContent>> track_contents(const std::string &path, const 
     std::unique_ptr<AVPacket, FreePacket> packet(av_packet_alloc());
     if (!packet) throw std::bad_alloc();
     for (;;) {
+        if (cancel && cancel->load()) return fail(Msg::JobStopped, std::format("the reading of {} was stopped", path));
         rc = av_read_frame(context.get(), packet.get());
         if (rc == AVERROR_EOF) break;
         if (rc < 0)

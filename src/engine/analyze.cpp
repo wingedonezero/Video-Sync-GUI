@@ -122,18 +122,22 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
     // a merge that passes over the jobs that were never set up (the Python queue window's way: it hands its
     // worker the configured jobs only): they are not counted among the jobs to run
     std::vector<std::vector<bool>> passed_over(queue.size());
+    std::vector<std::vector<std::string>> passed_why(queue.size()); // (a layout that is there and cannot be read)
     int64_t total = 0;
     for (size_t e = 0; e < queue.size(); ++e)
         for (const jobs::Job &job : queue[e].jobs) {
             bool skip = false;
+            std::string why;
             if (merge && skip_unconfigured && !job.sources.empty()) {
                 const auto saved = jobs::load_layout(layouts_folder(), jobs::job_id(job));
                 skip = !saved || !*saved;
+                if (!saved) why = saved.error().text;
             }
             passed_over[e].push_back(skip);
+            passed_why[e].push_back(std::move(why));
             total += skip ? 0 : 1;
         }
-    int64_t number = 0, analyzed = 0, failed = 0, noted = 0;
+    int64_t number = 0, analyzed = 0, failed = 0, noted = 0, damaged = 0;
     bool stopped = false;
     for (size_t e = 0; e < queue.size() && !stopped; ++e) {
         int64_t ran_of_batch = 0;
@@ -145,7 +149,9 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
                 skipped.job = static_cast<int64_t>(j);
                 skipped.name = py::path_name(queue[e].jobs[j].sources.front().path);
                 skipped.status = "Skipped";
-                skipped.error = "Not configured: the job has no layout.";
+                skipped.error = passed_why[e][j].empty()
+                                    ? "Not configured: the job has no layout."
+                                    : "Not configured: its saved layout cannot be read: " + passed_why[e][j];
                 send(skipped);
                 continue;
             }
@@ -169,6 +175,7 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
             if (++ran_of_batch == 1 && !done.output.empty()) batch_folder = done.folder;
             if (done.status == "Analyzed" || done.status == "Partial" || done.status == "Merged") ++analyzed;
             if (!done.notes.empty()) ++noted;
+            if (done.damaged_tracks > 0) ++damaged;
             if (done.status == "Failed") ++failed;
             if (done.status == "Stopped") {
                 stopped = true;
@@ -187,6 +194,7 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
     say_after_gap("--- Batch Summary ---");
     say(std::format("  - Successful jobs: {}", analyzed));
     say(std::format("  - Jobs with notes: {}", noted));
+    if (damaged > 0) say(std::format("  - Jobs with a damaged track: {}", damaged));
     say(std::format("  - Failed jobs: {}", failed));
     if (stopped) say(std::format("  - Not run (stopped): {}", total - analyzed - failed));
     return stopped ? Status::Cancelled : failed > 0 ? Status::Failed : Status::Ok;
@@ -617,8 +625,10 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     done.audit_issues = audited.issues;
     done.audit_not_built = audited.not_built;
     if (!audited.read) done.notes.push_back("the output was not checked: its track list could not be read back");
-    for (const audit::Issue &issue : audited.issues)
+    for (const audit::Issue &issue : audited.issues) {
         done.notes.push_back(std::format("final audit, {}: {}", issue.auditor, issue.message));
+        if (issue.severity == "error") ++done.damaged_tracks;
+    }
     // (what the audit's stepping check found is the correction's note as well, as in the Python job's result)
     for (const audit::SteppingNote &note : audited.stepping_notes)
         done.notes.push_back(std::format("stepping correction, {} ({}): {}", note.source, note.severity, note.message));
@@ -643,6 +653,8 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
         done.notes.push_back("FLAC failed, the original is kept: " + track);
     for (const std::string &track : run.passthrough_cut_failures)
         done.notes.push_back("not cut by the app, left to mkvmerge: " + track);
+    for (const std::string &track : run.ocr_failures)
+        done.notes.push_back("OCR failed, the image track is kept: " + track);
     EventJobPlan plan = plan_event(run, "merge");
     plan.entry = entry_at, plan.job = job_at;
     send(std::move(plan));
@@ -848,6 +860,7 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
         }
         say(std::format("Using explicit target track index: {}", target.track->track_index));
         if (!ref_index) return failed(Msg::JobFailed, "Could not locate required audio streams for correlation.");
+        out.source1_ref_index = ref_index;
         say(std::format("Selected streams: REF ({}, index={}), {} (explicit track {}, index={})",
                         correlation_ref_track ? std::format("explicit track {}", *correlation_ref_track)
                                               : std::format("lang='{}'", ref_lang.value_or("first")),
@@ -962,8 +975,10 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
         // the delay chain: the measured delay and the container delay of the Source 1 track it was measured against
         Ms container_delay = source1_audio_delay;
         if (container && info1) {
+            // (the container delay of the track measured against: the one picked in the set-up, when one is. The
+            // Python job looked it up by the language alone, which can be another track. Fixed here.)
             analysis::TrackDelay actual = analysis::find_actual_correlation_track_delay(
-                *container, &*info1, std::nullopt, lang_source1, source1_audio_delay);
+                *container, &*info1, correlation_ref_track, lang_source1, source1_audio_delay);
             log_notes(actual.log);
             container_delay = actual.delay;
         }
