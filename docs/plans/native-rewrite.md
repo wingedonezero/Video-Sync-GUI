@@ -2809,6 +2809,19 @@ a mistake or a doubtful choice. None is changed without a decision.
 
 ### Fixed here: the Python app is wrong
 
+**A Source 1 reference track picked in the set-up gives the delays its
+own start** (found by a code review, 2026-12-17; built on the
+maintainer's word). Another source's delay is what is measured against a
+Source 1 audio track plus that track's start in the file. With a track
+picked in Source 1's Correlation Settings ("Use as Reference"), the
+Python job measured against it but added the start of the first track
+of the analysis language; and stepping correction found and checked its
+seams against that first track. Here both are the picked track. Without
+a pick nothing changes (the same track either way: the job and stepping
+references are as they were). Tried on the made Source 1 whose
+Commentary track starts 120 ms late: picked, the delay carries the
+120 ms (and AC-3's 256 samples of decoder delay), where it was lost.
+
 **A signs track's end check no longer takes its full track's place**
 (found by a code review, 2026-12-17; built on the maintainer's word). The
 final audit says of every text track whether its last line ends before

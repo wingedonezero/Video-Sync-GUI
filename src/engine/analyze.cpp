@@ -854,6 +854,7 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
         }
         say(std::format("Using explicit target track index: {}", target.track->track_index));
         if (!ref_index) return failed(Msg::JobFailed, "Could not locate required audio streams for correlation.");
+        out.source1_ref_index = ref_index;
         say(std::format("Selected streams: REF ({}, index={}), {} (explicit track {}, index={})",
                         correlation_ref_track ? std::format("explicit track {}", *correlation_ref_track)
                                               : std::format("lang='{}'", ref_lang.value_or("first")),
@@ -968,8 +969,10 @@ Engine::StepOutcome Engine::analysis_step(const jobs::Job &job, const std::vecto
         // the delay chain: the measured delay and the container delay of the Source 1 track it was measured against
         Ms container_delay = source1_audio_delay;
         if (container && info1) {
+            // (the container delay of the track measured against: the one picked in the set-up, when one is. The
+            // Python job looked it up by the language alone, which can be another track. Fixed here.)
             analysis::TrackDelay actual = analysis::find_actual_correlation_track_delay(
-                *container, &*info1, std::nullopt, lang_source1, source1_audio_delay);
+                *container, &*info1, correlation_ref_track, lang_source1, source1_audio_delay);
             log_notes(actual.log);
             container_delay = actual.delay;
         }

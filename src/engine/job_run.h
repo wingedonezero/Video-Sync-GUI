@@ -68,6 +68,9 @@ struct Engine::StepOutcome {
     std::vector<SteppingPlan> stepping_plans;
     // the track of each other source its delay was measured on (mkvmerge's track id)
     std::map<std::string, int64_t> correlation_track_ids;
+    // Source 1's audio track the delays were measured against (counted among its audio tracks): the one picked in
+    // its set-up, else the first of the analysis language. Stepping correction finds and checks against it too.
+    std::optional<int64_t> source1_ref_index;
 };
 
 // How a step of a merge ended. A failure is either the step's own (a tool
