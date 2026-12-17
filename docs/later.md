@@ -97,6 +97,15 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
 
 ## 2. To work on later (known, decided to wait)
 
+- **A layout pasted across a batch keeps the first episode's external
+  subtitle file** (code review, 2026-12-17): `rows_for_target`
+  (`src/jobs/layout.cpp`) gives a pasted row the other job's file only for a
+  source of the same name, and an outside file's source is "External", so
+  every pasted episode would get episode 1's subtitles, with no warning. The
+  maintainer seldom adds outside files; to do if they come into use more,
+  without changing layouts more than that needs: leave such a row out of
+  pasted copies and say so, or take the other episode's file where its name
+  follows the episode's.
 - **A stepped source's subtitles moved part by part, by the pictures' map**
   (talked over 2026-12-06, not built; the maintainer used the fan subtitles
   of another source for the batch at hand). The picture comparison at the
@@ -401,6 +410,18 @@ So that these are not asked again. The reason is the maintainer's.
   shown (K4): mkvmerge and mkvextract print no such line.
 - The batch report and its windows, the audit trail file, and 19 settings
   rows that switch nothing here are left out for good.
+- From the code review of 2026-12-17:
+  - Two jobs added alone whose Source 1 files have the same name
+    (`ShowA/1.mkv`, `ShowB/1.mkv`) write into the same `output/1/`, the
+    second replacing the first's file and log; two batches from folders of
+    one name share a folder the same way. The maintainer adds single jobs
+    for a film or a test episode, and knows it.
+  - A batch's log zip has one name, so a rerun replaces it: the maintainer
+    reruns a whole batch or one episode, never part of a batch.
+  - A font picked in the style editor from the fonts library can be renamed
+    there by a job that brings a second version of it, and that job then
+    does not attach it: the maintainer's jobs take their fonts from the
+    sources and the OCR font, and the library already holds the common ones.
 
 ## Fixed since the port (for the record)
 
