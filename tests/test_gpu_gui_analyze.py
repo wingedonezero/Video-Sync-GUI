@@ -139,3 +139,11 @@ def test_stop_ends_the_running_job_and_starts_no_other(files, tmp_path):
     # run again, every job is done afresh: nothing of the stopped run is left on a row
     assert [row[1] for row in jobs(again)] == ["Analyzed", "Analyzed · 1 note", "Analyzed · 1 note", "Analyzed"]
     assert again["status"] == "Done: 4 analyzed, 0 failed"
+
+
+@needs_gpu
+def test_closing_the_window_during_a_run_stops_it_and_closes(files, tmp_path):
+    # closed as the user closes it (the window's size is kept) as the first job of three begins
+    window(tmp_path, [*drop(files / "Show BD", files / "Show DVD"), {"do": "close-at", "job": 1}, dict(ANALYZE)])
+    logs = sorted(p.name for p in (tmp_path / "out").rglob("*.log"))
+    assert logs == ["Show - 01.log"]  # the running job was stopped and no other begun: the queue was not waited out

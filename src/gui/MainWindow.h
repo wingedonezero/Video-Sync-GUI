@@ -190,8 +190,11 @@ class MainWindow : public QMainWindow {
     bool running_ = false;   // the queue is being worked through: it cannot be changed meanwhile
     bool stopping_ = false;  // Stop was pressed
     int analyzed_ = 0, failed_ = 0, skipped_ = 0;
-    bool merging_ = false; // the run that is going, or the last one, was a merge
-    int stopAtJob_ = 0;    // the tests: press Stop as this job (counted from 1) begins
+    bool merging_ = false;          // the run that is going, or the last one, was a merge
+    int stopAtJob_ = 0;             // the tests: press Stop as this job (counted from 1) begins
+    int closeAtJob_ = 0;            // the tests: close the window, as the user does, as this job begins
+    bool closeAsUser_ = false;      // (that close: the window's size is kept, as on the user's own close)
+    bool closeWhenStopped_ = false; // the window was closed during a run: it closes when the run has stopped
     // a file's tracks, once read; and the files asked for, in the order asked
     QHash<QByteArray, QStringList> tracks_;
     QList<QByteArray> trackRequests_;

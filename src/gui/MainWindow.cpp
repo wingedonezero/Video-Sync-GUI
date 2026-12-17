@@ -21,6 +21,7 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QMimeData>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -323,9 +324,27 @@ MainWindow::~MainWindow() {
 }
 
 void MainWindow::closeEvent(QCloseEvent *event) {
+    // During a run the engine's thread is busy with the queue: nothing asked of it below could be done before the
+    // queue ends (the window froze until its last job). So the run is stopped first, and the window closes when it
+    // has ended.
+    if (running_) {
+        if (!closeWhenStopped_) {
+            const bool stop =
+                testing_ || QMessageBox::question(this, tr("A queue is running"),
+                                                  tr("Stop the job that is running and close?")) == QMessageBox::Yes;
+            if (!stop) {
+                event->ignore();
+                return;
+            }
+            closeWhenStopped_ = true;
+            stopQueue();
+        }
+        event->ignore();
+        return;
+    }
     // The window's size is a kept setting: stored through the engine, in its
     // thread. A test's window is not the user's.
-    if (ready_ && !testing_ && !start_.smokeTest) {
+    if (ready_ && (!testing_ || closeAsUser_) && !start_.smokeTest) {
         const QSize size = this->size();
         QMetaObject::invokeMethod(
             host_,
@@ -337,7 +356,6 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     }
     // The layouts are kept for the queue of the window that is open: gone when it closes, as in the Python app.
     if (ready_ && !start_.smokeTest) {
-        if (running_) host_->cancel();
         QMetaObject::invokeMethod(host_, [host = host_] { host->runLayoutClear(); }, Qt::BlockingQueuedConnection);
         // ... and what an open set-up window's style editor took out of the files
         if (setupDialog_ && setupDialog_->editedSomething())
@@ -756,6 +774,12 @@ void MainWindow::jobStarted(const vsg::EventJobStarted &started) {
     showJob(place);
     if (QTreeWidgetItem *row = itemAt(place)) tree_->scrollToItem(row);
     if (stopAtJob_ > 0 && started.number == stopAtJob_) stopQueue(); // (the tests)
+    // a Stop asked before the queue began was undone by the engine's start: asked again now
+    if (stopping_) host_->cancel();
+    if (closeAtJob_ > 0 && started.number == closeAtJob_) { // (the tests: closed as the user closes it)
+        closeAsUser_ = true;
+        close();
+    }
 }
 
 void MainWindow::jobFinished(const vsg::EventJobFinished &finished) {
@@ -844,6 +868,8 @@ void MainWindow::queueDone(vsg::Status status) {
                        .arg(failed_);
     if (skipped_ > 0) said += tr(", %1 not set up (passed over)").arg(skipped_);
     statusBar()->showMessage(said);
+    // the window was closed during the run: now it can be
+    if (closeWhenStopped_) QTimer::singleShot(0, this, [this] { close(); });
 }
 
 void MainWindow::openSettings() {
@@ -1572,6 +1598,11 @@ bool MainWindow::doTestStep(const QJsonObject &step) {
             return true;
         }
         return false;
+    }
+    if (what == QLatin1String("close-at")) {
+        // the window closed by the user as that job of the next run begins (counted from 1)
+        closeAtJob_ = step.value(QStringLiteral("job")).toInt();
+        return true;
     }
     if (what == QLatin1String("stop-at")) {
         // Stop pressed as that job of the next run begins (counted from 1)
