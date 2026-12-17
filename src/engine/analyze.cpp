@@ -643,6 +643,8 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
         done.notes.push_back("FLAC failed, the original is kept: " + track);
     for (const std::string &track : run.passthrough_cut_failures)
         done.notes.push_back("not cut by the app, left to mkvmerge: " + track);
+    for (const std::string &track : run.ocr_failures)
+        done.notes.push_back("OCR failed, the image track is kept: " + track);
     EventJobPlan plan = plan_event(run, "merge");
     plan.entry = entry_at, plan.job = job_at;
     send(std::move(plan));

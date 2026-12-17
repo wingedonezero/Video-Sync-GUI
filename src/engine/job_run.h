@@ -105,6 +105,9 @@ struct Engine::JobRun {
     // was refused; and what is to be known of a track that went through
     std::vector<std::string> flac_conversion_skips, flac_conversion_failures, passthrough_cut_failures,
         passthrough_warnings;
+    // ---- what the subtitle step leaves ----
+    // the image tracks whose OCR failed (the image track is kept), by their label
+    std::vector<std::string> ocr_failures;
     // ---- what stepping correction leaves (correction_step.cpp) ----
     // A stepped source's edit list (the first part's delay, then every place with the delay after it): for its
     // subtitles, and, once a trial track made with it matched Source 1, for its audio.

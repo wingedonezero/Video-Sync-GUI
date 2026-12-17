@@ -904,6 +904,8 @@ std::optional<subtitles::Data> Engine::ocr_row(JobRun &run, mux::PlanItem &item,
         log_line({LogLevel::Error, outcome.error().code, {}, outcome.error().text, false});
         log_msg(Msg::OcrTrackFailed, LogLevel::Error, "[OCR] ERROR: OCR failed for track {}", item.track.id);
         say("[OCR] Keeping original image-based subtitle");
+        run.ocr_failures.push_back(std::format("{}, track {} ({})", item.track.source, item.track.id,
+                                               item.track.lang.empty() ? "und" : item.track.lang));
         item.perform_ocr = false;
         return std::nullopt;
     }

@@ -554,3 +554,16 @@ def test_a_single_jobs_empty_debug_folders_are_gone_at_its_end(media, tmp_path):
     (kept / "report.txt").write_text("a report\n", encoding="utf-8")
     code, events = vsg(tmp_path, *on, "merge", str(one))
     assert code == 0 and sorted(p.name for p in (Path(done["folder"]) / "debug").iterdir()) == ["bitmap_timing"]
+
+
+@needs_gpu
+def test_an_ocr_that_fails_is_a_note_on_the_job(media, tmp_path):
+    """The image track is kept and the job goes on, but it says so: it is not a clean merge."""
+    sources = [str(media / "s1.mkv"), str(media / "s2.mkv")]
+    set_up([{"add": ["Source 1", 0]}, {"add": ["Source 2", 6]}, {"options": [1, {"perform_ocr": True}]}, {"chapters": "None"}],
+           sources, media, tmp_path)
+    (tmp_path / "no_answers").mkdir()  # the model's answers are read from here, and there are none: the reading fails
+    code, events = vsg(tmp_path, "--answers", str(tmp_path / "no_answers"), "merge", *sources)
+    done = next(e for e in events if e["event"] == "job_finished")
+    assert code == 0 and done["status"] == "Merged"
+    assert [n for n in done["notes"] if n.startswith("OCR failed")] == ["OCR failed, the image track is kept: Source 2, track 6 (jpn)"], done["notes"]
