@@ -5,6 +5,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <format>
 #include <set>
 #include <utility>
@@ -651,6 +652,10 @@ Result<void> verify_frames(const std::string &src_path, const std::string &dst_p
 
 Result<PassthroughCut> cut_passthrough(PassthroughKind kind, const std::string &src, Ns delay,
                                        std::optional<Ns> video_end, const std::string &dst, bool remove_dialnorm) {
+    // (the source is read while the file written grows: written over, it would be gone before it was read)
+    std::error_code ec;
+    if (std::filesystem::exists(dst, ec) && std::filesystem::equivalent(src, dst, ec))
+        return fail(Msg::AudioOutputIsInput, std::format("{} is the file read: the cut is not written over it", dst));
     if (kind == PassthroughKind::Pcm) return cut_pcm(src, delay, video_end, dst);
     if (kind == PassthroughKind::Opus) return cut_opus(src, delay, video_end, dst);
     return cut_frames(kind, *frame_family(kind), src, delay, video_end, dst,

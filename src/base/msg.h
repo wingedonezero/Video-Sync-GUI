@@ -128,11 +128,12 @@ enum class Msg : int {
     AudioCutRefused = 605,
     AudioFinishFailed = 606,
     // a job's audio step: what a track was not given, and what is to be known of one that was
-    AudioFlacKept = 607,    // a track was not made a FLAC (the encode or its check failed): the original is kept
-    AudioCutKept = 608,     // a track was not cut by the app (the cut was refused): mkvmerge cuts it as before
-    AudioRouteCaveat = 609, // a track goes a way with a known flaw (Vorbis or a codec the app does not cut; Opus)
-    AudioNoVideoEnd = 610,  // Source 1's frame times cannot be read: no audio track is trimmed to the video's end
-    AudioDriftKept = 611,   // a source's delay drifts and is not corrected: its audio keeps the one delay
+    AudioFlacKept = 607,      // a track was not made a FLAC (the encode or its check failed): the original is kept
+    AudioCutKept = 608,       // a track was not cut by the app (the cut was refused): mkvmerge cuts it as before
+    AudioRouteCaveat = 609,   // a track goes a way with a known flaw (Vorbis or a codec the app does not cut; Opus)
+    AudioNoVideoEnd = 610,    // Source 1's frame times cannot be read: no audio track is trimmed to the video's end
+    AudioDriftKept = 611,     // a source's delay drifts and is not corrected: its audio keeps the one delay
+    AudioOutputIsInput = 612, // the file to write is the file read (or a link to it): writing it would destroy it
 
     // 700: analysis
     AnalysisTooFewWindows = 700,

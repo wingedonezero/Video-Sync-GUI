@@ -12,6 +12,7 @@ the native code on the same inputs, cutting real files in a test folder."""
 import json
 import re
 import subprocess
+import wave
 from collections import Counter
 
 from helpers import ROOT, VSG, VSG_UNIT, vsg
@@ -162,3 +163,20 @@ def test_the_command_refuses_as_python_does(config, tmp_path):
                  ["audio-cut", "ac3", "-5", str(src), str(dst), "end"]):
         out = subprocess.run([str(VSG), *args], capture_output=True, text=True)
         assert out.returncode == 2 and out.stdout == "" and "vsg:" in out.stderr
+
+
+def test_a_cut_or_a_flac_is_never_written_over_the_file_it_reads(config, tmp_path):
+    ac3 = tmp_path / "a.ac3"
+    ac3.write_bytes(bytes.fromhex(LOADED["files"]["ac3"]))
+    wav = tmp_path / "a.wav"  # (a FLAC is made of what ffmpeg decodes: a second of silence)
+    with wave.open(str(wav), "wb") as w:
+        w.setnchannels(2), w.setsampwidth(2), w.setframerate(48000), w.writeframes(bytes(4 * 48000))
+    for src, command in ((ac3, ["audio-cut", "ac3", "-5"]), (wav, ["audio-finish"])):
+        original = src.read_bytes()
+        linked = src.with_name("linked" + src.suffix)
+        linked.hardlink_to(src)
+        for out in (src, linked):  # the file itself, and the same file under another name
+            args = [*command, str(src), str(out)] if command[0] == "audio-cut" else [*command, str(src), "-5", str(out)]
+            run = vsg(config, *args)
+            assert run.code == 1 and len(run.log(612)) == 1, (args, run.events[-3:])
+            assert src.read_bytes() == original, args

@@ -31,6 +31,11 @@ bool FinishResult::native_layout() const {
 
 Result<FinishResult> finish(const std::string &source, int stream_index, const EditPlan &plan, const std::string &out,
                             const TagsFor &tags, const FlacTools &tools) {
+    // (an encode that fails removes what it wrote: were that the source, the source would be gone)
+    std::error_code ec;
+    if (std::filesystem::exists(out, ec) && std::filesystem::equivalent(source, out, ec))
+        return std::unexpected(
+            Error{Msg::AudioOutputIsInput, std::format("{} is the file read: the FLAC is not written over it", out)});
     const auto format = probe_source_format(source, stream_index, tools);
     if (!format) return stage_failed("cannot read the source format", format.error());
     if (const int bits = format->out_bits(); bits != 16 && bits != 20 && bits != 24)
