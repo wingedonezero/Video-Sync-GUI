@@ -299,6 +299,12 @@ def test_a_save_of_several_settings_keeps_the_file_from_before_it_as_the_backup(
     assert Path(f"{config}.bak").read_text(encoding="utf-8") == before
 
 
+def test_a_setting_given_for_one_run_is_not_written_when_another_is_saved(config):
+    assert vsg(config, "--set", "gpu.device=3", "set", "ocr.font_name", "A Font").status == "ok"
+    values = {e["name"]: e["value"] for e in vsg(config, "settings").of("setting")}
+    assert (values["gpu.device"], values["ocr.font_name"]) == ("0", "A Font")
+
+
 def test_set_refuses_what_a_setting_cannot_be_and_stores_the_rest(config):
     run = vsg(config, "set", "gpu.device", "99", "log.level", "loud", "no.such", "1", "ocr.font_size_ratio", "7")
     assert run.status == "failed" and run.code != 0

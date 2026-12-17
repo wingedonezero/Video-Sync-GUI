@@ -71,9 +71,11 @@ class Settings {
 
   private:
     std::string path_;
-    std::vector<std::string> values_;
+    std::vector<std::string> values_; // in effect: the file's, and this run's --set on top
+    std::vector<std::string> kept_;   // what the file holds: loaded and stored, never a --set of this run
 
     std::string render() const;
+    void keep(std::string_view name); // a stored setting: its value in effect is the file's from now on
     Result<void> write_file() const;
 };
 

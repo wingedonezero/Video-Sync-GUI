@@ -1031,6 +1031,7 @@ Result<void> write_text(const std::string &path, const std::string &text) {
 
 Settings::Settings() {
     for (const SettingDef &d : table()) values_.emplace_back(d.def);
+    kept_ = values_;
 }
 
 std::span<const SettingDef> Settings::defs() {
@@ -1066,7 +1067,7 @@ std::string Settings::render() const {
         if (d.kind == SettingKind::Number)
             out += std::format("# range: {} to {}\n", py::repr_float(d.low), py::repr_float(d.high));
         out += std::format("# default: {}\n", toml_value(d, std::string(d.def)));
-        out += std::format("{} = {}\n", d.key, toml_value(d, values_[i]));
+        out += std::format("{} = {}\n", d.key, toml_value(d, kept_[i]));
     }
     return out;
 }
@@ -1092,6 +1093,7 @@ Result<void> Settings::load(const std::string &path) {
     path_ = path;
     const auto &defs = table();
     for (size_t i = 0; i < defs.size(); i++) values_[i] = std::string(defs[i].def);
+    kept_ = values_;
 
     std::ifstream probe(path);
     if (!probe) return write_file(); // first run: the file with every default
@@ -1135,7 +1137,7 @@ Result<void> Settings::load(const std::string &path) {
                         value.error().text, defs[i].def);
                 continue;
             }
-            values_[i] = *value;
+            values_[i] = kept_[i] = *value;
         }
     }
     toml_free(parsed);
@@ -1163,13 +1165,24 @@ Result<void> Settings::set(std::string_view assignment) {
 
 Result<void> Settings::store(std::string_view name, std::string_view value) {
     if (auto r = set(std::string(name) + "=" + std::string(value)); !r) return r;
+    keep(name);
     return path_.empty() ? Result<void>{} : write_file();
+}
+
+void Settings::keep(std::string_view name) {
+    if (const int index = find(name); index >= 0)
+        kept_[static_cast<size_t>(index)] = values_[static_cast<size_t>(index)];
 }
 
 Result<void> Settings::store_all(const std::vector<std::pair<std::string, std::string>> &changes,
                                  std::vector<std::pair<std::string, Error>> &refused) {
-    for (const auto &[name, value] : changes)
-        if (auto r = set(name + "=" + value); !r) refused.emplace_back(name, r.error());
+    for (const auto &[name, value] : changes) {
+        if (auto r = set(name + "=" + value); !r) {
+            refused.emplace_back(name, r.error());
+            continue;
+        }
+        keep(name);
+    }
     return path_.empty() ? Result<void>{} : write_file();
 }
 
