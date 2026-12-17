@@ -180,7 +180,10 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
             const int64_t got = pipe.take(kStatsBatch, frames_block->bytes().data());
             if (got == 0) break;
             done += got;
-            if (done > wanted) break; // (more pictures than frame times: said below)
+            if (done > wanted) { // (more pictures than frame times: said below)
+                pipe.stop();     // (the rest is not wanted: ffmpeg would wait for room to hand it over)
+                break;
+            }
             const auto reply = session->ask(nlohmann::json{{"op", "stats"}, {"stream", which}, {"count", got}}.dump());
             if (!reply) return failed(reply.error());
             for (int64_t i = 0; i < got; i++) change[which].push_back(numbers[i * (kSmall + 1) + kSmall]);
@@ -274,10 +277,12 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
         std::vector<uint8_t> held; // the other video's pictures at hand: frames first .. first + count - 1
         int64_t first = 0, count = 0;
         std::vector<uint8_t> read(static_cast<size_t>(kOthersRead) * kPicture);
+        int64_t read_ours = 0; // (a reading that ends short leaves rows of the table empty: it is not trusted)
         for (int64_t i = 0; i < n; i += kCompareBatch) {
             if (cancel_.load()) return Status::Cancelled;
             const int64_t got = ours.take(std::min(kCompareBatch, n - i), frames_block->bytes().data());
             if (got == 0) break;
+            read_ours += got;
             const int64_t end = i + got;
             const int64_t need = std::min(base[static_cast<size_t>(end - 1)] + reach + 1, m);
             while (first + count < need) {
@@ -296,6 +301,11 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
                     count -= gone;
                 }
             }
+            if (cancel_.load()) return Status::Cancelled;
+            if (first + count < need)
+                return failed(Error{Msg::PictureMapFailed,
+                                    std::format("the other video gave only {} of its {} pictures in the second reading",
+                                                first + count, m)});
             if (count == 0) continue;
             if (count > kOthersHeld)
                 return failed(
@@ -314,6 +324,13 @@ Status Engine::picture_map_pair(const std::string &source1, const std::string &o
                         static_cast<size_t>(got * span * 2) * sizeof(float));
             send(EventProgress{"picture map: second reading", static_cast<double>(end) / static_cast<double>(n)});
         }
+        if (cancel_.load()) return Status::Cancelled;
+        if (read_ours < n)
+            return failed(Error{
+                Msg::PictureMapFailed,
+                std::format("Source 1 gave only {} of its {} stored frames in the second reading", read_ours, n)});
+        if (const auto ended = ours.finish(); !ended) return failed(ended.error());
+        theirs.stop(); // (its pictures past the last one wanted are not read)
     }
     if (const auto ended = session->finish(); !ended) return failed(ended.error());
     if (cancel_.load()) return Status::Cancelled;

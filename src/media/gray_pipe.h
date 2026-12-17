@@ -77,6 +77,9 @@ class GrayPipe {
     int64_t take(int64_t count, uint8_t *into);
     // After the last take: how the command ended.
     Result<void> finish();
+    // The reader wants no more: the command is stopped (it may be waiting for room to hand over more pictures,
+    // which would never come). finish() then says it did not fail.
+    void stop();
 
   private:
     void run(std::vector<std::string> command);
