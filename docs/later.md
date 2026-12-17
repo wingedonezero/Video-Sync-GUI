@@ -97,6 +97,17 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
 
 ## 2. To work on later (known, decided to wait)
 
+- **A signs track with no styles chosen** (code review, 2026-12-17; not a
+  big deal for the maintainer). A row made by Create Signs Track keeps the
+  styles picked in the style editor; merged before any are picked (the row
+  says "Needs Config"), the job keeps every line, so the output has a
+  second full dialogue track named as signs, and the job does not say so.
+  And with the filter on "Include" and nothing ticked the editor shows no
+  dialogue kept while the job keeps all of it (`kept_lines` in
+  `src/subtitles/editor.cpp` against `apply_style_filter` in
+  `style_ops.cpp`): one rule for both, and a note on the job (or the job
+  refused) when the row was never set up. The "Needs Config" badge's rule
+  is in the window (`SetupDialog.cpp`), against rule 7.
 - **A layout pasted across a batch keeps the first episode's external
   subtitle file** (code review, 2026-12-17): `rows_for_target`
   (`src/jobs/layout.cpp`) gives a pasted row the other job's file only for a
