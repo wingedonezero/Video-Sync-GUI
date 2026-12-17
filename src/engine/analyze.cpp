@@ -122,15 +122,19 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
     // a merge that passes over the jobs that were never set up (the Python queue window's way: it hands its
     // worker the configured jobs only): they are not counted among the jobs to run
     std::vector<std::vector<bool>> passed_over(queue.size());
+    std::vector<std::vector<std::string>> passed_why(queue.size()); // (a layout that is there and cannot be read)
     int64_t total = 0;
     for (size_t e = 0; e < queue.size(); ++e)
         for (const jobs::Job &job : queue[e].jobs) {
             bool skip = false;
+            std::string why;
             if (merge && skip_unconfigured && !job.sources.empty()) {
                 const auto saved = jobs::load_layout(layouts_folder(), jobs::job_id(job));
                 skip = !saved || !*saved;
+                if (!saved) why = saved.error().text;
             }
             passed_over[e].push_back(skip);
+            passed_why[e].push_back(std::move(why));
             total += skip ? 0 : 1;
         }
     int64_t number = 0, analyzed = 0, failed = 0, noted = 0, damaged = 0;
@@ -145,7 +149,9 @@ Status Engine::run_queue(const std::vector<QueueEntry> &queue, const std::string
                 skipped.job = static_cast<int64_t>(j);
                 skipped.name = py::path_name(queue[e].jobs[j].sources.front().path);
                 skipped.status = "Skipped";
-                skipped.error = "Not configured: the job has no layout.";
+                skipped.error = passed_why[e][j].empty()
+                                    ? "Not configured: the job has no layout."
+                                    : "Not configured: its saved layout cannot be read: " + passed_why[e][j];
                 send(skipped);
                 continue;
             }

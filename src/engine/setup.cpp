@@ -115,9 +115,13 @@ void Engine::send_states(const std::vector<jobs::Job> &jobs) {
         const std::string id = jobs::job_id(job);
         EventLayoutStates::One one{id, name_of(job), jobs::layout_exists(folder, id), {}};
         // a configured job: does its layout still fit its files (the styles its style edits and signs tracks name)
-        if (one.configured)
-            if (auto layout = jobs::load_layout(folder, id); layout && *layout)
+        if (one.configured) {
+            // (a layout that is there but cannot be read is no set-up: the merge passes the job over, and says why)
+            if (auto layout = jobs::load_layout(folder, id); !layout)
+                one.issues = {std::format("the saved layout cannot be read: {}", layout.error().text)};
+            else if (*layout)
                 one.issues = layout_issues(**layout, job);
+        }
         states.jobs.push_back(std::move(one));
     }
     send(states);

@@ -72,3 +72,15 @@ def test_a_job_a_rerun_does_not_reach_shows_nothing_of_the_run_before(media, tmp
     assert "Final audit:" in first["details"] and "Log:" in first["details"]
     assert jobs(again)[1][1] == "Not run"
     assert "Final audit:" not in again["details"] and str(tmp_path / "out") not in again["details"], again["details"]
+
+
+def test_a_saved_layout_that_cannot_be_read_says_so_before_and_after_the_run(media, tmp_path):
+    steps = tmp_path / "steps.json"
+    steps.write_text(json.dumps({"steps": [{"add": ["Source 1", 0]}, {"chapters": "None"}]}), encoding="utf-8")
+    assert vsg(tmp_path, "--steps", str(steps), "setup", str(media / "s1.mkv"))[0] == 0
+    saved, = (tmp_path / "temp" / "job_layouts").glob("*.json")
+    saved.write_text("{ not a layout", encoding="utf-8")  # (damaged)
+    before, after = window(tmp_path, [*drop(media / "s1.mkv"), dict(STATE), dict(RUN), {"do": "select", "rows": [[0]]}, dict(STATE)])
+    row = before["tree"][0]
+    assert row["cells"][1] == "Configured ⚠️" and "the saved layout cannot be read" in row["tip"], row
+    assert "its saved layout cannot be read" in after["details"], after["details"]
