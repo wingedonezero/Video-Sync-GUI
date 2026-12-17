@@ -97,6 +97,26 @@ Each was set aside by the maintainer; none is needed for his usual jobs.
 
 ## 2. To work on later (known, decided to wait)
 
+- **An output folder on another drive** (code review, 2026-12-17, #3; the
+  maintainer's outputs are on the drive of the temp folder). The merged file
+  is made in the temp folder and moved to the output folder; on another
+  drive it cannot be moved and is copied straight over the final name
+  (`merge_output`, `src/engine/merge.cpp`), so a copy cut short or a full
+  drive leaves a part file there in the place of a good one. To do: copy to
+  a name beside it, then rename it into place.
+- **Removing one of two copies of a job in the queue** deletes the layout
+  the other copy uses too (code review, 2026-12-17, #16; it needs the same
+  job added twice). To do: delete a layout only when no job left in the
+  queue uses it.
+- **Outside subtitle files, the rest of what the code review found**
+  (2026-12-17, #7, #8, #34; beside the pasted-layout entry above; the
+  maintainer seldom adds outside files): two outside files of one name
+  share one copy in the work folder (the second replaces the first, and
+  both output tracks have its lines); a signs track made from the second
+  outside file can take the first's file and timing (every outside track
+  is "External", track 0); an outside WebVTT file is read but cannot be
+  written, so a job that works on it fails at the subtitle step, after the
+  analysis and the audio.
 - **A signs track with no styles chosen** (code review, 2026-12-17; not a
   big deal for the maintainer). A row made by Create Signs Track keeps the
   styles picked in the style editor; merged before any are picked (the row
@@ -439,6 +459,14 @@ So that these are not asked again. The reason is the maintainer's.
     for a film or a test episode, and knows it.
   - A batch's log zip has one name, so a rerun replaces it: the maintainer
     reruns a whole batch or one episode, never part of a batch.
+  - Two copies of the app starting a job on a file of one name in the same
+    second would share a work folder (`orch_<name>_<second>`), and the
+    first to end would remove it under the other (#4): the maintainer runs
+    one copy of the app.
+  - Closing the window removes every saved layout of the temp folder, also
+    any a command-line run made (#16): meant so (a layout lives as long as
+    the window's queue, as in the Python app), and the maintainer runs one
+    copy of the app.
   - A font picked in the style editor from the fonts library can be renamed
     there by a job that brings a second version of it, and that job then
     does not attach it: the maintainer's jobs take their fonts from the
