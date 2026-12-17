@@ -682,6 +682,12 @@ void MainWindow::startQueue(bool merge) {
             job.result.clear();
             job.output.clear();
             job.damaged = 0;
+            // (and what the details panel shows of the last run: a job this run does not reach shows none of it)
+            job.audit.clear();
+            job.madeFlac.clear();
+            job.debugFolder.clear();
+            job.logFile.clear();
+            job.folder.clear();
         }
         queue.push_back(std::move(one));
     }
