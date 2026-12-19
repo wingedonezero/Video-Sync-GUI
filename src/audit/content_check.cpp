@@ -148,6 +148,7 @@ void check_track_content(Check &c) {
                     not_counted++;
                     continue;
                 }
+                c.damaged++;
                 c.report(std::format("{}: DIFFERENT from {}\n      output: {}\n      source: {}", label, whose,
                                      facts(got), facts(*want)),
                          true);
@@ -186,6 +187,7 @@ void check_track_content(Check &c) {
                               source_note));
             compared++;
         } else {
+            c.damaged++;
             c.report(std::format("{}: DIFFERENT from the file the {} step wrote ({})\n      output: {}\n      "
                                  "file:   {}",
                                  label, step, py::path_name(*item.extracted_path), facts(got), facts(file->front())),
