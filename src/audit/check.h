@@ -84,6 +84,7 @@ struct Check {
     std::string name; // the check's short name, on its issues
     std::vector<Issue> issues;
     std::vector<SteppingNote> stepping_notes; // (the stepping check's)
+    int64_t damaged = 0;                      // (the content check's) tracks found different from what went in
 
     void log(std::string text) const { log_to({Line::Kind::Plain, false, std::move(text)}); }
     // A "[WARNING] ..." line that is no issue.

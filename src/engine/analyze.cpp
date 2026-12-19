@@ -625,10 +625,9 @@ EventJobFinished Engine::run_job(const QueueEntry &entry, int64_t entry_at, int6
     done.audit_issues = audited.issues;
     done.audit_not_built = audited.not_built;
     if (!audited.read) done.notes.push_back("the output was not checked: its track list could not be read back");
-    for (const audit::Issue &issue : audited.issues) {
+    for (const audit::Issue &issue : audited.issues)
         done.notes.push_back(std::format("final audit, {}: {}", issue.auditor, issue.message));
-        if (issue.severity == "error") ++done.damaged_tracks;
-    }
+    done.damaged_tracks = audited.damaged_tracks;
     // (what the audit's stepping check found is the correction's note as well, as in the Python job's result)
     for (const audit::SteppingNote &note : audited.stepping_notes)
         done.notes.push_back(std::format("stepping correction, {} ({}): {}", note.source, note.severity, note.message));

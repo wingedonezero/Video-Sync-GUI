@@ -238,6 +238,8 @@ struct Outcome {
     // The checks that would have run and are not built yet, by their heading.
     std::vector<std::string> not_built;
     std::vector<SteppingNote> stepping_notes; // what the stepping check found, for the job's result
+    // The output's tracks the content check found DIFFERENT from what went in (not a file it could not read).
+    int64_t damaged_tracks = 0;
 };
 
 // The whole audit of `output`, as FinalAuditor.run goes: the opening lines,

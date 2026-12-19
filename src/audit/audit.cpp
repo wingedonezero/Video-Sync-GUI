@@ -455,6 +455,7 @@ Outcome final_audit(Job job, const std::string &output, const Tools &tools, cons
         say("\n--- Auditing Track Content ---");
         Check check{job, output, *listed, streams, metadata, log, "TrackContent", {}, {}};
         check_track_content(check);
+        outcome.damaged_tracks = check.damaged;
         outcome.issues.insert(outcome.issues.end(), std::make_move_iterator(check.issues.begin()),
                               std::make_move_iterator(check.issues.end()));
     }
