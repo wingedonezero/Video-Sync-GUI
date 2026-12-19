@@ -327,20 +327,26 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     // During a run the engine's thread is busy with the queue: nothing asked of it below could be done before the
     // queue ends (the window froze until its last job). So the run is stopped first, and the window closes when it
     // has ended.
-    if (running_) {
-        if (!closeWhenStopped_) {
-            const bool stop =
-                testing_ || QMessageBox::question(this, tr("A queue is running"),
-                                                  tr("Stop the job that is running and close?")) == QMessageBox::Yes;
-            if (!stop) {
-                event->ignore();
-                return;
-            }
-            closeWhenStopped_ = true;
-            stopQueue();
-        }
+    if (running_ && closeWhenStopped_) { // (asked already: the run is stopping, and the window closes as it ends)
         event->ignore();
         return;
+    }
+    if (running_) {
+        const bool stop =
+            testing_ || QMessageBox::question(this, tr("A queue is running"),
+                                              tr("Stop the job that is running and close?")) == QMessageBox::Yes;
+        if (!stop) {
+            event->ignore();
+            return;
+        }
+        // (the queue may have ended while the question was open: then there is nothing to stop, the window
+        // closes now)
+        if (running_) {
+            closeWhenStopped_ = true;
+            stopQueue();
+            event->ignore();
+            return;
+        }
     }
     // The window's size is a kept setting: stored through the engine, in its
     // thread. A test's window is not the user's.
@@ -693,6 +699,7 @@ void MainWindow::startQueue(bool merge) {
     }
     running_ = true;
     stopping_ = false;
+    closeWhenStopped_ = false; // (a close of a run before is not this run's)
     merging_ = merge;
     analyzed_ = failed_ = skipped_ = damaged_ = 0;
     QList<Place> selected;
